@@ -100,13 +100,36 @@ public static class ProductSectionChanges
     public static async Task<HashSet<ProductVerb>> PackingStyles(ApplicationDbContext db, Guid productId, IReadOnlyCollection<CreateProductPacking> rows)
     {
         var stored = await db.ProductPackings.IgnoreQueryFilters().AsNoTracking().Where(style => style.ProductId == productId && style.DeletedAt == null)
-            .Select(style => new { style.Id, style.Name, style.Description, style.PackPerShipper, style.BasePackingQuantity, style.ExpectedYield, style.IsDefault,
-                Lines = style.PackingLists.Count })
+            .Include(style => style.PackingLists)
             .ToListAsync();
-        // A style without a stored id is new.
-        return Compare(
-            stored.Select(style => (style.Id.ToString(), $"{style.Name};{style.Description};{style.PackPerShipper};{Number(style.BasePackingQuantity)};{Number(style.ExpectedYield)};{style.IsDefault};{style.Lines}")),
-            (rows ?? []).Select(style => (style.Id is { } id && id != Guid.Empty ? id.ToString() : $"new:{Guid.NewGuid()}",
-                $"{style.Name};{style.Description};{style.PackPerShipper};{Number(style.BasePackingQuantity)};{Number(style.ExpectedYield)};{style.IsDefault};{(style.PackingLists ?? []).Count}")));
+        return PackingStyleVerbs(stored, rows ?? []);
+    }
+
+    public static ProductPacking MatchPackingStyle(IReadOnlyCollection<ProductPacking> stored, CreateProductPacking row) =>
+        row.Id is { } id && id != Guid.Empty
+            ? stored.FirstOrDefault(style => style.Id == id)
+            : stored.FirstOrDefault(style => style.Name == row.Name);
+
+    public static bool PackingStyleChanged(ProductPacking stored, CreateProductPacking row) =>
+        stored.Name != row.Name || (stored.Description ?? "") != (row.Description ?? "") || stored.PackPerShipper != row.PackPerShipper
+        || stored.BasePackingUomId != row.BasePackingUomId || stored.BasePackingQuantity != row.BasePackingQuantity
+        || stored.ExpectedYield != row.ExpectedYield || stored.IsDefault != row.IsDefault
+        || !stored.PackingLists.Select(unit => (unit.Order, unit.UomId, unit.Quantity)).Order()
+            .SequenceEqual((row.PackingLists ?? []).Select(unit => (unit.Order, unit.UomId, unit.Quantity)).Order());
+
+    public static HashSet<ProductVerb> PackingStyleVerbs(IReadOnlyCollection<ProductPacking> stored, IReadOnlyCollection<CreateProductPacking> rows)
+    {
+        var verbs = new HashSet<ProductVerb>();
+        var kept = new HashSet<Guid>();
+        foreach (var row in rows)
+        {
+            var style = MatchPackingStyle(stored, row);
+            if (style is null) { verbs.Add(ProductVerb.Add); continue; }
+            kept.Add(style.Id);
+            if (PackingStyleChanged(style, row)) verbs.Add(ProductVerb.Edit);
+        }
+        if (kept.Count != stored.Count) verbs.Add(ProductVerb.Delete);
+        if (verbs.Count == 0) verbs.Add(ProductVerb.Edit);
+        return verbs;
     }
 }

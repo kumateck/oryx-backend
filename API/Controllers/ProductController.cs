@@ -252,7 +252,7 @@ public class ProductController(IProductRepository repository) : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new product package.
+    /// Saves a product's packing styles and records revisions for changes.
     /// </summary>
     [HttpPost("{productId}/packing")]
     [ProductPermission(ProductSection.PackingStyles, ProductVerb.Save)]
@@ -267,7 +267,7 @@ public class ProductController(IProductRepository repository) : ControllerBase
         if (userId == null)
             return TypedResults.Unauthorized();
 
-        var result = await repository.CreateProductPacking(request, productId, Guid.Parse(userId));
+        var result = await repository.CreateProductPacking(request, productId, Guid.Parse(userId), ProductPermissions.Parse(context));
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -288,7 +288,7 @@ public class ProductController(IProductRepository repository) : ControllerBase
         if (userId == null)
             return TypedResults.Unauthorized();
 
-        var result = await repository.CreateProductPacking(request, productId, Guid.Parse(userId));
+        var result = await repository.CreateProductPacking(request, productId, Guid.Parse(userId), productContext: null);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -302,6 +302,26 @@ public class ProductController(IProductRepository repository) : ControllerBase
     public async Task<IResult> GetProductPackings([FromRoute] Guid productId)
     {
         var result = await repository.GetProductPackings(productId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Lists packing style revisions for the Production product page.</summary>
+    [HttpGet("{productId}/packing/history/production")]
+    [Authorize(PermissionKeys.CanViewProductionProductPackingStyleHistory)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<ProductPackingRevisionDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IResult> GetProductionPackingStyleHistory(Guid productId) => GetPackingStyleHistory(productId);
+
+    /// <summary>Lists packing style revisions for the QA product page.</summary>
+    [HttpGet("{productId}/packing/history/qa")]
+    [Authorize(PermissionKeys.CanViewQaProductPackingStyleHistory)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<ProductPackingRevisionDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IResult> GetQaPackingStyleHistory(Guid productId) => GetPackingStyleHistory(productId);
+
+    private async Task<IResult> GetPackingStyleHistory(Guid productId)
+    {
+        var result = await repository.GetProductPackingHistory(productId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

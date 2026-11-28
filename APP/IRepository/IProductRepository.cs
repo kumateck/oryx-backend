@@ -1,3 +1,4 @@
+using APP.Services.Authorization;
 using APP.Utils;
 using DOMAIN.Entities.Products;
 using DOMAIN.Entities.Products.Equipments;
@@ -71,9 +72,11 @@ public interface IProductRepository
     Task<Result<Guid>> CreateProductPacking(
         List<CreateProductPacking> request,
         Guid productId,
-        Guid userId
+        Guid userId,
+        ProductContext? productContext = ProductContext.Production
     );
     Task<Result<IEnumerable<ProductPackingDto>>> GetProductPackings(Guid productId);
+    Task<Result<IEnumerable<ProductPackingRevisionDto>>> GetProductPackingHistory(Guid productId);
     Task<Result> ImportProductStockFromExcel(IFormFile file, Guid userId);
     Task<Result<byte[]>> ExportProductStockToExcel(
         Guid userId,

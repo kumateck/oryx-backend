@@ -309,7 +309,9 @@ public class OryxMapper : Profile
         CreateMap<ProductPackage, ProductPackageDto>();
         CreateMap<ProductPackageSubstitute, ProductPackageSubstituteDto>();
         CreateMap<CreateProductPacking, ProductPacking>()
-            .ForMember(dest => dest.Id, opt => opt.Ignore());
+            .ForMember(dest => dest.Id, opt => opt.Ignore())
+            .ForMember(dest => dest.CurrentRevisionNumber, opt => opt.Ignore())
+            .ForMember(dest => dest.PackingLists, opt => opt.Ignore());
         CreateMap<CreateProductPackingList, ProductPackingList>();
         CreateMap<ProductPacking, ProductPackingDto>();
         CreateMap<ProductPackingList, ProductPackingListDto>();

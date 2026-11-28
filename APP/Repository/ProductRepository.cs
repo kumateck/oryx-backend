@@ -23,7 +23,7 @@ using SHARED.Requests;
 
 namespace APP.Repository;
 
-public class ProductRepository(ApplicationDbContext context, IMapper mapper) : IProductRepository
+public partial class ProductRepository(ApplicationDbContext context, IMapper mapper) : IProductRepository
 {
     public async Task<Result<Guid>> CreateProduct(CreateProductRequest request, Guid userId)
     {
@@ -772,109 +772,6 @@ public class ProductRepository(ApplicationDbContext context, IMapper mapper) : I
         await context.SaveChangesAsync();
 
         return Result.Success();
-    }
-
-    public async Task<Result<Guid>> CreateProductPacking(
-        List<CreateProductPacking> request,
-        Guid productId,
-        Guid userId
-    )
-    {
-        var deletedProduct = await DeletedProductGuard.Refuse(context, productId);
-        if (deletedProduct is not null) return deletedProduct;
-        // Packs per shipper must match the unit breakdown at some level, or tablets and bottles cannot be counted as packs.
-        foreach (var incoming in request)
-        {
-            var units = incoming.PackingLists.OrderBy(unit => unit.Order).Select(unit => unit.Quantity).ToList();
-            if (units.Count > 0 && PackingLayout.BaseUnitsPerPack(units, incoming.PackPerShipper) is null)
-                return Error.Validation("ProductPacking.Units",
-                    $"Packing style '{incoming.Name}': the units do not add up to {incoming.PackPerShipper} packs per shipper at any level. "
-                    + "Packs per shipper must equal the quantities multiplied from the first unit down to the pack.");
-        }
-
-        var existingPackings = await context
-            .ProductPackings.IgnoreQueryFilters()
-            .AsSplitQuery()
-            .Include(p => p.PackingLists)
-            .Where(p => p.ProductId == productId)
-            .ToListAsync();
-
-        var updatedExistingIds = new HashSet<Guid>();
-
-        foreach (var incoming in request)
-        {
-            var existing = existingPackings.FirstOrDefault(e =>
-                (incoming.Id.HasValue && e.Id == incoming.Id.Value)
-                || (!incoming.Id.HasValue && e.Name == incoming.Name)
-            );
-
-            if (existing != null)
-            {
-                // Update
-                mapper.Map(incoming, existing);
-                existing.PackingLists = incoming
-                    .PackingLists.Select(mapper.Map<ProductPackingList>)
-                    .ToList();
-                updatedExistingIds.Add(existing.Id);
-            }
-            else
-            {
-                // Add
-                var newPacking = mapper.Map<ProductPacking>(incoming);
-                newPacking.ProductId = productId;
-                newPacking.PackingLists = incoming
-                    .PackingLists.Select(mapper.Map<ProductPackingList>)
-                    .ToList();
-                await context.ProductPackings.AddAsync(newPacking);
-            }
-        }
-
-        var toDelete = existingPackings.Where(e => !updatedExistingIds.Contains(e.Id)).ToList();
-
-        if (toDelete.Count != 0)
-        {
-            var toDeleteIds = toDelete.Select(d => d.Id).ToList();
-
-            var actualUsedIds = await context
-                .BatchPackagingRecords.Where(bpr =>
-                    bpr.ProductPackingId.HasValue
-                    && toDeleteIds.Contains(bpr.ProductPackingId.Value)
-                )
-                .Select(bpr => bpr.ProductPackingId.Value)
-                .Distinct()
-                .ToListAsync();
-
-            if (actualUsedIds.Count != 0)
-            {
-                var usedNames = toDelete
-                    .Where(d => actualUsedIds.Contains(d.Id))
-                    .Select(d => d.Name)
-                    .ToList();
-                return Error.Failure(
-                    "ProductPacking.Delete",
-                    $"Cannot delete the following packing styles as they are already used in"
-                        + $" batch packaging records: {string.Join(", ", usedNames)}"
-                );
-            }
-
-            var scheduledBatchNumbers = await context.ProductionScheduleProducts.IgnoreQueryFilters()
-                .Where(batch => batch.ProductPackingId.HasValue && toDeleteIds.Contains(batch.ProductPackingId.Value))
-                .Select(batch => batch.BatchNumber ?? "Unnumbered batch")
-                .Distinct().OrderBy(batchNumber => batchNumber).ToListAsync();
-            if (scheduledBatchNumbers.Count != 0)
-            {
-                var usedNames = toDelete.Select(item => item.Name).Distinct().ToList();
-                return Error.Failure("ProductPacking.Delete",
-                    $"Cannot remove packing styles {string.Join(", ", usedNames)} while they are assigned to scheduled batches: {string.Join(", ", scheduledBatchNumbers)}.");
-            }
-
-            await context
-                .ProductPackings.Where(p => toDeleteIds.Contains(p.Id))
-                .ExecuteDeleteAsync();
-        }
-
-        await context.SaveChangesAsync();
-        return productId;
     }
 
     public async Task<Result<IEnumerable<ProductPackingDto>>> GetProductPackings(Guid productId)
