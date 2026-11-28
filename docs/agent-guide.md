@@ -87,15 +87,14 @@ The description lists:
 
 Follow `docs/finished-goods-live-packing.md`:
 
-- Base units (tube, bottle, tablet) are the only quantity of record for finished goods stock,
-  reservations, allocations and dispatches.
-- Until dispatch, packs, shippers and loose always come from the packing style as it is now, through
-  the one resolver (`FinishedGoodsUnits`). Never read FGTN snapshot columns or stored shipper/loose
-  counts as the source.
+- Track physical stock, reservations, allocations and dispatch movements in base units.
+- Preserve quantities entered by the customer. An order for 200 shippers remains 200 shippers.
+  Convert open demand and physical stock using the current style through `FinishedGoodsUnits`.
+  FGTN snapshots are historical for records with a linked style.
 - Every packing style save writes an append-only revision (who, when, reason, full style).
-- Dispatch pins the layout on each line; dispatched and delivered records read only the pin.
-- A change to units per pack flags undispatched lines and documents for re-pricing; it never
-  re-prices silently.
+- Dispatch pins actual quantities and the layout on each line for dispatch and delivery records.
+- Flag affected open quantities for Finance re-pricing when units per pack change, or when packs
+  per shipper change on quantities ordered in shippers.
 
 ## Data and migrations
 

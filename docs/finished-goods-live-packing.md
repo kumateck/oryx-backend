@@ -1,4 +1,4 @@
-# Finished goods: live packing style, base-unit quantities, style history
+# Finished goods packing styles, ordered quantities and revision history
 
 Status: agreed rule (2026-11-28), not yet implemented. The implementation brief is
 `docs/briefs/finished-goods-live-packing-prompt.md`. Read-only checks:
@@ -7,7 +7,7 @@ Status: agreed rule (2026-11-28), not yet implemented. The implementation brief 
 ## Why
 
 A Blopen Gel order showed **200 shippers**, but its packing list showed **10 shippers**, both
-for "3,600 packs". Each screen took "packs per shipper" from a different place:
+for "3,600 packs". The workflow currently has several sources for packing quantities:
 
 | Reader | Source today |
 | --- | --- |
@@ -15,30 +15,31 @@ for "3,600 packs". Each screen took "packs per shipper" from a different place:
 | Desktop packing list (`fg-dispatch/schemas/dispatch-schema.ts`) | The FGTN copy (`PacksPerShipperSnapshot`), then the style |
 | Production order line (`ProductionOrderProducts`) | Its own stored `TotalOrderQuantity` (packs), `Shippers` and `Loose` |
 
-When the copies disagree, one consignment shows two different shipper counts. A packing style
-save also overwrites the row in place, so nothing records what the style used to say.
+The count the customer ordered and the count warehouse stock can supply are separate facts. A
+packing style save also overwrites the row in place, so nothing records what the style used to say.
 
 ## The rule
 
-1. **Stock is held in the smallest unit** (the base packing unit: tube, bottle, tablet). Base units
-   are the only quantity of record for stock, reservations, allocations and dispatches.
-2. **Packs, shippers and loose are always derived from the packing style as it is now.** This
-   holds on every record that has not been dispatched: FGTN, stock and bin card views, order line,
-   packing list, proforma, invoice, loading and costing. When the style is updated, every one of
-   those shows the new layout immediately. No screen reads a stored copy instead.
+1. **Stock is held in base units** such as tubes, bottles and tablets. Stock, reservations,
+   allocations and dispatch movements use actual base units.
+2. **An order for 200 shippers remains an order for 200 shippers.** Keep the quantities in the units
+   the customer ordered, including any separately ordered loose packs. For the undispatched quantity,
+   the current packing style determines what those shippers and packs contain. Use it consistently on
+   orders, packing lists, proformas, invoices, loading, costing and prints. FGTN, stock and bin card
+   views convert physical base-unit balances to packs and shippers using the same current style.
 3. **Every packing style change is history.** Each create or update writes an append-only revision
    with who, when, the reason, and the full style before and after. Revisions are never edited or
    deleted.
-4. **Dispatch pins the layout.** When a consignment is dispatched, each line records the style
-   revision in force, with its units per pack, packs per shipper and the base units shipped. A
-   dispatched or delivered consignment always shows its pinned layout, so later style edits never
-   rewrite what the customer received.
-5. **Price is per pack, so a pack-size change needs re-pricing.** A style change that only regroups
-   shippers (units per pack unchanged) needs nothing more. A change that alters **units per pack**
-   changes what a priced pack is. It still takes effect everywhere, but every undispatched order line,
-   packing list, proforma and invoice on that style is marked *re-pricing required*. Invoice issue,
-   commercial clearance and dispatch are refused until finance re-confirms the price per pack or
-   reissues the document. Nothing is re-priced silently.
+4. **Dispatch pins the quantities and layout.** Each dispatched line records the style revision,
+   units per pack, packs per shipper, actual shipper and loose counts, and base units shipped.
+   Dispatched and delivered records read those pinned values.
+5. **A change to ordered contents triggers re-pricing.** A change to units per pack triggers
+   re-pricing for affected undispatched lines. A change to packs per shipper also triggers re-pricing
+   for undispatched quantities ordered in shippers, even if units per pack stays the same. Mark the
+   affected order lines, packing lists, proformas and invoices *re-pricing required*. Invoice issue,
+   commercial clearance and dispatch are blocked until Finance confirms pricing against the current
+   revision and follows the existing document correction and reissue workflow where applicable.
+   Keep the original agreed quantities and issued document versions for audit.
 
 The existing operating rule "Preserve the original conversion" in `finished-goods-workflow.md` is
 replaced by this document.
@@ -49,11 +50,10 @@ Style "18x20x30g": Shipper = 18 outer cartons, outer carton = 20 tubes, PackPerS
 `PackConversion.UnitsPerPack` finds 18 × 20 = 360 at the tube level, so **the pack is the tube**,
 with 1 tube per pack and 360 tubes per shipper.
 
-- The customer orders 200 shippers. The order line stores 72,000 tubes and shows 72,000 packs,
-  200 shippers and 0 loose.
+- The customer orders 200 shippers. The order line records 200 shippers and 0 loose packs.
+  The current style gives a requirement of 72,000 packs and 72,000 tubes.
 - The FGTN for a batch of 75,000 tubes shows 208 shippers + 120 packs from the same style.
-- The packing list takes 72,000 tubes and shows 200 shippers of 360. Every screen agrees, because
-  every screen reads the same style.
+- The packing list for the full order reserves 72,000 tubes and shows 200 shippers of 360 tubes.
 
 The style is then edited to PackPerShipper = 18, which makes the outer carton the pack (20 tubes per
 pack). Units per pack changed from 1 to 20, so:
@@ -64,17 +64,23 @@ pack). Units per pack changed from 1 to 20, so:
 - the revision history shows the change, who made it and why;
 - a consignment dispatched before the edit still shows 200 shippers × 360 tubes.
 
+If a later revision changes the physical contents to 400 tubes per shipper (20 packs of 20), the
+200 shippers require 4,000 packs and 80,000 tubes. A reservation for 72,000 tubes still holds those
+72,000 tubes. It now covers 180 shippers, leaving 20 shippers and 8,000 tubes to reconcile before
+dispatch. This change also requires re-pricing. A 75,000-tube FGTN now shows 187 shippers and
+10 loose packs, reflecting how much stock it can supply.
+
 ## Data model (target)
 
 | Entity | Change |
 | --- | --- |
 | `ProductPackingRevision` (new, append-only) | `ProductPackingId`, `RevisionNumber`, `Name`, `Description`, `PackPerShipper`, `BasePackingUomId`, `BasePackingQuantity`, unit rows (JSON: UoM id, name, symbol, quantity, order), computed `UnitsPerPack` (null when it cannot convert), `ChangedById`, `ChangedAt`, `Reason`. Unique (`ProductPackingId`, `RevisionNumber`). |
 | `ProductPacking` | Gains `CurrentRevisionNumber`. Edits require a reason. |
-| `ProductionOrderProducts` | Gains `OrderedBaseUnits` (decimal) as the quantity of record. `TotalOrderQuantity`, `Shippers` and `Loose` stop being stored truths: they are derived for display and the API. Drop them in a later migration once nothing reads them. |
-| `ProductionOrderProductQuantity`, `AllocateProductQuantity` | `YieldQuantity` (base units) is the truth. `Quantity` (packs) and `UnitsPerPack` are derived while undispatched. |
-| Dispatched line pin (on `AllocateProductQuantity`) | `DispatchedPackingRevisionId`, `DispatchedUnitsPerPack`, `DispatchedPacksPerShipper`, `DispatchedBaseUnits`, set in the dispatch transaction. |
+| Customer quotation and `ProductionOrderProducts` | Preserve the original quantity and unit of entry through quotation acceptance and order conversion. Store explicitly ordered shippers and loose packs, or an explicitly ordered pack quantity. Derive the open pack and base-unit requirements from these quantities and the current revision. Retain legacy fields during migration. |
+| `ProductionOrderProductQuantity`, `AllocateProductQuantity` | `YieldQuantity` records the actual base units reserved from each batch. Derive the open allocation's pack and shipper equivalents with the current style. Retain the recorded conversion for audit. |
+| Dispatched line pin (on `AllocateProductQuantity`) | Store the packing revision, units per pack, packs per shipper, actual shipper and loose counts, and base units shipped in the dispatch transaction. Record fulfilment in the order's entered units so remaining demand accounts for earlier dispatches. |
 | `FinishedGoodsTransferNote` | `PackingStyleSnapshot`, `PacksPerShipperSnapshot` and `QuantityPerPack` become "as transferred" history only. They are never a display or calculation source while the note has a linked style. They remain the fallback only for legacy notes with no `ProductPackingId`. |
-| Re-pricing flag | `RepricingRequiredAt` and `RepricingRevisionId` on undispatched order lines, packing list lines and proforma lines, cleared by a finance action that re-confirms the price. |
+| Re-pricing flag | `RepricingRequiredAt` and `RepricingRevisionId` on affected undispatched order lines, packing list lines and proforma lines. Surface the state on associated invoices. A finance action confirms pricing for the flagged revision. |
 
 ## Single resolver
 
@@ -85,23 +91,32 @@ packsPerShipper, styleName }`:
 - **otherwise:** the linked style's current values through `PackConversion.UnitsPerPack`;
 - **legacy record with no linked style:** the FGTN copy, labelled as such.
 
-Every query, DTO, print and report goes through this function.
+Every query, DTO, print and report uses the same layout. Convert stock from actual base units.
+Convert open order demand from the entered quantities. Packing lists show the ordered, allocated
+and outstanding quantities so a partial allocation never overwrites the order count.
 
 Desktop: one shared resolver with the same rule (`shared/packing`). The `?? snapshot` chains in
 `fg-dispatch` and `production-orders` are removed.
 
 ## Invariants
 
-- The sum of base units reserved, dispatched and on hand never changes because of a style edit.
+- Each on-hand balance, existing reservation and posted dispatch keeps its physical base units
+  through a style edit. Recompute open demand and show any shortage or excess. Changes to a
+  reservation go through the existing allocation workflow, with stock and approval checks.
+- Remaining shippers and loose packs come from the order's entered counts less fulfilment in the
+  corresponding units. For a partial dispatch, use the pinned counts already shipped and apply the
+  current layout only to the open quantity. For a pack-only order, apply the same rule in packs.
 - A style edit never changes a dispatched or delivered line.
 - A style that cannot convert (its rows never reach PackPerShipper) cannot be saved while any undispatched
   stock or order uses it.
 - Every style save writes exactly one revision in the same transaction, including a save that only
   changes the name.
-- A units-per-pack change flags every affected undispatched line in the same transaction. Dispatch,
-  invoice issue and commercial clearance check the flag.
-- Base units on an order line are whole multiples of the current units per pack. If an edit makes them
-  not whole, the line shows packs + leftover units and is flagged for re-pricing, never rounded.
+- A change to units per pack, or to packs per shipper for open shipper demand, flags affected lines in
+  the style-save transaction. Confirming an older revision cannot clear a newer flag. Dispatch,
+  invoice issue and commercial clearance check the flag server-side.
+- Invoice issue, commercial clearance and dispatch require the quantities on the consignment to
+  reconcile with its intended fulfilment. An open order can be fulfilled across multiple consignments.
+  Keep entered loose packs as entered and display any physical base-unit remainder exactly.
 
 ## Permissions
 
@@ -119,20 +134,31 @@ Follow `docs/agent-guide.md`. Expected keys (confirm none exists first):
 ## Migration
 
 1. Create revision 1 for every existing style from its current values, marked "baseline".
-2. Backfill `OrderedBaseUnits` = `TotalOrderQuantity` × current units per pack. Log every line whose
-   style cannot convert, with its order code, and leave it for manual correction. Never guess.
-3. Pin already-dispatched lines from their recorded `UnitsPerPack` and the FGTN copy, which is the
-   best evidence of what left, and mark the pin `legacy`.
+2. Recover entered quantities from existing orders, accepted quotations or other recorded order
+   evidence. Some stored `Shippers` and `Loose` values are calculated from pack totals during quotation
+   conversion. A calculated split alone cannot establish what the customer entered. Report ambiguous
+   lines and styles that cannot convert by order code for authorised review before progression.
+3. Pin already-dispatched lines from their recorded quantities and packing evidence and mark the
+   pin `legacy`. Report missing or conflicting dispatch evidence for review.
 4. Run `docs/diagnostics/diagnose_packing_consistency.sql` before and after, and attach the output to
-   the PR.
+   the PR. The query reports differences in legacy data, including expected differences in historical
+   copies. Verify live behavior and progression gates with the tests below.
 
 ## Tests
 
-- A style regroup (18 → 360 per shipper, same units per pack) changes shipper counts on the FGTN, order,
-  packing list, proforma and print at once. Base units are unchanged.
-- A units-per-pack change flags the undispatched lines, and dispatch, invoice issue and clearance are refused
-  until the flag is cleared.
-- A dispatched consignment keeps its pinned layout after a later edit.
+- A change from 18 to 20 packs per shipper at 20 tubes per pack keeps a 200-shipper order at 200 and
+  changes the open requirement from 72,000 to 80,000 tubes across screens and prints. A pack-only
+  order keeps its pack quantity and its pricing approval on that same change.
+- Changing units per pack flags affected open lines even when tubes per shipper stays the same.
+  Changing packs per shipper flags open shipper quantities. Invoice issue, clearance and dispatch
+  remain blocked until Finance confirms the latest revision and the consignment quantities reconcile.
+- Dispatch 50 of 200 shippers, then change the style. The 50 shipped keep their pinned counts and
+  contents. The remaining 150 use the new contents. Repeat with an order that includes loose packs.
+- Existing batch reservations keep their base units during a style edit. A smaller shipment can
+  progress against the reconciled stock once Finance confirms pricing, leaving the rest outstanding.
+- Quotation conversion carries entered shippers and loose packs across to the order. Migration
+  sends ambiguous legacy quantities for review.
 - Every save writes one revision, with the reason, the actor and before/after values. A revision cannot be edited or deleted.
-- The Blopen example runs end to end: 200 shippers × 360 = 72,000 tubes on every screen.
+- The Blopen example runs end to end. The full order and full packing list show 200 shippers and
+  72,000 tubes when each shipper contains 360 tubes. At 18 packs per shipper they show 3,600 packs.
 - Permission deny and allow tests for each new key.

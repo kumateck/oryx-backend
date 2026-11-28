@@ -9,14 +9,16 @@
 --   * NULL when the rows never reach PackPerShipper (the style cannot convert).
 --
 -- Sections (column "section"):
---   1 FGTN copy differs from its current style  -> screens disagree today (the 200 vs 10 shippers case)
---   2 Open order line shippers/loose stored differently from what the current style gives
+--   1 FGTN copy differs from its current style (historical conversion evidence)
+--   2 Open order line stored pack total differs from the current requirement for its recorded
+--     shipper and loose counts. Verify entered quantities from the order or quotation evidence.
 --   3 Undispatched packing list line drawn from a batch of a different style, or whose batch copy
 --     gives a different packs-per-shipper than the order line's style
---   4 Undispatched packing list line whose recorded units per pack differs from the current style
---     -> would be "re-pricing required" under the new rule
+--   4 Undispatched packing list line whose recorded units per pack differs from the current style.
+--     A packs-per-shipper re-pricing check needs the previous commercial layout and entered quantities.
 --   5 Style that cannot convert at all
--- After the fix, sections 1-3 must return nothing.
+-- Historical differences can remain after the application adopts the current style. Use these
+-- results to investigate legacy data, and verify live display and re-pricing separately.
 
 WITH counted AS (
     SELECT l."ProductPackingId" AS pid, l."Quantity" AS q, COALESCE(u."Name", '?') AS unit,
@@ -72,24 +74,24 @@ WHERE n."DeletedAt" IS NULL
        OR n."QuantityPerPack" IS DISTINCT FROM s.units_per_pack)
 
 UNION ALL
--- 2 Open order line stored shippers/loose vs the current style
+-- 2 Open order line stored pack total vs the current requirement for its recorded counts
 SELECT 2, pr."Name", s.style_name, o."Code",
-       'Order line shippers/loose vs current style',
-       op."TotalOrderQuantity" || ' packs = ' || op."Shippers" || ' shippers + ' || op."Loose" || ' loose',
-       'per shipper ' || s."PackPerShipper" || ' -> ' || floor(op."TotalOrderQuantity"::numeric / s."PackPerShipper") || ' shippers + '
-         || (op."TotalOrderQuantity" - floor(op."TotalOrderQuantity"::numeric / s."PackPerShipper") * s."PackPerShipper") || ' loose'
+       'Legacy pack total vs current packs for recorded counts',
+       op."TotalOrderQuantity" || ' packs; recorded counts ' || op."Shippers" || ' shippers + ' || op."Loose" || ' loose packs',
+       op."Shippers" || ' shippers x ' || s."PackPerShipper" || ' packs + ' || op."Loose" || ' loose packs = '
+         || (op."Shippers" * s."PackPerShipper" + op."Loose") || ' packs'
 FROM "ProductionOrders" o
 JOIN "ProductionOrderProducts" op ON op."ProductionOrderId" = o."Id"
 JOIN style s ON s."Id" = op."ProductPackingId"
 JOIN "Products" pr ON pr."Id" = op."ProductId"
 WHERE o."DeletedAt" IS NULL AND o."DeliveredAt" IS NULL AND s."PackPerShipper" > 0
-  AND (op."Shippers" <> floor(op."TotalOrderQuantity"::numeric / s."PackPerShipper")
-       OR op."Loose" <> op."TotalOrderQuantity" - floor(op."TotalOrderQuantity"::numeric / s."PackPerShipper") * s."PackPerShipper")
+  AND op."TotalOrderQuantity" <> op."Shippers" * s."PackPerShipper" + op."Loose"
 
 UNION ALL
 -- 3 Packing list line: batch style or batch copy disagrees with the order line's style
 SELECT 3, pr."Name", ls.style_name, l.order_code || ' / ' || n."TransferNoteNumber",
-       'Packing list batch vs order line style',
+       CASE WHEN n."ProductPackingId" IS DISTINCT FROM l.line_style_id THEN 'Batch linked style differs from order line style'
+            ELSE 'Historical batch conversion differs from order line style' END,
        'batch style ' || COALESCE(ns.style_name, n."PackingStyleSnapshot", 'none') || ', batch copy per shipper ' || COALESCE(n."PacksPerShipperSnapshot"::text, 'none')
          || ', ' || l.packs || ' packs',
        'order style per shipper ' || ls."PackPerShipper"

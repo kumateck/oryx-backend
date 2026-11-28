@@ -12,11 +12,12 @@ No return to upstream production redesign. No deployment is implied.
 - Receipt records the actual quantity, receiver and time; shortages require a reason.
   Original sent quantities remain immutable. Transfer approval and store acceptance
   are distinct. Configured approval stages remain authoritative for release.
-- Received/released stock is tracked by product, batch, packing style and location.
-  Stock is held in base units; packs and shippers always follow the current packing
-  style until dispatch, which pins the layout (see `finished-goods-live-packing.md`;
-  this replaces the earlier "preserve the original conversion" rule). No expired, recalled or held batch may be
-  newly allocated, loaded or dispatched.
+- Received/released stock is tracked in base units by product, batch, packing style and location.
+  Expired, recalled or held batches are ineligible for new allocation, loading or dispatch.
+- The planned behavior in `finished-goods-live-packing.md` preserves entered order quantities, uses
+  the current style for open demand and stock views, and pins actual quantities and layout at dispatch.
+  Changes to units per pack, or to packs per shipper on quantities ordered in shippers, require
+  Finance to confirm pricing before invoice issue, commercial clearance or dispatch.
 - A packing list reserves stock; loading retains custody on site. Neither event
   means dispatch. Exit requires verified commercial documents and a waybill.
 - Proforma -> customer PO verification -> issued invoice -> linked waybill ->
