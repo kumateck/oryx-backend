@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Mapper;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
@@ -17,6 +18,7 @@ using DOMAIN.Entities.Reports;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using DOMAIN.Entities.Warehouses;
+using DOMAIN.Entities.Warehouses.Request;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -799,7 +801,7 @@ public class ProductionMaterialRepairPostgresTests
     }
 
     [MaterialRepairFact]
-    public async Task Approving_a_partial_swap_splits_the_hold_between_the_two_lots_on_the_same_shelf()
+    public async Task Approving_a_partial_swap_splits_the_hold_and_preserves_both_history_lines()
     {
         // Menthol Crystals: 800 g of an earlier batch elsewhere for part of a larger hold.
         await Seed();
@@ -828,6 +830,10 @@ public class ProductionMaterialRepairPostgresTests
             db.WarehouseLocationRacks.Add(rack); db.WarehouseLocationShelves.Add(shelf); db.MaterialBatches.Add(physical);
             var second = new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatchId = physical.Id, UoMId = UnitId, WarehouseLocationShelfId = shelf.Id, Quantity = 8 };
             db.ShelfMaterialBatches.Add(second);
+            var roleId = (await db.UserRoles.SingleAsync(item => item.UserId == Actor)).RoleId;
+            db.RoleClaims.Add(new() { Id = 720, RoleId = roleId, ClaimType = AppConstants.Permission,
+                ClaimValue = PermissionKeys.CanIssueRawMaterialRequisitions });
+            db.PermissionTypes.Add(new() { Id = Guid.NewGuid(), RoleClaimId = 720, Key = PermissionKeys.CanIssueRawMaterialRequisitions, Type = "Access" });
             db.Requisitions.RemoveRange(await db.Requisitions.IgnoreQueryFilters().Where(item => item.Id == RequisitionId).ToListAsync());
             await db.SaveChangesAsync();
             var repository = new WarehouseRepository(db, null!, null!, NullLogger<WarehouseRepository>.Instance);
@@ -836,6 +842,13 @@ public class ProductionMaterialRepairPostgresTests
                 FirstSwapShelfMaterialBatches = [new CreateSwapShelfMaterialBatch { ShelfMaterialBatchId = first.Id, MaterialBatchId = RawBatch, UoMId = UnitId, Quantity = 8 }],
                 SecondSwapShelfMaterialBatches = [new CreateSwapShelfMaterialBatch { ShelfMaterialBatchId = second.Id, MaterialBatchId = physical.Id, UoMId = UnitId, Quantity = 8 }] }, Actor);
             Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
+        }
+        await using (var db = Context())
+        {
+            var swapId = await db.SwapRequests.Select(item => item.Id).SingleAsync();
+            var denied = await new WarehouseRepository(db, null!, null!, NullLogger<WarehouseRepository>.Instance)
+                .ApproveSwapRequest(swapId, Guid.NewGuid());
+            Assert.Equal("Swap.Permission", denied.Error.Code);
         }
         await using (var db = Context())
         {
@@ -854,6 +867,33 @@ public class ProductionMaterialRepairPostgresTests
             var onFirstShelf = await db.ShelfMaterialBatches.IgnoreQueryFilters().Where(item => item.WarehouseLocationShelfId == firstShelf && item.DeletedAt == null).ToListAsync();
             Assert.Equal(8, onFirstShelf.Single(item => item.MaterialBatchId == earlier).Quantity);
             Assert.Equal(8, (await db.ShelfMaterialBatches.IgnoreQueryFilters().SingleAsync(item => item.WarehouseLocationShelfId == secondShelf && item.MaterialBatchId == RawBatch)).Quantity);
+
+            var depleted = await db.ShelfMaterialBatches.IgnoreQueryFilters().SingleAsync(item =>
+                item.WarehouseLocationShelfId == secondShelf && item.MaterialBatchId == earlier);
+            Assert.Equal(0m, depleted.Quantity);
+            Assert.NotNull(depleted.DeletedAt);
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddHttpContextAccessor();
+            services.AddSingleton(db);
+            services.AddAutoMapper(configuration => { }, typeof(OryxMapper));
+            using var provider = services.BuildServiceProvider();
+            var mapper = provider.GetRequiredService<IMapper>();
+            var repository = new WarehouseRepository(db, mapper, null!, NullLogger<WarehouseRepository>.Instance);
+            var id = await db.SwapRequests.Select(item => item.Id).SingleAsync();
+            var detail = (await repository.GetSwapRequestDetails(id)).Value;
+            var listed = Assert.Single((await repository.GetSwapRequests(new GetSwapRequestsFilter { Page = 1, PageSize = 50 })).Value.Data);
+            foreach (var saved in new[] { detail, listed })
+            {
+                Assert.Equal(SwapRequestStatus.Approved, saved.Status);
+                var first = Assert.Single(saved.FirstSwapShelfMaterialBatches);
+                var second = Assert.Single(saved.SecondSwapShelfMaterialBatches);
+                Assert.Equal(8m, first.Quantity);
+                Assert.Equal(8m, second.Quantity);
+                Assert.Equal(firstShelf, first.WarehouseLocationShelf.Id);
+                Assert.Equal(secondShelf, second.WarehouseLocationShelf.Id);
+            }
+
         }
     }
 

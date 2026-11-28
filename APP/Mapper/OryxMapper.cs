@@ -1794,9 +1794,7 @@ public class OryxMapper : Profile
         CreateMap<CreateSwapRequest, SwapRequest>();
         CreateMap<CreateSwapShelfMaterialBatch, SwapShelfMaterialBatchDto>();
         CreateMap<SwapRequest, SwapRequestDto>();
-        CreateMap<SwapShelfMaterialBatch, SwapShelfMaterialBatchDto>()
-            .ForMember(dest => dest.WarehouseLocationShelf,
-                opt => opt.MapFrom(src => src.ShelfMaterialBatch.WarehouseLocationShelf));
+        CreateMap<SwapShelfMaterialBatch, SwapShelfMaterialBatchDto>();
 
         #endregion
 
