@@ -414,6 +414,8 @@ public static class PermissionKeys
     public const string CanAddProductionProductPackingStyles = "CanAddProductionProductPackingStyles";
     /// <summary>Edit packing styles.</summary>
     public const string CanEditProductionProductPackingStyles = "CanEditProductionProductPackingStyles";
+    /// <summary>View packing style revisions on the Production product page.</summary>
+    public const string CanViewProductionProductPackingStyleHistory = "CanViewProductionProductPackingStyleHistory";
     /// <summary>Remove packing styles.</summary>
     public const string CanDeleteProductionProductPackingStyles = "CanDeleteProductionProductPackingStyles";
     /// <summary>View the packing order.</summary>
@@ -576,6 +578,8 @@ public static class PermissionKeys
     public const string CanAddQaProductPackingStyles = "CanAddQaProductPackingStyles";
     /// <summary>Edit packing styles in QA.</summary>
     public const string CanEditQaProductPackingStyles = "CanEditQaProductPackingStyles";
+    /// <summary>View packing style revisions on the QA product page.</summary>
+    public const string CanViewQaProductPackingStyleHistory = "CanViewQaProductPackingStyleHistory";
     /// <summary>Remove packing styles in QA.</summary>
     public const string CanDeleteQaProductPackingStyles = "CanDeleteQaProductPackingStyles";
     /// <summary>View the packing order in QA.</summary>
@@ -1944,6 +1948,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanViewProductionProductPackingStyles);
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanAddProductionProductPackingStyles);
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanEditProductionProductPackingStyles);
+        addPermission(PermissionModules.Production, "Products", PermissionKeys.CanViewProductionProductPackingStyleHistory);
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanDeleteProductionProductPackingStyles);
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanViewProductionProductPackingOrder);
         addPermission(PermissionModules.Production, "Products", PermissionKeys.CanEditProductionProductPackingOrder);
@@ -2025,6 +2030,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanAddQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingStyles);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingStyleHistory);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanDeleteQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingOrder);

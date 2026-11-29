@@ -31,6 +31,22 @@ The response also includes `warehouseName`, scoped to the requested warehouse
 department and ordered newest first. Clients show the recorded row balance;
 they must not recalculate a balance from a paginated, multiwarehouse response.
 
+## Batch swaps across stock units
+
+A swap request records the physical quantity and unit on each shelf. The server
+compares each pair for the same material, using verified material density for
+mass-to-volume conversions. For example, 90,000 mg of Ethanol 96% at 0.81 g/mL
+is equivalent to approximately 111.1111 mL. Approval moves each lot in its
+recorded unit and holds the incoming quantity against the same requisition.
+Stock issue converts the replacement hold for comparison with the approved
+requisition. Converted quantities allow only numerical rounding at the
+conversion boundary.
+
+Swap history retains the original quantity, unit, lot, and shelf even when
+approval depletes a stock row. The recovery migration restores the reported
+800 g Menthol line only when the retained approval and stock audit agree.
+Apply the backend migrations before promoting the matching desktop update.
+
 ## Existing rows
 
 Existing bin cards are retained unchanged. A historical row with `N/A` or no

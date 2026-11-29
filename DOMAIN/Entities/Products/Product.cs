@@ -115,6 +115,7 @@ public class ProductPacking : BaseEntity
     public decimal BasePackingQuantity { get; set; }
     public decimal ExpectedYield { get; set; }
     public bool IsDefault { get; set; }
+    public int CurrentRevisionNumber { get; set; } = 1;
     public List<ProductPackingList> PackingLists { get; set; } = [];
 }
 

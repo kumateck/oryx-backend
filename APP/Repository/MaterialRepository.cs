@@ -2585,6 +2585,7 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
             // combined with AsSplitQuery, expensive. Explicit includes below cover
             // everything this method actually needs.
             .IgnoreAutoIncludes()
+            .Include(r => r.UoM)
             .Include(r => r.MaterialBatch)
                 .ThenInclude(b => b.Material)
             .Include(r => r.MaterialBatch)
