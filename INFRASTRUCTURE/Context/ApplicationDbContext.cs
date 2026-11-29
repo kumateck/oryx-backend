@@ -211,6 +211,7 @@ public partial class ApplicationDbContext(
 
     public DbSet<ProductSpecification> ProductSpecifications { get; set; }
     public DbSet<ProductPacking> ProductPackings { get; set; }
+    public DbSet<ProductPackingRevision> ProductPackingRevisions { get; set; }
 
     #endregion
 
@@ -1521,6 +1522,15 @@ public partial class ApplicationDbContext(
                 && entity.Product != null
                 && !entity.Product.DeletedAt.HasValue
             );
+        modelBuilder.Entity<ProductPacking>().Property(style => style.CurrentRevisionNumber)
+            .HasDefaultValue(1).IsConcurrencyToken();
+        modelBuilder.Entity<ProductPackingRevision>(revision =>
+        {
+            revision.HasIndex(item => new { item.ProductPackingId, item.RevisionNumber }).IsUnique();
+            revision.HasIndex(item => item.ProductId);
+            revision.Property(item => item.UnitRows).HasColumnType("jsonb").IsRequired();
+            revision.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
+        });
 
         #endregion
 
