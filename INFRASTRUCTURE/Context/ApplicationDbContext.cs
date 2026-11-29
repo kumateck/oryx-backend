@@ -1179,6 +1179,15 @@ public partial class ApplicationDbContext(
 
         // Call base method
         base.OnModelCreating(modelBuilder);
+
+        var swaps = modelBuilder.Entity<SwapRequest>();
+        swaps.OwnsMany(swap => swap.FirstSwapShelfMaterialBatches)
+            .HasOne(line => line.WarehouseLocationShelf).WithMany()
+            .HasForeignKey(line => line.WarehouseLocationShelfId).OnDelete(DeleteBehavior.SetNull);
+        swaps.OwnsMany(swap => swap.SecondSwapShelfMaterialBatches)
+            .HasOne(line => line.WarehouseLocationShelf).WithMany()
+            .HasForeignKey(line => line.WarehouseLocationShelfId).OnDelete(DeleteBehavior.SetNull);
+
         ConfigureInventoryConcurrency(modelBuilder);
         ConfigureWhitePlacebo(modelBuilder);
         ConfigureApprovedVendorLists(modelBuilder);

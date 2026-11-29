@@ -17,10 +17,12 @@ internal static class StockIssueQuantityValidator
                 "A stock requisition cannot issue the same material more than once."
             );
 
+        var convertedMaterials = new HashSet<Guid>();
         var quantitiesByMaterial = new Dictionary<Guid, decimal>();
         foreach (var group in reservations.GroupBy(reservation => reservation.MaterialBatch.MaterialId))
         {
             var line = requisition.Items.FirstOrDefault(item => item.MaterialId == group.Key);
+            if (group.Any(reservation => reservation.UoMId != line?.UoMId)) convertedMaterials.Add(group.Key);
             var values = group.Select(reservation => reservation.UoMId == line?.UoMId ? reservation.Quantity
                 : MaterialDensity.Convert(reservation.Quantity, reservation.UoM?.Symbol, line?.UoM?.Symbol, reservation.DensityGramsPerMilliliter)).ToList();
             if (values.Any(value => !value.HasValue))
@@ -36,7 +38,10 @@ internal static class StockIssueQuantityValidator
                     $"No reserved quantities to issue for {item.Material?.Name ?? "item"}"
                 );
 
-            if (item.Quantity <= 0 || reservedQuantity != item.Quantity)
+            var matches = convertedMaterials.Contains(item.MaterialId)
+                ? MaterialDensity.ConvertedQuantitiesMatch(item.Quantity, reservedQuantity)
+                : reservedQuantity == item.Quantity;
+            if (item.Quantity <= 0 || !matches)
                 return Error.Validation(
                     "Stock.ReservationMismatch",
                     $"Reserved quantity does not match the approved requisition quantity for {item.Material?.Name ?? "item"}."

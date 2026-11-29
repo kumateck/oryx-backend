@@ -65,7 +65,9 @@ public enum SwapRequestStatus
 public class SwapShelfMaterialBatch
 {
     public Guid ShelfMaterialBatchId { get; set; }
-    public ShelfMaterialBatch ShelfMaterialBatch { get; set; }
+    // The original shelf stock row can be removed after its quantity is consumed or swapped.
+    public Guid? WarehouseLocationShelfId { get; set; }
+    public WarehouseLocationShelf WarehouseLocationShelf { get; set; }
     public Guid MaterialBatchId { get; set; }
     public MaterialBatch MaterialBatch { get; set; }
     public Guid UoMId { get; set; }

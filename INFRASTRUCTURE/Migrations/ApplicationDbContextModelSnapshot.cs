@@ -45682,25 +45682,22 @@ namespace INFRASTRUCTURE.Migrations
                             b1.Property<Guid>("UoMId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<Guid?>("WarehouseLocationShelfId")
+                                .HasColumnType("uuid");
+
                             b1.HasKey("SwapRequestId", "Id");
 
                             b1.HasIndex("MaterialBatchId");
 
-                            b1.HasIndex("ShelfMaterialBatchId");
-
                             b1.HasIndex("UoMId");
+
+                            b1.HasIndex("WarehouseLocationShelfId");
 
                             b1.ToTable("SwapRequests_FirstSwapShelfMaterialBatches");
 
                             b1.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
                                 .WithMany()
                                 .HasForeignKey("MaterialBatchId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
-
-                            b1.HasOne("DOMAIN.Entities.Warehouses.ShelfMaterialBatch", "ShelfMaterialBatch")
-                                .WithMany()
-                                .HasForeignKey("ShelfMaterialBatchId")
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
@@ -45713,11 +45710,16 @@ namespace INFRASTRUCTURE.Migrations
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
+                            b1.HasOne("DOMAIN.Entities.Warehouses.WarehouseLocationShelf", "WarehouseLocationShelf")
+                                .WithMany()
+                                .HasForeignKey("WarehouseLocationShelfId")
+                                .OnDelete(DeleteBehavior.SetNull);
+
                             b1.Navigation("MaterialBatch");
 
-                            b1.Navigation("ShelfMaterialBatch");
-
                             b1.Navigation("UoM");
+
+                            b1.Navigation("WarehouseLocationShelf");
                         });
 
                     b.OwnsMany("DOMAIN.Entities.Warehouses.SwapShelfMaterialBatch", "SecondSwapShelfMaterialBatches", b1 =>
@@ -45743,25 +45745,22 @@ namespace INFRASTRUCTURE.Migrations
                             b1.Property<Guid>("UoMId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<Guid?>("WarehouseLocationShelfId")
+                                .HasColumnType("uuid");
+
                             b1.HasKey("SwapRequestId", "Id");
 
                             b1.HasIndex("MaterialBatchId");
 
-                            b1.HasIndex("ShelfMaterialBatchId");
-
                             b1.HasIndex("UoMId");
+
+                            b1.HasIndex("WarehouseLocationShelfId");
 
                             b1.ToTable("SwapRequests_SecondSwapShelfMaterialBatches");
 
                             b1.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
                                 .WithMany()
                                 .HasForeignKey("MaterialBatchId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
-
-                            b1.HasOne("DOMAIN.Entities.Warehouses.ShelfMaterialBatch", "ShelfMaterialBatch")
-                                .WithMany()
-                                .HasForeignKey("ShelfMaterialBatchId")
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
@@ -45774,11 +45773,16 @@ namespace INFRASTRUCTURE.Migrations
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
+                            b1.HasOne("DOMAIN.Entities.Warehouses.WarehouseLocationShelf", "WarehouseLocationShelf")
+                                .WithMany()
+                                .HasForeignKey("WarehouseLocationShelfId")
+                                .OnDelete(DeleteBehavior.SetNull);
+
                             b1.Navigation("MaterialBatch");
 
-                            b1.Navigation("ShelfMaterialBatch");
-
                             b1.Navigation("UoM");
+
+                            b1.Navigation("WarehouseLocationShelf");
                         });
 
                     b.Navigation("ActionedBy");

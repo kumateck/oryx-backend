@@ -31,6 +31,11 @@ internal static class MaterialDensity
     /// as it is (mg to its own mass unit, no density involved); one that counts it by volume needs the verified density.
     /// Null when the line is not in mg, the department unit is neither, or a volume unit has no verified density.
     /// </summary>
+    // The desktop calculates conversions to 12 significant digits. Only converted
+    // quantities need this allowance, including when they are converted back at issue.
+    internal static bool ConvertedQuantitiesMatch(decimal expected, decimal actual) =>
+        expected == actual || Math.Abs(expected - actual) <= Math.Abs(expected) * 0.00000000002m;
+
     internal static decimal? ConvertBomMass(decimal milligrams, string? sourceUnit, MaterialDepartment link)
     {
         if (!string.Equals(sourceUnit?.Trim(), "mg", StringComparison.OrdinalIgnoreCase) || link.UoM is not { DeletedAt: null } unit) return null;
