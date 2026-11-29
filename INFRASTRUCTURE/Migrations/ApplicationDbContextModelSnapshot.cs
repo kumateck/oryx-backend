@@ -18042,6 +18042,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("CurrentRevisionNumber")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -18087,6 +18093,79 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("ProductPackings");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Products.ProductPackingRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BasePackingQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid?>("BasePackingUomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BasePackingUomName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BasePackingUomSymbol")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ChangedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChangedByName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("ExpectedYield")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PackPerShipper")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductPackingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UnitRows")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal?>("UnitsPerPack")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductPackingId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("ProductPackingRevisions");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Products.Production.BatchManufacturingRecord", b =>
@@ -45603,25 +45682,22 @@ namespace INFRASTRUCTURE.Migrations
                             b1.Property<Guid>("UoMId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<Guid?>("WarehouseLocationShelfId")
+                                .HasColumnType("uuid");
+
                             b1.HasKey("SwapRequestId", "Id");
 
                             b1.HasIndex("MaterialBatchId");
 
-                            b1.HasIndex("ShelfMaterialBatchId");
-
                             b1.HasIndex("UoMId");
+
+                            b1.HasIndex("WarehouseLocationShelfId");
 
                             b1.ToTable("SwapRequests_FirstSwapShelfMaterialBatches");
 
                             b1.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
                                 .WithMany()
                                 .HasForeignKey("MaterialBatchId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
-
-                            b1.HasOne("DOMAIN.Entities.Warehouses.ShelfMaterialBatch", "ShelfMaterialBatch")
-                                .WithMany()
-                                .HasForeignKey("ShelfMaterialBatchId")
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
@@ -45634,11 +45710,16 @@ namespace INFRASTRUCTURE.Migrations
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
+                            b1.HasOne("DOMAIN.Entities.Warehouses.WarehouseLocationShelf", "WarehouseLocationShelf")
+                                .WithMany()
+                                .HasForeignKey("WarehouseLocationShelfId")
+                                .OnDelete(DeleteBehavior.SetNull);
+
                             b1.Navigation("MaterialBatch");
 
-                            b1.Navigation("ShelfMaterialBatch");
-
                             b1.Navigation("UoM");
+
+                            b1.Navigation("WarehouseLocationShelf");
                         });
 
                     b.OwnsMany("DOMAIN.Entities.Warehouses.SwapShelfMaterialBatch", "SecondSwapShelfMaterialBatches", b1 =>
@@ -45664,25 +45745,22 @@ namespace INFRASTRUCTURE.Migrations
                             b1.Property<Guid>("UoMId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<Guid?>("WarehouseLocationShelfId")
+                                .HasColumnType("uuid");
+
                             b1.HasKey("SwapRequestId", "Id");
 
                             b1.HasIndex("MaterialBatchId");
 
-                            b1.HasIndex("ShelfMaterialBatchId");
-
                             b1.HasIndex("UoMId");
+
+                            b1.HasIndex("WarehouseLocationShelfId");
 
                             b1.ToTable("SwapRequests_SecondSwapShelfMaterialBatches");
 
                             b1.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
                                 .WithMany()
                                 .HasForeignKey("MaterialBatchId")
-                                .OnDelete(DeleteBehavior.Cascade)
-                                .IsRequired();
-
-                            b1.HasOne("DOMAIN.Entities.Warehouses.ShelfMaterialBatch", "ShelfMaterialBatch")
-                                .WithMany()
-                                .HasForeignKey("ShelfMaterialBatchId")
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
@@ -45695,11 +45773,16 @@ namespace INFRASTRUCTURE.Migrations
                                 .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
+                            b1.HasOne("DOMAIN.Entities.Warehouses.WarehouseLocationShelf", "WarehouseLocationShelf")
+                                .WithMany()
+                                .HasForeignKey("WarehouseLocationShelfId")
+                                .OnDelete(DeleteBehavior.SetNull);
+
                             b1.Navigation("MaterialBatch");
 
-                            b1.Navigation("ShelfMaterialBatch");
-
                             b1.Navigation("UoM");
+
+                            b1.Navigation("WarehouseLocationShelf");
                         });
 
                     b.Navigation("ActionedBy");

@@ -211,6 +211,7 @@ public partial class ApplicationDbContext(
 
     public DbSet<ProductSpecification> ProductSpecifications { get; set; }
     public DbSet<ProductPacking> ProductPackings { get; set; }
+    public DbSet<ProductPackingRevision> ProductPackingRevisions { get; set; }
 
     #endregion
 
@@ -1178,6 +1179,15 @@ public partial class ApplicationDbContext(
 
         // Call base method
         base.OnModelCreating(modelBuilder);
+
+        var swaps = modelBuilder.Entity<SwapRequest>();
+        swaps.OwnsMany(swap => swap.FirstSwapShelfMaterialBatches)
+            .HasOne(line => line.WarehouseLocationShelf).WithMany()
+            .HasForeignKey(line => line.WarehouseLocationShelfId).OnDelete(DeleteBehavior.SetNull);
+        swaps.OwnsMany(swap => swap.SecondSwapShelfMaterialBatches)
+            .HasOne(line => line.WarehouseLocationShelf).WithMany()
+            .HasForeignKey(line => line.WarehouseLocationShelfId).OnDelete(DeleteBehavior.SetNull);
+
         ConfigureInventoryConcurrency(modelBuilder);
         ConfigureWhitePlacebo(modelBuilder);
         ConfigureApprovedVendorLists(modelBuilder);
@@ -1521,6 +1531,15 @@ public partial class ApplicationDbContext(
                 && entity.Product != null
                 && !entity.Product.DeletedAt.HasValue
             );
+        modelBuilder.Entity<ProductPacking>().Property(style => style.CurrentRevisionNumber)
+            .HasDefaultValue(1).IsConcurrencyToken();
+        modelBuilder.Entity<ProductPackingRevision>(revision =>
+        {
+            revision.HasIndex(item => new { item.ProductPackingId, item.RevisionNumber }).IsUnique();
+            revision.HasIndex(item => item.ProductId);
+            revision.Property(item => item.UnitRows).HasColumnType("jsonb").IsRequired();
+            revision.Property(item => item.Reason).HasMaxLength(1000).IsRequired();
+        });
 
         #endregion
 

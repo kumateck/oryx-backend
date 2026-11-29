@@ -625,7 +625,7 @@ public class RequisitionRepository(
                 .ToListAsync()
         ).ToHashSet();
 
-        var candidateShelfBatchesByMaterial = (
+        var candidates =
             await context
                 .ShelfMaterialBatches.IgnoreQueryFilters()
                 .AsSplitQuery()
@@ -639,6 +639,8 @@ public class RequisitionRepository(
                     requestedMaterialIds.Contains(smb.MaterialBatch.MaterialId)
                     && smb.Quantity > 0
                     && !smb.DeletedAt.HasValue
+                    && smb.MaterialBatch.DeletedAt == null
+                    && smb.UoMId == smb.MaterialBatch.UoMId
                     && smb.MaterialBatch.Status == BatchStatus.Available
                     && !departmentWarehouseIds.Contains(
                         smb.WarehouseLocationShelf
@@ -650,10 +652,22 @@ public class RequisitionRepository(
                 )
                 .WhereMaterialDate(smb => smb.MaterialBatch, date => date == null || date == DateTime.MinValue || date > DateTime.UtcNow)
                 .Include(smb => smb.MaterialBatch.Material)
-                .ToListAsync()
-        )
-            .GroupBy(smb => smb.MaterialBatch.MaterialId)
-            .ToDictionary(g => g.Key, g => g.ToList());
+                .ToListAsync();
+        var candidateBatchIds = candidates.Select(smb => smb.MaterialBatchId).Distinct().ToList();
+        var holds = (await ProductionMaterialAllocator.UnissuedReservations(context).IgnoreAutoIncludes().AsNoTracking()
+                .Where(hold => candidateBatchIds.Contains(hold.MaterialBatchId))
+                .Select(hold => new { hold.MaterialBatchId, hold.WarehouseLocationShelfId, hold.UoMId, hold.Quantity })
+                .ToListAsync())
+            .ToLookup(hold => (hold.MaterialBatchId, hold.WarehouseLocationShelfId));
+        var candidateShelfBatchesByMaterial = candidates.Select(shelf =>
+            {
+                var reserved = holds[(shelf.MaterialBatchId, shelf.WarehouseLocationShelfId)];
+                var free = reserved.Any(hold => hold.UoMId != shelf.UoMId)
+                    ? 0m : shelf.Quantity - reserved.Sum(hold => hold.Quantity);
+                return (Shelf: shelf, Free: free);
+            })
+            .Where(candidate => candidate.Free > 0)
+            .ToLookup(candidate => candidate.Shelf.MaterialBatch.MaterialId);
 
         foreach (var item in lines)
         {
@@ -676,6 +690,7 @@ public class RequisitionRepository(
                 if (reservedBatches.Count != 0)
                 {
                     materialAlternative.CurrentReservedBatches = reservedBatches
+                        .Where(rb => rb.UoM?.Id == rb.MaterialBatch.UoM?.Id)
                         .Select(rb => new BatchToSupply
                         {
                             Batch = rb.MaterialBatch,
@@ -710,28 +725,19 @@ public class RequisitionRepository(
             // (prioritized soonest-first via the OrderBy below) so they get
             // consumed before they're wasted, not batches that already can't
             // be used.
-            var candidateShelfBatches = candidateShelfBatchesByMaterial.GetValueOrDefault(
-                item.Material.Id,
-                []
-            );
-
-            var alternativeShelfBatches = candidateShelfBatches
-                .Where(smb =>
-                    !minExpiryDate.HasValue || MaterialValidity.EffectiveDate(smb.MaterialBatch) < minExpiryDate.Value
-                )
-                .OrderBy(smb => MaterialValidity.EffectiveDate(smb.MaterialBatch))
-                .ToList();
-
-            materialAlternative.AlternativeBatches = alternativeShelfBatches
-                .Select(smb => new AlternativeBatchDto
+            materialAlternative.AlternativeBatches = candidateShelfBatchesByMaterial[item.Material.Id]
+                .Where(candidate => !minExpiryDate.HasValue
+                    || MaterialValidity.EffectiveDate(candidate.Shelf.MaterialBatch) < minExpiryDate.Value)
+                .OrderBy(candidate => MaterialValidity.EffectiveDate(candidate.Shelf.MaterialBatch))
+                .Select(candidate => new AlternativeBatchDto
                 {
-                    Batch = mapper.Map<MaterialBatchListDto>(smb.MaterialBatch),
-                    QuantityAvailable = smb.Quantity,
+                    Batch = mapper.Map<MaterialBatchListDto>(candidate.Shelf.MaterialBatch),
+                    QuantityAvailable = candidate.Free,
                     Warehouse = mapper.Map<CollectionItemDto>(
-                        smb.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse
+                        candidate.Shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse
                     ),
-                    WarehouseLocationShelfId = smb.WarehouseLocationShelfId,
-                    WarehouseLocationShelf = mapper.Map<MaterialWarehouseLocationShelfDto>(smb.WarehouseLocationShelf),
+                    WarehouseLocationShelfId = candidate.Shelf.WarehouseLocationShelfId,
+                    WarehouseLocationShelf = mapper.Map<MaterialWarehouseLocationShelfDto>(candidate.Shelf.WarehouseLocationShelf),
                 })
                 .ToList();
 

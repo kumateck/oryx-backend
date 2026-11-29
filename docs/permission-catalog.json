@@ -415,6 +415,13 @@
   {
     "module": "Production",
     "submodule": "Products",
+    "key": "CanViewProductionProductPackingStyleHistory",
+    "name": "Can View Production Product Packing Style History",
+    "description": "Allows the user to  view production product packing style history."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
     "key": "CanDeleteProductionProductPackingStyles",
     "name": "Can Delete Production Product Packing Styles",
     "description": "Allows the user to  delete production product packing styles."
@@ -978,6 +985,13 @@
     "key": "CanEditQaProductPackingStyles",
     "name": "Can Edit Qa Product Packing Styles",
     "description": "Allows the user to  edit qa product packing styles."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Products",
+    "key": "CanViewQaProductPackingStyleHistory",
+    "name": "Can View Qa Product Packing Style History",
+    "description": "Allows the user to  view qa product packing style history."
   },
   {
     "module": "Quality Assurance",

@@ -19,7 +19,7 @@ internal static class ProductionMaterialSwapRules
             return Error.Validation("Swap.Warehouses", "Choose two different warehouses.");
         Guid batchId;
         // The materials and units the swap may retarget: the requisition's lines, or what is reserved for the batch.
-        List<(Guid MaterialId, Guid? UoMId)> lines;
+        List<Guid> lineMaterials;
         if (request.StockRequisitionId.HasValue)
         {
             var requisition = await context.Requisitions.IgnoreAutoIncludes().AsNoTracking().Include(item => item.Items)
@@ -34,7 +34,7 @@ internal static class ProductionMaterialSwapRules
                 return Error.Conflict("Swap.Issued", "Issued or consumed material cannot be retargeted by a stock swap.");
             if (!requisition.ProductionScheduleProductId.HasValue) return Result.Success();
             batchId = requisition.ProductionScheduleProductId.Value;
-            lines = requisition.Items.Select(line => (line.MaterialId, line.UoMId)).ToList();
+            lineMaterials = requisition.Items.Select(line => line.MaterialId).ToList();
         }
         else
         {
@@ -46,13 +46,11 @@ internal static class ProductionMaterialSwapRules
                 || await context.StockRequisitionIssues.IgnoreQueryFilters().AnyAsync(issue => stock.Any(item => item.Id == issue.RequisitionId))
                 || await context.MaterialBatchReservedQuantities.IgnoreQueryFilters().AnyAsync(item => item.ProductionScheduleProductId == batchId && item.DeletedAt != null && item.ReleasedAt == null))
                 return Error.Conflict("Swap.Issued", "Issued or consumed material cannot be retargeted by a stock swap.");
-            lines = (await context.MaterialBatchReservedQuantities.IgnoreQueryFilters().AsNoTracking()
+            lineMaterials = await context.MaterialBatchReservedQuantities.IgnoreQueryFilters().AsNoTracking()
                 .Where(item => item.ProductionScheduleProductId == batchId && item.DeletedAt == null && item.ReleasedAt == null && item.Quantity > 0)
-                .Select(item => new { item.MaterialBatch.MaterialId, item.UoMId }).Distinct().ToListAsync())
-                .Select(item => (item.MaterialId, (Guid?)item.UoMId)).ToList();
+                .Select(item => item.MaterialBatch.MaterialId).Distinct().ToListAsync();
         }
         // Only a material kind with an applied configuration has allocations to protect (packaging may be configured later).
-        var lineMaterials = lines.Select(line => line.MaterialId).ToList();
         if (!await context.ProductionMaterialConfigurations.AnyAsync(item =>
                 item.ProductionScheduleProductId == batchId
                 && context.Materials.Any(material => lineMaterials.Contains(material.Id) && material.Kind == item.Kind))) return Result.Success();
@@ -75,7 +73,7 @@ internal static class ProductionMaterialSwapRules
             if (!shelves.TryGetValue(item.ShelfMaterialBatchId, out var shelf)
                 || shelf.MaterialBatchId != item.MaterialBatchId || shelf.UoMId != item.UoMId || item.Quantity <= 0 || shelf.Quantity < item.Quantity
                 || shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.WarehouseId != request.FirstWarehouseId
-                || !lines.Any(line => line.MaterialId == shelf.MaterialBatch.MaterialId && line.UoMId == item.UoMId)
+                || !lineMaterials.Contains(shelf.MaterialBatch.MaterialId)
                 // One live hold on that lot and shelf, in the same unit, covering at least the quantity swapped. A swap may
                 // take part of a hold (the earlier batch elsewhere may hold less); approval then splits the hold.
                 || reservations.Count(row => row.MaterialBatchId == item.MaterialBatchId && row.WarehouseLocationShelfId == shelf.WarehouseLocationShelfId) != 1
@@ -83,11 +81,9 @@ internal static class ProductionMaterialSwapRules
                     && (hold.UoMId != item.UoMId || hold.Quantity < item.Quantity))
                 return Error.Conflict("Swap.StaleAllocation", "The allocation changed. Reload and select a complete current allocation before swapping.");
         }
-        var totals = first.GroupBy(item => (shelves[item.ShelfMaterialBatchId].MaterialBatch.MaterialId, item.UoMId))
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
         var replacementIds = second.Select(item => item.MaterialBatchId).ToList();
         var otherHolds = await ProductionMaterialAllocator.UnissuedReservations(context).IgnoreAutoIncludes().AsNoTracking()
-            .Where(item => item.ProductionScheduleProductId != batchId && replacementIds.Contains(item.MaterialBatchId)).ToListAsync();
+            .Where(item => replacementIds.Contains(item.MaterialBatchId)).ToListAsync();
         foreach (var item in second)
         {
             if (!shelves.TryGetValue(item.ShelfMaterialBatchId, out var shelf)
@@ -97,13 +93,46 @@ internal static class ProductionMaterialSwapRules
                 || MaterialValidity.IsExpired(shelf.MaterialBatch, DateTime.UtcNow))
                 return Error.Conflict("Swap.Replacement", "The replacement shelf, units or stock eligibility changed. Reload before swapping.");
             var held = otherHolds.Where(row => row.MaterialBatchId == item.MaterialBatchId && row.WarehouseLocationShelfId == shelf.WarehouseLocationShelfId).ToList();
-            var key = (shelf.MaterialBatch.MaterialId, item.UoMId);
-            if (held.Any(row => row.UoMId != item.UoMId) || shelf.Quantity - held.Sum(row => row.Quantity) < item.Quantity
-                || !totals.TryGetValue(key, out var remaining) || remaining < item.Quantity)
-                return Error.Conflict("Swap.Reserved", "The replacement is reserved for another batch or does not match the selected material and unit.");
-            totals[key] -= item.Quantity;
+            if (held.Any(row => row.UoMId != item.UoMId) || shelf.Quantity - held.Sum(row => row.Quantity) < item.Quantity)
+                return Error.Conflict("Swap.Reserved", "The replacement is reserved for another batch or there is too little stock on the shelf.");
         }
-        return totals.Values.Any(value => value != 0)
-            ? Error.Validation("Swap.QuantityMismatch", "Replacement quantities must match the complete allocations by material and unit.") : Result.Success();
+        return Result.Success();
+    }
+
+    internal static Result ValidateBalance(CreateSwapRequest request, IReadOnlyDictionary<Guid, ShelfMaterialBatch> shelves)
+    {
+        var incomingByMaterial = new Dictionary<Guid, CreateSwapShelfMaterialBatch>();
+        foreach (var line in request.SecondSwapShelfMaterialBatches)
+        {
+            var materialId = shelves[line.ShelfMaterialBatchId].MaterialBatch.MaterialId;
+            if (!incomingByMaterial.TryAdd(materialId, line))
+                return Error.Validation("Swap.DuplicateMaterial", "Each material can only appear once on each side of a swap.");
+        }
+
+        var outgoingMaterials = new HashSet<Guid>();
+        foreach (var line in request.FirstSwapShelfMaterialBatches)
+        {
+            var from = shelves[line.ShelfMaterialBatchId];
+            var material = from.MaterialBatch.Material;
+            if (!outgoingMaterials.Add(material.Id))
+                return Error.Validation("Swap.DuplicateMaterial", "Each material can only appear once on each side of a swap.");
+            if (!incomingByMaterial.TryGetValue(material.Id, out var replacement))
+                return Error.Validation("Swap.MaterialMismatch", "The same materials must appear on both sides of a swap.");
+            var to = shelves[replacement.ShelfMaterialBatchId];
+
+            if (from.UoMId == to.UoMId)
+            {
+                if (line.Quantity != replacement.Quantity)
+                    return Error.Validation("Swap.QuantityMismatch", "The quantities for each material must be equal.");
+                continue;
+            }
+
+            var expected = MaterialDensity.Convert(line.Quantity, from.UoM?.Symbol, to.UoM?.Symbol, material.DensityGramsPerMilliliter);
+            if (expected is not > 0)
+                return Error.Validation("Swap.Units", "The shelf units cannot be reconciled. Verify the material density and shelf units.");
+            if (!MaterialDensity.ConvertedQuantitiesMatch(expected.Value, replacement.Quantity))
+                return Error.Validation("Swap.QuantityMismatch", "The quantities for each material must be equivalent in the two shelf units.");
+        }
+        return Result.Success();
     }
 }

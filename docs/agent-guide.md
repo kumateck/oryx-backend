@@ -83,6 +83,19 @@ The description lists:
 - which roles receive it through the migration, or "granted to nobody";
 - the matching desktop change.
 
+## Finished goods quantities
+
+Follow `docs/finished-goods-live-packing.md`:
+
+- Track physical stock, reservations, allocations and dispatch movements in base units.
+- Preserve quantities entered by the customer. An order for 200 shippers remains 200 shippers.
+  Convert open demand and physical stock using the current style through `FinishedGoodsUnits`.
+  FGTN snapshots are historical for records with a linked style.
+- Every packing style save writes an append-only revision (who, when, reason, full style).
+- Dispatch pins actual quantities and the layout on each line for dispatch and delivery records.
+- Flag affected open quantities for Finance re-pricing when units per pack change, or when packs
+  per shipper change on quantities ordered in shippers.
+
 ## Data and migrations
 
 - Never edit an applied migration. Add a new one, and keep `dotnet ef migrations has-pending-model-changes` clean.
