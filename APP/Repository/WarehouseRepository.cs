@@ -1944,13 +1944,6 @@ public class WarehouseRepository(
 
         var allocation = await ProductionMaterialSwapRules.Validate(context, request);
         if (allocation.IsFailure) return allocation;
-        // Validate quantity balance
-        if (!request.QuantityIsValid)
-            return Error.Validation(
-                "Swap.QuantityMismatch",
-                "The total quantity to swap between warehouses must be equal."
-            );
-
         // Validate warehouse existence
         var warehouses = await context
             .Warehouses.IgnoreQueryFilters()
@@ -2044,78 +2037,16 @@ public class WarehouseRepository(
             .Concat(request.SecondSwapShelfMaterialBatches.Select(m => m.ShelfMaterialBatchId))
             .ToList();
 
-        var existingShelfBatches = await context
-            .ShelfMaterialBatches.Where(b => allShelfBatchIds.Contains(b.Id))
-            .ToDictionaryAsync(b => b.Id);
-
+        var existingShelfBatches = await SwapShelves(allShelfBatchIds);
         if (existingShelfBatches.Count != allShelfBatchIds.Count)
-            return Error.Validation(
-                "Swap.InvalidBatch",
-                "Some provided shelf material batches could not be found."
-            );
+            return Error.Validation("Swap.InvalidBatch", "Some provided shelf material batches could not be found.");
+        if (request.FirstSwapShelfMaterialBatches.Count != request.SecondSwapShelfMaterialBatches.Count)
+            return Error.Validation("Swap.CountMismatch", "The number of batches to swap must be equal on both sides.");
 
-        // Validate counts
-        if (
-            request.FirstSwapShelfMaterialBatches.Count
-            != request.SecondSwapShelfMaterialBatches.Count
-        )
-            return Error.Validation(
-                "Swap.CountMismatch",
-                "The number of batches to swap must be equal on both sides."
-            );
-
-        // Fetch material batch details to get MaterialIds
-        var allMaterialBatchIds = request
-            .FirstSwapShelfMaterialBatches.Select(m => m.MaterialBatchId)
-            .Concat(request.SecondSwapShelfMaterialBatches.Select(m => m.MaterialBatchId))
-            .Distinct()
-            .ToList();
-
-        var materialBatchDetails = await context
-            .MaterialBatches.Where(b => allMaterialBatchIds.Contains(b.Id))
-            .Select(b => new { b.Id, b.MaterialId, b.Material.Kind })
-            .ToListAsync();
-
-        if (materialBatchDetails.Count != allMaterialBatchIds.Count
-            || request.FirstSwapShelfMaterialBatches.Concat(request.SecondSwapShelfMaterialBatches).Any(line =>
-            {
-                var shelf = existingShelfBatches[line.ShelfMaterialBatchId];
-                return shelf.MaterialBatchId != line.MaterialBatchId || shelf.UoMId != line.UoMId;
-            }))
-            return Error.Conflict("Swap.InvalidBatch", "A selected lot or unit no longer matches its shelf stock.");
-
-        var batchToMaterialMap = materialBatchDetails.ToDictionary(x => x.Id, x => x.MaterialId);
-
-        // Map materials for both sides
-        var firstSideMaterials = request
-            .FirstSwapShelfMaterialBatches.Select(m => batchToMaterialMap[m.MaterialBatchId])
-            .ToList();
-        var secondSideMaterials = request
-            .SecondSwapShelfMaterialBatches.Select(m => batchToMaterialMap[m.MaterialBatchId])
-            .ToList();
-
-        // Check for uniqueness on each side
-        if (firstSideMaterials.Distinct().Count() != firstSideMaterials.Count)
-            return Error.Validation(
-                "Swap.DuplicateMaterial",
-                "Each material can only appear once in the first warehouse's swap list."
-            );
-
-        if (secondSideMaterials.Distinct().Count() != secondSideMaterials.Count)
-            return Error.Validation(
-                "Swap.DuplicateMaterial",
-                "Each material can only appear once in the second warehouse's swap list."
-            );
-
-        // Check if sets of materials match
-        var firstSet = firstSideMaterials.ToHashSet();
-        var secondSet = secondSideMaterials.ToHashSet();
-
-        if (!firstSet.SetEquals(secondSet))
-            return Error.Validation(
-                "Swap.MaterialMismatch",
-                "The set of materials to swap must be identical on both sides."
-            );
+        var checkedShelves = ValidateSwapShelves(request, existingShelfBatches);
+        if (checkedShelves.IsFailure) return checkedShelves;
+        var balance = ProductionMaterialSwapRules.ValidateBalance(request, existingShelfBatches);
+        if (balance.IsFailure) return balance;
 
         // Create entity
         var swapRequest = new SwapRequest
@@ -2146,7 +2077,7 @@ public class WarehouseRepository(
                 .ToList(),
         };
 
-        if (!await CanWriteSwap(userId, materialBatchDetails.Select(batch => batch.Kind)))
+        if (!await CanWriteSwap(userId, existingShelfBatches.Values.Select(shelf => shelf.MaterialBatch.Material.Kind)))
             return Error.Forbidden("Swap.Permission", "You do not have permission to swap this material.");
 
         await context.SwapRequests.AddAsync(swapRequest);
@@ -2294,7 +2225,7 @@ public class WarehouseRepository(
         if (firstLines.Count == 0 || firstLines.Count != secondLines.Count || lines.Any(line => line.Quantity <= 0))
             return Error.Conflict("Swap.Incomplete", "This swap has incomplete quantity records and cannot be approved.");
 
-        var allocation = await ProductionMaterialSwapRules.Validate(context, new CreateSwapRequest
+        var request = new CreateSwapRequest
         {
             StockRequisitionId = swapRequest.StockRequisitionId, ProductionScheduleProductId = swapRequest.ProductionScheduleProductId,
             FirstWarehouseId = swapRequest.FirstWarehouseId,
@@ -2303,33 +2234,21 @@ public class WarehouseRepository(
             { ShelfMaterialBatchId = item.ShelfMaterialBatchId, MaterialBatchId = item.MaterialBatchId, UoMId = item.UoMId, Quantity = item.Quantity }).ToList(),
             SecondSwapShelfMaterialBatches = swapRequest.SecondSwapShelfMaterialBatches.Select(item => new CreateSwapShelfMaterialBatch
             { ShelfMaterialBatchId = item.ShelfMaterialBatchId, MaterialBatchId = item.MaterialBatchId, UoMId = item.UoMId, Quantity = item.Quantity }).ToList(),
-        });
+        };
+        var allocation = await ProductionMaterialSwapRules.Validate(context, request);
         if (allocation.IsFailure) return allocation;
 
-        if (
-            swapRequest.FirstSwapShelfMaterialBatches.Sum(x => x.Quantity)
-            != swapRequest.SecondSwapShelfMaterialBatches.Sum(x => x.Quantity)
-        )
-            return Error.Validation(
-                "Swap.QuantityMismatch",
-                "The total quantities to swap do not match."
-            );
-
+        // Load both source shelves before any of their stock rows is removed.
+        var shelfBatches = await SwapShelves(lines.Select(line => line.ShelfMaterialBatchId).ToList());
+        var checkedShelves = ValidateSwapShelves(request, shelfBatches);
+        if (checkedShelves.IsFailure) return checkedShelves;
+        var balance = ProductionMaterialSwapRules.ValidateBalance(request, shelfBatches);
+        if (balance.IsFailure) return balance;
 
         try
         {
             string firstWarehouseName = swapRequest.FirstWarehouse?.Name ?? "Unknown Warehouse";
             string secondWarehouseName = swapRequest.SecondWarehouse?.Name ?? "Unknown Warehouse";
-
-            // Load both source shelves before any of their stock rows is removed.
-            var shelfBatchIds = lines.Select(line => line.ShelfMaterialBatchId).ToList();
-            var shelfBatches = await context.ShelfMaterialBatches.IgnoreQueryFilters()
-                .Where(shelf => shelfBatchIds.Contains(shelf.Id) && shelf.DeletedAt == null)
-                .ToDictionaryAsync(shelf => shelf.Id);
-
-            if (lines.Any(line => !shelfBatches.TryGetValue(line.ShelfMaterialBatchId, out var shelf)
-                || shelf.MaterialBatchId != line.MaterialBatchId || shelf.UoMId != line.UoMId))
-                return Error.Conflict("Swap.InvalidBatch", "A selected lot or unit no longer matches its shelf stock.");
 
             // --- Process First Warehouse → Second Warehouse
             foreach (var batch in firstLines)
@@ -2370,6 +2289,8 @@ public class WarehouseRepository(
 
                 if (existingShelfMaterialBatch != null)
                 {
+                    if (existingShelfMaterialBatch.UoMId != batch.UoMId)
+                        return Error.Conflict("Swap.DestinationUnit", "The incoming lot uses a different unit on the destination shelf.");
                     existingShelfMaterialBatch.Quantity += batch.Quantity;
                     existingShelfMaterialBatch.Note =
                         $"{existingShelfMaterialBatch.Note}. "
@@ -2428,6 +2349,8 @@ public class WarehouseRepository(
 
                 if (existingShelfMaterialBatch != null)
                 {
+                    if (existingShelfMaterialBatch.UoMId != batch.UoMId)
+                        return Error.Conflict("Swap.DestinationUnit", "The incoming lot uses a different unit on the destination shelf.");
                     existingShelfMaterialBatch.Quantity += batch.Quantity;
                     existingShelfMaterialBatch.Note =
                         $"{existingShelfMaterialBatch.Note}. "
@@ -2476,22 +2399,37 @@ public class WarehouseRepository(
                                     == firstBatch.MaterialBatch.MaterialId
                                 );
 
-                            if (matchingSecondBatch != null && reservation.Quantity > firstBatch.Quantity)
+                            if (matchingSecondBatch is null) continue;
+                            var density = reservation.DensityGramsPerMilliliter;
+                            if (firstBatch.UoMId != matchingSecondBatch.UoMId
+                                && UomConverter.Convert(1, shelfBatches[firstBatch.ShelfMaterialBatchId].UoM?.Symbol,
+                                    shelfBatches[matchingSecondBatch.ShelfMaterialBatchId].UoM?.Symbol) is null)
+                            {
+                                var verified = firstBatch.MaterialBatch.Material.DensityGramsPerMilliliter;
+                                if (density is > 0 && verified != density)
+                                    return Error.Conflict("Swap.DensityChanged", "The verified density differs from the allocation. Reconcile the reservation before swapping.");
+                                density = verified;
+                            }
+
+                            if (reservation.Quantity > firstBatch.Quantity)
                             {
                                 // A partial swap: the hold keeps the rest on its own lot, and the swapped quantity is held
                                 // on the replacement lot, on the same shelf and for the same production batch.
                                 reservation.Quantity -= firstBatch.Quantity;
                                 context.MaterialBatchReservedQuantities.Add(new MaterialBatchReservedQuantity
                                 {
-                                    MaterialBatchId = matchingSecondBatch.MaterialBatchId, Quantity = firstBatch.Quantity, UoMId = reservation.UoMId,
+                                    MaterialBatchId = matchingSecondBatch.MaterialBatchId, Quantity = matchingSecondBatch.Quantity, UoMId = matchingSecondBatch.UoMId,
                                     WarehouseId = reservation.WarehouseId, WarehouseLocationShelfId = reservation.WarehouseLocationShelfId,
                                     ProductionScheduleProductId = reservation.ProductionScheduleProductId,
-                                    DensityGramsPerMilliliter = reservation.DensityGramsPerMilliliter
+                                    DensityGramsPerMilliliter = density
                                 });
                             }
-                            else if (matchingSecondBatch != null)
+                            else
                             {
                                 reservation.MaterialBatchId = matchingSecondBatch.MaterialBatchId;
+                                reservation.Quantity = matchingSecondBatch.Quantity;
+                                reservation.UoMId = matchingSecondBatch.UoMId;
+                                reservation.DensityGramsPerMilliliter = density;
                                 context.MaterialBatchReservedQuantities.Update(reservation);
                             }
                         }
@@ -2518,6 +2456,35 @@ public class WarehouseRepository(
             logger.LogError(ex, "Failed to approve swap request {SwapRequestId}", swapRequestId);
             return Error.Failure("Swap.ApproveFailed", ex.Message);
         }
+    }
+
+    private Task<Dictionary<Guid, ShelfMaterialBatch>> SwapShelves(IReadOnlyCollection<Guid> shelfIds) =>
+        context.ShelfMaterialBatches.IgnoreQueryFilters().IgnoreAutoIncludes()
+            .Include(shelf => shelf.UoM)
+            .Include(shelf => shelf.MaterialBatch).ThenInclude(batch => batch.Material)
+            .Include(shelf => shelf.WarehouseLocationShelf).ThenInclude(position => position.WarehouseLocationRack)
+                .ThenInclude(rack => rack.WarehouseLocation)
+            .Where(shelf => shelfIds.Contains(shelf.Id) && shelf.DeletedAt == null && shelf.MaterialBatch.DeletedAt == null)
+            .ToDictionaryAsync(shelf => shelf.Id);
+
+    private static Result ValidateSwapShelves(CreateSwapRequest request, IReadOnlyDictionary<Guid, ShelfMaterialBatch> shelves)
+    {
+        foreach (var (lines, warehouseId) in new[]
+        {
+            (request.FirstSwapShelfMaterialBatches, request.FirstWarehouseId),
+            (request.SecondSwapShelfMaterialBatches, request.SecondWarehouseId),
+        })
+        {
+            foreach (var line in lines)
+            {
+                if (!shelves.TryGetValue(line.ShelfMaterialBatchId, out var shelf)
+                    || shelf.MaterialBatchId != line.MaterialBatchId || shelf.UoMId != line.UoMId
+                    || shelf.MaterialBatch.UoMId != line.UoMId
+                    || shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.WarehouseId != warehouseId)
+                    return Error.Conflict("Swap.InvalidBatch", "A selected lot, shelf or unit no longer matches its shelf stock.");
+            }
+        }
+        return Result.Success();
     }
 
     private async Task<bool> CanWriteSwap(Guid actor, IEnumerable<MaterialKind> kinds)
