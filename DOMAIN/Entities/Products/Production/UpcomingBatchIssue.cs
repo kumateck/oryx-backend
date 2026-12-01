@@ -11,4 +11,7 @@ public sealed record UpcomingBatchIssue(Guid BmrId, Guid ProductionScheduleProdu
 
 /// <summary>One reserved lot on one shelf: what the warehouse picks for the batch.</summary>
 public sealed record UpcomingBatchMaterial(Guid MaterialId, string MaterialCode, string MaterialName, MaterialKind Kind,
-    string LotNumber, string Warehouse, string Location, decimal Quantity, string Unit);
+    string LotNumber, string Warehouse, string Location, decimal Quantity, string Unit)
+{
+    public string ArNumber { get; init; }
+}

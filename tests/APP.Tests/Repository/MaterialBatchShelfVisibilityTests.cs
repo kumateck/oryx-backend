@@ -4,6 +4,7 @@ using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
+using DOMAIN.Entities.MaterialSampling;
 using DOMAIN.Entities.Users;
 using DOMAIN.Entities.Warehouses;
 using INFRASTRUCTURE.Context;
@@ -42,13 +43,27 @@ public sealed class MaterialBatchShelfVisibilityTests
         db.ShelfMaterialBatches.AddRange(active,
             new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatch = batch, WarehouseLocationShelf = shelf, UoM = unit, Quantity = 0 },
             new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatch = batch, WarehouseLocationShelf = shelf, UoM = unit, Quantity = 100, DeletedAt = DateTime.UtcNow });
+        var secondLot = new MaterialBatch { Id = Guid.NewGuid(), Material = material, UoM = unit, BatchNumber = "OTHER-LOT", Status = BatchStatus.Available };
+        var secondShelf = new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatch = secondLot, WarehouseLocationShelf = shelf, UoM = unit, Quantity = 100 };
+        db.ShelfMaterialBatches.Add(secondShelf);
+        db.MaterialSamplings.AddRange(
+            new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/OLD", CreatedAt = DateTime.UtcNow.AddDays(-2) },
+            new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/NEW", CreatedAt = DateTime.UtcNow.AddDays(-1) });
         await db.SaveChangesAsync();
         var mapper = new MapperConfiguration(c => c.CreateMap<ShelfMaterialBatch, ShelfMaterialBatchDto>(MemberList.None)
             .ForMember(d => d.WarehouseLocationShelf, o => o.Ignore()).ForMember(d => d.MaterialBatch, o => o.Ignore())
             .ForMember(d => d.UoM, o => o.Ignore())).CreateMapper();
-        var result = await new MaterialRepository(db, mapper).GetMaterialBatchesByMaterialIdV2(1, 1, material.Id, department.Id, actor.Id);
+        var repository = new MaterialRepository(db, mapper);
+        var result = await repository.GetMaterialBatchesByMaterialIdV2(1, 1, material.Id, department.Id, actor.Id, "kj2283");
         Assert.True(result.IsSuccess);
         Assert.Equal(1, result.Value.TotalRecordCount);
         Assert.Equal((active.Id, 37500m), (Assert.Single(result.Value.Data).Id, Assert.Single(result.Value.Data).Quantity));
+
+        var searched = await repository.GetMaterialBatchesByMaterialIdV2(1, 1, material.Id, department.Id, actor.Id, " qcd/rm/26/new ");
+        Assert.Equal(1, searched.Value.TotalRecordCount);
+        Assert.Equal(secondShelf.Id, Assert.Single(searched.Value.Data).Id);
+
+        var stale = await repository.GetMaterialBatchesByMaterialIdV2(1, 1, material.Id, department.Id, actor.Id, "qcd/rm/26/old");
+        Assert.Empty(stale.Value.Data);
     }
 }

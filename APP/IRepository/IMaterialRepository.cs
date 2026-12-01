@@ -164,7 +164,8 @@ public interface IMaterialRepository
         int pageSize,
         Guid materialId,
         Guid departmentId,
-        Guid userId
+        Guid userId,
+        string searchQuery = null
     );
     Task<List<MaterialStockByWarehouseDto>> GetStockByWarehouse(Guid materialId);
     Task<List<MaterialStockByDepartmentDto>> GetStockByDepartment(Guid materialId);
