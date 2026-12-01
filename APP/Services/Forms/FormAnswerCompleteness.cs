@@ -33,17 +33,18 @@ internal static class FormAnswerCompleteness
                         || Text(Get(answer, cell.Name)));
             if (answer.ValueKind != JsonValueKind.Object || !Properties(answer).Any()) return false;
             var mode = Get(config, "mode").ToString();
-            if (mode is "capsule" or "tablet" or "tube")
+            if (IsUniformity(config))
             {
                 var inputs = Get(answer, "inputs");
-                var count = Count(Get(config, "sampleCount"));
-                return count > 0 && (mode == "capsule"
+                _ = int.TryParse(Get(config, "sampleCount").ToString().Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var count);
+                return count is > 0 and <= 1000 && (mode == "capsule"
                     ? Numeric(Get(inputs, "bulkCapsules")) && Numeric(Get(inputs, "bulkShells"))
                         && Numbers(Get(inputs, "capsWts"), count) && Numbers(Get(inputs, "shellWts"), count)
                     : Numeric(Get(inputs, "bulkTotal")) && Numbers(Get(inputs, "indWts"), count));
             }
             if (!Text(Get(config, "expression"))) return false;
             var formulaType = Get(config, "type").ToString();
+            if (formulaType == "2") return false;
             if (formulaType != "3")
             {
                 var constants = Get(config, "constants");
@@ -106,39 +107,42 @@ internal static class FormAnswerCompleteness
             using var nested = JsonDocument.Parse(value.GetString()!);
             value = nested.RootElement.Clone();
         }
-        // The question editor stores a Simple formula as { type, expression: "<builder settings JSON>" }; read the inner settings.
-        if (Get(value, "expression") is { ValueKind: JsonValueKind.String } wrapped && wrapped.GetString()!.TrimStart().StartsWith('{'))
-        {
-            try
-            {
-                using var inner = JsonDocument.Parse(wrapped.GetString()!);
-                if (Text(Get(inner.RootElement, "expression")))
-                {
-                    var merged = Properties(value).ToDictionary(item => item.Name, item => item.Value.Clone());
-                    foreach (var item in Properties(inner.RootElement)) merged[item.Name] = item.Value.Clone();
-                    return JsonSerializer.SerializeToElement(merged);
-                }
-            }
-            catch (JsonException) { }
-        }
         foreach (var key in new[] { "schema", "data", "value", "settings", "formula" })
         {
             if (Text(Get(value, "expression")) || Text(Get(value, "mode"))) break;
-            var nested = Get(value, key);
-            if (nested.ValueKind == JsonValueKind.Object)
-            {
-                var rootType = Get(value, "type");
-                // Keep the discriminator on the wrapper when the payload omits it.
-                if (Get(nested, "type").ValueKind == JsonValueKind.Undefined && rootType.ValueKind != JsonValueKind.Undefined)
-                {
-                    var properties = Properties(nested).ToDictionary(item => item.Name, item => item.Value);
-                    properties["type"] = rootType;
-                    return JsonSerializer.SerializeToElement(properties);
-                }
-                return nested;
-            }
+            var nested = ReadSettingsObject(Get(value, key));
+            if (nested.ValueKind != JsonValueKind.Object) continue;
+            value = Merge(value, nested);
+            break;
         }
-        return value;
+        // The option can wrap the builder settings under expression. Uniformity settings have no equation.
+        var expression = ReadSettingsObject(Get(value, "expression"));
+        return Text(Get(expression, "expression")) || IsUniformity(expression) ? Merge(value, expression) : value;
+    }
+
+    private static bool IsUniformity(JsonElement config) => Get(config, "mode").ToString() is "capsule" or "tablet" or "tube";
+
+    private static JsonElement ReadSettingsObject(JsonElement value)
+    {
+        for (var depth = 0; depth < 4 && value.ValueKind == JsonValueKind.String; depth++)
+        {
+            var text = value.GetString()!.TrimStart();
+            if (text.Length == 0 || text[0] is not ('{' or '"')) return default;
+            try
+            {
+                using var nested = JsonDocument.Parse(text);
+                value = nested.RootElement.Clone();
+            }
+            catch (JsonException) { return default; }
+        }
+        return value.ValueKind == JsonValueKind.Object ? value : default;
+    }
+
+    private static JsonElement Merge(JsonElement wrapper, JsonElement settings)
+    {
+        var result = Properties(wrapper).ToDictionary(item => item.Name, item => item.Value);
+        foreach (var item in Properties(settings)) result[item.Name] = item.Value;
+        return JsonSerializer.SerializeToElement(result);
     }
 
     private static bool Shown(JsonElement config, string flag, string inputs) => Get(config, flag).ValueKind switch
