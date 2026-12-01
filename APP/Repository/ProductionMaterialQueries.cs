@@ -15,7 +15,8 @@ internal static class ProductionMaterialQueries
 {
     private sealed record Row(ProductionMaterialRequirement Requirement, Material Material, Material Parent,
         Material Direct, MaterialDepartment Department, UnitOfMeasure Unit, UnitOfMeasure BaseUnit, decimal OnHand,
-        decimal Reserved, decimal ReservedAll, decimal Consumed, decimal Extra, MaterialRequisitionStatus Status);
+        decimal Reserved, decimal ReservedAll, decimal Consumed, decimal Extra, MaterialRequisitionStatus Status,
+        List<MaterialStockLotDto> FreeLots, List<MaterialStockLotDto> ReservedLots);
 
     internal static async Task<Result<List<ProductionScheduleProcurementDto>>> Raw(ApplicationDbContext context,
         IMapper mapper, ProductionMaterialConfiguration configuration, MaterialRequisitionStatus? status)
@@ -30,6 +31,7 @@ internal static class ProductionMaterialQueries
             StorageWarehouseId = configuration.StorageWarehouseId, ProductionWarehouseId = configuration.ProductionWarehouseId,
             MaterialDepartment = Department(mapper, row), FrozenQuantity = row.Reserved, TotalFrozenQuantity = row.ReservedAll,
             ConsumedQuantity = row.Consumed, ExtraQuantity = row.Extra, IsSubstitute = row.Parent is not null,
+            FreeLots = row.FreeLots, ReservedLots = row.ReservedLots,
             ParentMaterial = mapper.Map<MaterialDto>(row.Parent)
         }).ToList();
     }
@@ -48,6 +50,7 @@ internal static class ProductionMaterialQueries
             StorageWarehouseId = configuration.StorageWarehouseId, ProductionWarehouseId = configuration.ProductionWarehouseId,
             MaterialDepartment = Department(mapper, row), FrozenQuantity = row.Reserved, TotalFrozenQuantity = row.ReservedAll,
             ConsumedQuantity = row.Consumed, ExtraQuantity = row.Extra, IsSubstitute = row.Parent is not null,
+            FreeLots = row.FreeLots, ReservedLots = row.ReservedLots,
             ParentMaterial = mapper.Map<MaterialDto>(row.Parent)
         }).ToList();
     }
@@ -76,7 +79,8 @@ internal static class ProductionMaterialQueries
         // do not count, and a lot whose unit cannot be converted is unavailable rather than failing the whole list.
         var stockUnits = requirements.GroupBy(item => item.MaterialId).ToDictionary(group => group.Key, group =>
             ((string?)group.First().Unit, group.First().DensityGramsPerMilliliter > 0 ? (decimal?)group.First().DensityGramsPerMilliliter : null));
-        var stock = await StoreStock.Measure(context, configuration.StorageWarehouseId, stockUnits);
+        var lots = await ProductionScheduleStockLots.Read(context, configuration.ProductionScheduleProductId,
+            configuration.StorageWarehouseId, configuration.ProductionWarehouseId, stockUnits);
         var reservations = await context.MaterialBatchReservedQuantities.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking().Include(item => item.MaterialBatch)
             .Where(item => ids.Contains(item.MaterialBatch.MaterialId) && item.ProductionScheduleProductId == configuration.ProductionScheduleProductId
                 && item.WarehouseId == configuration.ProductionWarehouseId && item.ReleasedAt == null).ToListAsync();
@@ -101,7 +105,7 @@ internal static class ProductionMaterialQueries
             }
             var own = reservations.Where(item => item.MaterialBatch.MaterialId == requirement.MaterialId
                 && item.ProductionScheduleProductId == configuration.ProductionScheduleProductId).ToList();
-            var level = stock.GetValueOrDefault(requirement.MaterialId, StoreStockLevel.None);
+            var level = lots.Stock.GetValueOrDefault(requirement.MaterialId, StoreStockLevel.None);
             // On hand is what can be issued (usable); held is every live hold on it, so on hand less held is the free stock.
             decimal? onHand = level.Usable, all = level.Held;
             var reserved = Sum(own.Where(item => item.DeletedAt == null).Select(item => (item.Quantity, item.UoMId)));
@@ -123,7 +127,8 @@ internal static class ProductionMaterialQueries
                 : reserved + Math.Max(0, onHand.Value - all.Value) >= requirement.Quantity ? MaterialRequisitionStatus.InHouse : MaterialRequisitionStatus.None;
             result.Add(new Row(requirement, material, requirement.SourceMaterialId != requirement.MaterialId ? materials.GetValueOrDefault(requirement.SourceMaterialId) : null,
                 materials.GetValueOrDefault(requirement.DirectLinkMaterialId.GetValueOrDefault()), departments.FirstOrDefault(item => item.MaterialId == requirement.MaterialId),
-                unit, units.GetValueOrDefault(requirement.BaseUnitId) ?? unit, onHand.Value, reserved.Value, all.Value, consumed.Value, extra.Value, state));
+                unit, units.GetValueOrDefault(requirement.BaseUnitId) ?? unit, onHand.Value, reserved.Value, all.Value, consumed.Value, extra.Value, state,
+                lots.Free[requirement.MaterialId].ToList(), lots.Reserved[requirement.MaterialId].ToList()));
         }
         return result;
     }

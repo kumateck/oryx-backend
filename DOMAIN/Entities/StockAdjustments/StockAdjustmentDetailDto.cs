@@ -22,6 +22,7 @@ public class StockAdjustmentLineDetailDto
 
     public Guid? ShelfMaterialBatchId { get; set; }
     public string BatchNumber { get; set; }
+    public string ArNumber { get; set; }
     public string MaterialName { get; set; }
     public string ShelfName { get; set; }
 

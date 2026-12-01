@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Services.Authorization;
+using APP.Services.Materials;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Base;
@@ -867,7 +868,8 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
         int pageSize,
         Guid materialId,
         Guid departmentId,
-        Guid userId
+        Guid userId,
+        string searchQuery = null
     )
     {
         var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -905,6 +907,17 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
             .OrderBy(MaterialValidity.DateFor<ShelfMaterialBatch>(m => m.MaterialBatch))
             .ThenBy(m => m.Id)
             .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            var term = searchQuery.Trim().ToLowerInvariant();
+            var lotIds = await query.Select(row => row.MaterialBatchId).Distinct().ToListAsync();
+            var arNumbers = await MigrationBatchReferences.CurrentByBatch(context, lotIds);
+            var matches = arNumbers.Where(row => row.Value.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Key).ToArray();
+            query = query.Where(row => matches.Contains(row.MaterialBatchId)
+                || (row.MaterialBatch.BatchNumber != null && row.MaterialBatch.BatchNumber.ToLower().Contains(term)));
+        }
 
         var result = await PaginationHelper.GetPaginatedResultAsync(query, page, pageSize, mapper.Map<ShelfMaterialBatchDto>);
         result.Data = result.Data.ToList();

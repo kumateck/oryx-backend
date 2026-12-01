@@ -36,6 +36,8 @@ public class ProductionScheduleProcurementDto
     public Guid ProductionWarehouseId { get; set; }
     public MaterialDepartmentDetails MaterialDepartment { get; set; }
     public decimal FrozenQuantity { get; set; }
+    public List<MaterialStockLotDto> FreeLots { get; set; } = [];
+    public List<MaterialStockLotDto> ReservedLots { get; set; } = [];
     public decimal TotalFrozenQuantity { get; set; }
     public decimal ConsumedQuantity { get; set; }
     public decimal ExtraQuantity { get; set; }
@@ -93,6 +95,8 @@ public class ProductionScheduleProcurementPackageDto
     public Guid ProductionWarehouseId { get; set; }
     public MaterialDepartmentDetails MaterialDepartment { get; set; }
     public decimal FrozenQuantity { get; set; }
+    public List<MaterialStockLotDto> FreeLots { get; set; } = [];
+    public List<MaterialStockLotDto> ReservedLots { get; set; } = [];
     public decimal TotalFrozenQuantity { get; set; }
     public decimal ConsumedQuantity { get; set; }
     public decimal ExtraQuantity { get; set; }

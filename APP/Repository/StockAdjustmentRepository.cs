@@ -1,6 +1,7 @@
 using APP.Extensions;
 using APP.IRepository;
 using APP.Utils;
+using APP.Services.Materials;
 using APP.Services.Production;
 using AutoMapper;
 using DOMAIN.Entities.Base;
@@ -280,6 +281,9 @@ public class StockAdjustmentRepository(
         if (adjustment == null)
             return Error.NotFound("StockAdjustment.NotFound", "Stock adjustment not found.");
 
+        var arNumbers = await MigrationBatchReferences.CurrentByBatch(context,
+            adjustment.Lines.Where(line => line.ShelfMaterialBatch != null).Select(line => line.ShelfMaterialBatch.MaterialBatchId));
+
         return new StockAdjustmentDetailDto
         {
             Id = adjustment.Id,
@@ -297,6 +301,7 @@ public class StockAdjustmentRepository(
                     ItemCode = l.Item?.Code,
                     ShelfMaterialBatchId = l.ShelfMaterialBatchId,
                     BatchNumber = l.ShelfMaterialBatch?.MaterialBatch?.BatchNumber,
+                    ArNumber = l.ShelfMaterialBatch is { } shelf ? arNumbers.GetValueOrDefault(shelf.MaterialBatchId) : null,
                     MaterialName = l.ShelfMaterialBatch?.MaterialBatch?.Material?.Name,
                     ShelfName = l.ShelfMaterialBatch?.WarehouseLocationShelf?.Name,
                     FinishedGoodsTransferNoteId = l.FinishedGoodsTransferNoteId,

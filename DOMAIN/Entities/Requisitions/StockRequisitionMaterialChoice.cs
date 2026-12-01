@@ -68,6 +68,7 @@ public class StockRequisitionMaterialOptionBatchDto
 {
     public Guid MaterialBatchId { get; set; }
     public string BatchNumber { get; set; }
+    public string ArNumber { get; set; }
     public decimal Quantity { get; set; }
     public DateTime? Expiry { get; set; }
 }

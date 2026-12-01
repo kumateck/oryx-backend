@@ -1,4 +1,7 @@
 using APP.Repository;
+using DOMAIN.Entities.Checklists;
+using DOMAIN.Entities.Materials.Batch;
+using DOMAIN.Entities.MaterialSampling;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials;
@@ -31,6 +34,12 @@ public class MaterialPipelineQueryTests
         await using var context = CreateContext();
         var ids = new PipelineIds();
         SeedPipeline(context, ids);
+        var checklist = new Checklist { Id = Guid.NewGuid(), DistributedRequisitionMaterialId = ids.ReceivingId,
+            MaterialId = ids.MaterialId, ShipmentInvoiceId = ids.InvoiceId };
+        var lot = new MaterialBatch { Id = Guid.NewGuid(), MaterialId = ids.MaterialId, Checklist = checklist,
+            BatchNumber = "LOT-INCOMING", UoMId = ids.UomId, TotalQuantity = 10 };
+        context.AddRange(checklist, lot,
+            new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = lot, ArNumber = "QCD/RM/26/101" });
         await context.SaveChangesAsync();
 
         var rows = await MaterialPipelineQuery.GetAsync(context, ids.MaterialId);
@@ -42,6 +51,10 @@ public class MaterialPipelineQueryTests
         AssertQuantity(rows, MaterialPipelineStage.InTransit, 30m);
         AssertQuantity(rows, MaterialPipelineStage.WarehouseReceiving, 10m);
         Assert.All(rows, row => Assert.Equal(["Production"], row.Departments));
+        var receiving = Assert.Single(rows, row => row.Stage == MaterialPipelineStage.WarehouseReceiving);
+        Assert.Equal(new MaterialStockLotDto(lot.Id, "LOT-INCOMING", "QCD/RM/26/101", 10m, "kg"),
+            Assert.Single(receiving.Lots));
+        Assert.All(rows.Where(row => row.Id != receiving.Id), row => Assert.Empty(row.Lots));
     }
 
     private static ApplicationDbContext CreateContext()

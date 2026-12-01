@@ -33,6 +33,36 @@ public class MaterialStockReportTests
         harness.Db.ShelfMaterialBatches.Add(position); return position;
     }
 
+    [Fact]
+    public async Task Schedule_lots_reconcile_free_and_reserved_stock_to_their_AR_number()
+    {
+        using var harness = new QcWorksheetTestContext();
+        var lot = await harness.SeedMaterialBatch("LOT-1", BatchStatus.Available);
+        var unit = await harness.Db.UnitOfMeasures.SingleAsync(row => row.Id == lot.UoMId);
+        var storage = new Warehouse { Id = Guid.NewGuid(), Name = "Storage" };
+        var production = new Warehouse { Id = Guid.NewGuid(), Name = "Production" };
+        var shelf = Shelf(harness, lot, storage, 15, unit);
+        var batch = Guid.NewGuid();
+        harness.Db.MaterialBatchReservedQuantities.AddRange(
+            new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatch = lot, Warehouse = production,
+                WarehouseLocationShelf = shelf.WarehouseLocationShelf, ProductionScheduleProductId = batch, Quantity = 4, UoM = unit },
+            new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatch = lot, Warehouse = production,
+                WarehouseLocationShelf = shelf.WarehouseLocationShelf, ProductionScheduleProductId = Guid.NewGuid(), Quantity = 5, UoM = unit },
+            new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatch = lot, Warehouse = production,
+                WarehouseLocationShelf = shelf.WarehouseLocationShelf, ProductionScheduleProductId = batch, Quantity = 50, UoM = unit,
+                ReleasedAt = DateTime.UtcNow });
+        harness.Db.MaterialSamplings.Add(new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = lot, ArNumber = "AR-1" });
+        await harness.Db.SaveChangesAsync();
+        harness.Db.ChangeTracker.Clear();
+
+        var units = new Dictionary<Guid, (string? Unit, decimal? Density)> { [lot.MaterialId] = ("kg", null) };
+        var result = await ProductionScheduleStockLots.Read(harness.Db, batch, storage.Id, production.Id, units);
+
+        Assert.Equal(6m, result.Stock[lot.MaterialId].Free);
+        Assert.Equal(new MaterialStockLotDto(lot.Id, "LOT-1", "AR-1", 6m, "kg"), Assert.Single(result.Free[lot.MaterialId]));
+        Assert.Equal(new MaterialStockLotDto(lot.Id, "LOT-1", "AR-1", 4m, "kg"), Assert.Single(result.Reserved[lot.MaterialId]));
+    }
+
     [Theory]
     [InlineData(nameof(MaterialController.GetExpiredMaterialBatches), PermissionKeys.CanViewExpiredMaterials)]
     [InlineData(nameof(MaterialController.GetAboutToExpireMaterialBatches), PermissionKeys.CanViewAboutToExpireMaterials)]

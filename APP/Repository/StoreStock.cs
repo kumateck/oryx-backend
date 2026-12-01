@@ -52,10 +52,13 @@ internal static class StoreStock
 
     /// <param name="units">Each material's display unit and density. A material without one is measured in its lots' own unit.</param>
     internal static async Task<Dictionary<Guid, StoreStockLevel>> Measure(ApplicationDbContext context, Guid storeId,
-        IReadOnlyDictionary<Guid, (string? Unit, decimal? Density)> units, CancellationToken cancellationToken = default)
+        IReadOnlyDictionary<Guid, (string? Unit, decimal? Density)> units, CancellationToken cancellationToken = default) =>
+        Totals(await MeasureShelves(context, storeId, units, cancellationToken));
+
+    internal static Dictionary<Guid, StoreStockLevel> Totals(IEnumerable<ShelfStock> shelves)
     {
         var result = new Dictionary<Guid, StoreStockLevel>();
-        foreach (var shelf in await MeasureShelves(context, storeId, units, cancellationToken))
+        foreach (var shelf in shelves)
             result[shelf.MaterialId] = result.GetValueOrDefault(shelf.MaterialId, StoreStockLevel.None).Plus(shelf.Level);
         return result;
     }

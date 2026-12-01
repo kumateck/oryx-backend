@@ -1,3 +1,4 @@
+using APP.Services.Materials;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.PurchaseOrders;
 using DOMAIN.Entities.Requisitions;
@@ -130,9 +131,27 @@ internal static class MaterialPipelineQuery
             .Select(requisition => new { requisition.Id, DepartmentName = requisition.Department.Name })
             .ToDictionaryAsync(item => item.Id, item => item.DepartmentName);
 
-        return MaterialPipelineBuilder.Build(
+        var result = MaterialPipelineBuilder.Build(
             requisitions, sources, purchaseOrders, shipments, statuses,
             receiving, [.. quotedSources], departmentsByRequisition
         );
+
+        var receivingIds = receiving.Where(row => row.Quantity > 0).Select(row => row.Id).ToList();
+        if (receivingIds.Count == 0) return result;
+
+        // Only link lots recorded on this receiving line's checklist. A shipment or PO can cover several lots.
+        var lots = await context.MaterialBatches.IgnoreAutoIncludes().AsNoTracking()
+            .Where(batch => batch.MaterialId == materialId && batch.ChecklistId != null
+                && batch.Checklist.DeletedAt == null && receivingIds.Contains(batch.Checklist.DistributedRequisitionMaterialId))
+            .Select(batch => new { ReceivingId = batch.Checklist.DistributedRequisitionMaterialId, batch.Id,
+                batch.BatchNumber, batch.TotalQuantity, Unit = batch.UoM.Symbol })
+            .OrderBy(batch => batch.BatchNumber).ThenBy(batch => batch.Id).ToListAsync();
+        var arNumbers = await MigrationBatchReferences.CurrentByBatch(context, lots.Select(batch => batch.Id));
+        var byReceivingLine = lots.ToLookup(batch => batch.ReceivingId, batch => new MaterialStockLotDto(
+            batch.Id, batch.BatchNumber, arNumbers.GetValueOrDefault(batch.Id), batch.TotalQuantity, batch.Unit));
+        foreach (var row in result.Where(row => row.Stage >= MaterialPipelineStage.WarehouseReceiving))
+            row.Lots = byReceivingLine[row.Id].ToList();
+
+        return result;
     }
 }
