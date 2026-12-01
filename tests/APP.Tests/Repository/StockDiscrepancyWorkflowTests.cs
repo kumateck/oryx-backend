@@ -1,6 +1,7 @@
 using APP.Services.Materials;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Materials;
+using DOMAIN.Entities.MaterialSampling;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.StockAdjustments;
 using DOMAIN.Entities.Warehouses;
@@ -13,6 +14,26 @@ namespace APP.Tests.Repository;
 
 public class StockDiscrepancyWorkflowTests
 {
+    [Fact]
+    public async Task ReadReportsKeepsAnalyticalReferenceWithTheCountedLot()
+    {
+        await using var context = NewContext();
+        var shelf = Seed(context, quantity: 10);
+        var other = Seed(context, quantity: 20);
+        var report = new StockDiscrepancy { Id = Guid.NewGuid(), ShelfMaterialBatch = shelf,
+            SystemQuantitySnapshot = 10, PhysicalQuantity = 8, Notes = "Spillage" };
+        context.StockDiscrepancies.AddRange(report, new StockDiscrepancy { Id = Guid.NewGuid(), ShelfMaterialBatch = other,
+            SystemQuantitySnapshot = 20, PhysicalQuantity = 18, Notes = "Recounted" });
+        context.MaterialSamplings.Add(new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = shelf.MaterialBatch, ArNumber = "QCD/RM/26/525" });
+        await context.SaveChangesAsync();
+
+        var detail = Assert.Single(await StockDiscrepancyService.Read(context, report.Id));
+        Assert.Equal(("B-1", "QCD/RM/26/525", -2m), (detail.BatchNumber, detail.ArNumber, detail.Variance));
+        var list = await StockDiscrepancyService.Read(context);
+        Assert.Equal(detail.ArNumber, Assert.Single(list, row => row.Id == report.Id).ArNumber);
+        Assert.Null(Assert.Single(list, row => row.Id != report.Id).ArNumber);
+    }
+
     [Theory]
     [InlineData(7, -3)]
     [InlineData(12, 2)]
@@ -72,7 +93,7 @@ public class StockDiscrepancyWorkflowTests
         batch.Material = new Material { Id = batch.MaterialId, Name = "Sample material" };
         batch.UoM = new UnitOfMeasure { Id = batch.UoMId, Symbol = "kg" };
         var shelf = new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatch = batch,
-            WarehouseLocationShelf = shelfLocation, Quantity = quantity };
+            WarehouseLocationShelf = shelfLocation, Quantity = quantity, UoM = batch.UoM };
         context.ShelfMaterialBatches.Add(shelf);
         context.SaveChanges();
         return shelf;

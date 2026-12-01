@@ -103,7 +103,7 @@ public class StockAdjustmentController(IStockAdjustmentRepository repository) : 
     /// <param name="id">The GUID of the stock adjustment.</param>
     /// <returns>A detailed view of the stock adjustment including its lines.</returns>
     [HttpGet("{id:guid}")]
-    [AnyPermission("CanViewPayrollRuns", "CanViewPendingApprovals", "CanViewPerformanceReviews", "CanViewShipmentDiscrepancy", "CanViewStockDiscrepancy")]
+    [AnyPermission(PermissionKeys.CanViewMaterialStockAdjustment, "CanViewPayrollRuns", "CanViewPendingApprovals", "CanViewPerformanceReviews", "CanViewShipmentDiscrepancy", "CanViewStockDiscrepancy")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(StockAdjustmentDetailDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetStockAdjustmentById([FromRoute] Guid id)

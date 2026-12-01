@@ -1346,7 +1346,9 @@ public partial class ProductionScheduleRepository(
         materialIds = materialIds.Distinct().ToList();
 
         // Usable stock and live holds by the store-stock rule, in the department's unit (see StoreStock).
-        var storeStock = await StoreStock.MeasureInStore(context, warehouse.Id, materialIds);
+        var lots = await ProductionScheduleStockLots.Read(context, productionScheduleProductId, warehouse.Id,
+            productionWarehouse.Id, await StoreStock.UnitsInStore(context, warehouse.Id, materialIds));
+        var storeStock = lots.Stock;
         var stockLevels = storeStock.ToDictionary(entry => entry.Key, entry => entry.Value.Usable);
 
         var materialDepartments = await context
@@ -1475,6 +1477,8 @@ public partial class ProductionScheduleRepository(
                             MinimumStockLevel = materialDepartment?.MinimumStockLevel ?? 0,
                         },
                         FrozenQuantity = reservedQuantity,
+                        FreeLots = lots.Free[materialId].ToList(),
+                        ReservedLots = lots.Reserved[materialId].ToList(),
                         TotalFrozenQuantity = totalReservedQuantity,
                         ConsumedQuantity = consumedQuantity,
                         ExtraQuantity = extraQuantity,
@@ -1698,7 +1702,9 @@ public partial class ProductionScheduleRepository(
         materialIds = materialIds.Distinct().ToList();
 
         // Usable stock and live holds by the store-stock rule, in the department's unit (see StoreStock).
-        var storeStock = await StoreStock.MeasureInStore(context, warehouse.Id, materialIds);
+        var lots = await ProductionScheduleStockLots.Read(context, productionScheduleProductId, warehouse.Id,
+            productionWarehouse.Id, await StoreStock.UnitsInStore(context, warehouse.Id, materialIds));
+        var storeStock = lots.Stock;
         var stockLevels = storeStock.ToDictionary(entry => entry.Key, entry => entry.Value.Usable);
 
         var materialDepartments = await context
@@ -1817,6 +1823,8 @@ public partial class ProductionScheduleRepository(
                             MinimumStockLevel = materialDepartment?.MinimumStockLevel ?? 0,
                         },
                         FrozenQuantity = reservedQuantity,
+                        FreeLots = lots.Free[materialId].ToList(),
+                        ReservedLots = lots.Reserved[materialId].ToList(),
                         TotalFrozenQuantity = totalReservedQuantity,
                         ConsumedQuantity = consumedQuantity,
                         ExtraQuantity = extraQuantity,

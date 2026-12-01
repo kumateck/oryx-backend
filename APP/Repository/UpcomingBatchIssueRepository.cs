@@ -1,4 +1,5 @@
 using APP.Services.Authorization;
+using APP.Services.Materials;
 using APP.Utils;
 using DOMAIN.Entities.Products.Production;
 using INFRASTRUCTURE.Context;
@@ -61,18 +62,20 @@ public sealed class UpcomingBatchIssueRepository(ApplicationDbContext context)
         var materials = await reservations.Where(hold => ids.Contains(hold.ProductionScheduleProductId))
             .Select(hold => new
             {
-                hold.ProductionScheduleProductId, hold.MaterialBatch.MaterialId, MaterialCode = hold.MaterialBatch.Material.Code,
+                hold.ProductionScheduleProductId, hold.MaterialBatchId, hold.MaterialBatch.MaterialId, MaterialCode = hold.MaterialBatch.Material.Code,
                 MaterialName = hold.MaterialBatch.Material.Name, hold.MaterialBatch.Material.Kind, LotNumber = hold.MaterialBatch.BatchNumber,
                 Warehouse = hold.Warehouse.Name, Shelf = hold.WarehouseLocationShelf.Name, Rack = hold.WarehouseLocationShelf.WarehouseLocationRack.Name,
                 Location = hold.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Name, hold.Quantity, Unit = hold.UoM.Symbol,
             }).ToListAsync();
 
+        var arNumbers = await MigrationBatchReferences.CurrentByBatch(context, materials.Select(item => item.MaterialBatchId));
         var data = batches.Select(batch => new UpcomingBatchIssue(batch.Id, batch.ProductionScheduleProductId, batch.ProductCode, batch.ProductName,
             batch.ScheduleCode, batch.StartedAt, batch.BatchNumber, batch.BatchQuantity, batch.Unit,
             materials.Where(item => item.ProductionScheduleProductId == batch.ProductionScheduleProductId)
                 .OrderBy(item => item.Kind).ThenBy(item => item.MaterialCode).ThenBy(item => item.LotNumber)
                 .Select(item => new UpcomingBatchMaterial(item.MaterialId, item.MaterialCode, item.MaterialName, item.Kind, item.LotNumber, item.Warehouse,
-                    string.Join(" · ", new[] { item.Location, item.Rack, item.Shelf }.Where(part => !string.IsNullOrWhiteSpace(part))), item.Quantity, item.Unit))
+                    string.Join(" · ", new[] { item.Location, item.Rack, item.Shelf }.Where(part => !string.IsNullOrWhiteSpace(part))), item.Quantity, item.Unit)
+                    { ArNumber = arNumbers.GetValueOrDefault(item.MaterialBatchId) })
                 .ToList())).ToList();
         return new UpcomingBatchIssuePage(data, total, page, (int)Math.Ceiling(total / (double)pageSize));
     }

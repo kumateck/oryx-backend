@@ -6,7 +6,6 @@ using DOMAIN.Entities.StockAdjustments;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace API.Controllers;
 
@@ -32,8 +31,7 @@ public class StockDiscrepancyController(ApplicationDbContext context,
     [Authorize(PermissionKeys.CanViewStockDiscrepancy)]
     public async Task<IResult> List()
     {
-        var items = await StockDiscrepancyService.Query(context)
-            .OrderByDescending(item => item.CreatedAt).ToListAsync();
+        var items = await StockDiscrepancyService.Read(context);
         return TypedResults.Ok(items);
     }
 
@@ -42,8 +40,7 @@ public class StockDiscrepancyController(ApplicationDbContext context,
     [Authorize(PermissionKeys.CanViewStockDiscrepancy)]
     public async Task<IResult> Detail(Guid id)
     {
-        var item = await StockDiscrepancyService.Query(context)
-            .SingleOrDefaultAsync(item => item.Id == id);
+        var item = (await StockDiscrepancyService.Read(context, id)).SingleOrDefault();
         return item is null ? TypedResults.NotFound() : TypedResults.Ok(item);
     }
 

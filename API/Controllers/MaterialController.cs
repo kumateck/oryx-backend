@@ -743,7 +743,8 @@ public class MaterialController(IMaterialRepository repository) : ControllerBase
             pageSize,
             materialId,
             departmentId,
-            Guid.Parse(userId)
+            Guid.Parse(userId),
+            searchQuery
         );
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }

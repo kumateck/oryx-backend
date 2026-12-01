@@ -19,6 +19,10 @@ public sealed class ProcurementReadPermissionTests
     [InlineData(typeof(RequisitionController), "GetSourceRequisitions", "CanSourcePurchaseRequisition")]
     [InlineData(typeof(InventoryProcurementController), "GenerateMemoCode", "CanCreateOpenMarketMemo")]
     [InlineData(typeof(StockAdjustmentController), "GetStockAdjustments", "CanViewMaterialStockAdjustment")]
+    [InlineData(typeof(StockAdjustmentController), "GetStockAdjustmentById", "CanViewMaterialStockAdjustment")]
+    [InlineData(typeof(StockAdjustmentController), "GetStockAdjustmentById", "CanViewPendingApprovals")]
+    [InlineData(typeof(MaterialController), "GetMaterialBatchesByMaterialIdV2", "CanViewApprovedRawMaterials")]
+    [InlineData(typeof(MaterialController), "GetMaterialBatchesByMaterialIdV2", "CanViewApprovedPackagingMaterials")]
     public void A_procurement_read_takes_the_key_of_a_page_that_shows_it(Type controller, string name, string key) =>
         Assert.Contains(Rules(controller, name), rule => rule.Keys.Contains(key));
 
