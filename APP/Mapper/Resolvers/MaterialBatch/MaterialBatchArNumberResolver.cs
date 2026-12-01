@@ -23,12 +23,13 @@ public class MaterialBatchArNumberResolver(ApplicationDbContext dbContext)
             && samplingsObj is List<MaterialSampling> samplings
         )
         {
-            return samplings.FirstOrDefault(s => s.MaterialBatchId == source.Id)?.ArNumber
+            return samplings.Where(s => s.MaterialBatchId == source.Id && s.DeletedAt == null && !string.IsNullOrWhiteSpace(s.ArNumber))
+                .OrderByDescending(s => s.CreatedAt).ThenByDescending(s => s.Id).FirstOrDefault()?.ArNumber
                 ?? string.Join(", ", MigrationBatchReferences.SourceReferences(dbContext, source.Id));
         }
 
-        return dbContext
-            .MaterialSamplings.Where(s => s.MaterialBatchId == source.Id)
+        return MigrationBatchReferences.NumberedSamples(dbContext)
+            .Where(s => s.MaterialBatchId == source.Id)
             .Select(s => s.ArNumber)
             .FirstOrDefault() ?? string.Join(", ", MigrationBatchReferences.SourceReferences(dbContext, source.Id));
     }

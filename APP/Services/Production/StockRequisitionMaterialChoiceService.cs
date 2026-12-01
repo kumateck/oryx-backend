@@ -1,5 +1,6 @@
 using APP.Repository;
 using APP.Services.Authorization;
+using APP.Services.Materials;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Base;
@@ -80,6 +81,11 @@ public sealed class StockRequisitionMaterialChoiceService(ApplicationDbContext d
                 CurrentMaterialId = requirement.MaterialId, Revision = configuration.Revision, CanChange = locked is null, Reason = locked, Options = options
             });
         }
+        var lots = result.SelectMany(line => line.Options).SelectMany(option => option.Batches).ToList();
+        var arNumbers = await MigrationBatchReferences.CurrentByBatch(db, lots.Select(lot => lot.MaterialBatchId));
+        foreach (var lot in lots)
+            lot.ArNumber = arNumbers.GetValueOrDefault(lot.MaterialBatchId);
+
         return result;
     }
 

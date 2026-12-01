@@ -4,6 +4,7 @@ using APP.Utils;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials.Batch;
+using DOMAIN.Entities.MaterialSampling;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.ProductionSchedules;
 using DOMAIN.Entities.Products;
@@ -41,6 +42,8 @@ public class UpcomingBatchIssueTests
             BatchQuantity = 500, IssuedDate = issued ? DateTime.UtcNow : null };
         harness.Db.BatchManufacturingRecords.Add(bmr);
         var materialBatch = await harness.SeedMaterialBatch(lot, BatchStatus.Available);
+        harness.Db.MaterialSamplings.Add(new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = materialBatch,
+            ArNumber = $"AR-{lot}" });
         harness.Db.MaterialBatchReservedQuantities.Add(new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatch = materialBatch, Warehouse = store.Warehouse,
             WarehouseLocationShelf = store.Shelf, ProductionScheduleProduct = batch, UoMId = materialBatch.UoMId, Quantity = quantity });
         return bmr;
@@ -81,6 +84,7 @@ public class UpcomingBatchIssueTests
         Assert.Equal(waiting.Id, row.BmrId);
         Assert.Equal(("PDT-9", "Paracetamol 500mg", "PS-11", 500m, "tabs"), (row.ProductCode, row.ProductName, row.ScheduleCode, row.BatchQuantity, row.BatchUnit));
         var pick = Assert.Single(row.Materials);
+        Assert.Equal("AR-LOT-A", pick.ArNumber);
         Assert.Equal(("LOT-A", "Tablet raw store", "Bay A · R1 · S2", 3m, "kg"), (pick.LotNumber, pick.Warehouse, pick.Location, pick.Quantity, pick.Unit));
         Assert.Empty((await repository.List(keeper.Id, 1, 20, "no such product")).Value.Data);
         Assert.Single((await repository.List(keeper.Id, 1, 20, "ps-11")).Value.Data);

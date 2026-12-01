@@ -109,22 +109,34 @@ public static class StockDiscrepancyService
         return Result.Success();
     }
 
-    public static IQueryable<StockDiscrepancyDto> Query(ApplicationDbContext context) =>
-        context.StockDiscrepancies.AsNoTracking().Select(item => new StockDiscrepancyDto
+    public static async Task<List<StockDiscrepancyDto>> Read(ApplicationDbContext context, Guid? id = null)
+    {
+        var query = context.StockDiscrepancies.AsNoTracking();
+        if (id.HasValue) query = query.Where(item => item.Id == id.Value);
+        var rows = await query.OrderByDescending(item => item.CreatedAt).Select(item => new
         {
-            Id = item.Id,
-            ShelfMaterialBatchId = item.ShelfMaterialBatchId,
-            BatchNumber = item.ShelfMaterialBatch.MaterialBatch.BatchNumber,
-            MaterialName = item.ShelfMaterialBatch.MaterialBatch.Material.Name,
-            Unit = item.ShelfMaterialBatch.UoM.Symbol,
-            SystemQuantitySnapshot = item.SystemQuantitySnapshot,
-            PhysicalQuantity = item.PhysicalQuantity,
-            Variance = item.PhysicalQuantity - item.SystemQuantitySnapshot,
-            ReasonCode = item.ReasonCode,
-            Notes = item.Notes,
-            Approved = item.Approved,
-            Rejected = item.Rejected,
-            ReconciledAt = item.ReconciledAt,
-            CreatedAt = item.CreatedAt,
-        });
+            LotId = item.ShelfMaterialBatch.MaterialBatchId,
+            Record = new StockDiscrepancyDto
+            {
+                Id = item.Id,
+                ShelfMaterialBatchId = item.ShelfMaterialBatchId,
+                BatchNumber = item.ShelfMaterialBatch.MaterialBatch.BatchNumber,
+                MaterialName = item.ShelfMaterialBatch.MaterialBatch.Material.Name,
+                Unit = item.ShelfMaterialBatch.UoM.Symbol,
+                SystemQuantitySnapshot = item.SystemQuantitySnapshot,
+                PhysicalQuantity = item.PhysicalQuantity,
+                Variance = item.PhysicalQuantity - item.SystemQuantitySnapshot,
+                ReasonCode = item.ReasonCode,
+                Notes = item.Notes,
+                Approved = item.Approved,
+                Rejected = item.Rejected,
+                ReconciledAt = item.ReconciledAt,
+                CreatedAt = item.CreatedAt,
+            },
+        }).ToListAsync();
+        var arNumbers = await MigrationBatchReferences.CurrentByBatch(context, rows.Select(row => row.LotId));
+        foreach (var row in rows)
+            row.Record.ArNumber = arNumbers.GetValueOrDefault(row.LotId);
+        return rows.Select(row => row.Record).ToList();
+    }
 }

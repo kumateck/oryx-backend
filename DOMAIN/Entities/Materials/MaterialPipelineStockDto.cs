@@ -32,4 +32,5 @@ public class MaterialPipelineStockDto
     public DateTime? ExpectedAvailabilityDate { get; set; }
     public DateTime LastUpdatedAt { get; set; }
     public List<string> Departments { get; set; } = [];
+    public List<MaterialStockLotDto> Lots { get; set; } = [];
 }

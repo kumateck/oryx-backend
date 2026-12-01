@@ -41,6 +41,7 @@ public sealed class StockDiscrepancyDto
     public Guid Id { get; set; }
     public Guid ShelfMaterialBatchId { get; set; }
     public string BatchNumber { get; set; } = string.Empty;
+    public string ArNumber { get; set; }
     public string MaterialName { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
     public decimal SystemQuantitySnapshot { get; set; }
