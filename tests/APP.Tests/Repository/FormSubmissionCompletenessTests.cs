@@ -185,6 +185,24 @@ public sealed class FormSubmissionCompletenessTests
         Assert.True(FormAnswerCompleteness.IsComplete("""{"inputs":{"bulkTotal":"4","indWts":["2","2"]},"results":{"totalContent":null}}""", QuestionType.Formula, definition));
     }
 
+    [Theory]
+    [InlineData("capsule", """{"bulkCapsules":"8","bulkShells":"2","capsWts":["4","4"],"shellWts":["1","1"]}""",
+        """{"bulkCapsules":"8","bulkShells":"2","capsWts":["4","4"],"shellWts":["1",""]}""")]
+    [InlineData("tablet", """{"bulkTotal":"4","indWts":["2","2"]}""", """{"bulkTotal":"4","indWts":["2"]}""")]
+    [InlineData("tube", """{"bulkTotal":"8","indWts":["4","4"]}""", """{"bulkTotal":"8","indWts":["4",""]}""")]
+    public void Uniformity_SubmissionReadsTheSavedQuestionWrapper(string mode, string complete, string incomplete)
+    {
+        var settings = System.Text.Json.JsonSerializer.Serialize(new { type = 2, mode, sampleCount = 2, nominal = 2.0, decimalPlaces = 2 });
+        var option = new { type = 2, expression = settings };
+        var legacy = System.Text.Json.JsonSerializer.Serialize(new { type = 2, mode, sampleCount = " 2 " });
+        foreach (var definition in new[] { settings, legacy, System.Text.Json.JsonSerializer.Serialize(option),
+                     System.Text.Json.JsonSerializer.Serialize(new { data = option }) })
+        {
+            Assert.True(FormAnswerCompleteness.IsComplete($$"""{"inputs":{{complete}}}""", QuestionType.Formula, definition));
+            Assert.False(FormAnswerCompleteness.IsComplete($$"""{"inputs":{{incomplete}}}""", QuestionType.Formula, definition));
+        }
+    }
+
     [Fact]
     public void Choices_PreserveLegacyCommaSeparatedAnswersButRejectNullAndEmptyArrays()
     {
