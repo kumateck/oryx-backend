@@ -9,7 +9,7 @@ namespace APP.Repository;
 
 public sealed partial class IssuedBmrRepository(ApplicationDbContext context)
 {
-    private sealed record Scope(Guid? DepartmentId, DepartmentType Type);
+    private sealed record Scope(Guid? DepartmentId, DepartmentType Type, bool AcrossDepartments);
 
     private async Task<Result<Scope>> Access(Guid actor, string permission)
     {
@@ -18,13 +18,16 @@ public sealed partial class IssuedBmrRepository(ApplicationDbContext context)
             return Error.Forbidden("IssuedBmr.Permission", "Your current permissions do not allow this issued-BMR action.");
         var user = await context.Users.IgnoreAutoIncludes().AsNoTracking().Where(user => user.Id == actor && !user.IsDisabled)
             .Select(user => new { user.DepartmentId, Type = (DepartmentType?)user.Department.Type }).SingleOrDefaultAsync();
+        var canReadAcross = (permission is PermissionKeys.CanViewIssuedBmrRecords or PermissionKeys.CanPrintIssuedBmrRecords)
+            && permissions.Contains(PermissionKeys.CanViewIssuedBmrRecordsAcrossDepartments);
         return user?.Type is null ? Error.Forbidden("IssuedBmr.Department", "An assigned department is required.")
-            : new Scope(user.DepartmentId, user.Type.Value);
+            : new Scope(user.DepartmentId, user.Type.Value, canReadAcross);
     }
 
     private IQueryable<BatchManufacturingRecord> Records(Scope scope) => context.BatchManufacturingRecords
         .IgnoreQueryFilters().IgnoreAutoIncludes().Where(record => record.IssuedDate.HasValue
-            && (scope.Type != DepartmentType.Production || record.ProductionScheduleProduct.Product.DepartmentId == scope.DepartmentId));
+            && record.ProductionScheduleProduct.Product.Department.Type == DepartmentType.Production
+            && (scope.Type != DepartmentType.Production || scope.AcrossDepartments || record.ProductionScheduleProduct.Product.DepartmentId == scope.DepartmentId));
 
     private async Task<Result<BatchManufacturingRecord>> Editable(Guid id, Scope scope)
     {

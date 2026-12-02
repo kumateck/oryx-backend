@@ -822,6 +822,7 @@ public partial class ApplicationDbContext(
 
     public DbSet<StockEntry> StockEntries { get; set; }
     public DbSet<StockAdjustment> StockAdjustments { get; set; }
+    public DbSet<MaterialDisposal> MaterialDisposals { get; set; }
     public DbSet<StockAdjustmentLine> StockAdjustmentLines { get; set; }
     public DbSet<StockAdjustmentApproval> StockAdjustmentApprovals { get; set; }
     public DbSet<StockDiscrepancy> StockDiscrepancies { get; set; }
@@ -1189,6 +1190,13 @@ public partial class ApplicationDbContext(
             .HasForeignKey(line => line.WarehouseLocationShelfId).OnDelete(DeleteBehavior.SetNull);
 
         ConfigureInventoryConcurrency(modelBuilder);
+        modelBuilder.Entity<MaterialDisposal>(disposal =>
+        {
+            disposal.HasIndex(row => new { row.Kind, row.DepartmentId, row.Status });
+            disposal.HasIndex(row => row.ShelfMaterialBatchId).IsUnique().HasFilter("\"Status\" IN (0, 1)");
+            disposal.HasOne(row => row.ShelfMaterialBatch).WithMany().HasForeignKey(row => row.ShelfMaterialBatchId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         ConfigureWhitePlacebo(modelBuilder);
         ConfigureApprovedVendorLists(modelBuilder);
         ConfigureStpRevisions(modelBuilder);

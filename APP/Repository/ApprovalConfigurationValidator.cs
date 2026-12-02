@@ -9,6 +9,8 @@ internal static class ApprovalConfigurationValidator
 {
     internal static async Task<Result> ValidateAssignees(ApplicationDbContext context, CreateApprovalRequest request)
     {
+        var department = await ApprovalDocumentPolicy.ValidateDepartmentOverride(context, request.ItemType);
+        if (department.IsFailure) return department;
         var stages = request.ApprovalStages ?? [];
         var roles = stages.Where(stage => stage.RoleId.HasValue).Select(stage => stage.RoleId!.Value).Distinct().ToList();
         var users = stages.Where(stage => stage.UserId.HasValue).Select(stage => stage.UserId!.Value).Distinct().ToList();

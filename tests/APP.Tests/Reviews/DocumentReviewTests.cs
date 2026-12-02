@@ -8,6 +8,7 @@ using APP.Tests.Repository;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Procurement.Suppliers;
@@ -109,6 +110,52 @@ public class DocumentReviewTests
         await db.DocumentReviews.AsNoTracking().Include(item => item.Events).SingleAsync(item => item.ModelId == id);
 
     private static DocumentReviewActionRequest Say(string comment = null) => new() { Comments = comment };
+
+    [Fact]
+    public async Task Warehouse_approval_prefers_department_then_material_kind_then_shared_configuration()
+    {
+        var requester = await Person("Requester");
+        var id = await Requisition(requester);
+        var stock = await db.Requisitions.SingleAsync(row => row.Id == id);
+        stock.RequisitionType = RequisitionType.Stock;
+        await db.SaveChangesAsync();
+        var raw = ReviewDocumentTypes.RawStockRequisition;
+        Assert.Equal(new[] { $"{raw}:{stock.DepartmentId:D}", raw, ReviewDocumentTypes.StockRequisition },
+            await ApprovalDocumentPolicy.ConfigurationTypesFor(db, raw, id));
+        Assert.True((await ApprovalDocumentPolicy.ValidateDepartmentOverride(db, $"{raw}:{stock.DepartmentId:D}")).IsSuccess);
+        Assert.Equal("Approval.Department", (await ApprovalDocumentPolicy.ValidateDepartmentOverride(db, $"{raw}:{Guid.NewGuid():D}")).Error.Code);
+        var rawSupervisor = await RoleOf(await Person("Raw warehouse supervisor"));
+        var warehouseSupervisor = await RoleOf(await Person("Warehouse supervisor"));
+        db.Approvals.AddRange(
+            new Approval { ItemType = ReviewDocumentTypes.StockRequisition, ApprovalStages = [new() { RoleId = warehouseSupervisor, Required = true, Order = 1 }] },
+            new Approval { ItemType = $"{raw}:{stock.DepartmentId:D}", ApprovalStages = [new() { RoleId = rawSupervisor, Required = true, Order = 1 }] });
+        await db.SaveChangesAsync();
+        await Approvals().CreateInitialApprovalsAsync(raw, id, requester);
+        Assert.Equal(rawSupervisor, (await db.RequisitionApprovals.SingleAsync()).RoleId);
+    }
+
+    [Fact]
+    public async Task Warehouse_review_can_name_both_roles_for_raw_and_keeps_packaging_separate()
+    {
+        var rawSupervisor = await Person("Raw warehouse supervisor");
+        var sharedSupervisor = await Person("Warehouse supervisor");
+        var packagingSupervisor = await Person("Packaging warehouse supervisor");
+        var reviewerRoles = new[] { await RoleOf(rawSupervisor), await RoleOf(sharedSupervisor) };
+        db.ReviewConfigurations.Add(new ReviewConfiguration { ItemType = ReviewDocumentTypes.RawStockIssue,
+            Assignees = reviewerRoles.Select(role => new ReviewConfigurationAssignee { RoleId = role }).ToList() });
+        await Configure(ReviewDocumentTypes.StockIssue, sharedSupervisor, packagingSupervisor);
+        var grants = new HashSet<string> { PermissionKeys.CanCheckRawMaterialIssue, PermissionKeys.CanCheckPackagingMaterialIssue };
+        var raw = new ReviewTarget(ReviewDocumentTypes.StockIssue, ReviewDocumentTypes.RawStockIssue, Guid.NewGuid(), "RAW-1", null,
+            [], [PermissionKeys.CanCheckRawMaterialIssue], [], [], AlwaysReviewed: true);
+        Assert.True((await DocumentReviewGate.EligibilityAsync(db, raw, rawSupervisor, grants)).Confirm);
+        Assert.True((await DocumentReviewGate.EligibilityAsync(db, raw, sharedSupervisor, grants)).Confirm);
+        Assert.False((await DocumentReviewGate.EligibilityAsync(db, raw, packagingSupervisor, grants)).Confirm);
+        Assert.False((await DocumentReviewGate.EligibilityAsync(db, raw, rawSupervisor, [])).Confirm);
+        var packaging = raw with { ConfigurationType = ReviewDocumentTypes.PackageStockIssue,
+            ConfirmKeys = [PermissionKeys.CanCheckPackagingMaterialIssue] };
+        Assert.True((await DocumentReviewGate.EligibilityAsync(db, packaging, packagingSupervisor, grants)).Confirm);
+        Assert.False((await DocumentReviewGate.EligibilityAsync(db, packaging, rawSupervisor, grants)).Confirm);
+    }
 
     [Fact]
     public async Task Without_a_configuration_approvals_start_as_before()

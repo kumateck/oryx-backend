@@ -2,6 +2,18 @@
 
 Date: 2026-11-16. Status: phase 1 built (purchase orders, purchase requisitions, stock requisitions). Not yet verified against a deployed server.
 
+Stock requisitions and stock issue checks offer separate raw and packaging review
+settings. Add the shared Warehouse Supervisor role and the relevant specialist
+role to each list when both may review that kind. The shared setting is used when
+the kind has no reviewers configured. Each reviewer also needs the matching
+review or check permission.
+
+In **Approval workflows**, a stock requisition uses its production department's
+raw or packaging workflow first, then the site-wide workflow for that kind, then
+the shared Stock requisition workflow. Existing approval stages keep their saved
+assignments.
+
+
 ## What it is
 
 A review is a first-level check of a prepared record before it goes for approval, so that typos and
