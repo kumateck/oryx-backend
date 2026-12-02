@@ -19,6 +19,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
+      - name: Add compiler swap space
+        run: bash .github/scripts/add-demo-compiler-swap.sh
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
@@ -61,6 +64,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
+
+      - name: Add compiler swap space
+        run: bash .github/scripts/add-demo-compiler-swap.sh
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
