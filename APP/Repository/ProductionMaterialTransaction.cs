@@ -31,7 +31,8 @@ internal sealed class ProductionMaterialTransaction(ApplicationDbContext context
         "FinalPacking", "FinishedGoodsTransferNote", "MassMaterialBatchMovement", "MaterialBatchEvent", "BinCardInformation",
         "Approval", "ApprovalStage", "User", "Role", "PermissionType", "IdentityRoleClaim`1", "IdentityUserRole`1",
         "BatchManufacturingRecord", "BatchPackagingRecord", "MaterialReturnNoteFullReturn", "MaterialReturnNotePartialReturn",
-        "IssuedBmrChange", "IssuedBmrRevision", "AnalyticalTestRequest", "TestRequestSubject", "OosInvestigation", "Coa", "CoaRow", "WorkOrder"
+        "IssuedBmrChange", "IssuedBmrRevision", "AnalyticalTestRequest", "TestRequestSubject", "OosInvestigation", "Coa", "CoaRow", "WorkOrder",
+        "MaterialDisposal"
     ];
 
     public static async Task<ProductionMaterialTransaction> Begin(ApplicationDbContext context, ILogger? logger = null)

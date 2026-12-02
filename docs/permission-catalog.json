@@ -2507,6 +2507,76 @@
   },
   {
     "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanViewRawMaterialDisposal",
+    "name": "Can View Raw Material Disposal",
+    "description": "Allows the user to  view raw material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanViewPackagingMaterialDisposal",
+    "name": "Can View Packaging Material Disposal",
+    "description": "Allows the user to  view packaging material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanRequestRawMaterialDisposal",
+    "name": "Can Request Raw Material Disposal",
+    "description": "Allows the user to  request raw material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanRequestPackagingMaterialDisposal",
+    "name": "Can Request Packaging Material Disposal",
+    "description": "Allows the user to  request packaging material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanApproveRawMaterialDisposal",
+    "name": "Can Approve Raw Material Disposal",
+    "description": "Allows the user to  approve raw material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanApprovePackagingMaterialDisposal",
+    "name": "Can Approve Packaging Material Disposal",
+    "description": "Allows the user to  approve packaging material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanRejectRawMaterialDisposal",
+    "name": "Can Reject Raw Material Disposal",
+    "description": "Allows the user to  reject raw material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanRejectPackagingMaterialDisposal",
+    "name": "Can Reject Packaging Material Disposal",
+    "description": "Allows the user to  reject packaging material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanCompleteRawMaterialDisposal",
+    "name": "Can Complete Raw Material Disposal",
+    "description": "Allows the user to  complete raw material disposal."
+  },
+  {
+    "module": "Warehouse",
+    "submodule": "Expired Material Disposal",
+    "key": "CanCompletePackagingMaterialDisposal",
+    "name": "Can Complete Packaging Material Disposal",
+    "description": "Allows the user to  complete packaging material disposal."
+  },
+  {
+    "module": "Warehouse",
     "submodule": "Material Location",
     "key": "CanViewRawMaterialLocationChartList",
     "name": "Can View Raw Material Location Chart List",
@@ -3624,6 +3694,13 @@
     "key": "CanViewIssuedBmrRecords",
     "name": "Can View Issued Bmr Records",
     "description": "Allows the user to  view issued bmr records."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Issued BMR Records",
+    "key": "CanViewIssuedBmrRecordsAcrossDepartments",
+    "name": "Can View Issued Bmr Records Across Departments",
+    "description": "Allows the user to  view issued bmr records across departments."
   },
   {
     "module": "Quality Assurance",

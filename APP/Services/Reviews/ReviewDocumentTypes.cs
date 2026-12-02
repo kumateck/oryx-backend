@@ -45,6 +45,8 @@ public static class ReviewDocumentTypes
     public const string JobRequest = "JobRequest";
     /// <summary>The warehouse check of issued stock, signed on the voucher as "Checked by".</summary>
     public const string StockIssue = "StockRequisitionIssue";
+    public const string RawStockIssue = "RawStockRequisitionIssue";
+    public const string PackageStockIssue = "PackageStockRequisitionIssue";
     /// <summary>A QC formula revision: reviewed (with its definition hash and a reason) before it is approved.</summary>
     public const string FormulaRevision = "FormulaRevision";
     /// <summary>A packing list: the approval engine calls it an allocation of a production order.</summary>
@@ -75,6 +77,8 @@ public static class ReviewDocumentTypes
         new(PurchaseOrder, "Purchase order", AlwaysReviewed: true),
         new(PurchaseRequisition, "Purchase requisition", AlwaysReviewed: false),
         new(StockRequisition, "Stock requisition", AlwaysReviewed: false),
+        new(RawStockRequisition, "Stock requisition · raw materials", AlwaysReviewed: false),
+        new(PackageStockRequisition, "Stock requisition · packaging materials", AlwaysReviewed: false),
         new(BillingSheet, "Billing sheet", AlwaysReviewed: false),
         new(StaffRequisition, "Staff requisition", AlwaysReviewed: false),
         new(OvertimeRequest, "Overtime request", AlwaysReviewed: false),
@@ -82,6 +86,8 @@ public static class ReviewDocumentTypes
         new(JobRequest, "Job request", AlwaysReviewed: false),
         // Issued stock has always been checked; its check is this review.
         new(StockIssue, "Stock issue check", AlwaysReviewed: true),
+        new(RawStockIssue, "Stock issue check · raw materials", AlwaysReviewed: true),
+        new(PackageStockIssue, "Stock issue check · packaging materials", AlwaysReviewed: true),
         // Formula revisions have always been reviewed before approval; their review is this one.
         new(FormulaRevision, "QC formula revision", AlwaysReviewed: true),
         new(PackingList, "Packing list", AlwaysReviewed: false),
@@ -97,10 +103,11 @@ public static class ReviewDocumentTypes
     public static string Label(string configurationType) =>
         All.FirstOrDefault(type => type.ItemType == configurationType)?.Label ?? configurationType;
 
-    public static string ConfigurationTypeFor(string modelType) => modelType switch
+    public static string FallbackConfigurationType(string configurationType) => configurationType switch
     {
         RawStockRequisition or PackageStockRequisition => StockRequisition,
-        _ => modelType,
+        RawStockIssue or PackageStockIssue => StockIssue,
+        _ => configurationType,
     };
 
     /// <summary>
@@ -164,7 +171,7 @@ public static class ReviewDocumentTypes
                 if (requisition.RequisitionType != RequisitionType.Stock || kinds.Count != 1) return null;
                 var raw = kinds[0] == MaterialKind.Raw;
                 if (modelType != (raw ? RawStockRequisition : PackageStockRequisition)) return null;
-                return new ReviewTarget(modelType, StockRequisition, id, requisition.Code, preparer,
+                return new ReviewTarget(modelType, modelType, id, requisition.Code, preparer,
                     [raw ? PermissionKeys.CanViewRawMaterialRequisitionsForProduction : PermissionKeys.CanViewPackagingMaterialRequisitionsForProduction],
                     [raw ? PermissionKeys.CanReviewRawMaterialStockRequisition : PermissionKeys.CanReviewPackageMaterialStockRequisition],
                     [raw ? PermissionKeys.CanReturnRawMaterialStockRequisition : PermissionKeys.CanReturnPackageMaterialStockRequisition],
@@ -196,7 +203,7 @@ public static class ReviewDocumentTypes
                     .Select(item => item.Material.Kind).Distinct().ToListAsync(cancellationToken);
                 if (kinds.Count != 1) return null;
                 var raw = kinds[0] == MaterialKind.Raw;
-                return new ReviewTarget(StockIssue, StockIssue, id, issue.Code, issue.IssuedById,
+                return new ReviewTarget(StockIssue, raw ? RawStockIssue : PackageStockIssue, id, issue.Code, issue.IssuedById,
                     [raw ? PermissionKeys.CanViewRawMaterialRequisitions : PermissionKeys.CanViewPackagingMaterialRequisitions],
                     [raw ? PermissionKeys.CanCheckRawMaterialIssue : PermissionKeys.CanCheckPackagingMaterialIssue],
                     [raw ? PermissionKeys.CanReturnRawMaterialIssue : PermissionKeys.CanReturnPackagingMaterialIssue],
