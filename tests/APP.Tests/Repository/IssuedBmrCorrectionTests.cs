@@ -201,6 +201,15 @@ public class IssuedBmrCorrectionTests
         await f.Db.SaveChangesAsync();
         Assert.Empty((await f.Repo.List(f.Actor, 1, 50, "")).Value.Data);
         Assert.Equal("IssuedBmr.NotFound", (await f.Repo.CorrectNumber(f.Record.Id, f.Number("NEW"), f.Actor)).Error.Code);
+        var actorRole = await f.Db.UserRoles.SingleAsync(row => row.UserId == f.Actor);
+        var crossDepartment = PermissionKeys.CanViewIssuedBmrRecordsAcrossDepartments;
+        var claim = new IdentityRoleClaim<Guid> { Id = 100, RoleId = actorRole.RoleId, ClaimType = AppConstants.Permission, ClaimValue = crossDepartment };
+        f.Db.Add(claim);
+        f.Db.Add(new PermissionType { RoleClaimId = claim.Id, Key = crossDepartment, Type = "assigned" });
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(f.Record.Id, Assert.Single((await f.Repo.List(f.Actor, 1, 50, "")).Value.Data).Id);
+        Assert.True((await f.Repo.History(f.Record.Id, f.Actor)).IsSuccess);
+        Assert.Equal("IssuedBmr.NotFound", (await f.Repo.CorrectNumber(f.Record.Id, f.Number("NEW"), f.Actor)).Error.Code);
         Assert.Equal("IssuedBmr.Permission", (await f.Repo.RequestRevision(f.Record.Id, f.Dates(), f.Viewer)).Error.Code);
         Assert.Empty(f.Db.IssuedBmrChanges);
         Assert.Empty(f.Db.IssuedBmrRevisions);
@@ -274,8 +283,9 @@ public class IssuedBmrCorrectionTests
                     f.Db.RoleClaims.Add(claim); f.Db.PermissionTypes.Add(new() { Key = permission, RoleClaimId = claim.Id, Type = "assigned" });
                 }
             }
-            var product = new Product { Name = "Zinvite", Code = "P1", Department = department };
-            var batch = new ProductionScheduleProduct { Product = product, BatchNumber = "BATCH-OLD", ProductionSchedule = new() { Code = "PS1", Department = department } };
+            var production = new Department { Name = "Tablets", Type = DepartmentType.Production };
+            var product = new Product { Name = "Zinvite", Code = "P1", Department = production };
+            var batch = new ProductionScheduleProduct { Product = product, BatchNumber = "BATCH-OLD", ProductionSchedule = new() { Code = "PS1", Department = production } };
             var step = new ProductionActivityStep { Operation = new Operation { Name = "BMR" }, ProductionActivity = new() { ProductionScheduleProduct = batch } };
             f.Record = new() { BatchNumber = "BATCH-OLD", ManufacturingDate = f.Made, ExpiryDate = f.Expires, IssuedDate = f.IssuedAt, ProductionActivityStep = step,
                 ProductionScheduleProduct = batch, Status = BatchManufacturingStatus.Approved };

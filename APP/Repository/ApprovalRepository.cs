@@ -4761,12 +4761,13 @@ public class ApprovalRepository(
         if (!await APP.Services.Reviews.DocumentReviewGate.MayStartApprovalsAsync(context, modelType, modelId, triggeringActorId))
             return;
         // A test result goes through the workflow QA set for what was tested (material, finished, Beta or non-Beta bulk).
-        var configurationType = modelType == nameof(Response)
-            ? await ResponseApprovalRoute.ConfigurationTypeAsync(context, modelId)
-            : ApprovalDocumentPolicy.ConfigurationTypeFor(modelType);
-        var approval = await context.Approvals.FirstOrDefaultAsync(item =>
-            item.ItemType == configurationType
-        );
+        string[] configurationTypes = modelType == nameof(Response)
+            ? [await ResponseApprovalRoute.ConfigurationTypeAsync(context, modelId)]
+            : await ApprovalDocumentPolicy.ConfigurationTypesFor(context, modelType, modelId);
+        var configurations = await context.Approvals.Where(item => configurationTypes.Contains(item.ItemType)).ToListAsync();
+        var approval = configurationTypes.Select(type => configurations.FirstOrDefault(item => item.ItemType == type))
+            .FirstOrDefault(item => item is not null);
+        var configurationType = approval?.ItemType ?? configurationTypes[0];
         var stages = approval is null
             ? []
             : await context.ApprovalStages

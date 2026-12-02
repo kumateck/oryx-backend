@@ -127,6 +127,11 @@ public partial class CollectionRepository(ApplicationDbContext context, IMapper 
                 .Departments.AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ProjectTo<CollectionItemDto>(mapper.ConfigurationProvider),
+            "ProductionDepartment" => context
+                .Departments.AsNoTracking()
+                .Where(department => department.Type == DepartmentType.Production)
+                .OrderBy(department => department.Name)
+                .ProjectTo<CollectionItemDto>(mapper.ConfigurationProvider),
             nameof(Charge) => context
                 .Charges.AsNoTracking()
                 .OrderBy(c => c.Name)

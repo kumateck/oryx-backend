@@ -791,6 +791,26 @@ public static class PermissionKeys
         "CanSwapPackagingMaterialRequisitions";
     public const string CanViewMaterialsReturnNote = "CanViewMaterialsReturnNote";
     public const string CanViewExpiredMaterials = "CanViewExpiredMaterials";
+    /// <summary>View disposal records for expired raw material.</summary>
+    public const string CanViewRawMaterialDisposal = "CanViewRawMaterialDisposal";
+    /// <summary>View disposal records for expired packaging material.</summary>
+    public const string CanViewPackagingMaterialDisposal = "CanViewPackagingMaterialDisposal";
+    /// <summary>Request disposal of expired raw material.</summary>
+    public const string CanRequestRawMaterialDisposal = "CanRequestRawMaterialDisposal";
+    /// <summary>Request disposal of expired packaging material.</summary>
+    public const string CanRequestPackagingMaterialDisposal = "CanRequestPackagingMaterialDisposal";
+    /// <summary>Approve requests to dispose of expired raw material.</summary>
+    public const string CanApproveRawMaterialDisposal = "CanApproveRawMaterialDisposal";
+    /// <summary>Approve requests to dispose of expired packaging material.</summary>
+    public const string CanApprovePackagingMaterialDisposal = "CanApprovePackagingMaterialDisposal";
+    /// <summary>Reject requests to dispose of expired raw material.</summary>
+    public const string CanRejectRawMaterialDisposal = "CanRejectRawMaterialDisposal";
+    /// <summary>Reject requests to dispose of expired packaging material.</summary>
+    public const string CanRejectPackagingMaterialDisposal = "CanRejectPackagingMaterialDisposal";
+    /// <summary>Record permanent disposal of expired raw material.</summary>
+    public const string CanCompleteRawMaterialDisposal = "CanCompleteRawMaterialDisposal";
+    /// <summary>Record permanent disposal of expired packaging material.</summary>
+    public const string CanCompletePackagingMaterialDisposal = "CanCompletePackagingMaterialDisposal";
     public const string CanViewAboutToExpireMaterials = "CanViewAboutToExpireMaterials";
     public const string CanViewExpiryAcrossDepartments = "CanViewExpiryAcrossDepartments";
     public const string CanViewUpcomingBatchIssues = "CanViewUpcomingBatchIssues";
@@ -1020,6 +1040,8 @@ public static class PermissionKeys
     /// <summary>Complete a material return note.</summary>
     public const string CanCompleteMaterialReturnNote = "CanCompleteMaterialReturnNote";
     public const string CanViewIssuedBmrRecords = "CanViewIssuedBmrRecords";
+    /// <summary>Read issued BMR records and registers across production departments.</summary>
+    public const string CanViewIssuedBmrRecordsAcrossDepartments = "CanViewIssuedBmrRecordsAcrossDepartments";
     public const string CanCorrectIssuedBmrBatchNumber = "CanCorrectIssuedBmrBatchNumber";
     public const string CanRequestIssuedBmrRevision = "CanRequestIssuedBmrRevision";
     public const string CanApproveIssuedBmrRevision = "CanApproveIssuedBmrRevision";
@@ -2826,6 +2848,20 @@ public static class PermissionUtils
             PermissionSubmodules.ExpiredMaterials,
             PermissionKeys.CanViewExpiryAcrossDepartments
         );
+        foreach (var key in new[]
+        {
+            PermissionKeys.CanViewRawMaterialDisposal,
+            PermissionKeys.CanViewPackagingMaterialDisposal,
+            PermissionKeys.CanRequestRawMaterialDisposal,
+            PermissionKeys.CanRequestPackagingMaterialDisposal,
+            PermissionKeys.CanApproveRawMaterialDisposal,
+            PermissionKeys.CanApprovePackagingMaterialDisposal,
+            PermissionKeys.CanRejectRawMaterialDisposal,
+            PermissionKeys.CanRejectPackagingMaterialDisposal,
+            PermissionKeys.CanCompleteRawMaterialDisposal,
+            PermissionKeys.CanCompletePackagingMaterialDisposal,
+        })
+            addPermission(PermissionModules.Warehouse, "Expired Material Disposal", key);
         addPermission(
             PermissionModules.Warehouse,
             PermissionSubmodules.MaterialLocation,
@@ -3427,7 +3463,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.QualityCertificates, PermissionKeys.CanGenerateQualityCertificate);
 
         // Quality Assurance
-        foreach (var key in new[] { PermissionKeys.CanViewIssuedBmrRecords, PermissionKeys.CanCorrectIssuedBmrBatchNumber,
+        foreach (var key in new[] { PermissionKeys.CanViewIssuedBmrRecords, PermissionKeys.CanViewIssuedBmrRecordsAcrossDepartments, PermissionKeys.CanCorrectIssuedBmrBatchNumber,
                      PermissionKeys.CanRequestIssuedBmrRevision, PermissionKeys.CanApproveIssuedBmrRevision, PermissionKeys.CanPrintIssuedBmrRecords })
             addPermission(PermissionModules.QualityAssurance, "Issued BMR Records", key);
         addPermission(
