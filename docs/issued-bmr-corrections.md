@@ -3,13 +3,15 @@
 The dedicated list contains only BMRs with a recorded issue date, by product batch.
 It is separate from the BMR/BPR request-and-issue page. Search by batch number,
 product name or code. Retired/cancelled history remains visible but cannot be edited.
-Production actors are scoped to their own department; other assigned departments
-still need the explicit grants below. Current permissions are checked for every
-read/write and rechecked before sensitive writes.
+The list and department filter cover production departments. Production actors
+see their own department by default. Assign the cross-department read grant to
+production users who need the full register. Current permissions are checked
+for each action.
 
 | Permission | Allows |
 | --- | --- |
 | `CanViewIssuedBmrRecords` | List issued records and read their correction/revision history |
+| `CanViewIssuedBmrRecordsAcrossDepartments` | List, read history and print across production departments with the corresponding read or print grant |
 | `CanCorrectIssuedBmrBatchNumber` | Correct batch-number text, with required reason |
 | `CanRequestIssuedBmrRevision` | Propose manufacturing/expiry date changes, with required reason |
 | `CanApproveIssuedBmrRevision` | Approve or reject another person's pending date revision, with review reason |
@@ -17,6 +19,8 @@ read/write and rechecked before sensitive writes.
 All actions require list access too. There is no implicit administrator bypass,
 and requesting and approving the same revision is forbidden. Grants are published
 under Quality Assurance / Issued BMR Records; they are not assigned automatically.
+An approver can open **Review date revision** from a pending row or use its history.
+New BMRs default to the previous calendar manufacturing month when no date is stored.
 
 Typo correction changes only the batch number. Dates always require a revision;
 requesting one leaves all live dates unchanged. Approval updates the batch, while

@@ -12,8 +12,12 @@ namespace APP.Services.Reviews;
 public static class DocumentReviewGate
 {
     public static Task<bool> IsConfiguredAsync(ApplicationDbContext context, string configurationType,
-        CancellationToken cancellationToken = default) =>
-        context.ReviewConfigurations.AnyAsync(item => item.ItemType == configurationType && item.Assignees.Any(), cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var fallback = ReviewDocumentTypes.FallbackConfigurationType(configurationType);
+        return context.ReviewConfigurations.AnyAsync(item => (item.ItemType == configurationType
+            || item.ItemType == fallback) && item.Assignees.Any(), cancellationToken);
+    }
 
     public static Task<DocumentReview> LatestAsync(ApplicationDbContext context, string modelType, Guid modelId,
         CancellationToken cancellationToken = default) =>
@@ -48,10 +52,9 @@ public static class DocumentReviewGate
             await context.SaveChangesAsync(cancellationToken);
             return false;
         }
-        var configurationType = ReviewDocumentTypes.ConfigurationTypeFor(modelType);
-        if (!ReviewDocumentTypes.AlwaysReviewedType(configurationType) && !await IsConfiguredAsync(context, configurationType, cancellationToken)) return true;
         var target = await ReviewDocumentTypes.LoadAsync(context, modelType, modelId, cancellationToken);
         if (target is null) return true;
+        if (!target.AlwaysReviewed && !await IsConfiguredAsync(context, target.ConfigurationType, cancellationToken)) return true;
         Open(context, target, latest, actorId);
         await context.SaveChangesAsync(cancellationToken);
         return false;
@@ -131,9 +134,13 @@ public static class DocumentReviewGate
     {
         var confirmKeys = target.ConfirmKeys.All(grants.Contains);
         var returnKeys = target.ReturnKeys.All(grants.Contains);
-        var assignees = await context.ReviewConfigurationAssignees.AsNoTracking()
-            .Where(item => item.ReviewConfiguration.ItemType == target.ConfigurationType && item.ReviewConfiguration.DeletedAt == null)
-            .Select(item => new { item.RoleId, item.UserId }).ToListAsync();
+        var fallback = ReviewDocumentTypes.FallbackConfigurationType(target.ConfigurationType);
+        var configured = await context.ReviewConfigurationAssignees.AsNoTracking()
+            .Where(item => (item.ReviewConfiguration.ItemType == target.ConfigurationType || item.ReviewConfiguration.ItemType == fallback)
+                && item.ReviewConfiguration.DeletedAt == null)
+            .Select(item => new { item.ReviewConfiguration.ItemType, item.RoleId, item.UserId }).ToListAsync();
+        var assignees = configured.Any(item => item.ItemType == target.ConfigurationType)
+            ? configured.Where(item => item.ItemType == target.ConfigurationType).ToList() : configured;
         if (assignees.Count == 0) return new(confirmKeys, returnKeys);
         var roles = await context.UserRoles.Where(item => item.UserId == actorId).Select(item => item.RoleId).ToListAsync();
         var named = assignees.Any(item => item.UserId == actorId || item.RoleId.HasValue && roles.Contains(item.RoleId.Value));
