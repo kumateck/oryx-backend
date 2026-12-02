@@ -16,10 +16,11 @@ RUN apt-get update && apt-get install -y --allow-unauthenticated libgdiplus
 
 ENV PATH=$PATH:/root/.dotnet/tools
 
-RUN dotnet restore
+RUN dotnet restore API/API.csproj
 
-# Build the project (Release mode)
-RUN dotnet publish API/API.csproj -c Release -o /app/out
+# Compile one project at a time to leave memory for the EF migration history.
+RUN dotnet publish API/API.csproj -c Release -o /app/out --no-restore \
+    --disable-build-servers -m:1 -p:UseSharedCompilation=false
 
 # --------
 # Stage 2: Runtime
