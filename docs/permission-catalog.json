@@ -7226,6 +7226,20 @@
   {
     "module": "Reports",
     "submodule": "Suppliers and Manufacturers Reports",
+    "key": "CanViewSupplierDirectoryReport",
+    "name": "Can View Supplier Directory Report",
+    "description": "Allows the user to  view supplier directory report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Suppliers and Manufacturers Reports",
+    "key": "CanViewManufacturerDirectoryReport",
+    "name": "Can View Manufacturer Directory Report",
+    "description": "Allows the user to  view manufacturer directory report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Suppliers and Manufacturers Reports",
     "key": "CanViewSupplierMappingSummaryReport",
     "name": "Can View Supplier Mapping Summary Report",
     "description": "Allows the user to  view supplier mapping summary report."

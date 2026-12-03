@@ -124,6 +124,28 @@ public sealed class AccessControlTests
         return context.HasSucceeded;
     }
 
+    [Theory]
+    [InlineData(typeof(VendorDirectoryReportController), nameof(VendorDirectoryReportController.Suppliers),
+        PermissionKeys.CanViewSupplierDirectoryReport, PermissionKeys.CanViewManufacturerDirectoryReport)]
+    [InlineData(typeof(VendorDirectoryReportController), nameof(VendorDirectoryReportController.Manufacturers),
+        PermissionKeys.CanViewManufacturerDirectoryReport, PermissionKeys.CanViewSupplierDirectoryReport)]
+    [InlineData(typeof(ApprovedVendorListController), nameof(ApprovedVendorListController.GetCurrentApprovedVendorListPrint),
+        PermissionKeys.CanPrintApprovedVendorList, PermissionKeys.CanViewApprovedVendorList)]
+    public async Task Vendor_reports_require_their_own_registered_policy(Type controller, string action, string key, string wrongKey)
+    {
+        var method = controller.GetMethod(action)!;
+        Assert.Equal(key, Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Empty(method.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Single(PermissionUtils.GeneratePermissions(), permission => permission.Key == key);
+
+        await using var db = Context(Guid.NewGuid());
+        var permitted = AddUser(db, AddRole(db, "report operators", key));
+        var refused = AddUser(db, AddRole(db, "other operators", wrongKey));
+        await db.SaveChangesAsync();
+        Assert.True(await Granted(db, permitted.Id, key));
+        Assert.False(await Granted(db, refused.Id, key));
+    }
+
     [Fact]
     public async Task Policies_follow_current_data_disabled_accounts_and_deleted_roles_grant_nothing()
     {

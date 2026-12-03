@@ -43,16 +43,26 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
         return lists;
     }
 
-    public async Task<Result<ApprovedVendorListDto>> Get(Guid id)
+    public Task<Result<ApprovedVendorListDto>> Get(Guid id) => Read(id);
+
+    public Task<Result<ApprovedVendorListDto>> GetCurrentForPrint() => Read(null);
+
+    private async Task<Result<ApprovedVendorListDto>> Read(Guid? revisionId)
     {
-        var list = await context.ApprovedVendorLists.AsNoTracking()
+        var revisions = context.ApprovedVendorLists.AsNoTracking();
+        var matching = revisionId is { } selected
+            ? revisions.Where(item => item.Id == selected)
+            : revisions.Where(item => item.Status == ApprovedVendorListStatus.Approved);
+        var list = await matching
+            .OrderByDescending(item => item.RevisionNumber).ThenByDescending(item => item.Id)
             .Include(item => item.Lines).ThenInclude(line => line.Material)
             .Include(item => item.Lines).ThenInclude(line => line.Manufacturer)
             .Include(item => item.Lines).ThenInclude(line => line.Supplier)
             .Include(item => item.CreatedBy)
             .AsSplitQuery()
-            .FirstOrDefaultAsync(item => item.Id == id);
+            .FirstOrDefaultAsync();
         if (list is null) return NotFound;
+        var id = list.Id;
         var today = DateTime.UtcNow.Date;
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
         var confirmed = await context.DocumentReviews.AsNoTracking()
