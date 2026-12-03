@@ -46,6 +46,17 @@ public class ApprovedVendorListController(ApprovedVendorListService lists) : Con
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>The current approved revision, in the same format as the revision printout.</summary>
+    [HttpGet("current/print", Name = "GetCurrentApprovedVendorListPrint")]
+    [Authorize(PermissionKeys.CanPrintApprovedVendorList)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ApprovedVendorListDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetCurrentApprovedVendorListPrint()
+    {
+        var result = await lists.GetCurrentForPrint();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>Raw materials, manufacturers and suppliers a line can name.</summary>
     [HttpGet("options")]
     [Authorize(PermissionKeys.CanViewApprovedVendorList)]

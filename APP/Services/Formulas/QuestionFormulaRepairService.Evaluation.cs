@@ -48,7 +48,7 @@ public sealed partial class QuestionFormulaRepairService
         if (freshAtr is null || !await CanAccess(freshAtr, selected.Field, grants)) return Denied();
         closed = await Closed(selected with { Atr = freshAtr, Response = freshResponse });
         if (closed is not null) return Conflict(closed);
-        var latestPin = (await LegacyFormulaConfigurationReader.Latest(db, [freshResponse.Id])).SingleOrDefault(p => p.FormFieldId == field.Id);
+        var latestPin = (await LegacyFormulaConfigurationReader.RecalculationPins(db, freshResponse, field.Id)).SingleOrDefault();
         var latestValue = await db.FormResponses.AsNoTracking().Where(a => a.ResponseId == freshResponse.Id && a.FormFieldId == field.Id && !a.DeletedAt.HasValue)
             .OrderByDescending(a => a.CreatedAt).Select(a => a.Value).FirstOrDefaultAsync();
         if (latestPin?.Id != pin.Id || LegacyFormulaConfigurationReader.SafeInputHash(latestValue) != inputHash)
