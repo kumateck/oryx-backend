@@ -77,13 +77,27 @@ public static class LegacyFormulaConfigurationReader
         catch (Exception error) when (error is System.Text.Json.JsonException or ArgumentException) { return null; }
     }
 
+    internal static async Task<List<LegacyFormulaConfigurationPin>> RecalculationPins(
+        ApplicationDbContext db, Response response, Guid? fieldId = null)
+    {
+        // Archived placements retain their repair history but no longer participate in this worksheet.
+        var pins = (await Latest(db, [response.Id]))
+            .Where(pin => pin.RequiresRecalculation && (fieldId == null || pin.FormFieldId == fieldId)).ToList();
+        if (pins.Count == 0) return pins;
+        var ids = pins.Select(pin => pin.FormFieldId).ToList();
+        var liveIds = (await db.FormFields.AsNoTracking()
+            .Where(field => ids.Contains(field.Id) && field.FormSection.FormId == response.FormId)
+            .Select(field => field.Id).ToListAsync()).ToHashSet();
+        return pins.Where(pin => liveIds.Contains(pin.FormFieldId)).ToList();
+    }
+
     /// <summary>
     /// Records, for the submission of <paramref name="response"/>, that each repaired field's result for its saved readings
     /// is final. Call after <see cref="Pending"/> has confirmed every repaired field is recalculated; the caller saves.
     /// </summary>
     public static async Task Finalize(ApplicationDbContext db, Response response, Guid actorId)
     {
-        var pins = (await Latest(db, [response.Id])).Where(p => p.RequiresRecalculation).ToList();
+        var pins = await RecalculationPins(db, response);
         if (pins.Count == 0) return;
         var ids = pins.Select(p => p.Id).ToList();
         var evaluations = await db.LegacyFormulaRepairEvaluations.AsNoTracking().Where(e => ids.Contains(e.PinId)).ToListAsync();
@@ -99,7 +113,8 @@ public static class LegacyFormulaConfigurationReader
 
     public static async Task<bool> Pending(ApplicationDbContext db, Response response)
     {
-        var pins = (await Latest(db, [response.Id])).Where(p => p.RequiresRecalculation).ToList();
+        var pins = await RecalculationPins(db, response);
+        if (pins.Count == 0) return false;
         var ids = pins.Select(p => p.Id).ToList();
         var evaluations = await db.LegacyFormulaRepairEvaluations.AsNoTracking().Where(e => ids.Contains(e.PinId)).ToListAsync();
         var answers = await db.FormResponses.AsNoTracking().Where(a => a.ResponseId == response.Id).ToListAsync();
