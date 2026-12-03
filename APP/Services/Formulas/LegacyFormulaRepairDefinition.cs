@@ -185,6 +185,11 @@ public static class LegacyFormulaRepairDefinition
         IReadOnlyDictionary<(int Row, int Column), string>? calculatedCells)
     {
         var config = Payload(definition); var answer = JsonNode.Parse(value) as JsonObject ?? new();
+        if (Text(config, "mode") is "capsule" or "tablet" or "tube")
+        {
+            var weights = UniformityFormulaInputs.Resolve(config, answer);
+            return keys.ToDictionary(key => key, key => weights.GetValueOrDefault(key));
+        }
         var result = new Dictionary<string, string?>();
         string Cell(JsonArray rows, int row, int column) => calculatedCells is not null && calculatedCells.TryGetValue((row, column), out var computed)
             ? computed : (rows.ElementAtOrDefault(row) as JsonArray)?.ElementAtOrDefault(column)?.ToString() ?? "";
