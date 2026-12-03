@@ -1803,6 +1803,10 @@ public static class PermissionKeys
     // One key per report (reports hub). The group keys above still guard the older register reports.
     /// <summary>Run and print the approved manufacturer list for raw and packaging materials.</summary>
     public const string CanViewApprovedManufacturerListReport = "CanViewApprovedManufacturerListReport";
+    /// <summary>Run and print the supplier directory report.</summary>
+    public const string CanViewSupplierDirectoryReport = "CanViewSupplierDirectoryReport";
+    /// <summary>Run and print the manufacturer directory report.</summary>
+    public const string CanViewManufacturerDirectoryReport = "CanViewManufacturerDirectoryReport";
     /// <summary>Run and print the supplier and manufacturer mapping, summary.</summary>
     public const string CanViewSupplierMappingSummaryReport = "CanViewSupplierMappingSummaryReport";
     /// <summary>Run and print the supplier and manufacturer mapping, detail.</summary>
@@ -5849,6 +5853,8 @@ public static class PermissionUtils
             PermissionKeys.CanViewFgtnReport
         );
         addPermission(PermissionModules.Reports, PermissionSubmodules.SupplierReports, PermissionKeys.CanViewApprovedManufacturerListReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.SupplierReports, PermissionKeys.CanViewSupplierDirectoryReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.SupplierReports, PermissionKeys.CanViewManufacturerDirectoryReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.SupplierReports, PermissionKeys.CanViewSupplierMappingSummaryReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.SupplierReports, PermissionKeys.CanViewSupplierMappingDetailReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PurchasingReports, PermissionKeys.CanViewPurchaseOrdersReport);

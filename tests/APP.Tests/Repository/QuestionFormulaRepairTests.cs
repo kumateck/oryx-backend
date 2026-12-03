@@ -973,6 +973,62 @@ public sealed class QuestionFormulaRepairTests
     }
 
     [Fact]
+    public async Task An_approved_capsule_repair_recalculates_saved_weights_and_ignores_archived_placements()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        var archived = await f.SecondField();
+        const string definition = """{"type":2,"expression":"{\"mode\":\"capsule\",\"sampleCount\":2,\"nominal\":6}"}""";
+        const string compiled = """
+            {"variables":[{"key":"capsulesWeight"},{"key":"shellsWeight"},
+             {"key":"minimumContentWeight"},{"key":"maximumContentWeight"}],
+             "results":[{"key":"contentWeight","expression":":capsulesWeight - :shellsWeight"},
+             {"key":"range","expression":":maximumContentWeight - :minimumContentWeight"}]}
+            """;
+        await f.Approve(definition, compiled: compiled);
+        var candidate = new FormulaRepairCandidate(definition, false, [new(f.Atr, f.Field), new(f.Atr, archived)]);
+        Assert.True((await f.Service.Apply(f.Question, await f.Request(candidate))).IsSuccess);
+        (await f.Db.FormFields.SingleAsync(field => field.Id == archived)).DeletedAt = DateTime.UtcNow;
+        var answer = new FormResponse { Id = Guid.NewGuid(), ResponseId = f.Response, FormFieldId = f.Field,
+            Value = """{"inputs":{"bulkCapsules":"17","bulkShells":"4","capsWts":["8","9"],"shellWts":["1",""]}}""" };
+        f.Db.FormResponses.Add(answer);
+        await f.Db.SaveChangesAsync();
+
+        var problem = Assert.Single(await f.Service.RecalculatePending(f.Response));
+        Assert.Contains("minimumContentWeight", problem);
+        Assert.Null(f.Calculation.Evaluated);
+
+        answer.Value = """{"inputs":{"bulkCapsules":"17","bulkShells":"4","capsWts":["8","9"],"shellWts":["1","3"]},"results":{"maxContent":999}}""";
+        await f.Db.SaveChangesAsync();
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        var inputs = f.Calculation.Evaluated!.Value.GetProperty("resolvedInputs");
+        Assert.Equal("17", inputs.GetProperty("capsulesWeight").GetString());
+        Assert.Equal("4", inputs.GetProperty("shellsWeight").GetString());
+        Assert.Equal("6", inputs.GetProperty("minimumContentWeight").GetString());
+        Assert.Equal("7", inputs.GetProperty("maximumContentWeight").GetString());
+        var response = await f.Db.Responses.SingleAsync(item => item.Id == f.Response);
+        Assert.False(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+        await LegacyFormulaConfigurationReader.Finalize(f.Db, response, f.Actor.UserId!.Value);
+        await f.Db.SaveChangesAsync();
+        Assert.Single(f.Db.LegacyFormulaRepairFinalizations);
+        Assert.Equal(2, (await LegacyFormulaConfigurationReader.Latest(f.Db, [f.Response])).Count);
+    }
+
+    [Theory]
+    [InlineData("tablet")]
+    [InlineData("tube")]
+    public void Uniformity_repair_uses_individual_weights_from_the_configured_sample(string mode)
+    {
+        var definition = $$"""{"type":2,"mode":"{{mode}}","sampleCount":" 2 "}""";
+        var inputs = LegacyFormulaRepairDefinition.ResolveInputs(definition,
+            """{"inputs":{"bulkTotal":20,"indWts":[11,"9",100]}}""",
+            ["combinedWeight", "minimumWeight", "maximumWeight"], null);
+        Assert.Equal("20", inputs["combinedWeight"]);
+        Assert.Equal("9", inputs["minimumWeight"]);
+        Assert.Equal("11", inputs["maximumWeight"]);
+    }
+
+    [Fact]
     public async Task Recalculation_uses_the_saved_readings_and_names_only_inputs_that_have_no_value()
     {
         await using var f = new Fixture(); await f.Seed();

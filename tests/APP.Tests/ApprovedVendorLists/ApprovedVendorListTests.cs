@@ -349,6 +349,7 @@ public partial class ApprovedVendorListTests
         Assert.True(second.IsSuccess);
         Assert.Equal(ErrorType.Conflict, (await Lists().Revise(request, reviser.User)).Errors[0].Type);
         Assert.True((await Lists().Submit(second.Value, new() { DraftVersion = 0 }, reviser.User)).IsSuccess);
+        Assert.Equal(first, (await Lists().GetCurrentForPrint()).Value.Id);
 
         // Until it is approved the current list stays in force: its material is still restricted to its own line.
         Assert.Equal("ApprovedVendorList.SupplierNotApproved", (await ApprovedVendorRules.CheckSuppliers(db, [(f.Material, f.OtherSupplier)], Today)).Errors[0].Code);
@@ -360,6 +361,11 @@ public partial class ApprovedVendorListTests
         Assert.Equal(ApprovedVendorListStatus.Superseded, (await db.ApprovedVendorLists.SingleAsync(item => item.Id == first)).Status);
         var current = await db.ApprovedVendorLists.SingleAsync(item => item.Id == second.Value);
         Assert.Equal(ApprovedVendorListStatus.Approved, current.Status);
+        var reportPrint = (await Lists().GetCurrentForPrint()).Value;
+        var revisionPrint = (await Lists().Get(second.Value)).Value;
+        Assert.Equal(revisionPrint.Id, reportPrint.Id);
+        Assert.Equal(revisionPrint.CheckedBy.Name, reportPrint.CheckedBy.Name);
+        Assert.Equal(Assert.Single(revisionPrint.Lines).Id, Assert.Single(reportPrint.Lines).Id);
         Assert.Equal(17, current.SupersedesRevision);
         Assert.Equal(first, current.PreviousRevisionId);
         // The removed line no longer restricts anything; the added one now does.

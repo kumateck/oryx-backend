@@ -16,8 +16,7 @@ public sealed partial class QuestionFormulaRepairService
     {
         var response = await db.Responses.AsNoTracking().SingleOrDefaultAsync(r => r.Id == responseId);
         if (response is null || response.BatchManufacturingRecordId is null && response.MaterialBatchId is null) return [];
-        var pins = (await LegacyFormulaConfigurationReader.Latest(db, [responseId]))
-            .Where(p => p.RequiresRecalculation && (fieldId is null || p.FormFieldId == fieldId)).ToList();
+        var pins = await LegacyFormulaConfigurationReader.RecalculationPins(db, response, fieldId);
         if (pins.Count == 0) return [];
         var testId = response.BatchManufacturingRecordId is not null
             ? await db.AnalyticalTestRequests.AsNoTracking()
