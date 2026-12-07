@@ -62,13 +62,13 @@ internal static class TemplateAreaServiceSupport
 
     internal static TemplateAreaDto ToDto(TemplateArea area) => new(
         area.Id, area.Name, area.OwnerRoleId,
-        area.OwnerRole?.DisplayName ?? area.OwnerRole?.Name ?? area.OwnerRoleId.ToString(),
+        area.OwnerRole?.DisplayName ?? area.OwnerRole?.Name ?? "Role name unavailable",
         area.Purposes.Select(item => item.PurposeId).Order().ToArray(),
         area.SubjectTypes.Select(item => item.SubjectTypeId).Order().ToArray(),
         area.Capabilities.Select(item => item.CapabilityId).Order().ToArray(),
         area.ReviewPolicyId,
         area.RoleGrants.OrderBy(item => item.Role?.DisplayName ?? item.Role?.Name)
             .Select(item => new TemplateAreaRoleGrantDto(item.RoleId,
-                item.Role?.DisplayName ?? item.Role?.Name ?? item.RoleId.ToString(), item.AccessLevel)).ToArray(),
+                item.Role?.DisplayName ?? item.Role?.Name ?? "Role name unavailable", item.AccessLevel)).ToArray(),
         area.IsActive, area.Version, area.CreatedAt, area.UpdatedAt);
 }

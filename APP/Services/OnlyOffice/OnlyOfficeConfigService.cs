@@ -72,7 +72,7 @@ public class OnlyOfficeConfigService(OnlyOfficeSettings settings) : IOnlyOfficeC
             ["user"] = new Dictionary<string, object>
             {
                 ["id"] = request.UserId.ToString(),
-                ["name"] = string.IsNullOrWhiteSpace(request.UserName) ? request.UserId.ToString() : request.UserName
+                ["name"] = string.IsNullOrWhiteSpace(request.UserName) ? "Name unavailable" : request.UserName
             },
             // ONLYOFFICE Docs 9.4 dereferences customization while bootstrapping even
             // though the public API documents this block as optional. Sending an empty

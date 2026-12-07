@@ -3383,6 +3383,8 @@ public class ApprovalRepository(
         if (modelType is null or nameof(StockDiscrepancy))
         {
             var reports = await pending.StockDiscrepancies.AsSplitQuery()
+                .Include(item => item.ShelfMaterialBatch).ThenInclude(shelf => shelf.MaterialBatch)
+                .Include(item => item.ShelfMaterialBatch).ThenInclude(shelf => shelf.MaterialBatch)
                 .Include(item => item.Approvals)
                 .Include(item => item.CreatedBy).ThenInclude(user => user.Department)
                 .ToListAsync();
@@ -3390,7 +3392,7 @@ public class ApprovalRepository(
             {
                 ModelType = nameof(StockDiscrepancy),
                 Id = item.Id,
-                Code = item.Id.ToString(),
+                Code = item.ShelfMaterialBatch?.MaterialBatch?.BatchNumber ?? "Unnumbered batch",
                 CreatedAt = item.CreatedAt,
                 Department = mapper.Map<DepartmentDto>(item.CreatedBy?.Department),
                 RequestedBy = mapper.Map<UserDto>(item.CreatedBy),
@@ -3409,7 +3411,7 @@ public class ApprovalRepository(
             {
                 ModelType = nameof(ShipmentDiscrepancy),
                 Id = item.Id,
-                Code = item.ShipmentDocument?.Code ?? item.Id.ToString(),
+                Code = item.ShipmentDocument?.Code ?? "Unnumbered shipment",
                 CreatedAt = item.CreatedAt,
                 Department = mapper.Map<DepartmentDto>(item.CreatedBy?.Department),
                 RequestedBy = mapper.Map<UserDto>(item.CreatedBy),
@@ -4019,13 +4021,14 @@ public class ApprovalRepository(
         if (modelType is null or "StaffRequisition")
         {
             var staffRequisitions = await pending.StaffRequisitions
+                .Include(item => item.Designation)
                 .Include(item => item.CreatedBy).ThenInclude(user => user.Department)
                 .Include(item => item.Approvals)
                 .ToListAsync();
             entitiesRequiringApproval.AddRange(staffRequisitions.Select(item => new ApprovalEntity
             {
                 ModelType = nameof(StaffRequisition), Id = item.Id,
-                Code = item.Id.ToString(), CreatedAt = item.CreatedAt,
+                Code = item.Designation?.Name ?? "Staff requisition", CreatedAt = item.CreatedAt,
                 Department = mapper.Map<DepartmentDto>(item.CreatedBy?.Department),
                 RequestedBy = mapper.Map<UserDto>(item.CreatedBy),
                 ApprovalLogs = GetApprovalLogs(item.Id),
@@ -4163,6 +4166,7 @@ public class ApprovalRepository(
         if (modelType == nameof(StockDiscrepancy))
         {
             var report = await context.StockDiscrepancies
+                .Include(item => item.ShelfMaterialBatch).ThenInclude(shelf => shelf.MaterialBatch)
                 .Include(item => item.CreatedBy).ThenInclude(user => user.Department)
                 .SingleOrDefaultAsync(item => item.Id == modelId);
             if (report is null)
@@ -4171,7 +4175,7 @@ public class ApprovalRepository(
             {
                 ModelType = modelType,
                 Id = report.Id,
-                Code = report.Id.ToString(),
+                Code = report.ShelfMaterialBatch?.MaterialBatch?.BatchNumber ?? "Unnumbered batch",
                 CreatedAt = report.CreatedAt,
                 Department = mapper.Map<DepartmentDto>(report.CreatedBy?.Department),
                 RequestedBy = mapper.Map<UserDto>(report.CreatedBy),
@@ -4200,7 +4204,7 @@ public class ApprovalRepository(
             {
                 ModelType = modelType,
                 Id = discrepancy.Id,
-                Code = discrepancy.ShipmentDocument?.Code ?? discrepancy.Id.ToString(),
+                Code = discrepancy.ShipmentDocument?.Code ?? "Unnumbered shipment",
                 CreatedAt = discrepancy.CreatedAt,
                 Department = mapper.Map<DepartmentDto>(discrepancy.CreatedBy?.Department),
                 RequestedBy = mapper.Map<UserDto>(discrepancy.CreatedBy),
@@ -4211,13 +4215,14 @@ public class ApprovalRepository(
         {
             case nameof(StaffRequisition):
                 var staff = await context.StaffRequisitions
+                    .Include(item => item.Designation)
                     .Include(item => item.CreatedBy).ThenInclude(user => user.Department)
                     .FirstOrDefaultAsync(item => item.Id == modelId);
                 if (staff is null)
                     return Error.NotFound("StaffRequisition.NotFound", "Staff requisition not found.");
                 return new ApprovalEntity
                 {
-                    ModelType = modelType, Id = staff.Id, Code = staff.Id.ToString(),
+                    ModelType = modelType, Id = staff.Id, Code = staff.Designation?.Name ?? "Staff requisition",
                     CreatedAt = staff.CreatedAt,
                     Department = mapper.Map<DepartmentDto>(staff.CreatedBy?.Department),
                     RequestedBy = mapper.Map<UserDto>(staff.CreatedBy),
@@ -5438,7 +5443,7 @@ public class ApprovalRepository(
     {
         ModelType = StockRequisitionIssueApprovalHandler.ModelType,
         Id = issue.Id,
-        Code = issue.Requisition?.Code ?? issue.Id.ToString(),
+        Code = issue.Requisition?.Code ?? "Unnumbered requisition",
         CreatedAt = issue.IssuedAt,
         Department = mapper.Map<DepartmentDto>(issue.IssuedBy?.Department),
         RequestedBy = mapper.Map<UserDto>(issue.IssuedBy),

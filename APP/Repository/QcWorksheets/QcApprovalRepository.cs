@@ -174,7 +174,7 @@ public class QcApprovalRepository(ApplicationDbContext context, IMapper mapper) 
                     results.Add(new QcPendingApprovalDto
                     {
                         EntityType = stage.EntityType, EntityId = instance.Id,
-                        Code = instance.Id.ToString(),
+                        Code = instance.WorksheetTemplate?.Code ?? "Unnumbered worksheet",
                         Name = instance.WorksheetTemplate?.Name ?? "Worksheet review",
                         Version = instance.WorksheetTemplateVersion,
                         Status = QcDocumentStatus.UnderReview,
@@ -190,7 +190,7 @@ public class QcApprovalRepository(ApplicationDbContext context, IMapper mapper) 
                     results.Add(new QcPendingApprovalDto
                     {
                         EntityType = stage.EntityType, EntityId = oos.Id,
-                        Code = oos.Id.ToString(), Name = $"OOS: {oos.FieldKey}",
+                        Code = "Out-of-specification case", Name = $"OOS: {oos.FieldKey}",
                         Version = 1, Status = QcDocumentStatus.UnderReview,
                         CreatedAt = oos.CreatedAt,
                         Order = stage.Order, ApprovalRound = stage.ApprovalRound,
@@ -203,7 +203,7 @@ public class QcApprovalRepository(ApplicationDbContext context, IMapper mapper) 
                     results.Add(new QcPendingApprovalDto
                     {
                         EntityType = stage.EntityType, EntityId = retest.Id,
-                        Code = retest.MaterialBatch?.BatchNumber ?? retest.Id.ToString(),
+                        Code = retest.MaterialBatch?.BatchNumber ?? "Unnumbered batch",
                         Name = "Material retest request", Version = 1,
                         Status = QcDocumentStatus.UnderReview,
                         CreatedAt = retest.CreatedAt,
