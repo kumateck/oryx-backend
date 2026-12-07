@@ -1,6 +1,7 @@
 using APP.Extensions;
 using APP.IRepository;
 using APP.Utils;
+using APP.Services.Authorization;
 using APP.Services.Materials;
 using APP.Services.Production;
 using AutoMapper;
@@ -21,11 +22,14 @@ public class StockAdjustmentRepository(
     IMapper mapper
 ) : IStockAdjustmentRepository
 {
-    public async Task<Result<StockAdjustmentSummaryDto>> CreateStockAdjustment(
+    public Task<Result<StockAdjustmentSummaryDto>> CreateStockAdjustment(
         CreateStockAdjustmentRequest request,
         Guid userId
-    )
+    ) => ProductionMaterialTransaction.Run<StockAdjustmentSummaryDto>(context, async () =>
     {
+        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanCreateMaterialStockAdjustment))
+            return Error.Forbidden("StockAdjustment.Permission", "You do not have permission to create stock adjustments.");
+
         foreach (var line in request.Lines)
         {
             if (line.PhysicalCount < 0)
@@ -138,7 +142,7 @@ public class StockAdjustmentRepository(
             Approved = updatedAdjustment?.Approved ?? false,
             TargetType = adjustment.TargetType,
         };
-    }
+    });
 
     public async Task<
         Result<Paginateable<IEnumerable<StockAdjustmentSummaryDto>>>
@@ -403,7 +407,8 @@ public class StockAdjustmentRepository(
                         .FirstOrDefaultAsync(s => s.Id == line.ShelfMaterialBatchId);
 
                     if (shelfBatch == null)
-                        continue;
+                        return Error.Conflict("StockAdjustment.ShelfUnavailable",
+                            "A counted shelf is unavailable. Reconcile the count before approving this adjustment.");
 
                     shelfBatch.Quantity += line.Variance;
                     postBalance = shelfBatch.Quantity;

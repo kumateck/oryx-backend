@@ -21,7 +21,8 @@ namespace APP.Services.Formulas;
 public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db, ICurrentUserService identity, IFormulaCalculationClient calculation)
 {
     private sealed record Impact(Question Question, QuestionOption Option, List<FormField> Fields,
-        List<Response> Responses, List<FormResponse> Answers, List<LegacyFormulaConfigurationPin> Pins);
+        List<Response> Responses, List<FormResponse> Answers, List<LegacyFormulaConfigurationPin> Pins,
+        Dictionary<Guid, Dictionary<Guid, ProductTestFormulaSelection>> Initial);
     private sealed record Selected(FormulaRepairTarget Target, RepairTest Atr, Response? Response, FormField Field);
     private sealed record Plan(Impact Impact, List<Selected> Selected, FormulaRepairPreviewDto Preview, string Evidence);
     private static Error Denied() => Error.Forbidden("FormulaRepair.Permission", "Your current permissions, department or field assignment do not allow this repair.");
@@ -44,7 +45,8 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         var ids = responses.Select(r => r.Id).ToList(); var fieldIds = fields.Select(f => f.Id).ToList();
         var answers = await db.FormResponses.IgnoreQueryFilters().Where(a => ids.Contains(a.ResponseId) && fieldIds.Contains(a.FormFieldId)).ToListAsync();
         var pins = await LegacyFormulaConfigurationReader.Latest(db, ids);
-        return new(question, question.Options[0], fields, responses, answers, pins);
+        var initial = await ProductTestFormulaSelection.ForResponses(db, ids);
+        return new(question, question.Options[0], fields, responses, answers, pins, initial);
     }
 
     private async Task<List<string>> GlobalBlockers(Impact impact, bool updateQuestion)
@@ -189,10 +191,16 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         System.Text.RegularExpressions.Regex.Replace(System.Net.WebUtility.HtmlDecode(
             System.Text.RegularExpressions.Regex.Replace(html, "<[^>]*>", " ")), @"\s+", " ").Trim();
 
-    /// <summary>The formula a test calculates with now: its repaired configuration, or what its saved answer captured, or the question's.</summary>
+    private static ProductTestFormulaSelection? StartedFormula(Selected selected) =>
+        ProductTestFormulaSelection.Read(selected.Atr.FormulaSelectionsJson).GetValueOrDefault(selected.Field.Id);
+
+    private static string UnansweredDefinition(Impact impact, Selected selected) =>
+        StartedFormula(selected)?.Definition ?? impact.Option.Name;
+
+    /// <summary>The formula a test calculates with now, including its start or repair evidence.</summary>
     private static string CurrentFor(Impact impact, Selected selected)
     {
-        if (selected.Response is not { } response) return impact.Option.Name;
+        if (selected.Response is not { } response) return UnansweredDefinition(impact, selected);
         try { return CapturedDefinition(impact, response, selected.Field); }
         catch (Exception error) when (error is JsonException or ArgumentException) { return impact.Option.Name; }
     }
@@ -201,6 +209,8 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
     {
         var pin = impact.Pins.SingleOrDefault(p => p.ResponseId == response.Id && p.FormFieldId == field.Id);
         if (pin is not null) return pin.Definition;
+        if (impact.Initial.GetValueOrDefault(response.Id)?.GetValueOrDefault(field.Id) is { } initial)
+            return initial.Definition;
         var answer = LatestAnswer(impact, response.Id, field.Id);
         if (answer is not null)
         {
@@ -259,7 +269,9 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         {
             var row = await Resolve(impact, target, grants); if (row is null) return Denied();
             var closed = await Closed(row); if (closed is not null) blockers.Add(closed);
-            var captured = row.Response is { } response ? CapturedDefinition(impact, response, row.Field) : impact.Option.Name;
+            var captured = row.Response is { } response ? CapturedDefinition(impact, response, row.Field) : UnansweredDefinition(impact, row);
+            if (StartedFormula(row) is not null && captured == candidate.Definition)
+                blockers.Add($"{TestLabel(row.Atr, row.Field)} already uses this formula.");
             var compatibility = LegacyFormulaRepairDefinition.Validate(captured, candidate.Definition, isApproved);
             if (compatibility is not null) blockers.Add(compatibility);
             var answer = row.Response is { } saved ? LatestAnswer(impact, saved.Id, row.Field.Id) : null;
@@ -288,7 +300,7 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
             targets = selected.OrderBy(s => s.Target.AtrId).ThenBy(s => s.Field.Id).Select(s => new
             {
                 s.Target, s.Atr.BatchManufacturingRecordId, s.Atr.ProductionActivityStepId, s.Atr.MaterialBatchId, s.Atr.Status,
-                s.Atr.Open, s.Atr.ChemicalArdId, s.Atr.MicrobialArdId, ResponseId = s.Response?.Id
+                s.Atr.Open, s.Atr.ChemicalArdId, s.Atr.MicrobialArdId, Started = StartedFormula(s), ResponseId = s.Response?.Id
             }),
             responses = impact.Responses.OrderBy(r => r.Id).Select(r => new { r.Id, r.FormId, r.FormRevisionId, r.CheckedAt, r.Approved, r.Rejected, r.DeletedAt, r.UpdatedAt }),
             answers = impact.Answers.OrderBy(a => a.Id).Select(a => new { a.Id, a.ResponseId, a.FormFieldId, a.Value, a.DeletedAt, a.UpdatedAt }),

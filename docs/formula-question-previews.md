@@ -34,3 +34,22 @@ Regression checks cover approval and supersession with PostgreSQL audit
 triggers, newer unapproved revisions, legacy fallback, missing original options,
 unchanged stored options and the existing read gate. The desktop checks cover
 percentage settings and cache refresh after successful and refused approval.
+
+## Product analytical tests
+
+Starting an assigned product test saves the effective approved formula and its authoring
+configuration for each placement on its legacy worksheet. The test page uses that selection
+before the first draft exists. Worksheet reads, draft validation, completeness checks,
+repair previews and assay reporting use the saved selection. A later approval takes effect
+on the next test. An explicit repair can apply a later approved revision to an eligible open
+test, and its repair history takes precedence over the initial selection.
+
+The start action saves the selection in the same transaction as the status change.
+Existing tests that have already started keep their recorded worksheet behavior.
+Governed form revisions continue to use their approved placement bindings. The start
+endpoint uses its existing `CanChangeAnalyticalTestRequestStatus` policy and checks
+current grants again before saving.
+
+Apply `20261201124000_CaptureProductTestFormulaSelections` before releasing the
+companion backend and desktop build. PostgreSQL protects the saved selection from
+subsequent edits.

@@ -21,6 +21,7 @@ public class QcApprovalRepository(ApplicationDbContext context, IMapper mapper) 
         Guid userId, List<Guid> roleIds)
     {
         roleIds ??= [];
+        var scope = await ApprovalDepartmentScope.For(context, userId);
 
         var candidates = await context.QcApprovals
             .Include(item => item.User)
@@ -70,41 +71,38 @@ public class QcApprovalRepository(ApplicationDbContext context, IMapper mapper) 
             .Distinct()
             .ToList();
 
-        var stps = await context.QcStandardTestProcedures
+        var stps = await scope.Apply(context.QcStandardTestProcedures
             .Include(item => item.CreatedBy)
-            .Where(item => stpIds.Contains(item.Id))
-            .ToListAsync();
+            .Where(item => stpIds.Contains(item.Id)), item => item.CreatedBy.DepartmentId).ToListAsync();
 
-        var templates = await context.QcWorksheetTemplates
+        var templates = await scope.Apply(context.QcWorksheetTemplates
             .Include(item => item.CreatedBy)
-            .Where(item => templateIds.Contains(item.Id))
-            .ToListAsync();
+            .Where(item => templateIds.Contains(item.Id)), item => item.CreatedBy.DepartmentId).ToListAsync();
 
-        var specifications = await context.QcSpecifications
+        var specifications = await scope.Apply(context.QcSpecifications
             .Include(item => item.CreatedBy)
-            .Where(item => specificationIds.Contains(item.Id))
-            .ToListAsync();
+            .Where(item => specificationIds.Contains(item.Id)), item => item.CreatedBy.DepartmentId).ToListAsync();
 
         var instanceIds = actionable
             .Where(item => item.EntityType == QcApprovalEntityTypes.WorksheetInstance)
             .Select(item => item.EntityId).Distinct().ToList();
-        var instances = await context.QcWorksheetInstances
+        var instances = await scope.Apply(context.QcWorksheetInstances
             .Include(item => item.WorksheetTemplate)
             .Include(item => item.CreatedBy)
-            .Where(item => instanceIds.Contains(item.Id)).ToListAsync();
+            .Where(item => instanceIds.Contains(item.Id)), item => item.CreatedBy.DepartmentId).ToListAsync();
 
         var oosIds = actionable
             .Where(item => item.EntityType == QcApprovalEntityTypes.OosCase)
             .Select(item => item.EntityId).Distinct().ToList();
-        var oosCases = await context.QcOosCases
-            .Where(item => oosIds.Contains(item.Id)).ToListAsync();
+        var oosCases = await scope.Apply(context.QcOosCases
+            .Where(item => oosIds.Contains(item.Id)), item => item.WorksheetInstance.CreatedBy.DepartmentId).ToListAsync();
 
         var retestIds = actionable
             .Where(item => item.EntityType == QcApprovalEntityTypes.MaterialRetest)
             .Select(item => item.EntityId).Distinct().ToList();
-        var retests = await context.MaterialRetestRequests
+        var retests = await scope.Apply(context.MaterialRetestRequests
             .Include(item => item.MaterialBatch)
-            .Where(item => retestIds.Contains(item.Id)).ToListAsync();
+            .Where(item => retestIds.Contains(item.Id)), item => item.CreatedBy.DepartmentId).ToListAsync();
 
         var results = new List<QcPendingApprovalDto>();
 

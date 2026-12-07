@@ -1,3 +1,4 @@
+using APP.Repository;
 using APP.Services.Formulas;
 using APP.Services.FullProcedures;
 using DOMAIN.Entities.Formulas;
@@ -25,21 +26,22 @@ public static class PendingRevisionApprovals
         string? resourceType = null)
     {
         var rows = new List<PendingRevisionApprovalDto>();
+        var scope = await ApprovalDepartmentScope.For(context, actorId);
         if (resourceType is null or "FormulaRevision" &&
             (permissions.FormulaReview || permissions.FormulaApprove))
-            await AddFormulasAsync(context, actorId, permissions, rows, cancellationToken);
+            await AddFormulasAsync(context, actorId, permissions, scope, rows, cancellationToken);
         if (permissions.TemplateReview || permissions.TemplatePublish)
-            await AddTemplatesAsync(context, actorId, roleIds, permissions, rows, cancellationToken, resourceType);
+            await AddTemplatesAsync(context, actorId, roleIds, permissions, scope, rows, cancellationToken, resourceType);
         if (resourceType is null or "ProcedureRevision" &&
             (permissions.ProcedureReview || permissions.ProcedureApprove))
-            await AddProceduresAsync(context, actorId, roleIds, permissions, rows, cancellationToken);
+            await AddProceduresAsync(context, actorId, roleIds, permissions, scope, rows, cancellationToken);
         if (resourceType is null or "QcOosCase" && permissions.OosDisposition)
-            await AddUnconfiguredOosAsync(context, rows, cancellationToken);
+            await AddUnconfiguredOosAsync(context, scope, rows, cancellationToken);
         return rows.OrderByDescending(item => item.CreatedAt).ToArray();
     }
 
     private static async Task AddFormulasAsync(ApplicationDbContext context, Guid actorId,
-        PendingRevisionPermissions permissions, List<PendingRevisionApprovalDto> rows,
+        PendingRevisionPermissions permissions, ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows,
         CancellationToken cancellationToken)
     {
         var canReview = permissions.FormulaReview &&
@@ -47,7 +49,7 @@ public static class PendingRevisionApprovals
         var canApprove = permissions.FormulaApprove &&
             await FormulaApprovalAssignment.AllowsAsync(context, actorId, true, cancellationToken);
         if (!canReview && !canApprove) return;
-        var candidates = await context.Set<FormulaRevision>().AsNoTracking()
+        var candidates = await scope.Apply(context.Set<FormulaRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Where(item => item.Status == FormulaRevisionStatus.InReview)
             .Join(context.Set<QuestionFormulaDefinition>().AsNoTracking(),
                 revision => revision.FormulaDefinitionId,
@@ -92,7 +94,7 @@ public static class PendingRevisionApprovals
 
     private static async Task AddTemplatesAsync(ApplicationDbContext context, Guid actorId,
         IReadOnlyCollection<Guid> roleIds, PendingRevisionPermissions permissions,
-        List<PendingRevisionApprovalDto> rows, CancellationToken token,
+        ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows, CancellationToken token,
         string? resourceType)
     {
         if (resourceType is not null && resourceType is not ("TemplateQuestionRevision" or
@@ -100,7 +102,7 @@ public static class PendingRevisionApprovals
             "TemplateActivityRevision" or "TemplateWorkflowRevision")) return;
         if (resourceType is null or "TemplateQuestionRevision")
         {
-        var questions = await context.Set<TemplateQuestionRevision>().AsNoTracking()
+        var questions = await scope.Apply(context.Set<TemplateQuestionRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.TemplateQuestion).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateQuestionRevisionStatus.InReview).ToListAsync(token);
@@ -114,7 +116,7 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateSectionRevision")
         {
-        var sections = await context.Set<TemplateSectionRevision>().AsNoTracking()
+        var sections = await scope.Apply(context.Set<TemplateSectionRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.TemplateSection).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateSectionRevisionStatus.InReview).ToListAsync(token);
@@ -128,7 +130,7 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateFormRevision")
         {
-        var forms = await context.Set<TemplateFormRevision>().AsNoTracking()
+        var forms = await scope.Apply(context.Set<TemplateFormRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.TemplateForm).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateFormRevisionStatus.InReview).ToListAsync(token);
@@ -142,7 +144,7 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateActivityRevision")
         {
-        var activities = await context.Set<TemplateActivityRevision>().AsNoTracking()
+        var activities = await scope.Apply(context.Set<TemplateActivityRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.TemplateActivity).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateActivityRevisionStatus.InReview).ToListAsync(token);
@@ -156,7 +158,7 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateWorkflowRevision")
         {
-        var workflows = await context.Set<TemplateWorkflowRevision>().AsNoTracking()
+        var workflows = await scope.Apply(context.Set<TemplateWorkflowRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.TemplateWorkflow).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateWorkflowRevisionStatus.InReview).ToListAsync(token);
@@ -170,9 +172,9 @@ public static class PendingRevisionApprovals
 
     private static async Task AddProceduresAsync(ApplicationDbContext context, Guid actorId,
         IReadOnlyCollection<Guid> roleIds, PendingRevisionPermissions permissions,
-        List<PendingRevisionApprovalDto> rows, CancellationToken token)
+        ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows, CancellationToken token)
     {
-        var revisions = await context.Set<ProcedureRevision>().AsNoTracking()
+        var revisions = await scope.Apply(context.Set<ProcedureRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
             .Include(x => x.ProcedureDefinition).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == ProcedureRevisionStatus.InReview).ToListAsync(token);
@@ -192,13 +194,13 @@ public static class PendingRevisionApprovals
                 $"settings/full-procedures/procedures/{x.ProcedureDefinitionId}/review?revisionId={x.Id}"));
         }
     }
-    private static async Task AddUnconfiguredOosAsync(ApplicationDbContext context,
+    private static async Task AddUnconfiguredOosAsync(ApplicationDbContext context, ApprovalDepartmentScope scope,
         List<PendingRevisionApprovalDto> rows, CancellationToken token)
     {
         var configured = await context.ApprovalStages.AsNoTracking().AnyAsync(
             item => item.Approval.ItemType == QcWorksheetModelTypes.OosCase, token);
         if (configured) return;
-        var cases = await context.Set<OosCase>().AsNoTracking()
+        var cases = await scope.Apply(context.Set<OosCase>().AsNoTracking(), item => item.WorksheetInstance.CreatedBy.DepartmentId)
             .Where(item => item.Status == OosCaseStatus.PendingQaDisposition)
             .Select(item => new { item.Id, item.FieldKey, item.CreatedAt })
             .ToListAsync(token);

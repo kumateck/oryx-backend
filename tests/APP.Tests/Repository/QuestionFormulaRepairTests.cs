@@ -1,6 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using API.Controllers;
+using APP.Repository;
 using APP.Services.Formulas;
+using AutoMapper;
 using APP.Utils;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Departments;
@@ -14,7 +17,9 @@ using DOMAIN.Entities.ProductionSchedules;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
 using SHARED.Services.Identity;
@@ -124,11 +129,27 @@ public sealed class QuestionFormulaRepairTests
         /// <summary>Approves <paramref name="definition"/> as the question's effective formula revision.</summary>
         public async Task Approve(string definition, int revision = 2, string? compiled = null, string? definitionHash = null)
         {
-            var formula = Guid.NewGuid();
-            Db.FormulaDefinitions.Add(new FormulaDefinition { Id = formula, Key = $"question-{Question:N}", Name = "Assay", PresentationPreset = "legacy" });
-            Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = Question, FormulaDefinitionId = formula });
+            var link = await Db.QuestionFormulaDefinitions.SingleOrDefaultAsync(item => item.QuestionId == Question);
+            var formula = link?.FormulaDefinitionId ?? Guid.NewGuid();
+            if (link is null)
+            {
+                Db.FormulaDefinitions.Add(new FormulaDefinition { Id = formula, Key = $"question-{Question:N}", Name = "Assay", PresentationPreset = "legacy" });
+                Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = Question, FormulaDefinitionId = formula });
+            }
+            var active = await Db.FormulaRevisions.SingleOrDefaultAsync(item => item.FormulaDefinitionId == formula && item.Status == FormulaRevisionStatus.Approved);
+            if (active is not null)
+            {
+                active.Status = FormulaRevisionStatus.Retired;
+                active.RetiredAt = DateTime.UtcNow;
+                Db.FormulaRevisionAudits.Add(FormulaDefinitionMapping.Audit(active, FormulaRevisionStatus.Approved,
+                    active.Status, "Superseded", "Test fixture.", Actor.UserId!.Value, Guid.NewGuid()));
+                await Db.SaveChangesAsync();
+            }
             var row = new FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = formula, Revision = revision,
                 Status = FormulaRevisionStatus.Draft, AuthoringPayloadJson = definition,
+                AuthoringPayloadHash = LegacyFormulaRepairDefinition.Hash(definition), TestCasesJson = "[]",
+                ReleaseEvidenceHash = new string('e', 64), FormulaLanguageVersion = "oryx-formula-v1",
+                NumericPolicyVersion = "oryx-decimal-v1-half-up",
                 DefinitionJson = compiled ?? "{\"variables\":[],\"results\":[]}", DefinitionHash = definitionHash ?? new string('d', 64) };
             Db.FormulaRevisions.Add(row);
             await Db.SaveChangesAsync();
@@ -143,6 +164,26 @@ public sealed class QuestionFormulaRepairTests
                 await Db.SaveChangesAsync();
             }
         }
+        public async Task PrepareProductStart(bool grant = true)
+        {
+            var atr = await Db.AnalyticalTestRequests.SingleAsync(item => item.Id == Atr);
+            var batch = await Db.ProductionScheduleProducts.SingleAsync(item => item.Id == atr.ProductionScheduleProductId);
+            var ard = await Db.ProductAnalyticalRawData.SingleAsync(item => item.Id == atr.ChemicalArdId);
+            var procedure = new DOMAIN.Entities.ProductStandardTestProcedures.ProductStandardTestProcedure
+            { Id = Guid.NewGuid(), ProductId = batch.ProductId, StpNumber = "STP-TEST" };
+            Db.Add(procedure);
+            ard.StpId = procedure.Id;
+            atr.Status = AnalyticalTestStatus.Assigned;
+            if (grant)
+            {
+                var role = (await Db.UserRoles.SingleAsync(item => item.UserId == Actor.UserId)).RoleId;
+                var key = PermissionKeys.CanChangeAnalyticalTestRequestStatus;
+                Db.RoleClaims.Add(new IdentityRoleClaim<Guid> { Id = 250, RoleId = role, ClaimType = AppConstants.Permission, ClaimValue = key });
+                Db.PermissionTypes.Add(new PermissionType { Id = Guid.NewGuid(), RoleClaimId = 250, Key = key, Type = "Action" });
+            }
+            await Db.SaveChangesAsync();
+        }
+
         /// <summary>Puts the same formula question on the worksheet a second time, assigned to the actor.</summary>
         public async Task<Guid> SecondField()
         {
@@ -196,6 +237,145 @@ public sealed class QuestionFormulaRepairTests
             return new(candidate, preview.Value.PreviewToken, Guid.NewGuid(), "Correct a confirmed formula configuration error.");
         }
         public ValueTask DisposeAsync() => Db.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Product_start_selects_the_approved_formula_once_and_repair_can_adopt_a_later_approval()
+    {
+        await using var f = new Fixture();
+        await f.Seed(includeOpenResponse: false);
+        await f.PrepareProductStart();
+        await f.Approve(After);
+        var active = await f.Db.FormulaRevisions.SingleAsync();
+        f.Db.FormulaRevisions.Add(new FormulaRevision
+        {
+            FormulaDefinitionId = active.FormulaDefinitionId, Revision = 4, Status = FormulaRevisionStatus.Draft,
+            AuthoringPayloadJson = Before, DefinitionJson = active.DefinitionJson, DefinitionHash = active.DefinitionHash
+        });
+        await f.Db.SaveChangesAsync();
+        var start = new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Testing };
+        var repository = new AnalyticalTestRequestRepository(f.Db, null!, null!);
+        var outcome = await repository.UpdateAnalyticalTestRequest(f.Atr, start, f.Actor.UserId!.Value);
+        Assert.True(outcome.IsSuccess, outcome.Error?.Description);
+        var atr = await f.Db.AnalyticalTestRequests.SingleAsync();
+        var startedAt = atr.TestedAt;
+        Assert.Equal(After, ProductTestFormulaSelection.Read(atr.FormulaSelectionsJson)[f.Field].Definition);
+        Assert.Equal(Before, (await f.Db.QuestionOptions.SingleAsync()).Name);
+        Assert.Empty(f.Db.QuestionFormulaRepairs);
+        Assert.Single(f.Db.Responses); // Only the historical response exists before the analyst saves.
+        var unchanged = await f.Service.Preview(f.Question, new(After, false, [new(f.Atr, f.Field)]));
+        Assert.Contains(unchanged.Value.Blockers, blocker => blocker.Contains("already uses this formula"));
+
+        const string newer = "{\"type\":0,\"expression\":\":a/:b*1000\",\"decimalPlaces\":2}";
+        await f.Approve(newer, revision: 3);
+        Assert.True((await repository.UpdateAnalyticalTestRequest(f.Atr, start, f.Actor.UserId.Value)).IsSuccess);
+        Assert.Equal(startedAt, atr.TestedAt);
+        var beforeSave = Assert.Single((await f.Service.Context(f.Question, f.Atr)).Value.Tests);
+        Assert.Null(beforeSave.ResponseId);
+        Assert.Equal(After, beforeSave.CurrentDefinition);
+
+        var mapper = new MapperConfiguration(config =>
+        {
+            config.CreateMap<Form, FormDto>().ForMember(dto => dto.CreatedBy, options => options.Ignore());
+            config.CreateMap<Form, CollectionItemDto>();
+            config.CreateMap<FormSection, FormSectionDto>().ForMember(dto => dto.CreatedBy, options => options.Ignore());
+            config.CreateMap<FormSection, CollectionItemDto>();
+            config.CreateMap<Question, CollectionItemDto>();
+            config.CreateMap<FormField, FormFieldDto>().ForMember(dto => dto.CreatedBy, options => options.Ignore());
+            config.CreateMap<Question, QuestionDto>().ForMember(dto => dto.CreatedBy, options => options.Ignore());
+            config.CreateMap<QuestionOption, QuestionOptionDto>().ForMember(dto => dto.CreatedBy, options => options.Ignore());
+        }).CreateMapper();
+        var forms = new FormRepository(f.Db, mapper, null!, null!, null!);
+        var formId = (await f.Db.Forms.SingleAsync()).Id;
+        var draft = new SaveResponseDraftRequest
+        {
+            FormId = formId, FormFieldId = f.Field, BatchManufacturingRecordId = atr.BatchManufacturingRecordId,
+            ProductionActivityStepId = atr.ProductionActivityStepId, Value = "{\"a\":2,\"b\":4}",
+            FormulaConfigurationHash = LegacyFormulaRepairDefinition.Hash(Before)
+        };
+        var stale = await forms.SaveFormResponseDraft(draft, f.Actor.UserId.Value);
+        Assert.Equal("Response.FormulaChanged", stale.Error.Code);
+        draft.FormulaConfigurationHash = LegacyFormulaRepairDefinition.Hash(After);
+        var saved = await forms.SaveFormResponseDraft(draft, f.Actor.UserId.Value);
+        Assert.True(saved.IsSuccess, saved.Error?.Description);
+        Assert.Equal(After, ReadFormula((await forms.GetForm(formId, saved.Value)).Value));
+
+        var repair = new FormulaRepairCandidate(newer, false, [new(f.Atr, f.Field)]);
+        Assert.True((await f.Service.Apply(f.Question, await f.Request(repair))).IsSuccess);
+        Assert.Equal(newer, ReadFormula((await forms.GetForm(formId, saved.Value)).Value));
+        Assert.Equal(After, ProductTestFormulaSelection.Read(atr.FormulaSelectionsJson)[f.Field].Definition);
+    }
+
+    private static string ReadFormula(FormDto form) =>
+        Assert.Single(Assert.Single(Assert.Single(form.Sections).Fields).Question.Options).Name;
+
+    [Fact]
+    public async Task Product_start_requires_the_existing_server_permission()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        await f.PrepareProductStart(grant: false);
+        var repository = new AnalyticalTestRequestRepository(f.Db, null!, null!);
+        var result = await repository.UpdateAnalyticalTestRequest(f.Atr,
+            new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Testing }, f.Actor.UserId!.Value);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        var atr = await f.Db.AnalyticalTestRequests.SingleAsync();
+        Assert.Equal(AnalyticalTestStatus.Assigned, atr.Status);
+        Assert.Null(atr.FormulaSelectionsJson);
+
+        var action = typeof(AnalyticalTestRequestController).GetMethod(
+            nameof(AnalyticalTestRequestController.UpdateAnalyticalTestRequest), [typeof(Guid), typeof(UpdateAnalyticalTestRequest)])!;
+        Assert.Equal(PermissionKeys.CanChangeAnalyticalTestRequestStatus,
+            Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Empty(action.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Single(PermissionUtils.GeneratePermissions(), entry => entry.Key == PermissionKeys.CanChangeAnalyticalTestRequestStatus);
+    }
+
+    [PostgresFact]
+    public async Task Postgres_serializes_concurrent_product_starts_and_protects_the_captured_formula()
+    {
+        var admin = new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORYX_FORMULA_REPAIR_TEST_CONNECTION"));
+        var database = "oryx_formula_start_" + Guid.NewGuid().ToString("N");
+        await using var connection = new Npgsql.NpgsqlConnection(admin.ConnectionString);
+        await connection.OpenAsync();
+        await using (var create = new Npgsql.NpgsqlCommand($"CREATE DATABASE \"{database}\"", connection))
+            await create.ExecuteNonQueryAsync();
+        var target = new Npgsql.NpgsqlConnectionStringBuilder(admin.ConnectionString) { Database = database }.ConnectionString;
+        try
+        {
+            await using var f = new Fixture(target);
+            await f.Db.Database.MigrateAsync();
+            await using (var seed = await f.Db.Database.BeginTransactionAsync())
+            {
+                await f.Db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = replica");
+                await f.Seed(includeOpenResponse: false);
+                await f.PrepareProductStart();
+                await f.Approve(After);
+                await seed.CommitAsync();
+            }
+            f.Db.ChangeTracker.Clear();
+            await using var other = new ApplicationDbContext(
+                new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(target).Options, f.Actor);
+            var start = new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Testing };
+            var outcomes = await Task.WhenAll(
+                new AnalyticalTestRequestRepository(f.Db, null!, null!).UpdateAnalyticalTestRequest(f.Atr, start, f.Actor.UserId!.Value),
+                new AnalyticalTestRequestRepository(other, null!, null!).UpdateAnalyticalTestRequest(f.Atr, start, f.Actor.UserId.Value));
+            Assert.All(outcomes, outcome => Assert.True(outcome.IsSuccess, outcome.Error?.Description));
+
+            var atr = await f.Db.AnalyticalTestRequests.AsNoTracking().SingleAsync();
+            Assert.Equal(AnalyticalTestStatus.Testing, atr.Status);
+            Assert.NotNull(atr.TestedAt);
+            Assert.Equal(After, ProductTestFormulaSelection.Read(atr.FormulaSelectionsJson)[f.Field].Definition);
+            var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => f.Db.Database.ExecuteSqlRawAsync(
+                """UPDATE "AnalyticalTestRequests" SET "FormulaSelectionsJson" = NULL"""));
+            Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, refused.SqlState);
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            await using var drop = new Npgsql.NpgsqlCommand($"DROP DATABASE \"{database}\" WITH (FORCE)", connection);
+            await drop.ExecuteNonQueryAsync();
+        }
     }
 
     [Fact]
