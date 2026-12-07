@@ -1,4 +1,5 @@
 using APP.IRepository;
+using APP.Repository;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.QcWorksheets;
 using INFRASTRUCTURE.Context;
@@ -135,7 +136,7 @@ public sealed class ApprovalDelegationService(ApplicationDbContext context) : IA
         var seen = own.Select(entity => (entity.ModelType, entity.Id)).ToHashSet();
         foreach (var delegator in await ActiveDelegators(userId, now))
         {
-            foreach (var entity in await approvals.GetEntitiesRequiringApproval(delegator.UserId, delegator.RoleIds, modelType))
+            foreach (var entity in await approvals.GetEntitiesRequiringApproval(delegator.UserId, delegator.RoleIds, modelType, viewerId: userId))
             {
                 if (!CanBeDelegated(entity.ModelType) || !seen.Add((entity.ModelType, entity.Id))) continue;
                 entity.OnBehalfOf = new CollectionItemDto { Id = delegator.UserId, Name = delegator.Name };
@@ -151,11 +152,14 @@ public sealed class ApprovalDelegationService(ApplicationDbContext context) : IA
         var keys = (await approvals.GetPendingApprovalKeys(userId, roleIds ?? [])).ToHashSet();
         foreach (var delegator in await ActiveDelegators(userId, now))
         {
-            foreach (var key in await approvals.GetPendingApprovalKeys(delegator.UserId, delegator.RoleIds))
+            foreach (var key in await approvals.GetPendingApprovalKeys(delegator.UserId, delegator.RoleIds, viewerId: userId))
                 if (CanBeDelegated(key.ModelType)) keys.Add(key);
         }
-        return keys.GroupBy(key => key.ModelType)
+        var counts = keys.GroupBy(key => key.ModelType)
             .ToDictionary(group => group.Key, group => group.Count());
+        foreach (var (type, count) in await new MaterialDisposalRepository(context).PendingApprovalCounts(userId))
+            counts.Add(type, count);
+        return counts;
     }
 
     public async Task<string> NameOf(Guid userId) =>

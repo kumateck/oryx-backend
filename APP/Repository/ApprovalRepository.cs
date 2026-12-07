@@ -2,6 +2,7 @@ using System.Data;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Repository.QcWorksheets;
+using APP.Services.Authorization;
 using APP.Services.Production;
 using APP.Services.ProductionActivityStepEventPublisher;
 using APP.Services.QcWorksheets;
@@ -2062,148 +2063,7 @@ public class ApprovalRepository(
                 return Result.Success();
 
             case nameof(StockAdjustment):
-                var stockAdjustment = await context
-                    .StockAdjustments.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .Include(a => a.Lines)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (stockAdjustment is null)
-                    return Error.Validation(
-                        "StockAdjustment.NotFound",
-                        $"Stock adjustment {modelId} not found."
-                    );
-
-                var stockAdjustmentOrderApprovalStages = stockAdjustment
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var stockAdjustmentCurrentApprovals = GetCurrentApprovalStage(
-                    stockAdjustmentOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var stockAdjustmentApprovingStage =
-                    stockAdjustmentCurrentApprovals.FirstOrDefault();
-
-                if (stockAdjustmentApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the stage
-                var stageToApproveSa = stockAdjustment.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == stockAdjustmentApprovingStage.Order
-                );
-
-                stageToApproveSa.Status = ApprovalStatus.Approved;
-                stageToApproveSa.ApprovalTime = DateTime.UtcNow;
-                stageToApproveSa.Comments = comments;
-                stageToApproveSa.ApprovedById = userId;
-
-                // Check if fully approved
-                var allRequireSaApproved = stockAdjustment
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequireSaApproved)
-                {
-                    stockAdjustment.Approved = true;
-                    // Apply the adjustment
-                    var stockRepo =
-                        serviceProvider.GetRequiredService<IStockAdjustmentRepository>();
-                    var applyResult = await stockRepo.ApplyStockAdjustment(
-                        stockAdjustment.Id,
-                        userId
-                    );
-                    if (!applyResult.IsSuccess)
-                        return applyResult.Error;
-                }
-
-                context.StockAdjustments.Update(stockAdjustment);
-                await context.SaveChangesAsync();
-
-                // Activate next stages
-                var nextSaStage = stockAdjustment
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextSaStage.Count != 0)
-                {
-                    var updatedApprovalStages = stockAdjustment
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = stockAdjustment.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.StockAdjustmentApprovals.Update(actualStage);
-                    }
-                }
-
-                await context.SaveChangesAsync();
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = stockAdjustment.Id,
-                    }
-                );
-
-                return Result.Success();
+                return await DecideStockAdjustment(modelId, userId, roleIds, comments, ApprovalStatus.Approved);
 
             default:
                 return Error.Validation(
@@ -3295,70 +3155,7 @@ public class ApprovalRepository(
                 break;
 
             case nameof(StockAdjustment):
-                var stockAdjustment = await context
-                    .StockAdjustments.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (stockAdjustment is null)
-                    return Error.Validation(
-                        "StockAdjustment.NotFound",
-                        $"Stock adjustment {modelId} not found."
-                    );
-
-                var stockAdjustmentRejectionStages = stockAdjustment
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var stockAdjustmentCurrentRejections = GetCurrentApprovalStage(
-                    stockAdjustmentRejectionStages,
-                    userId,
-                    roleIds
-                );
-
-                var stockAdjustmentRejectingStage =
-                    stockAdjustmentCurrentRejections.FirstOrDefault();
-
-                if (stockAdjustmentRejectingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to reject this resource at this time."
-                    );
-                }
-
-                // Reject the stage
-                var stageToRejectSa = stockAdjustment.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == stockAdjustmentRejectingStage.Order
-                );
-
-                stageToRejectSa.Status = ApprovalStatus.Rejected;
-                stageToRejectSa.Comments = comments;
-                stageToRejectSa.ApprovedById = userId;
-
-                await context.SaveChangesAsync();
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = stockAdjustment.Id,
-                    }
-                );
-                break;
+                return await DecideStockAdjustment(modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
 
             default:
                 return Error.Validation(
@@ -3370,20 +3167,88 @@ public class ApprovalRepository(
         return Result.Success();
     }
 
+    private Task<Result> DecideStockAdjustment(
+        Guid modelId, Guid assigneeId, List<Guid> roleIds, string comments, ApprovalStatus decision
+    ) => ProductionMaterialTransaction.Run(context, async () =>
+    {
+        var stockAdjustment = await context.StockAdjustments.Include(item => item.Approvals)
+            .SingleOrDefaultAsync(item => item.Id == modelId);
+        if (stockAdjustment is null)
+            return Error.NotFound("StockAdjustment.NotFound", "Stock adjustment not found.");
+        if (stockAdjustment.Approved || stockAdjustment.Approvals.Any(stage => stage.Status == ApprovalStatus.Rejected))
+            return Error.Conflict("StockAdjustment.Decided", "This stock adjustment has already been decided.");
+
+        // For delegated decisions, the caller needs the permission and the principal needs the assignment.
+        var actorId = Guid.TryParse(httpContextAccessor?.HttpContext?.Items["Sub"] as string, out var caller)
+            ? caller : assigneeId;
+        var currentRoles = await context.UserRoles
+            .Where(link => link.UserId == assigneeId && roleIds.Contains(link.RoleId)
+                && context.Roles.Any(role => role.Id == link.RoleId))
+            .Select(link => link.RoleId).ToListAsync();
+        var pending = await PendingApprovalQueries.For(context, assigneeId, currentRoles, actorId);
+        if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
+            return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
+
+        var stage = GetCurrentApprovalStage(stockAdjustment.Approvals.Cast<ResponsibleApprovalStage>().ToList(),
+            assigneeId, currentRoles).FirstOrDefault();
+        if (stage is null)
+            return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");
+
+        var key = decision == ApprovalStatus.Approved
+            ? PermissionKeys.CanApprovePendingApproval : PermissionKeys.CanRejectPendingApproval;
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(key))
+            return Error.Forbidden("Approval.Permission", "You do not have permission to make this stock adjustment decision.");
+
+        var now = DateTime.UtcNow;
+        stage.Status = decision;
+        stage.ApprovalTime = now;
+        stage.ApprovedById = assigneeId;
+        stage.Comments = comments;
+
+        var levels = stockAdjustment.Approvals.GroupBy(item => item.Order).ToList();
+        var unresolved = levels.Where(level => level.All(item => item.Status == ApprovalStatus.Pending))
+            .OrderBy(level => level.Key).ToList();
+        stockAdjustment.Approved = decision == ApprovalStatus.Approved
+            && !unresolved.Any(level => level.Any(item => item.Required));
+
+        foreach (var alternative in stockAdjustment.Approvals.Where(item => item.Status == ApprovalStatus.Pending))
+        {
+            if (alternative.Order == stage.Order || stockAdjustment.Approved || decision == ApprovalStatus.Rejected)
+                alternative.ActivatedAt = null;
+        }
+        if (decision == ApprovalStatus.Approved && !stockAdjustment.Approved)
+        {
+            var next = unresolved.FirstOrDefault(level => level.All(item => !item.ActivatedAt.HasValue));
+            if (next is not null)
+                foreach (var candidate in next) candidate.ActivatedAt = now;
+        }
+
+        context.ApprovalActionLogs.Add(new ApprovalActionLog
+        {
+            UserId = assigneeId, Comments = comments, Status = decision, ModelId = modelId, CreatedAt = now,
+        });
+        if (stockAdjustment.Approved)
+            return await serviceProvider.GetRequiredService<IStockAdjustmentRepository>()
+                .ApplyStockAdjustment(modelId, assigneeId);
+
+        await context.SaveChangesAsync();
+        return Result.Success();
+    });
+
     public async Task<List<ApprovalEntity>> GetEntitiesRequiringApproval(
         Guid userId,
         List<Guid> roleIds,
-        string modelType
+        string modelType,
+        Guid? viewerId = null
     )
     {
         if (string.IsNullOrWhiteSpace(modelType)) modelType = null;
         var entitiesRequiringApproval = new List<ApprovalEntity>();
-        var pending = await PendingApprovalQueries.For(context, userId, roleIds ?? []);
+        var pending = await PendingApprovalQueries.For(context, userId, roleIds ?? [], viewerId);
 
         if (modelType is null or nameof(StockDiscrepancy))
         {
             var reports = await pending.StockDiscrepancies.AsSplitQuery()
-                .Include(item => item.ShelfMaterialBatch).ThenInclude(shelf => shelf.MaterialBatch)
                 .Include(item => item.ShelfMaterialBatch).ThenInclude(shelf => shelf.MaterialBatch)
                 .Include(item => item.Approvals)
                 .Include(item => item.CreatedBy).ThenInclude(user => user.Department)
@@ -4141,10 +4006,10 @@ public class ApprovalRepository(
         return mapper.Map<List<UserDto>>(users);
     }
 
-    public async Task<List<PendingApprovalKey>> GetPendingApprovalKeys(Guid userId, List<Guid> roleIds)
+    public async Task<List<PendingApprovalKey>> GetPendingApprovalKeys(Guid userId, List<Guid> roleIds, Guid? viewerId = null)
     {
         var keys = new List<PendingApprovalKey>();
-        foreach (var query in (await PendingApprovalQueries.For(context, userId, roleIds ?? [])).Keys())
+        foreach (var query in (await PendingApprovalQueries.For(context, userId, roleIds ?? [], viewerId)).Keys())
             keys.AddRange(await query.ToListAsync());
         return keys;
     }
@@ -4762,6 +4627,9 @@ public class ApprovalRepository(
 
     public async Task CreateInitialApprovalsAsync(string modelType, Guid modelId, Guid? triggeringActorId = null)
     {
+        if (modelType == nameof(StockAdjustment) && await context.StockAdjustments.AnyAsync(item =>
+                item.Id == modelId && (item.Approved || item.Approvals.Any()))) return;
+
         // A document type with a review step goes to review first; its approvals start when the review is confirmed.
         if (!await APP.Services.Reviews.DocumentReviewGate.MayStartApprovalsAsync(context, modelType, modelId, triggeringActorId))
             return;
@@ -5366,11 +5234,12 @@ public class ApprovalRepository(
     )
     {
         var exists = await context.StockAdjustmentApprovals.AnyAsync(a =>
-            a.StockAdjustmentId == adjustmentId && a.ApprovalId == approval.Id
+            a.StockAdjustmentId == adjustmentId
         );
         if (exists)
             return;
 
+        var firstLevel = stages.Min(stage => stage.Order);
         var approvals = stages
             .Select(stage => new StockAdjustmentApproval
             {
@@ -5381,7 +5250,7 @@ public class ApprovalRepository(
                 ApprovalId = approval.Id,
                 UserId = stage.UserId,
                 RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
+                ActivatedAt = stage.Order == firstLevel ? DateTime.UtcNow : null,
             })
             .ToList();
 
