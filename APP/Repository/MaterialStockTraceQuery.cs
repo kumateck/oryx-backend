@@ -107,7 +107,7 @@ internal static class MaterialStockTraceQuery
             foreach (var item in consumed)
                 result.Rows.Add(new() { Id = item.Id, MaterialBatchId = item.BatchId, MaterialBatchNumber = item.BatchNumber,
                     State = MaterialStockTraceState.Consumed, Quantity = Convert(item.Quantity, item.Unit), Unit = unit,
-                    Warehouse = item.Warehouse, OccurredAt = item.At, Actor = item.Actor, Reference = item.Schedule ?? item.Id.ToString(),
+                    Warehouse = item.Warehouse, OccurredAt = item.At, Actor = item.Actor, Reference = item.Schedule ?? item.ProductBatch ?? "Unnumbered consumption",
                     Product = item.Product, ProductBatchNumber = item.ProductBatch, Evidence = "Recorded consumption event" });
             result.ConsumedStock = consumed.Sum(row => Convert(row.Quantity, row.Unit));
             var movements = await db.MassMaterialBatchMovements.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
@@ -138,7 +138,7 @@ internal static class MaterialStockTraceQuery
                     var references = allocated.Where(row => row.MaterialBatchId == batchId && row.WarehouseId == floor.Id).ToList();
                     var agrees = quantity >= 0 && quantity == references.Sum(row => Convert(row.Quantity, row.Unit));
                     if (!agrees)
-                        result.Gaps.Add($"{floor.Name}, lot {batchNumber ?? batchId.ToString()}: movement balance and active issued allocations disagree. Review returns and consumption evidence.");
+                        result.Gaps.Add($"{floor.Name}, lot {batchNumber ?? "without a batch number"}: movement balance and active issued allocations disagree. Review returns and consumption evidence.");
                     if (quantity == 0) continue;
                     if (agrees)
                     {

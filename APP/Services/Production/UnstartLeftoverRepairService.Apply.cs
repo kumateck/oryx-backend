@@ -52,7 +52,7 @@ public sealed partial class UnstartLeftoverRepairService
                 r.DeletedAt = now; r.LastDeletedById = identity.UserId;
                 foreach (var line in r.Items.Where(line => line.DeletedAt == null)) { line.DeletedAt = now; line.LastDeletedById = identity.UserId; }
                 db.ProductionActivityLogs.Add(new() { ProductionActivityId = plan.Activities[r.Id], UserId = identity.UserId, Timestamp = now,
-                    Message = $"Unstart leftover request {r.Code ?? r.Id.ToString()} cancelled. Repair {request.RequestId}." });
+                    Message = $"Unstart leftover request {r.Code ?? "without a reference number"} cancelled." });
             }
             db.UnstartLeftoverRepairs.Add(new() { Id = request.RequestId, ActorId = identity.UserId!.Value, DepartmentId = access.Value,
                 Kind = kind, AppliedAt = now, Reason = request.Reason.Trim(), PreviewToken = request.PreviewToken,

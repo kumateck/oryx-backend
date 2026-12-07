@@ -121,7 +121,7 @@ public sealed partial class TemplateRepairService
         return rows.Select(r =>
         {
             var name = names.TryGetValue(r.ActorId, out var user) ? $"{user.FirstName} {user.LastName}".Trim() : "";
-            if (name.Length == 0) name = user?.Email ?? r.ActorId.ToString();
+            if (name.Length == 0) name = user?.Email ?? "Name unavailable";
             var count = counts.GetValueOrDefault(r.Id);
             return new TemplateRepairHistoryDto(r.Id, r.ActorId, name, r.AppliedAt, r.Reason, count?.Tests ?? 0, count?.Fields ?? 0);
         }).ToList();

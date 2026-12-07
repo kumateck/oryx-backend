@@ -64,7 +64,7 @@ public sealed partial class UnstartLeftoverRepairService(ApplicationDbContext db
                 .Select(item => new { item.DeletedAt }).SingleOrDefaultAsync();
             var batch = await db.ProductionScheduleProducts.IgnoreQueryFilters().IgnoreAutoIncludes()
                 .Where(item => item.Id == batchId).Select(item => item.BatchNumber).SingleOrDefaultAsync();
-            var row = new UnstartLeftoverRowDto { RequisitionId = r.Id, Code = r.Code ?? r.Id.ToString(), BatchNumber = batch ?? "",
+            var row = new UnstartLeftoverRowDto { RequisitionId = r.Id, Code = r.Code ?? "Unnumbered requisition", BatchNumber = batch ?? "",
                 UnstartRepairId = repair.Id, UnstartedAt = repair.AppliedAt, MaterialCount = r.Items.Count(line => line.DeletedAt == null) };
             if (run?.DeletedAt is null) row.Blockers.Add("The recorded Unstart does not have an archived production run.");
             if (await db.ProductionActivities.IgnoreQueryFilters().AnyAsync(item => item.ProductionScheduleProductId == batchId && item.DeletedAt == null))
