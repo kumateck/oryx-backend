@@ -41,12 +41,13 @@ public interface IApprovalRepository
     Task<List<ApprovalEntity>> GetEntitiesRequiringApproval(
         Guid userId,
         List<Guid> roleIds,
-        string modelType
+        string modelType,
+        Guid? viewerId = null
     );
 
     Task<List<UserDto>> GetUsersWithPendingApprovals();
 
-    Task<List<PendingApprovalKey>> GetPendingApprovalKeys(Guid userId, List<Guid> roleIds);
+    Task<List<PendingApprovalKey>> GetPendingApprovalKeys(Guid userId, List<Guid> roleIds, Guid? viewerId = null);
 
     Task<Dictionary<string, int>> GetStatisticsOfEntitiesRequiringApproval(
         Guid userId,

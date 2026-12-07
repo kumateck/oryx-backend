@@ -7,6 +7,11 @@ shelf, each shelf has its own request and audit trail.
 
 Open **Material disposals → Awaiting approval** to approve or reject someone
 else's request. Approval records the decision and leaves stock on the shelf.
+
+**My Pending Approvals** shows separate counts for raw and packaging disposals you
+can approve or reject, and links to the matching tab of the disposal register.
+The counts exclude your own requests and apply the pending queue's department
+scope. Decisions are recorded in the register.
 After physical disposal, open **Approved for disposal** and choose **Record
 permanent disposal**. Enter the disposal evidence or certificate reference.
 

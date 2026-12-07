@@ -13,6 +13,23 @@ raw or packaging workflow first, then the site-wide workflow for that kind, then
 the shared Stock requisition workflow. Existing approval stages keep their saved
 assignments.
 
+## Stock adjustment approval
+
+In **Settings → Approval workflows**, configure **Stock adjustment · raw
+materials** and **Stock adjustment · packaging materials**. In each workflow,
+choose the shared Warehouse Supervisor and the matching specialist in the same
+level using **Alternative approver roles**. Either assignee can decide that
+level. Oryx then activates the next level or posts the adjustment after the last
+required approval. Rejecting closes the adjustment without posting it.
+
+Oryx chooses the workflow from the material on the counted shelf. Mixed
+material adjustments, general-store adjustments and finished-goods adjustments
+use the shared **Stock Adjustment** workflow. It also applies where the
+material-specific workflow is missing. With no applicable workflow, the
+existing automatic approval policy applies. Decisions use the existing Pending
+approvals permissions and department rules. Open adjustments keep their
+recorded assignments.
+
 
 ## What it is
 

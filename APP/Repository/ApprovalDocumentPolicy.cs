@@ -1,5 +1,7 @@
 using APP.Services.Reviews;
+using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Requisitions;
+using DOMAIN.Entities.StockAdjustments;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
@@ -9,9 +11,30 @@ namespace APP.Repository;
 internal static class ApprovalDocumentPolicy
 {
     internal const string StockRequisition = ReviewDocumentTypes.StockRequisition;
+    internal const string RawStockAdjustment = "RawStockAdjustment";
+    internal const string PackageStockAdjustment = "PackageStockAdjustment";
+
+    internal static bool AllowsAlternativeRoles(string itemType) =>
+        itemType is RawStockAdjustment or PackageStockAdjustment;
 
     internal static async Task<string[]> ConfigurationTypesFor(ApplicationDbContext context, string modelType, Guid modelId)
     {
+        if (modelType == nameof(StockAdjustment))
+        {
+            // Resolve the kind from the counted shelf stock, including shelf rows retired since submission.
+            var kinds = await context.StockAdjustmentLines.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
+                .Where(line => line.StockAdjustmentId == modelId && line.DeletedAt == null
+                    && line.StockAdjustment.TargetType == StockAdjustmentTarget.Material)
+                .Select(line => line.ShelfMaterialBatchId == null ? (MaterialKind?)null : line.ShelfMaterialBatch.MaterialBatch.Material.Kind)
+                .Distinct().ToListAsync();
+            if (kinds.Count == 1)
+            {
+                if (kinds[0] == MaterialKind.Raw) return [RawStockAdjustment, modelType];
+                if (kinds[0] == MaterialKind.Package) return [PackageStockAdjustment, modelType];
+            }
+            return [modelType];
+        }
+
         if (modelType is not (ReviewDocumentTypes.RawStockRequisition or ReviewDocumentTypes.PackageStockRequisition))
             return [modelType];
         var department = await context.Requisitions.AsNoTracking().Where(row => row.Id == modelId && row.RequisitionType == RequisitionType.Stock)
