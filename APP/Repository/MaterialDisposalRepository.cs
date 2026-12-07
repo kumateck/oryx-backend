@@ -47,6 +47,31 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             : Error.Forbidden("MaterialDisposal.Department", "An active department is required.");
     }
 
+    internal async Task<Dictionary<string, int>> PendingApprovalCounts(Guid actor)
+    {
+        var counts = new Dictionary<string, int>();
+        var departmentScope = await ApprovalDepartmentScope.For(context, actor);
+        foreach (var (kind, key) in new[]
+        {
+            (MaterialKind.Raw, "RawMaterialDisposal"), (MaterialKind.Package, "PackagingMaterialDisposal"),
+        })
+        {
+            var view = await Access(actor, ViewPermission(kind));
+            if (view.IsFailure) continue;
+            var grants = await CurrentPermissionSet.Load(context, actor);
+            if (!grants.Contains(DecisionPermission(kind, MaterialDisposalStatus.Approved))
+                && !grants.Contains(DecisionPermission(kind, MaterialDisposalStatus.Rejected))) continue;
+
+            var scope = view.Value;
+            var pending = departmentScope.Apply(context.MaterialDisposals.AsNoTracking(), row => row.DepartmentId)
+                .Where(row => row.Kind == kind && row.Status == MaterialDisposalStatus.Pending && row.RequestedById != actor
+                    && (row.DepartmentId == scope.DepartmentId || scope.CanViewAcrossDepartments));
+            var count = await pending.CountAsync();
+            if (count > 0) counts.Add(key, count);
+        }
+        return counts;
+    }
+
     public async Task<Result<MaterialDisposalPage>> List(Guid actor, MaterialKind kind, MaterialDisposalStatus status, int page)
     {
         if (!Enum.IsDefined(status) || page is < 1 or > 1_000_000)

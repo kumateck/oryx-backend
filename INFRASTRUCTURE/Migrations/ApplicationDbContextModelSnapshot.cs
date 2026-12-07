@@ -160,6 +160,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("Filled")
                         .HasColumnType("text");
 
+                    b.Property<string>("FormulaSelectionsJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<bool>("IsRetest")
                         .HasColumnType("boolean");
 

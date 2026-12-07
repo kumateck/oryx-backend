@@ -41,13 +41,17 @@ internal static class FormRevisionSelection
                     Definition = field.Question.Options.Select(option => option.Name).FirstOrDefault() })
                 .ToListAsync(cancellationToken);
         var pinned = (await LegacyFormulaConfigurationReader.Latest(context, [response.Id])).ToDictionary(p => p.FormFieldId);
+        var initial = response.FormRevisionId.HasValue ? []
+            : await ProductTestFormulaSelection.ForWorksheet(context, response.BatchManufacturingRecordId, response.ProductionActivityStepId);
         var answers = response.FormResponses.GroupBy(item => item.FormFieldId)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.CreatedAt).First());
         return fields.Where(field => requireAllFields || field.Required).Where(field =>
         {
             var hasDraft = answers.TryGetValue(field.Id, out var answer);
             if (!hasDraft) return requireAllFields || field.Required;
-            return !APP.Services.Forms.FormAnswerCompleteness.IsComplete(answer?.Value, field.Type, pinned.TryGetValue(field.Id, out var pin) ? pin.Definition : field.Definition);
+            var definition = pinned.GetValueOrDefault(field.Id)?.Definition
+                ?? initial.GetValueOrDefault(field.Id)?.Definition ?? field.Definition;
+            return !APP.Services.Forms.FormAnswerCompleteness.IsComplete(answer?.Value, field.Type, definition);
         }).Select(field => field.Id).ToList();
     }
 

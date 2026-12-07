@@ -109,6 +109,11 @@ public sealed class MaterialDisposalTests
         var create = new RequestMaterialDisposal(seed.Shelf.Id, 5, "After expiry");
         var request = await repo.Request(seed.Requester, kind, create);
         Assert.True(request.IsSuccess, request.IsFailure ? request.Error.Description : null);
+        Assert.Empty(await repo.PendingApprovalCounts(seed.Requester));
+        Assert.Empty(await repo.PendingApprovalCounts(seed.Completer));
+        var pending = Assert.Single(await repo.PendingApprovalCounts(seed.Reviewer));
+        Assert.Equal(kind == Raw ? "RawMaterialDisposal" : "PackagingMaterialDisposal", pending.Key);
+        Assert.Equal(1, pending.Value);
         Assert.Equal("MaterialDisposal.Exists", (await repo.Request(seed.Requester, kind, create)).Error.Code);
         Assert.Equal("MaterialDisposal.SelfReview", (await repo.Decide(seed.Requester, kind, request.Value, MaterialDisposalStatus.Approved, "I agree")).Error.Code);
         Assert.Equal("MaterialDisposal.Status", (await repo.Decide(seed.Completer, kind, request.Value, MaterialDisposalStatus.Disposed, "Certificate B2")).Error.Code);
@@ -191,7 +196,7 @@ public sealed class MaterialDisposalTests
         db.AddRange(shelf, otherShelf);
         var approval = MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Approved);
         var requester = await Person(db, department, "requester", MaterialDisposalRepository.RequestPermission(kind), approval, MaterialDisposalRepository.ViewPermission(kind));
-        var reviewer = await Person(db, department, "reviewer", approval, MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Rejected));
+        var reviewer = await Person(db, department, "reviewer", MaterialDisposalRepository.ViewPermission(kind), approval, MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Rejected));
         var completer = await Person(db, department, "completer", MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Disposed));
         var foreignRequester = await Person(db, foreign, "foreign", MaterialDisposalRepository.RequestPermission(kind));
         if (db.Database.IsRelational()) await db.Database.ExecuteSqlRawAsync("SET session_replication_role = DEFAULT");

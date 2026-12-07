@@ -32,10 +32,19 @@ internal static class ApprovalConfigurationValidator
                 "Every approval stage must be assigned to exactly one user or role.");
 
         if (stages.Any(stage => stage.Order < 1)
-            || stages.Select(stage => stage.Order).Distinct().Count() != stages.Count)
+            || (!ApprovalDocumentPolicy.AllowsAlternativeRoles(request.ItemType)
+                && stages.Select(stage => stage.Order).Distinct().Count() != stages.Count))
             return Error.Validation(
                 "Approval.StageOrder",
                 "Approval stage orders must be positive and unique.");
+
+        foreach (var level in stages.GroupBy(stage => stage.Order).Where(level => level.Count() > 1))
+        {
+            if (level.Any(stage => !stage.RoleId.HasValue || stage.Required != level.First().Required)
+                || level.Select(stage => stage.RoleId).Distinct().Count() != level.Count())
+                return Error.Validation("Approval.StageAlternatives",
+                    "Alternative approvers at the same level must be distinct roles with the same required setting.");
+        }
 
         if (!stages.Any(stage => stage.Required))
             return Error.Validation("Approval.RequiredStage", "Mark at least one approval stage as required.");

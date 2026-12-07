@@ -67,6 +67,8 @@ internal static class ProductAssayReportingRuntime
             .Where(field => fieldIds.Contains(field.Id) && field.FormSection.FormId == response.FormId).ToListAsync();
         var answers = await db.FormResponses.AsNoTracking().Where(answer => answer.ResponseId == response.Id && fieldIds.Contains(answer.FormFieldId)).ToListAsync();
         var pins = await LegacyFormulaConfigurationReader.Latest(db, [response.Id]);
+        var initial = response.FormRevisionId.HasValue ? []
+            : await ProductTestFormulaSelection.ForWorksheet(db, response.BatchManufacturingRecordId, response.ProductionActivityStepId);
         var result = new List<AssayReportingFieldSnapshot>();
         foreach (var group in configured.GroupBy(item => item.Rule.FormFieldId))
         {
@@ -83,7 +85,7 @@ internal static class ProductAssayReportingRuntime
                 if (field is null) throw new ArgumentException("Select the assay output from this product's Chemical ARD worksheet in COA assay reporting.");
                 if (answer is null) throw new ArgumentException("Save the selected assay's readings before generating its COA.");
                 var pin = pins.SingleOrDefault(pin => pin.FormFieldId == field.Id);
-                var authoring = pin?.Definition;
+                var authoring = pin?.Definition ?? initial.GetValueOrDefault(field.Id)?.Definition;
                 if (response.FormRevisionId.HasValue)
                     authoring = await db.FormFieldRevisions.AsNoTracking().Where(revision => revision.FormRevisionId == response.FormRevisionId && revision.FormFieldId == field.Id)
                         .Select(revision => revision.FormulaConfiguration.FormulaRevision.AuthoringPayloadJson).SingleOrDefaultAsync();

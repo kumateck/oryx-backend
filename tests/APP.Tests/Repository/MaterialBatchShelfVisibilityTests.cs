@@ -46,9 +46,12 @@ public sealed class MaterialBatchShelfVisibilityTests
         var secondLot = new MaterialBatch { Id = Guid.NewGuid(), Material = material, UoM = unit, BatchNumber = "OTHER-LOT", Status = BatchStatus.Available };
         var secondShelf = new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatch = secondLot, WarehouseLocationShelf = shelf, UoM = unit, Quantity = 100 };
         db.ShelfMaterialBatches.Add(secondShelf);
-        db.MaterialSamplings.AddRange(
-            new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/OLD", CreatedAt = DateTime.UtcNow.AddDays(-2) },
-            new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/NEW", CreatedAt = DateTime.UtcNow.AddDays(-1) });
+        var oldSampling = new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/OLD" };
+        var newSampling = new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = secondLot, ArNumber = "QCD/RM/26/NEW" };
+        db.MaterialSamplings.AddRange(oldSampling, newSampling);
+        await db.SaveChangesAsync();
+        // Inserts stamp CreatedAt. Give the stored samples distinct dates so the lookup tests chronology.
+        oldSampling.CreatedAt = newSampling.CreatedAt.AddDays(-1);
         await db.SaveChangesAsync();
         var mapper = new MapperConfiguration(c => c.CreateMap<ShelfMaterialBatch, ShelfMaterialBatchDto>(MemberList.None)
             .ForMember(d => d.WarehouseLocationShelf, o => o.Ignore()).ForMember(d => d.MaterialBatch, o => o.Ignore())
