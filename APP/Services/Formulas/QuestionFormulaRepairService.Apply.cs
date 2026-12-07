@@ -81,8 +81,10 @@ public sealed partial class QuestionFormulaRepairService
                 var fields = request.Candidate.UpdateQuestion
                     ? plan.Impact.Fields.Where(field => field.FormSection.FormId == draft.FormId).ToList()
                     : targets.Select(target => target.Field).ToList();
+                var initial = ProductTestFormulaSelection.Read(first.Atr.FormulaSelectionsJson);
                 foreach (var field in fields)
-                    db.LegacyFormulaConfigurationPins.Add(Pin(draft.Id, field.Id, 1, request.RequestId, plan.Impact.Option.Name, false, now));
+                    db.LegacyFormulaConfigurationPins.Add(Pin(draft.Id, field.Id, 1, request.RequestId,
+                        initial.GetValueOrDefault(field.Id)?.Definition ?? plan.Impact.Option.Name, false, now));
                 foreach (var target in targets)
                 {
                     db.LegacyFormulaConfigurationPins.Add(Pin(draft.Id, target.Field.Id, 2, request.RequestId, request.Candidate.Definition, true, now));

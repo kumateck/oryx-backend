@@ -31,6 +31,8 @@ public class AnalyticalTestRequestDto : BaseDto
     public UserDto ReleasedBy { get; set; }
     public DateTime? SampledAt { get; set; }
     public DateTime? TestedAt { get; set; }
+    public Guid? ChemicalArdId { get; set; }
+    public Dictionary<string, string> WorksheetFormulaDefinitions { get; set; }
     public UserDto TestedBy { get; set; }
     public UserDto AcknowledgedBy { get; set; }
     public DateTime? AcknowledgedAt { get; set; }

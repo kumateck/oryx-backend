@@ -16,13 +16,13 @@ public sealed partial class QuestionFormulaRepairService
     /// </summary>
     private sealed record RepairTest(Guid Id, string? ArNumber, MaterialKind? MaterialKind,
         Guid? BatchManufacturingRecordId, Guid? ProductionActivityStepId, Guid? MaterialBatchId,
-        Guid? ChemicalArdId, Guid? MicrobialArdId, string Status, bool Open)
+        Guid? ChemicalArdId, Guid? MicrobialArdId, string Status, bool Open, string? FormulaSelectionsJson = null)
     {
         public bool IsMaterial => MaterialKind.HasValue;
 
         public static RepairTest Product(AnalyticalTestRequest atr) => new(atr.Id, atr.ArNumber, null,
             atr.BatchManufacturingRecordId, atr.ProductionActivityStepId, null, atr.ChemicalArdId, atr.MicrobialArdId, atr.Status.ToString(),
-            !atr.ReleasedAt.HasValue && atr.Status is AnalyticalTestStatus.Testing or AnalyticalTestStatus.Assigned);
+            !atr.ReleasedAt.HasValue && atr.Status is AnalyticalTestStatus.Testing or AnalyticalTestStatus.Assigned, atr.FormulaSelectionsJson);
 
         // A material is under test while its batch is assigned for testing or being tested, as an ATR is.
         public static RepairTest Material(Guid id, string? arNumber, Guid batchId, Guid? chemicalArdId, Guid? microbialArdId, MaterialKind kind, BatchStatus status) =>

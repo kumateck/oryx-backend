@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.ProductionSchedules;
 using DOMAIN.Entities.Products.Production;
@@ -38,6 +39,9 @@ public class AnalyticalTestRequest : BaseEntity
     public Guid? TestedById { get; set; }
     public User TestedBy { get; set; }
     public DateTime? TestedAt { get; set; }
+
+    [Column(TypeName = "jsonb")]
+    public string FormulaSelectionsJson { get; set; }
     public DateTime? AssignedAt { get; set; }
 
     public List<AnalyticalTestRequestAssignee> Assignees { get; set; } = [];
