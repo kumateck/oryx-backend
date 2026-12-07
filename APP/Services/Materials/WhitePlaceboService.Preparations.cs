@@ -36,7 +36,15 @@ public sealed partial class WhitePlaceboService
         if (scope.IsFailure) return scope.Errors;
         var item = await Preparations(scope.Value).SingleOrDefaultAsync(item => item.Id == id);
         if (item == null) return Error.NotFound("WhitePlacebo.NotFound", "Preparation was not found in your department.");
-        return PreparationDto(item, await InputShelfLocations([item]));
+        var peopleIds = new[] { item.IssuedById, item.RecordedById }.OfType<Guid>().Distinct().ToArray();
+        var names = await context.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => peopleIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => (user.FirstName + " " + user.LastName).Trim());
+        return PreparationDto(item, await InputShelfLocations([item])) with
+        {
+            IssuedByName = item.IssuedById is { } issuer ? names.GetValueOrDefault(issuer) : null,
+            RecordedByName = item.RecordedById is { } recorder ? names.GetValueOrDefault(recorder) : null,
+        };
     }
 
     private async Task<Dictionary<Guid, MaterialWarehouseLocationShelfDto>> InputShelfLocations(

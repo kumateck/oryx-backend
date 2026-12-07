@@ -198,7 +198,7 @@ public partial class MaterialRepository
         var configurationWrites = new List<(ProductionMaterialConfiguration, List<ProductionMaterialRequirement>)>();
         foreach (var configuration in configurations)
         {
-            var reference = batchNumbers.GetValueOrDefault(configuration.ProductionScheduleProductId) ?? configuration.ProductionScheduleProductId.ToString();
+            var reference = batchNumbers.GetValueOrDefault(configuration.ProductionScheduleProductId) ?? "Unnumbered batch";
             var values = new List<CountingUnitValue>();
             ProductionMaterialOption ConvertOption(ProductionMaterialOption option)
             {
@@ -254,7 +254,7 @@ public partial class MaterialRepository
         var extraWrites = new List<(ProductionExtraPacking, decimal)>();
         foreach (var extra in extras)
         {
-            var reference = extra.ProductionScheduleProduct.BatchNumber ?? extra.ProductionScheduleProductId.ToString();
+            var reference = extra.ProductionScheduleProduct.BatchNumber ?? "Unnumbered batch";
             var value = Value("Extra requested", extra.Quantity, extra.UoM?.Symbol, target.Symbol);
             extraRecords.Add(new CountingUnitRecord { Id = extra.Id, Reference = reference, Values = [value] });
             extraWrites.Add((extra, value.After));

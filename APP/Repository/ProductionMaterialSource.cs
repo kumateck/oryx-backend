@@ -148,7 +148,7 @@ internal static class ProductionMaterialSources
         string MaterialLabel(Guid materialId)
         {
             var material = departments.FirstOrDefault(item => item.MaterialId == materialId)?.Material;
-            return material is null ? materialId.ToString() : string.IsNullOrWhiteSpace(material.Code)
+            return material is null ? "Material name unavailable" : string.IsNullOrWhiteSpace(material.Code)
                 ? material.Name : $"{material.Name} ({material.Code})";
         }
         // One material option in its department stock unit, or the reason it cannot be used.

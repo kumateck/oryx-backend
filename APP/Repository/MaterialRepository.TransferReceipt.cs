@@ -61,7 +61,7 @@ public partial class MaterialRepository
             return Error.Conflict("HoldingMaterial.ShelfUnit", "Reconcile duplicate or inconsistent stock on the receiving shelves first.");
         var receivedAt = DateTime.UtcNow;
         var ledger = await StockTransferLedger.Prepare(context, [new(batch, held.DestinationWarehouseId, held.Quantity, 0,
-            $"Stock transfer {holding.StockTransfer?.Code ?? holding.Id.ToString()}: received from {held.SourceWarehouse.Name}",
+            $"Stock transfer {holding.StockTransfer?.Code ?? "without a reference number"}: received from {held.SourceWarehouse.Name}",
             userId, receivedAt, held.DensityGramsPerMilliliter)]);
         if (ledger.IsFailure) return ledger.Error;
         if (!(await CurrentPermissionSet.Load(context, userId)).Contains(key))
