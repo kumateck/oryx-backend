@@ -83,7 +83,7 @@ public partial class PaymentRepository
             }
             foreach (var amount in invoice.Amounts)
                 AddRaw(lines, paid, PayableType.CustomerInvoice, invoice.Id,
-                    invoice.ProformaInvoice?.Code ?? invoice.Id.ToString(), invoice.DueDate,
+                    invoice.ProformaInvoice?.Code ?? "Unnumbered invoice", invoice.DueDate,
                     invoice.CustomerId, invoice.Customer?.Name, amount.CurrencyId, amount.Currency?.Name, amount.Amount);
         }
         return (Collapse(lines), warnings);

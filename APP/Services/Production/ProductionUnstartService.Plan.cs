@@ -94,7 +94,7 @@ public sealed partial class ProductionUnstartService
         preview.ScheduleStatusAfter = (int)(otherStarted ? ProductionStatus.InProgress : ProductionStatus.New);
         preview.StepsToArchive = steps.Count;
         preview.DraftDocumentsToArchive = bmrs.Count + bprs.Count;
-        preview.RequisitionsToCancel = requested.Select(item => item.Code ?? item.Id.ToString()).ToList();
+        preview.RequisitionsToCancel = requested.Select(item => item.Code ?? "Unnumbered requisition").ToList();
         preview.Reservations = reservations.Select(item => new ProductionUnstartReservationDto { Id = item.Id,
             MaterialCode = item.MaterialBatch.Material.Code, MaterialName = item.MaterialBatch.Material.Name,
             LotNumber = item.MaterialBatch.BatchNumber, Unit = item.UoM.Symbol, Quantity = item.Quantity }).ToList();

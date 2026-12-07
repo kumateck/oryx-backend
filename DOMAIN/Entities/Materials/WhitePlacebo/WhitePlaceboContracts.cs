@@ -60,4 +60,8 @@ public sealed record WhitePlaceboPreparationDto(Guid Id, string BatchNumber, str
     string Notes, string OutputNotes, Guid RequisitionId, bool Approved, bool Rejected, DateTime CreatedAt,
     Guid? IssuedById, DateTime? IssuedAt, Guid? RecordedById, DateTime? RecordedAt,
     DateTime? PreparedAt, Guid? OutputBatchId, Guid? GrnId, BatchStatus? QualityStatus,
-    DateTime? UseBy, List<WhitePlaceboInputDto> Inputs);
+    DateTime? UseBy, List<WhitePlaceboInputDto> Inputs)
+{
+    public string IssuedByName { get; init; }
+    public string RecordedByName { get; init; }
+}

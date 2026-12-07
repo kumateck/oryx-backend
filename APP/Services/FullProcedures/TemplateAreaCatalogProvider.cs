@@ -77,7 +77,7 @@ public static class TemplateAreaCatalogProvider
             ReviewPolicies.Select(item => item.Id).ToHashSet(), roles.Select(item => item.Id).ToHashSet());
         var dto = new TemplateAreaCatalogDto(purposeDtos, SubjectTypes, Capabilities, ReviewPolicies,
             roles.Select(item => new TemplateOwnerGroupDto(item.Id,
-                item.DisplayName ?? item.Name ?? item.Id.ToString())).ToArray());
+                item.DisplayName ?? item.Name ?? "Role name unavailable")).ToArray());
         return (policy, dto);
     }
 

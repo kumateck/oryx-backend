@@ -167,7 +167,7 @@ public sealed partial class QuestionFormulaRepairService
         return rows.Select(r =>
         {
             var name = names.TryGetValue(r.ActorId, out var user) ? $"{user.FirstName} {user.LastName}".Trim() : "";
-            if (name.Length == 0) name = user?.Email ?? r.ActorId.ToString();
+            if (name.Length == 0) name = user?.Email ?? "Name unavailable";
             var counts = pins.TryGetValue(r.Id, out var count) ? count : null;
             return new FormulaRepairHistoryDto(r.Id, r.ActorId, name, r.AppliedAt, r.Reason, r.DefinitionBefore, r.DefinitionAfter,
                 r.UpdatedQuestion, counts?.Repaired ?? 0, counts?.Captured ?? 0);

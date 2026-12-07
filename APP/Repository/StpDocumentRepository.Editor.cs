@@ -105,7 +105,7 @@ public partial class StpDocumentRepository
         }
 
         var user = await context.Users.FirstOrDefaultAsync(u => u.Id == userId);
-        var userName = user != null ? $"{user.FirstName} {user.LastName}" : userId.ToString();
+        var userName = user != null ? $"{user.FirstName} {user.LastName}" : "Name unavailable";
 
         var config = onlyOfficeConfigService.BuildEditorConfig(
             new OnlyOfficeEditorConfigRequest
