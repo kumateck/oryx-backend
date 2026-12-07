@@ -64,8 +64,11 @@ public class FormRepository(
         var dto = mapper.Map<FormDto>(form);
         if (responseId.HasValue && !await context.Responses.IgnoreQueryFilters().AnyAsync(r => r.Id == responseId && r.FormId == formId))
             return Error.NotFound("Response.FormMismatch", "Response and form do not match.");
-        LegacyFormulaConfigurationReader.Apply(dto, responseId.HasValue
-            ? await LegacyFormulaConfigurationReader.Latest(context, [responseId.Value]) : []);
+        LegacyFormulaConfigurationReader.Apply(dto,
+            responseId.HasValue ? await LegacyFormulaConfigurationReader.Latest(context, [responseId.Value]) : [],
+            responseId.HasValue
+                ? (await ProductTestFormulaSelection.ForResponses(context, [responseId.Value])).GetValueOrDefault(responseId.Value) ?? []
+                : []);
         if (responseId.HasValue) await SpecificationTestReferences.Apply(context, dto, responseId.Value);
         return dto;
     }
@@ -622,8 +625,19 @@ public class FormRepository(
                 return FormulaResponseRuntimeErrors.ConfigurationUnavailable;
         }
 
-        // Saving never refuses readings of a repaired formula: the field behaves as new, and the server calculates it with
-        // the repaired definition after the save. A missing or mismatched reading only leaves the result uncalculated.
+        if (isFormula && !revisionId.HasValue && request.MaterialBatchId == null && request.RoutineTrackId == null)
+        {
+            var initial = await ProductTestFormulaSelection.ForWorksheet(context,
+                request.BatchManufacturingRecordId, request.ProductionActivityStepId);
+            if (initial.TryGetValue(formField.Id, out var selection)
+                && (selection.RevisionId.HasValue || !string.IsNullOrEmpty(request.FormulaConfigurationHash))
+                && selection.Hash != request.FormulaConfigurationHash
+                && !await context.LegacyFormulaConfigurationPins.AnyAsync(pin =>
+                    pin.ResponseId == response.Id && pin.FormFieldId == formField.Id))
+                return Error.Conflict("Response.FormulaChanged", "Reload the test before saving readings for its approved formula.");
+        }
+
+        // Existing repair pins recalculate from the saved readings under the explicit repaired definition.
 
         var formFieldRevisionId = await FormRevisionSelection.FieldIdAsync(context, revisionId, formField.Id);
         if (revisionId.HasValue && !formFieldRevisionId.HasValue)

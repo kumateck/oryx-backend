@@ -1,5 +1,7 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Authorization;
+using APP.Services.Formulas;
 using APP.Services.ProductionActivityStepEventPublisher;
 using APP.Utils;
 using AutoMapper;
@@ -182,6 +184,8 @@ public class AnalyticalTestRequestRepository(
         // Loaded on its own: the state is required, so an Include would join it and hide a request whose state row is missing.
         test.State = await context.Set<ProductState>().IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(state => state.Id == test.StateId);
         var dto = MapWithAnalysts(test, await GetWorksheetAnalysts([test]));
+        dto.WorksheetFormulaDefinitions = ProductTestFormulaSelection.Read(test.FormulaSelectionsJson)
+            .ToDictionary(selection => selection.Key.ToString(), selection => selection.Value.Definition);
         await AnalyticalTestRequestCoaStatus.Apply(context, [test], [dto]);
         return dto;
     }
@@ -211,6 +215,9 @@ public class AnalyticalTestRequestRepository(
         Guid userId
     )
     {
+        if (request.Status == AnalyticalTestStatus.Testing)
+            return await StartAnalyticalTestRequest(id, userId);
+
         var test = await context.AnalyticalTestRequests.FirstOrDefaultAsync(atr => atr.Id == id);
 
         if (test is null)
@@ -232,12 +239,6 @@ public class AnalyticalTestRequestRepository(
             test.Status = request.Status;
             test.SampledById = userId;
             test.SampledQuantity = request.SampledQuantity;
-        }
-        else if (request.Status == AnalyticalTestStatus.Testing)
-        {
-            test.Status = request.Status;
-            test.TestedById = userId;
-            test.TestedAt = DateTime.UtcNow;
         }
         else if (request.Status == AnalyticalTestStatus.Released)
         {
@@ -271,6 +272,49 @@ public class AnalyticalTestRequestRepository(
             );
         }
 
+        return Result.Success();
+    }
+
+    private async Task<Result> StartAnalyticalTestRequest(Guid id, Guid userId)
+    {
+        await using var transaction = context.Database.IsRelational()
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+        var permission = PermissionKeys.CanChangeAnalyticalTestRequestStatus;
+        var denied = Error.Forbidden("ATR.StartPermission", "Your current permissions do not allow starting this test.");
+        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(permission))
+            return denied;
+
+        var query = transaction is null ? context.AnalyticalTestRequests.AsQueryable()
+            : context.AnalyticalTestRequests.FromSqlInterpolated($"""
+                SELECT * FROM "AnalyticalTestRequests" WHERE "Id" = {id} FOR UPDATE
+                """);
+        var test = await query.SingleOrDefaultAsync(atr => atr.Id == id);
+        if (test is null)
+            return Error.NotFound("ATR.NotFound", "Analytical test request not found");
+
+        if (test.Status is not (AnalyticalTestStatus.Assigned or AnalyticalTestStatus.Testing))
+            return Error.Conflict("ATR.StartStatus", "Only an assigned product test can be started.");
+
+        var startedAt = DateTime.UtcNow;
+        string selections = null;
+        if (test.Status == AnalyticalTestStatus.Assigned && test.TestedAt == null && test.FormulaSelectionsJson is null)
+        {
+            var captured = await ProductTestFormulaSelection.Capture(context, test, startedAt);
+            if (captured.IsFailure) return captured.Errors;
+            selections = captured.Value;
+        }
+
+        if (test.Status == AnalyticalTestStatus.Testing) return Result.Success();
+        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(permission))
+            return denied;
+
+        test.FormulaSelectionsJson ??= selections;
+        test.TestedById ??= userId;
+        test.TestedAt ??= startedAt;
+        test.Status = AnalyticalTestStatus.Testing;
+        await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return Result.Success();
     }
 

@@ -17,13 +17,15 @@ public static class LegacyFormulaConfigurationReader
         return rows.GroupBy(p => (p.ResponseId, p.FormFieldId)).Select(g => g.MaxBy(p => p.Sequence)!).ToList();
     }
 
-    public static void Apply(FormDto form, IEnumerable<LegacyFormulaConfigurationPin> pins)
+    internal static void Apply(FormDto form, IEnumerable<LegacyFormulaConfigurationPin> pins,
+        IReadOnlyDictionary<Guid, ProductTestFormulaSelection> initial)
     {
         var byField = pins.ToDictionary(p => p.FormFieldId);
         foreach (var field in form.Sections.SelectMany(s => s.Fields))
         {
             if (field.Question?.Type != QuestionType.Formula) continue;
             if (byField.TryGetValue(field.Id, out var pin)) SetDefinition(field, pin.Definition, pin.DefinitionHash);
+            else if (initial.TryGetValue(field.Id, out var selection)) SetDefinition(field, selection.Definition, selection.Hash);
             else field.FormulaConfigurationHash = LegacyFormulaRepairDefinition.Hash(field.Question.Options.FirstOrDefault()?.Name ?? "");
         }
     }
@@ -38,17 +40,26 @@ public static class LegacyFormulaConfigurationReader
 
     public static async Task Attach(ApplicationDbContext db, IReadOnlyCollection<FormResponse> sources, IReadOnlyCollection<FormResponseDto> destinations)
     {
-        var pins = await Latest(db, sources.Select(a => a.ResponseId));
+        if (sources.Count == 0) return;
+        var responseIds = sources.Select(answer => answer.ResponseId).Distinct().ToList();
+        var pins = await Latest(db, responseIds);
+        var initial = await ProductTestFormulaSelection.ForResponses(db, responseIds);
         var byField = pins.ToDictionary(p => (p.ResponseId, p.FormFieldId));
         var sourceById = sources.ToDictionary(a => a.Id);
-        var pinIds = pins.Select(p => p.Id).ToList();
+        var pinIds = pins.Where(pin => pin.RequiresRecalculation).Select(p => p.Id).ToList();
         var evaluations = await db.LegacyFormulaRepairEvaluations.AsNoTracking().Where(e => pinIds.Contains(e.PinId)).ToListAsync();
         var evaluationIds = evaluations.Select(e => e.Id).ToList();
         var finalized = (await db.LegacyFormulaRepairFinalizations.AsNoTracking().Where(f => evaluationIds.Contains(f.EvaluationId))
             .Select(f => f.EvaluationId).ToListAsync()).ToHashSet();
         foreach (var dto in destinations)
         {
-            if (!sourceById.TryGetValue(dto.Id, out var answer) || !byField.TryGetValue((answer.ResponseId, answer.FormFieldId), out var pin)) continue;
+            if (!sourceById.TryGetValue(dto.Id, out var answer)) continue;
+            if (!byField.TryGetValue((answer.ResponseId, answer.FormFieldId), out var pin))
+            {
+                if (initial.GetValueOrDefault(answer.ResponseId)?.GetValueOrDefault(answer.FormFieldId) is { } selection)
+                    SetDefinition(dto.FormField, selection.Definition, selection.Hash);
+                continue;
+            }
             SetDefinition(dto.FormField, pin.Definition, pin.DefinitionHash);
             var inputHash = SafeInputHash(answer.Value);
             var execution = evaluations.FirstOrDefault(e => e.PinId == pin.Id && e.InputHash == inputHash);
