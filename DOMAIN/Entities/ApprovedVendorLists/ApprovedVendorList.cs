@@ -8,7 +8,7 @@ using DOMAIN.Entities.Procurement.Suppliers;
 namespace DOMAIN.Entities.ApprovedVendorLists;
 
 /// <summary>
-/// One revision of QA's Approved Manufacturer List for Raw Materials (Annexure QAD/SOP/007/A03-06). It is
+/// A submission of QA's Approved Manufacturer List for Raw Materials (Annexure QAD/SOP/007/A03-06). It is
 /// prepared, checked through the document review and approved through the approval engine. Approving a
 /// revision supersedes the one it was revised from; only the current approved revision restricts procurement.
 /// </summary>
@@ -18,7 +18,7 @@ public class ApprovedVendorList : BaseEntity
     public int RevisionNumber { get; set; }
     /// <summary>The revision number this one supersedes, as printed under "Supersedes".</summary>
     public int? SupersedesRevision { get; set; }
-    /// <summary>The approved revision this one was revised from. Null for the first list entered.</summary>
+    /// <summary>The approved copy this submission replaces. Corrections share its revision number.</summary>
     public Guid? PreviousRevisionId { get; set; }
     public ApprovedVendorList PreviousRevision { get; set; }
     public ApprovedVendorListStatus Status { get; set; }

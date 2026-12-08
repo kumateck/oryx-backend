@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Departments;
 
 namespace DOMAIN.Entities.StockAdjustments;
 
@@ -13,6 +14,8 @@ public class StockAdjustment : BaseEntity, IRequireApproval
     public DateTime AdjustmentDate { get; set; }
 
     public StockAdjustmentTarget TargetType { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public Department Department { get; set; }
 
     public bool Approved { get; set; }
 

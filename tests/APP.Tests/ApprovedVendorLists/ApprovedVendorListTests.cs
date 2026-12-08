@@ -325,9 +325,76 @@ public partial class ApprovedVendorListTests
         Assert.Equal(50m, Assert.Single(list.Lines).QuantityPerPack);
         Assert.Equal("Deputy Tester", list.CheckedBy.Name);
         Assert.Equal("Manager Tester", list.ApprovedBy.Name);
-        // Approved lists are changed only by a revision.
-        actor.Current = preparer.User;
-        Assert.Equal(ErrorType.Conflict, (await Lists().Update(id, correction, preparer.User)).Errors[0].Type);
+    }
+
+    [Fact]
+    public async Task Approved_list_corrections_keep_the_revision_and_take_effect_only_after_fresh_approval()
+    {
+        var f = await Masters();
+        var originalId = await ApprovedList(f, Valid);
+        var original = (await Lists().Get(originalId)).Value;
+        var editor = await Person("Editor", PermissionKeys.CanEditApprovedVendorList,
+            PermissionKeys.CanUpdateManufacturerDetails, PermissionKeys.CanUpdateVendorDetails);
+        var reviser = await Person("Reviser", PermissionKeys.CanReviseApprovedVendorList);
+        var checker = await Person("CorrectionChecker", PermissionKeys.CanReviewApprovedVendorList);
+        var manager = await Person("CorrectionManager", PermissionKeys.CanApproveApprovedVendorList, PermissionKeys.CanRejectApprovedVendorList);
+        db.Approvals.Add(new Approval { Id = Guid.NewGuid(), ItemType = ReviewDocumentTypes.ApprovedVendorList,
+            ApprovalStages = [new ApprovalStage { Id = Guid.NewGuid(), RoleId = manager.Role, Order = 1, Required = true }] });
+        await db.SaveChangesAsync();
+        var request = First(f, Valid);
+        request.ReviewVersion = original.ReviewVersion;
+        request.Lines[0].MaterialId = f.OtherMaterial;
+        request.Lines[0].SupplierId = f.OtherSupplier;
+
+        actor.Current = reviser.User;
+        Assert.Equal(ErrorType.Forbidden, (await Lists().Update(originalId, request, reviser.User)).Error.Type);
+        actor.Current = editor.User;
+        request.RevisionNumber++;
+        Assert.Equal("ApprovedVendorList.CorrectionRevision", (await Lists().Update(originalId, request, editor.User)).Error.Code);
+        request.RevisionNumber = original.RevisionNumber;
+        request.ReviewVersion = original.ReviewVersion - 1;
+        Assert.Equal("ApprovedVendorList.Stale", (await Lists().Update(originalId, request, editor.User)).Error.Code);
+        request.ReviewVersion = original.ReviewVersion;
+        var firstAttempt = (await Lists().Update(originalId, request, editor.User)).Value;
+        await Check(firstAttempt);
+        actor.Current = manager.User;
+        Assert.True((await Approvals().RejectItem(ModelType(), firstAttempt, manager.User, [manager.Role], "Verify dates", null)).IsSuccess);
+        Assert.Equal(originalId, (await Lists().GetCurrentForPrint()).Value.Id);
+
+        actor.Current = editor.User;
+        var submitted = await Lists().Update(originalId, request, editor.User);
+        Assert.True(submitted.IsSuccess, submitted.IsFailure ? submitted.Error.Description : null);
+        var correctionId = submitted.Value;
+        var correction = (await Lists().Get(correctionId)).Value;
+        Assert.Equal(originalId, correction.CorrectionOfId);
+        Assert.Equal(correctionId, (await Lists().Get(originalId)).Value.FollowUpCorrectionId);
+        Assert.Equal(original.RevisionNumber, correction.RevisionNumber);
+        Assert.Equal(original.SupersedesRevision, correction.SupersedesRevision);
+        Assert.Equal(DocumentReviewStatus.AwaitingReview, correction.ReviewStatus);
+        Assert.Null(correction.CheckedBy);
+        Assert.Null(correction.ApprovedBy);
+        Assert.Equal(ErrorType.Conflict, (await Lists().Update(originalId, request, editor.User)).Error.Type);
+        Assert.Equal("ApprovedVendorList.SupplierNotApproved", (await ApprovedVendorRules.CheckSuppliers(db, [(f.Material, f.OtherSupplier)], Today)).Error.Code);
+        Assert.True((await ApprovedVendorRules.CheckSuppliers(db, [(f.OtherMaterial, f.Supplier)], Today)).IsSuccess);
+
+        await Check(correctionId);
+        Assert.Equal(originalId, (await Lists().GetCurrentForPrint()).Value.Id);
+        actor.Current = manager.User;
+        Assert.True((await Approvals().ApproveItem(ModelType(), correctionId, manager.User, [manager.Role], "Confirmed", null)).IsSuccess);
+        db.ChangeTracker.Clear();
+        var current = (await Lists().GetCurrentForPrint()).Value;
+        Assert.Equal(correctionId, current.Id);
+        Assert.Equal(f.OtherMaterial, Assert.Single(current.Lines).MaterialId);
+        Assert.Equal(f.Material, Assert.Single((await Lists().Get(originalId)).Value.Lines).MaterialId);
+        Assert.True((await ApprovedVendorRules.CheckSuppliers(db, [(f.Material, f.OtherSupplier)], Today)).IsSuccess);
+        Assert.Equal("ApprovedVendorList.SupplierNotApproved", (await ApprovedVendorRules.CheckSuppliers(db, [(f.OtherMaterial, f.Supplier)], Today)).Error.Code);
+
+        static string ModelType() => ReviewDocumentTypes.ApprovedVendorList;
+        async Task Check(Guid id)
+        {
+            actor.Current = checker.User;
+            Assert.True((await Reviews().Confirm(ModelType(), id, new(), checker.User)).IsSuccess);
+        }
     }
 
     [Fact]
