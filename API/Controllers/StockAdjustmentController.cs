@@ -2,9 +2,11 @@ using API.Authorization;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Utils;
+using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.StockAdjustments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SHARED;
 
 namespace API.Controllers;
 
@@ -13,6 +15,21 @@ namespace API.Controllers;
 [Authorize]
 public class StockAdjustmentController(IStockAdjustmentRepository repository) : ControllerBase
 {
+    /// <summary>Finds materials linked to the signed-in user's department for a new stock adjustment.</summary>
+    [HttpGet("material-options")]
+    [Authorize(PermissionKeys.CanCreateMaterialStockAdjustment)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<CollectionItemDto>>))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IResult> GetStockAdjustmentMaterialOptions(
+        [FromQuery] MaterialKind kind, [FromQuery] int page = 1, [FromQuery] int pageSize = 30,
+        [FromQuery] string searchQuery = null)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId))
+            return TypedResults.Unauthorized();
+        var result = await repository.GetMaterialOptions(userId, kind, page, pageSize, searchQuery);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>
     /// Creates a new stock adjustment for items or material batches.
     /// </summary>

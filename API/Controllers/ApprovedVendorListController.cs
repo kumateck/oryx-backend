@@ -147,16 +147,20 @@ public class ApprovedVendorListController(ApprovedVendorListService lists) : Con
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
-    /// <summary>Corrects a list while it is in review.</summary>
+    /// <summary>Edits a list in review or submits a correction of the current approved list for a fresh review.</summary>
     [HttpPut("{id:guid}")]
     [Authorize(PermissionKeys.CanEditApprovedVendorList)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(Guid))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> UpdateApprovedVendorList(Guid id, [FromBody] SaveApprovedVendorListRequest request)
     {
         if (Actor is not { } actor) return TypedResults.Unauthorized();
         var result = await lists.Update(id, request, actor);
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+        if (result.IsFailure) return result.ToProblemDetails();
+        return result.Value == id ? TypedResults.NoContent()
+            : TypedResults.Created($"/api/v1/approved-vendor-list/{result.Value}", result.Value);
     }
 }

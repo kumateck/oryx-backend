@@ -4,12 +4,12 @@ using DOMAIN.Entities.Reviews;
 
 namespace DOMAIN.Entities.ApprovedVendorLists;
 
-/// <summary>A list's header and lines, for the first list and for corrections while it is in review.</summary>
+/// <summary>A list's header and lines, for preparing the first list or making corrections.</summary>
 public class SaveApprovedVendorListRequest
 {
     [Required, StringLength(100)] public string AnnexureNumber { get; set; }
     [Range(0, 10000)] public int RevisionNumber { get; set; }
-    /// <summary>Entered only on the first list; a revision always supersedes the revision it came from.</summary>
+    /// <summary>The printed Supersedes number. Corrections of an approved list keep this number.</summary>
     public int? SupersedesRevision { get; set; }
     /// <summary>The review's version the caller last saw, so a correction cannot overwrite a newer state.</summary>
     public int? ReviewVersion { get; set; }
@@ -87,11 +87,17 @@ public class ApprovedVendorListSummaryDto
     public DateTime CreatedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public string PreparedBy { get; set; }
+    /// <summary>The previous approved copy of the same numbered revision, when this is a correction.</summary>
+    public Guid? CorrectionOfId { get; set; }
 }
 
 public class ApprovedVendorListDto : ApprovedVendorListSummaryDto
 {
     public Guid? PreviousRevisionId { get; set; }
+    /// <summary>The correction submitted for this copy, while in progress or after approval.</summary>
+    public Guid? FollowUpCorrectionId { get; set; }
+    /// <summary>Whether a draft or submission already occupies the preparation slot.</summary>
+    public bool HasListInPreparation { get; set; }
     public DateTime? SupersededAt { get; set; }
     /// <summary>The review's version, sent back with a correction.</summary>
     public int? ReviewVersion { get; set; }
