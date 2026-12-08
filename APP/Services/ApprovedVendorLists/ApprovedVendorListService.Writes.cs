@@ -1,4 +1,3 @@
-using System.Data;
 using APP.Services.Authorization;
 using APP.Services.Reviews;
 using APP.Services.Transactions;
@@ -19,7 +18,7 @@ public sealed partial class ApprovedVendorListService
     private Task<bool> InPreparation() => context.ApprovedVendorLists.AnyAsync(item =>
         item.Status == ApprovedVendorListStatus.Draft || item.Status == ApprovedVendorListStatus.Pending);
 
-    /// <summary>Starts the first list as a draft. Once a list is approved, changes start as a new revision.</summary>
+    /// <summary>Starts the first list as a draft.</summary>
     public Task<Result<Guid>> Create(SaveApprovedVendorListRequest request, Guid actorId) =>
         ReferenceMaintenanceTransaction.Run<Guid>(context, async () =>
     {
@@ -28,7 +27,7 @@ public sealed partial class ApprovedVendorListService
         if (await InPreparation())
             return Error.Conflict("ApprovedVendorList.Pending", "A list is already being prepared. Continue, submit or discard it first.");
         if (await context.ApprovedVendorLists.AnyAsync(item => item.Status == ApprovedVendorListStatus.Approved))
-            return Error.Conflict("ApprovedVendorList.Exists", "There is an approved list already. Create a new revision of it instead.");
+            return Error.Conflict("ApprovedVendorList.Exists", "There is an approved list already. Open it to make corrections or start a new revision.");
         if (request.SupersedesRevision is { } supersedes && supersedes >= request.RevisionNumber)
             return Error.Validation("ApprovedVendorList.Revision", "The revision number must be higher than the revision it supersedes.");
         var lines = await DraftLines(request.Lines, actorId);
@@ -235,25 +234,35 @@ public sealed partial class ApprovedVendorListService
         return lines;
     }
 
-    /// <summary>Corrects a list while it is in review (awaiting review or returned). The edit is recorded on the review.</summary>
-    public async Task<Result> Update(Guid id, SaveApprovedVendorListRequest request, Guid actorId)
+    /// <summary>Edits an open review or submits a same-revision correction of the approved list.</summary>
+    public Task<Result<Guid>> Update(Guid id, SaveApprovedVendorListRequest request, Guid actorId) =>
+        ReferenceMaintenanceTransaction.Run<Guid>(context, async () =>
     {
-        await using var transaction = await Begin();
         var grants = await CurrentPermissionSet.Load(context, actorId);
         if (!grants.Contains(PermissionKeys.CanEditApprovedVendorList)) return Refused(PermissionKeys.CanEditApprovedVendorList);
         var list = await context.ApprovedVendorLists.Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == id);
         if (list is null) return NotFound;
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
+        if (list.Status == ApprovedVendorListStatus.Approved)
+        {
+            if (request.ReviewVersion != review?.Version)
+                return Error.Conflict("ApprovedVendorList.Stale", "The list changed since you opened it. Reload it and try again.");
+            return await SubmitCorrection(list, request, grants, actorId);
+        }
         if (list.Status != ApprovedVendorListStatus.Pending
             || review is not { Status: DocumentReviewStatus.AwaitingReview or DocumentReviewStatus.Returned })
-            return Error.Conflict("ApprovedVendorList.NotInReview", "Only a list in review can be corrected. Revise the approved list instead.");
+            return Error.Conflict("ApprovedVendorList.NotInReview", "Only the current approved list or a list open for review can be corrected.");
         if (request.ReviewVersion is { } version && version != review.Version)
             return Error.Conflict("ApprovedVendorList.Stale", "The list changed since you opened it. Reload it and try again.");
         if (list.PreviousRevisionId.HasValue)
         {
-            var previous = await context.ApprovedVendorLists.IgnoreQueryFilters().AsNoTracking().Where(item => item.Id == list.PreviousRevisionId)
-                .Select(item => item.RevisionNumber).FirstAsync();
-            if (request.RevisionNumber <= previous)
+            var previous = await ParentRevisionNumber(list.PreviousRevisionId);
+            if (list.RevisionNumber == previous)
+            {
+                var error = CheckCorrectionNumbers(list, request);
+                if (error is not null) return error;
+            }
+            else if (request.RevisionNumber <= previous)
                 return Error.Validation("ApprovedVendorList.Revision", $"The revision number must be higher than {previous}.");
         }
         else
@@ -264,19 +273,56 @@ public sealed partial class ApprovedVendorListService
         }
         var lines = await BuildLines(request.Lines, grants, actorId);
         if (lines.IsFailure) return lines.Errors.First();
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
         list.AnnexureNumber = request.AnnexureNumber.Trim();
         list.RevisionNumber = request.RevisionNumber;
         list.UpdatedAt = DateTime.UtcNow;
         list.LastUpdatedById = actorId;
         context.ApprovedVendorListLines.RemoveRange(list.Lines);
         await context.SaveChangesAsync();
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
         foreach (var line in lines.Value) line.ApprovedVendorListId = list.Id;
         context.ApprovedVendorListLines.AddRange(lines.Value);
         await context.SaveChangesAsync();
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
         await DocumentReviewGate.NoteEditAsync(context, ModelType, id, actorId);
-        if (transaction is not null) await transaction.CommitAsync();
-        return Result.Success();
+        return id;
+    });
+
+    private async Task<Result<Guid>> SubmitCorrection(ApprovedVendorList current, SaveApprovedVendorListRequest request,
+        HashSet<string> grants, Guid actorId)
+    {
+        var error = CheckCorrectionNumbers(current, request);
+        if (error is not null) return error;
+        if (await InPreparation())
+            return Error.Conflict("ApprovedVendorList.Pending", "A vendor list is already in preparation. Finish or discard it before submitting a correction.");
+        var lines = await BuildLines(request.Lines, grants, actorId);
+        if (lines.IsFailure) return lines.Errors.First();
+
+        // The separate submission keeps the signed copy and its procurement rules in force through review and approval.
+        var correction = new ApprovedVendorList
+        {
+            Id = Guid.NewGuid(), AnnexureNumber = request.AnnexureNumber.Trim(), RevisionNumber = current.RevisionNumber,
+            SupersedesRevision = current.SupersedesRevision, PreviousRevisionId = current.Id,
+            Status = ApprovedVendorListStatus.Pending, CreatedById = actorId, CreatedAt = DateTime.UtcNow, Lines = lines.Value,
+        };
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
+        context.ApprovedVendorLists.Add(correction);
+        await context.SaveChangesAsync();
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
+        await DocumentReviewGate.SubmitAsync(context, ModelType, correction.Id, actorId);
+        return correction.Id;
     }
+
+    private static Error? CheckCorrectionNumbers(ApprovedVendorList list, SaveApprovedVendorListRequest request) =>
+        request.RevisionNumber != list.RevisionNumber || request.SupersedesRevision != list.SupersedesRevision
+            ? Error.Validation("ApprovedVendorList.CorrectionRevision", "A correction keeps the revision and supersedes numbers. Use New revision to change the revision number.")
+            : null;
 
     /// <summary>Removes the selected revision from use while retaining its document and revision history.</summary>
     public Task<Result> Delete(Guid id, Guid actorId, string reason = null) => ReferenceMaintenanceTransaction.Run(context, async () =>
@@ -299,9 +345,6 @@ public sealed partial class ApprovedVendorListService
         await context.SaveChangesAsync();
         return Result.Success();
     });
-
-    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> Begin() =>
-        context.Database.IsRelational() ? await context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
 
     private static Error Refused(string key) =>
         Error.Forbidden("ApprovedVendorList.Permission", $"You need {key} for this.");

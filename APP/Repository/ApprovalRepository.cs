@@ -3675,6 +3675,7 @@ public class ApprovalRepository(
         {
             var stockAdjustments = await pending.StockAdjustments.AsSplitQuery()
                 .Include(a => a.Approvals)
+                .Include(a => a.Department)
                 .Include(a => a.CreatedBy)
                     .ThenInclude(a => a.Department)
                 .ToListAsync();
@@ -3687,7 +3688,7 @@ public class ApprovalRepository(
                         ModelType = nameof(StockAdjustment),
                         Id = sa.Id,
                         Code = sa.AdjustmentNumber,
-                        Department = mapper.Map<DepartmentDto>(sa.CreatedBy?.Department),
+                        Department = mapper.Map<DepartmentDto>(sa.Department ?? sa.CreatedBy?.Department),
                         CreatedAt = sa.CreatedAt,
                         RequestedBy = mapper.Map<UserDto>(sa.CreatedBy),
                         ApprovalLogs = GetApprovalLogs(sa.Id),

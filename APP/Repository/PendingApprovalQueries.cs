@@ -212,13 +212,13 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
             // warehouses. All counted lines must belong to this department.
             var lines = context.StockAdjustmentLines.IgnoreQueryFilters().IgnoreAutoIncludes()
                 .Where(line => line.DeletedAt == null);
-            return pending.Where(item => item.TargetType == StockAdjustmentTarget.Item
-                ? item.CreatedBy.DepartmentId == home
+            return pending.Where(item => (!item.DepartmentId.HasValue || item.DepartmentId == home) && (item.TargetType == StockAdjustmentTarget.Item
+                ? (item.DepartmentId ?? item.CreatedBy.DepartmentId) == home
                 : lines.Any(line => line.StockAdjustmentId == item.Id)
                   && !lines.Any(line => line.StockAdjustmentId == item.Id
                       && (item.TargetType == StockAdjustmentTarget.Material
                           ? line.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId
-                          : line.FinishedGoodsTransferNote.ToWarehouse.DepartmentId) != home));
+                          : line.FinishedGoodsTransferNote.ToWarehouse.DepartmentId) != home)));
         }
     }
 

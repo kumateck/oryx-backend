@@ -1199,6 +1199,8 @@ public partial class ApplicationDbContext(
         });
         ConfigureWhitePlacebo(modelBuilder);
         ConfigureApprovedVendorLists(modelBuilder);
+        modelBuilder.Entity<StockAdjustment>().HasOne(adjustment => adjustment.Department).WithMany()
+            .HasForeignKey(adjustment => adjustment.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         ConfigureStpRevisions(modelBuilder);
         ConfigureCostingPriceLists(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);

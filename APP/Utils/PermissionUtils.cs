@@ -446,7 +446,7 @@ public static class PermissionKeys
     public const string CanEditApprovedVendorListDraft = "CanEditApprovedVendorListDraft";
     /// <summary>Submit an approved vendor list draft: it becomes the fixed version and goes for review.</summary>
     public const string CanSubmitApprovedVendorList = "CanSubmitApprovedVendorList";
-    /// <summary>Correct an approved vendor list while it is in review, and send a returned one back for review.</summary>
+    /// <summary>Correct a vendor list in review or submit a correction of the current approved list for review.</summary>
     public const string CanEditApprovedVendorList = "CanEditApprovedVendorList";
     /// <summary>Delete an approved vendor list revision in any status while retaining its history.</summary>
     public const string CanDeleteApprovedVendorList = "CanDeleteApprovedVendorList";

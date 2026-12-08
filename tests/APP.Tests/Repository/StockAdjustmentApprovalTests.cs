@@ -1,3 +1,5 @@
+using System.Reflection;
+using API.Controllers;
 using APP.IRepository;
 using APP.Repository;
 using APP.Utils;
@@ -13,6 +15,7 @@ using DOMAIN.Entities.StockAdjustments;
 using DOMAIN.Entities.Users;
 using DOMAIN.Entities.Warehouses;
 using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,9 +34,61 @@ public sealed class StockAdjustmentApprovalTests
 
     private sealed class WarehouseSession : ICurrentUserService
     {
-        public Guid? UserId => null;
+        public Guid? UserId { get; set; }
         public Guid? DepartmentId => WarehouseDepartmentId;
         public string DepartmentType => nameof(SHARED.DepartmentType.Production);
+    }
+
+    [Fact]
+    public void Material_options_require_the_create_adjustment_key()
+    {
+        var action = typeof(StockAdjustmentController).GetMethod(nameof(StockAdjustmentController.GetStockAdjustmentMaterialOptions))!;
+        Assert.Empty(action.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Equal(PermissionKeys.CanCreateMaterialStockAdjustment, Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Single(PermissionUtils.GeneratePermissions(), permission => permission.Key == PermissionKeys.CanCreateMaterialStockAdjustment);
+    }
+
+    [Fact]
+    public async Task Material_options_writes_and_reads_use_the_signed_in_department()
+    {
+        var session = new WarehouseSession();
+        await using var db = Database(session: session);
+        var record = await Seed(db, MaterialKind.Raw);
+        var otherDepartment = new Department { Id = Guid.NewGuid(), Name = "Other warehouse", Type = DepartmentType.Production };
+        var outsider = await AddPerson(db, otherDepartment, "Outsider");
+        var homeDepartment = record.Shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department;
+        var localUnlinked = NewShelf(MaterialKind.Raw, record.Shelf.WarehouseLocationShelf);
+        localUnlinked.MaterialBatch.Material.Code = "OTHER";
+        localUnlinked.MaterialBatch.Material.Departments.Add(new MaterialDepartment { Department = otherDepartment, UoM = localUnlinked.UoM });
+        db.Add(localUnlinked);
+        await db.SaveChangesAsync();
+        using var services = Services(db);
+        var repository = new StockAdjustmentRepository(db, Repository(db, services), Mapper);
+
+        Assert.Equal(ErrorType.Forbidden, (await repository.GetMaterialOptions(record.Unpermitted.Id, MaterialKind.Raw, 1, 30, null!)).Error.Type);
+        var options = await repository.GetMaterialOptions(record.Shared.Id, MaterialKind.Raw, 1, 30, null!);
+        Assert.Equal(record.Shelf.MaterialBatch.MaterialId, Assert.Single(options.Value.Data).Id);
+        Assert.Empty((await repository.GetMaterialOptions(record.Shared.Id, MaterialKind.Raw, 1, 30, "OTHER")).Value.Data);
+
+        var request = new CreateStockAdjustmentRequest
+        {
+            AdjustmentNumber = "DEPT-COUNT", AdjustmentDate = DateTime.UtcNow, TargetType = StockAdjustmentTarget.Material,
+            Lines = [new CreateStockAdjustmentLineRequest { ModelId = localUnlinked.Id, PhysicalCount = 8 }],
+        };
+        session.UserId = record.Shared.Id;
+        Assert.Equal("ShelfMaterialBatch.NotFound", (await repository.CreateStockAdjustment(request, record.Shared.Id)).Error.Code);
+        db.ChangeTracker.Clear();
+        request.Lines[0].ModelId = record.Shelf.Id;
+        var created = await repository.CreateStockAdjustment(request, record.Shared.Id);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
+        Assert.Equal(homeDepartment.Id, (await db.StockAdjustments.FindAsync(created.Value.Id))!.DepartmentId);
+
+        session.UserId = outsider.Id;
+        Assert.Empty((await repository.GetStockAdjustments(1, 30, null!)).Value.Data);
+        Assert.Equal("StockAdjustment.NotFound", (await repository.GetStockAdjustment(created.Value.Id)).Error.Code);
+        session.UserId = record.Shared.Id;
+        Assert.Equal(created.Value.Id, Assert.Single((await repository.GetStockAdjustments(1, 30, null!)).Value.Data).Id);
+        Assert.True((await repository.GetStockAdjustment(created.Value.Id)).IsSuccess);
     }
 
     [Theory]
@@ -189,12 +244,13 @@ public sealed class StockAdjustmentApprovalTests
     {
         config.CreateMap<CreateApprovalRequest, Approval>();
         config.CreateMap<CreateApprovalStageRequest, ApprovalStage>();
+        config.CreateMap<UnitOfMeasure, UnitOfMeasureDto>();
     }).CreateMapper();
 
     private static ApprovalRepository Repository(ApplicationDbContext db, IServiceProvider services) =>
         new(db, Mapper, null!, null!, NullLogger<ApprovalRepository>.Instance, services, new NoOpProductionActivityStepEventPublisher());
 
-    private static ApplicationDbContext Database(bool postgres = false)
+    private static ApplicationDbContext Database(bool postgres = false, WarehouseSession? session = null)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>();
         if (postgres)
@@ -205,7 +261,7 @@ public sealed class StockAdjustmentApprovalTests
             options.UseNpgsql(connection.ConnectionString);
         }
         else options.UseInMemoryDatabase(Guid.NewGuid().ToString());
-        return new ApplicationDbContext(options.Options, new WarehouseSession());
+        return new ApplicationDbContext(options.Options, session ?? new WarehouseSession());
     }
 
     private sealed record Person(Guid Id, Guid Role);
@@ -218,6 +274,7 @@ public sealed class StockAdjustmentApprovalTests
         var shelf = NewShelf(kind, new WarehouseLocationShelf { Name = "A1",
             WarehouseLocationRack = new WarehouseLocationRack { WarehouseLocation = new WarehouseLocation
                 { Warehouse = new Warehouse { Name = "Store", Department = department } } } });
+        shelf.MaterialBatch.Material.Departments.Add(new MaterialDepartment { Department = department, UoM = shelf.UoM });
         var adjustment = new StockAdjustment { AdjustmentNumber = "ADJ-1", TargetType = StockAdjustmentTarget.Material,
             Lines = [new StockAdjustmentLine { ShelfMaterialBatch = shelf, ReasonCode = "Count", SystemQuantitySnapshot = 10, PhysicalCount = 8, Variance = -2 }] };
         db.Add(adjustment);
