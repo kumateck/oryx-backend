@@ -27,7 +27,8 @@ public partial class ApplicationDbContext
         var line = builder.Entity<ApprovedVendorListLine>();
         line.HasQueryFilter(item => item.DeletedAt == null);
         line.Property(item => item.QuantityPerPack).HasPrecision(18, 4);
-        line.HasIndex(item => new { item.ApprovedVendorListId, item.MaterialId, item.ManufacturerId, item.SupplierId })
+        line.HasIndex(item => new { item.ApprovedVendorListId, item.MaterialId, item.ManufacturerId, item.SupplierId, item.IsProposedCorrection })
+            .HasDatabaseName("IX_ApprovedVendorListLines_ListMaterialVendor")
             .IsUnique().HasFilter("\"DeletedAt\" IS NULL");
         line.HasIndex(item => item.MaterialId);
         line.HasOne(item => item.Material).WithMany().HasForeignKey(item => item.MaterialId).OnDelete(DeleteBehavior.Restrict);
@@ -35,6 +36,7 @@ public partial class ApplicationDbContext
         line.HasOne(item => item.Supplier).WithMany().HasForeignKey(item => item.SupplierId).OnDelete(DeleteBehavior.Restrict);
 
         var stage = builder.Entity<ApprovedVendorListApproval>();
+        stage.Property(item => item.ReviewSubmission).HasDefaultValue(1);
         stage.HasOne(item => item.Approval).WithMany().HasForeignKey(item => item.ApprovalId).OnDelete(DeleteBehavior.Restrict);
     }
 }
