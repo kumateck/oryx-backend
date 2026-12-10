@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.Attachments;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.Products;
@@ -73,6 +74,7 @@ public class ProformaInvoiceProduct : BaseEntity
 
 public class ProformaInvoiceDto : BaseDto
 {
+    public List<AttachmentDto> Attachments { get; set; } = [];
     public bool Approved { get; set; }
 
     public Guid? IssuedInvoiceId { get; set; }

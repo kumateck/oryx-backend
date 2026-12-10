@@ -2,8 +2,10 @@ using DOMAIN.Entities.Materials.Batch;
 using APP.Services.Production;
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Authorization;
 using APP.Utils;
 using AutoMapper;
+using DOMAIN.Entities.Attachments;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Invoices;
 using DOMAIN.Entities.Payments;
@@ -368,9 +370,24 @@ public partial class ProductionOrderRepository(
             .Where(p => !p.DeletedAt.HasValue)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        return invoice is null
-            ? Error.NotFound("ProformaInvoice.NotFound", "Proforma Invoice not found")
-            : mapper.Map<ProformaInvoiceDto>(invoice);
+        if (invoice is null)
+            return Error.NotFound("ProformaInvoice.NotFound", "Proforma Invoice not found");
+
+        var dto = mapper.Map<ProformaInvoiceDto>(invoice);
+        var permissions = await CurrentPermissionSet.Load(context, context.CurrentActorId);
+        if (!permissions.Contains(PermissionKeys.CanViewProformaInvoice)) return dto;
+
+        dto.Attachments = await context.Attachments.AsNoTracking()
+            .Where(file => file.ModelId == id && file.ModelType == nameof(ProformaInvoice) && file.DeletedAt == null)
+            .OrderBy(file => file.CreatedAt).ThenBy(file => file.Id)
+            .Select(file => new AttachmentDto { Id = file.Id, Name = file.Name, Reference = file.Reference })
+            .ToListAsync();
+        foreach (var file in dto.Attachments)
+        {
+            if (!string.IsNullOrWhiteSpace(file.Reference))
+                file.Link = $"/api/v1/file/proformainvoice/{id}/{Uri.EscapeDataString(file.Reference)}";
+        }
+        return dto;
     }
 
     public Task<Result> UpdateProformaInvoice(Guid id, CreateProformaInvoice request) =>
