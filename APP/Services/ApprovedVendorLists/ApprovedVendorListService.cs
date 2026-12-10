@@ -1,3 +1,4 @@
+using System.Data;
 using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Services.Reviews;
@@ -23,11 +24,17 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
     {
         var lists = await context.ApprovedVendorLists.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.DeletedAt == null)
+            // Older releases recorded a correction as a separate row. Show the final copy of that revision.
+            .Where(item => item.Status != ApprovedVendorListStatus.Superseded || !context.ApprovedVendorLists.IgnoreQueryFilters()
+                .Any(copy => copy.PreviousRevisionId == item.Id && copy.RevisionNumber == item.RevisionNumber && copy.ApprovedAt != null))
+            .Where(item => item.Status != ApprovedVendorListStatus.Rejected || !context.ApprovedVendorLists.IgnoreQueryFilters()
+                .Any(parent => parent.Id == item.PreviousRevisionId && parent.RevisionNumber == item.RevisionNumber))
             .OrderByDescending(item => item.RevisionNumber).ThenByDescending(item => item.CreatedAt)
             .Select(item => new ApprovedVendorListSummaryDto
             {
-                Id = item.Id, AnnexureNumber = item.AnnexureNumber, RevisionNumber = item.RevisionNumber,
-                SupersedesRevision = item.SupersedesRevision, Status = item.Status, LineCount = item.Lines.Count(line => line.DeletedAt == null),
+                Id = item.Id, AnnexureNumber = item.PendingCorrectionAnnexureNumber ?? item.AnnexureNumber, RevisionNumber = item.RevisionNumber,
+                SupersedesRevision = item.SupersedesRevision, Status = item.Status,
+                LineCount = item.Lines.Count(line => line.DeletedAt == null && line.IsProposedCorrection == (item.PendingCorrectionAnnexureNumber != null)),
                 CreatedAt = item.CreatedAt, ApprovedAt = item.ApprovedAt,
                 PreparedBy = item.CreatedBy == null ? null : (item.CreatedBy.FirstName + " " + item.CreatedBy.LastName).Trim(),
                 CorrectionOfId = context.ApprovedVendorLists.Any(parent =>
@@ -51,10 +58,13 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
 
     private async Task<Result<ApprovedVendorListDto>> Read(Guid? revisionId)
     {
+        await using var snapshot = context.Database.IsRelational() && context.Database.CurrentTransaction == null
+            ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead) : null;
         var revisions = context.ApprovedVendorLists.AsNoTracking();
         var matching = revisionId is { } selected
             ? revisions.Where(item => item.Id == selected)
-            : revisions.Where(item => item.Status == ApprovedVendorListStatus.Approved);
+            : revisions.Where(item => item.Status == ApprovedVendorListStatus.Approved
+                || item.Status == ApprovedVendorListStatus.Pending && item.ApprovedAt != null);
         var list = await matching
             .OrderByDescending(item => item.RevisionNumber).ThenByDescending(item => item.Id)
             .Include(item => item.Lines).ThenInclude(line => line.Material)
@@ -65,6 +75,8 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
             .FirstOrDefaultAsync();
         if (list is null) return NotFound;
         var id = list.Id;
+        var proposed = revisionId.HasValue && list.PendingCorrectionAnnexureNumber != null;
+        var lines = list.Lines.Where(line => line.IsProposedCorrection == proposed).ToList();
         var isCorrection = list.RevisionNumber == await ParentRevisionNumber(list.PreviousRevisionId);
         var followUp = await context.ApprovedVendorLists.AsNoTracking()
             .Where(item => item.PreviousRevisionId == id && item.RevisionNumber == list.RevisionNumber
@@ -72,27 +84,33 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
             .OrderByDescending(item => item.CreatedAt).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
         var today = DateTime.UtcNow.Date;
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
+        var submission = review?.Submission;
         var confirmed = await context.DocumentReviews.AsNoTracking()
             .Where(item => item.ModelType == ModelType && item.ModelId == id && item.Status == DocumentReviewStatus.Confirmed)
+            .Where(item => proposed ? item.Submission == submission : list.ApprovedAt == null || item.ReviewedAt <= list.ApprovedAt)
             .OrderByDescending(item => item.Submission).FirstOrDefaultAsync();
-        var approver = await ReviewDocumentTypes.FinalApproverAsync(context, ModelType, id);
-        var people = await Signatories([list.CreatedById, confirmed?.ReviewedById, approver.UserId]);
+        var approver = !proposed && list.ApprovedAt.HasValue
+            ? await ReviewDocumentTypes.VendorListApprover(context, id, confirmed?.Submission ?? 1) : (UserId: (Guid?)null, At: (DateTime?)null);
+        var preparer = proposed ? review?.PreparedById : confirmed?.PreparedById;
+        var preparedAt = proposed ? review?.SubmittedAt : confirmed?.SubmittedAt;
+        var people = await Signatories([preparer ?? list.CreatedById, confirmed?.ReviewedById, approver.UserId]);
         return new ApprovedVendorListDto
         {
-            Id = list.Id, AnnexureNumber = list.AnnexureNumber, RevisionNumber = list.RevisionNumber,
-            SupersedesRevision = list.SupersedesRevision, Status = list.Status, LineCount = list.Lines.Count,
+            Id = list.Id, AnnexureNumber = proposed ? list.PendingCorrectionAnnexureNumber : list.AnnexureNumber, RevisionNumber = list.RevisionNumber,
+            SupersedesRevision = list.SupersedesRevision, Status = revisionId.HasValue ? list.Status : ApprovedVendorListStatus.Approved,
+            LineCount = lines.Count,
             CreatedAt = list.CreatedAt, ApprovedAt = list.ApprovedAt, SupersededAt = list.SupersededAt,
             PreviousRevisionId = list.PreviousRevisionId,
             CorrectionOfId = isCorrection ? list.PreviousRevisionId : null,
             FollowUpCorrectionId = followUp,
             HasListInPreparation = list.Status == ApprovedVendorListStatus.Approved && (followUp.HasValue || await InPreparation()),
             PreparedBy = list.CreatedBy == null ? null : $"{list.CreatedBy.FirstName} {list.CreatedBy.LastName}".Trim(),
-            ReviewStatus = list.Status == ApprovedVendorListStatus.Pending ? OpenReviewStatus(review) : null,
+            ReviewStatus = revisionId.HasValue && list.Status == ApprovedVendorListStatus.Pending ? OpenReviewStatus(review) : null,
             ReviewVersion = review?.Version, DraftVersion = list.DraftVersion,
-            PreparedBySignatory = Sign(people, list.CreatedById, list.CreatedAt),
+            PreparedBySignatory = Sign(people, preparer ?? list.CreatedById, preparedAt ?? list.CreatedAt),
             CheckedBy = Sign(people, confirmed?.ReviewedById, confirmed?.ReviewedAt),
             ApprovedBy = Sign(people, approver.UserId, approver.At),
-            Lines = list.Lines.OrderBy(line => line.Order).Select(line => new ApprovedVendorListLineDto
+            Lines = lines.OrderBy(line => line.Order).Select(line => new ApprovedVendorListLineDto
             {
                 Id = line.Id, Order = line.Order, MaterialId = line.MaterialId, MaterialCode = line.Material?.Code,
                 MaterialName = line.Material?.Name, ManufacturerId = line.ManufacturerId,

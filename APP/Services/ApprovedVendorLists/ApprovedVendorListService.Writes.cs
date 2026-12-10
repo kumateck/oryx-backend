@@ -2,6 +2,7 @@ using APP.Services.Authorization;
 using APP.Services.Reviews;
 using APP.Services.Transactions;
 using APP.Utils;
+using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.ApprovedVendorLists;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Procurement.Manufacturers;
@@ -247,13 +248,21 @@ public sealed partial class ApprovedVendorListService
         {
             if (request.ReviewVersion != review?.Version)
                 return Error.Conflict("ApprovedVendorList.Stale", "The list changed since you opened it. Reload it and try again.");
-            return await SubmitCorrection(list, request, grants, actorId);
+            if (await InPreparation())
+                return Error.Conflict("ApprovedVendorList.Pending", "A vendor list is already in preparation. Finish or discard it before submitting a correction.");
+            return await SaveCorrection(list, request, grants, actorId, startReview: true);
         }
         if (list.Status != ApprovedVendorListStatus.Pending
             || review is not { Status: DocumentReviewStatus.AwaitingReview or DocumentReviewStatus.Returned })
             return Error.Conflict("ApprovedVendorList.NotInReview", "Only the current approved list or a list open for review can be corrected.");
         if (request.ReviewVersion is { } version && version != review.Version)
             return Error.Conflict("ApprovedVendorList.Stale", "The list changed since you opened it. Reload it and try again.");
+        if (list.PendingCorrectionAnnexureNumber != null)
+        {
+            if (request.ReviewVersion != review.Version)
+                return Error.Conflict("ApprovedVendorList.Stale", "The list changed since you opened it. Reload it and try again.");
+            return await SaveCorrection(list, request, grants, actorId, startReview: false);
+        }
         if (list.PreviousRevisionId.HasValue)
         {
             var previous = await ParentRevisionNumber(list.PreviousRevisionId);
@@ -292,31 +301,39 @@ public sealed partial class ApprovedVendorListService
         return id;
     });
 
-    private async Task<Result<Guid>> SubmitCorrection(ApprovedVendorList current, SaveApprovedVendorListRequest request,
-        HashSet<string> grants, Guid actorId)
+    private async Task<Result<Guid>> SaveCorrection(ApprovedVendorList list, SaveApprovedVendorListRequest request,
+        HashSet<string> grants, Guid actorId, bool startReview)
     {
-        var error = CheckCorrectionNumbers(current, request);
+        var error = CheckCorrectionNumbers(list, request);
         if (error is not null) return error;
-        if (await InPreparation())
-            return Error.Conflict("ApprovedVendorList.Pending", "A vendor list is already in preparation. Finish or discard it before submitting a correction.");
         var lines = await BuildLines(request.Lines, grants, actorId);
         if (lines.IsFailure) return lines.Errors.First();
-
-        // The separate submission keeps the signed copy and its procurement rules in force through review and approval.
-        var correction = new ApprovedVendorList
-        {
-            Id = Guid.NewGuid(), AnnexureNumber = request.AnnexureNumber.Trim(), RevisionNumber = current.RevisionNumber,
-            SupersedesRevision = current.SupersedesRevision, PreviousRevisionId = current.Id,
-            Status = ApprovedVendorListStatus.Pending, CreatedById = actorId, CreatedAt = DateTime.UtcNow, Lines = lines.Value,
-        };
+        var pendingStages = startReview ? await context.ApprovedVendorListApprovals
+            .Where(stage => stage.ApprovedVendorListId == list.Id && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt != null)
+            .ToListAsync() : [];
         if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
             return Refused(PermissionKeys.CanEditApprovedVendorList);
-        context.ApprovedVendorLists.Add(correction);
+        list.Status = ApprovedVendorListStatus.Pending;
+        list.PendingCorrectionAnnexureNumber = request.AnnexureNumber.Trim();
+        list.UpdatedAt = DateTime.UtcNow;
+        list.LastUpdatedById = actorId;
+        foreach (var stage in pendingStages) stage.ActivatedAt = null;
+        context.ApprovedVendorListLines.RemoveRange(list.Lines.Where(line => line.IsProposedCorrection));
         await context.SaveChangesAsync();
         if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
             return Refused(PermissionKeys.CanEditApprovedVendorList);
-        await DocumentReviewGate.SubmitAsync(context, ModelType, correction.Id, actorId);
-        return correction.Id;
+        foreach (var line in lines.Value)
+        {
+            line.ApprovedVendorListId = list.Id;
+            line.IsProposedCorrection = true;
+        }
+        context.ApprovedVendorListLines.AddRange(lines.Value);
+        await context.SaveChangesAsync();
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanEditApprovedVendorList))
+            return Refused(PermissionKeys.CanEditApprovedVendorList);
+        if (startReview) await DocumentReviewGate.SubmitAsync(context, ModelType, list.Id, actorId);
+        else await DocumentReviewGate.NoteEditAsync(context, ModelType, list.Id, actorId);
+        return list.Id;
     }
 
     private static Error? CheckCorrectionNumbers(ApprovedVendorList list, SaveApprovedVendorListRequest request) =>
