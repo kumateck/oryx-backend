@@ -44,6 +44,10 @@ public sealed class FinishedGoodsWorkflowTests
     private readonly IMapper mapper = new MapperConfiguration(c => {
         c.CreateMap<CreateInvoice, Invoice>(); c.CreateMap<CreateInvoiceAmount, InvoiceAmount>();
         c.CreateMap<CreateFinishedGoodsTransferNoteRequest, FinishedGoodsTransferNote>();
+        c.CreateMap<ProformaInvoice, ProformaInvoiceDto>()
+            .ForMember(dto => dto.CreatedBy, options => options.Ignore())
+            .ForMember(dto => dto.Products, options => options.Ignore())
+            .ForMember(dto => dto.AllocateProductionOrder, options => options.Ignore());
     }).CreateMapper();
     private FinishedGoodsWorkflow Flow => new(db);
     private ProductionOrderRepository Orders => new(db, mapper, FinishedGoodsYieldTests.NoApprovals.Create());
@@ -98,6 +102,31 @@ public sealed class FinishedGoodsWorkflowTests
             Assert.NotNull(key); Assert.Single(catalog, key);
         }
     }
+    [Fact]
+    public async Task Proforma_detail_lists_active_purchase_orders_with_the_evidence_id_for_verification()
+    {
+        var fixture = await Seed(PermissionKeys.CanVerifyFinishedGoodsCustomerPo);
+        var id = fixture.Proforma.Id;
+        var file = await db.Attachments.FindAsync(fixture.Attachment);
+        Assert.NotNull(file);
+        file.Reference = "customer-po";
+        db.Attachments.AddRange(
+            new Attachment { ModelType = nameof(ProformaInvoice), ModelId = id, Name = "Deleted", DeletedAt = DateTime.UtcNow },
+            new Attachment { ModelType = nameof(ProductionOrder), ModelId = id, Name = "Wrong type" },
+            new Attachment { ModelType = nameof(ProformaInvoice), ModelId = Guid.NewGuid(), Name = "Wrong proforma" });
+        await db.SaveChangesAsync();
+
+        Assert.Empty((await Orders.GetProformaInvoice(id)).Value.Attachments);
+        await SharedDensityTransferTests.Grant(db, actor.UserId!.Value, PermissionKeys.CanViewProformaInvoice);
+        var result = await Orders.GetProformaInvoice(id);
+        Assert.True(result.IsSuccess);
+        var attachment = Assert.Single(result.Value.Attachments);
+        Assert.Equal(file.Id, attachment.Id);
+        Assert.Equal(file.Name, attachment.Name);
+        Assert.Equal($"/api/v1/file/proformainvoice/{id}/customer-po", attachment.Link);
+        Assert.Null(result.Value.CustomerPoVerifiedAt);
+    }
+
     [Fact]
     public async Task Missing_or_revoked_permission_cannot_change_loading_or_stock()
     {
