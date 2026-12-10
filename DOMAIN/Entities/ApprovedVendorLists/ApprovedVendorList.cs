@@ -18,11 +18,13 @@ public class ApprovedVendorList : BaseEntity
     public int RevisionNumber { get; set; }
     /// <summary>The revision number this one supersedes, as printed under "Supersedes".</summary>
     public int? SupersedesRevision { get; set; }
-    /// <summary>The approved copy this submission replaces. Corrections share its revision number.</summary>
+    /// <summary>The approved revision this submission replaces.</summary>
     public Guid? PreviousRevisionId { get; set; }
     public ApprovedVendorList PreviousRevision { get; set; }
     public ApprovedVendorListStatus Status { get; set; }
     public DateTime? ApprovedAt { get; set; }
+    /// <summary>The proposed annexure while the approved revision is being corrected.</summary>
+    [StringLength(100)] public string PendingCorrectionAnnexureNumber { get; set; }
     public DateTime? SupersededAt { get; set; }
     /// <summary>Raised on every draft save, so two people saving the same draft cannot overwrite each other.</summary>
     public int DraftVersion { get; set; }
@@ -54,6 +56,7 @@ public class ApprovedVendorListLine : BaseEntity
     public Guid ApprovedVendorListId { get; set; }
     public ApprovedVendorList ApprovedVendorList { get; set; }
     public int Order { get; set; }
+    public bool IsProposedCorrection { get; set; }
     public Guid MaterialId { get; set; }
     public Material Material { get; set; }
     /// <summary>Null only on a draft line that names a new manufacturer.</summary>
@@ -82,6 +85,7 @@ public class ApprovedVendorListApproval : ResponsibleApprovalStage
     public Guid Id { get; set; }
     public Guid ApprovedVendorListId { get; set; }
     public ApprovedVendorList ApprovedVendorList { get; set; }
+    public int ReviewSubmission { get; set; } = 1;
     public Guid ApprovalId { get; set; }
     public Approval Approval { get; set; }
 }

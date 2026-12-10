@@ -29,7 +29,9 @@ public static class ApprovedVendorRules
     private static async Task<List<Line>> CurrentLines(ApplicationDbContext context, IReadOnlyCollection<Guid> materialIds) =>
         await context.ApprovedVendorListLines.AsNoTracking()
             .Where(line => materialIds.Contains(line.MaterialId)
-                && line.ApprovedVendorList.Status == ApprovedVendorListStatus.Approved
+                && !line.IsProposedCorrection
+                && (line.ApprovedVendorList.Status == ApprovedVendorListStatus.Approved
+                    || line.ApprovedVendorList.Status == ApprovedVendorListStatus.Pending && line.ApprovedVendorList.ApprovedAt != null)
                 && line.ApprovedVendorList.DeletedAt == null
                 // An approved list's lines always name existing records; only drafts hold new names.
                 && line.ManufacturerId != null && line.SupplierId != null)

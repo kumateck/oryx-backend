@@ -283,8 +283,11 @@ public static class ReviewDocumentTypes
             case ApprovedVendorList:
             {
                 var row = await context.ApprovedVendorLists.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.RevisionNumber, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"Approved vendor list · revision {row.RevisionNumber}", row.CreatedById);
+                    .Select(item => new { item.RevisionNumber, item.CreatedById, item.PendingCorrectionAnnexureNumber }).FirstOrDefaultAsync(cancellationToken);
+                if (row is null) return null;
+                var correctionReview = row.PendingCorrectionAnnexureNumber != null
+                    ? await DocumentReviewGate.LatestAsync(context, modelType, id, cancellationToken) : null;
+                return ($"Approved vendor list · revision {row.RevisionNumber}", correctionReview?.PreparedById ?? row.CreatedById);
             }
             default:
                 return null;
@@ -298,6 +301,18 @@ public static class ReviewDocumentTypes
     public static async Task<(Guid? UserId, DateTime? At)> FinalApproverAsync(ApplicationDbContext context, string modelType, Guid id,
         CancellationToken cancellationToken = default)
     {
+        if (modelType == ApprovedVendorList)
+        {
+            var signedAt = await context.ApprovedVendorLists.AsNoTracking().Where(item => item.Id == id
+                    && (item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Approved
+                        || item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Superseded))
+                .Select(item => item.ApprovedAt).SingleOrDefaultAsync(cancellationToken);
+            if (!signedAt.HasValue) return (null, null);
+            var submission = await context.DocumentReviews.AsNoTracking().Where(item => item.ModelType == modelType && item.ModelId == id
+                    && item.Status == DocumentReviewStatus.Confirmed && item.ReviewedAt <= signedAt)
+                .OrderByDescending(item => item.Submission).Select(item => (int?)item.Submission).FirstOrDefaultAsync(cancellationToken);
+            return await VendorListApprover(context, id, submission ?? 1, cancellationToken);
+        }
         if (modelType == PurchaseOrder)
         {
             if (!await context.PurchaseOrders.AnyAsync(item => item.Id == id && item.Approved, cancellationToken)) return (null, null);
@@ -336,10 +351,6 @@ public static class ReviewDocumentTypes
                 context.AllocateProductionOrderApprovals.Where(item => item.AllocateProductionOrderId == id),
             CostingPriceList when await context.CostingPriceLists.AnyAsync(item => item.Id == id && item.Status == DOMAIN.Entities.Costing.CostingPriceListStatus.Approved, cancellationToken) =>
                 context.CostingPriceListApprovals.Where(item => item.CostingPriceListId == id),
-            ApprovedVendorList when await context.ApprovedVendorLists.AnyAsync(item => item.Id == id
-                    && (item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Approved
-                        || item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Superseded), cancellationToken) =>
-                context.ApprovedVendorListApprovals.Where(item => item.ApprovedVendorListId == id),
             StpRevision when await context.StpRevisions.AnyAsync(item => item.Id == id
                     && (item.Status == DOMAIN.Entities.StpRevisions.StpRevisionStatus.Approved
                         || item.Status == DOMAIN.Entities.StpRevisions.StpRevisionStatus.Superseded), cancellationToken) =>
@@ -348,6 +359,16 @@ public static class ReviewDocumentTypes
         };
         if (stages is null) return (null, null);
         var last = await stages.AsNoTracking().Where(item => item.Status == ApprovalStatus.Approved && item.ApprovedById != null)
+            .OrderByDescending(item => item.Order).ThenByDescending(item => item.ApprovalTime)
+            .Select(item => new { item.ApprovedById, item.ApprovalTime }).FirstOrDefaultAsync(cancellationToken);
+        return (last?.ApprovedById, last?.ApprovalTime);
+    }
+
+    internal static async Task<(Guid? UserId, DateTime? At)> VendorListApprover(ApplicationDbContext context, Guid id, int submission,
+        CancellationToken cancellationToken = default)
+    {
+        var last = await context.ApprovedVendorListApprovals.AsNoTracking().Where(item => item.ApprovedVendorListId == id
+                && item.ReviewSubmission == submission && item.Status == ApprovalStatus.Approved && item.ApprovedById != null)
             .OrderByDescending(item => item.Order).ThenByDescending(item => item.ApprovalTime)
             .Select(item => new { item.ApprovedById, item.ApprovalTime }).FirstOrDefaultAsync(cancellationToken);
         return (last?.ApprovedById, last?.ApprovalTime);
