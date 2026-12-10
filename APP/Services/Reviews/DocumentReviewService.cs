@@ -126,6 +126,17 @@ public class DocumentReviewService(ApplicationDbContext context, IApprovalReposi
             : await context.DocumentReviews.AsNoTracking()
                 .Where(item => item.ModelType == target.ModelType && item.ModelId == modelId && item.Status == DocumentReviewStatus.Confirmed)
                 .OrderByDescending(item => item.Submission).FirstOrDefaultAsync();
+        if (target.ModelType == ReviewDocumentTypes.ApprovedVendorList)
+        {
+            var signedAt = await context.ApprovedVendorLists.AsNoTracking()
+                .Where(list => list.Id == modelId && list.PendingCorrectionAnnexureNumber == null)
+                .Select(list => list.ApprovedAt).SingleOrDefaultAsync();
+            confirmed = signedAt.HasValue
+                ? await context.DocumentReviews.AsNoTracking().Where(item => item.ModelType == target.ModelType && item.ModelId == modelId
+                    && item.Status == DocumentReviewStatus.Confirmed && item.ReviewedAt <= signedAt)
+                    .OrderByDescending(item => item.Submission).FirstOrDefaultAsync()
+                : latest?.Status == DocumentReviewStatus.Confirmed ? latest : null;
+        }
         var approver = await ReviewDocumentTypes.FinalApproverAsync(context, target.ModelType, modelId);
         var people = await People([target.PreparedById, latest?.PreparedById, latest?.ReviewedById, confirmed?.ReviewedById, approver.UserId,
             .. latest?.Events.Select(item => item.ActorId) ?? []]);

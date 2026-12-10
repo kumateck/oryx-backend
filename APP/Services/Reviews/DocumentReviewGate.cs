@@ -111,6 +111,11 @@ public static class DocumentReviewGate
             Submission = (latest?.Submission ?? 0) + 1, Status = DocumentReviewStatus.AwaitingReview,
             PreparedById = target.PreparedById,
         };
+        if (target.ModelType == ReviewDocumentTypes.ApprovedVendorList && latest != null)
+        {
+            review.Version = latest.Version;
+            review.PreparedById = actorId;
+        }
         context.DocumentReviews.Add(review);
         Record(context, review, DocumentReviewAction.Submitted, actorId, null);
         return review;

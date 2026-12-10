@@ -545,6 +545,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PendingCorrectionAnnexureNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid?>("PreviousRevisionId")
                         .HasColumnType("uuid");
 
@@ -615,6 +619,11 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<bool>("Required")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("ReviewSubmission")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid?>("RoleId")
                         .HasColumnType("uuid");
 
@@ -662,6 +671,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsProposedCorrection")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("LastDeletedById")
                         .HasColumnType("uuid");
@@ -724,8 +736,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("SupplierId");
 
-                    b.HasIndex("ApprovedVendorListId", "MaterialId", "ManufacturerId", "SupplierId")
+                    b.HasIndex("ApprovedVendorListId", "MaterialId", "ManufacturerId", "SupplierId", "IsProposedCorrection")
                         .IsUnique()
+                        .HasDatabaseName("IX_ApprovedVendorListLines_ListMaterialVendor")
                         .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("ApprovedVendorListLines");
