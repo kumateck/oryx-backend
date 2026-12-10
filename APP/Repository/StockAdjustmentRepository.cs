@@ -9,6 +9,7 @@ using DOMAIN.Entities.Base;
 using DOMAIN.Entities.BinCards;
 using DOMAIN.Entities.InventoryLedgers;
 using DOMAIN.Entities.ItemTransactionLogs;
+using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.StockAdjustments;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,28 @@ public class StockAdjustmentRepository(
     IMapper mapper
 ) : IStockAdjustmentRepository
 {
+    public async Task<Result<Paginateable<IEnumerable<CollectionItemDto>>>> GetMaterialOptions(
+        Guid userId, MaterialKind kind, int page, int pageSize, string searchQuery)
+    {
+        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanCreateMaterialStockAdjustment))
+            return Error.Forbidden("StockAdjustment.Permission", "You do not have permission to create stock adjustments.");
+        if (await ActorDepartment(userId) is not { } departmentId) return DepartmentRequired;
+        var materials = context.Materials.AsNoTracking().Where(material => material.DeletedAt == null && material.Kind == kind
+            && material.Departments.Any(link => link.DeletedAt == null && link.DepartmentId == departmentId));
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+            materials = materials.WhereSearch(searchQuery, material => material.Code, material => material.Name);
+        return await PaginationHelper.GetPaginatedResultAsync(materials.OrderBy(material => material.Code).ThenBy(material => material.Id),
+            Math.Clamp(page, 1, int.MaxValue / 100), Math.Clamp(pageSize, 1, 100),
+            material => new CollectionItemDto { Id = material.Id, Code = material.Code, Name = material.Name });
+    }
+
+    private Task<Guid?> ActorDepartment(Guid? userId) => userId is { } id
+        ? context.Users.Where(user => user.Id == id).Select(user => user.DepartmentId).SingleOrDefaultAsync()
+        : Task.FromResult<Guid?>(null);
+
+    private static Error DepartmentRequired =>
+        Error.Forbidden("StockAdjustment.Department", "Stock adjustments require an assigned department.");
+
     public Task<Result<StockAdjustmentSummaryDto>> CreateStockAdjustment(
         CreateStockAdjustmentRequest request,
         Guid userId
@@ -29,6 +52,7 @@ public class StockAdjustmentRepository(
     {
         if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanCreateMaterialStockAdjustment))
             return Error.Forbidden("StockAdjustment.Permission", "You do not have permission to create stock adjustments.");
+        if (await ActorDepartment(userId) is not { } departmentId) return DepartmentRequired;
 
         foreach (var line in request.Lines)
         {
@@ -44,6 +68,7 @@ public class StockAdjustmentRepository(
             AdjustmentNumber = request.AdjustmentNumber,
             AdjustmentDate = request.AdjustmentDate,
             TargetType = request.TargetType,
+            DepartmentId = departmentId,
             CreatedById = userId,
             CreatedAt = DateTime.UtcNow,
             Approved = false,
@@ -81,12 +106,15 @@ public class StockAdjustmentRepository(
             else if (request.TargetType == StockAdjustmentTarget.Material)
             {
                 var shelfBatch = await context.ShelfMaterialBatches.FirstOrDefaultAsync(s =>
-                    s.Id == lineRequest.ModelId
+                    s.Id == lineRequest.ModelId && s.DeletedAt == null && s.MaterialBatch.DeletedAt == null
+                    && s.MaterialBatch.Material.DeletedAt == null
+                    && s.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId == departmentId
+                    && s.MaterialBatch.Material.Departments.Any(link => link.DeletedAt == null && link.DepartmentId == departmentId)
                 );
                 if (shelfBatch == null)
                     return Error.NotFound(
                         "ShelfMaterialBatch.NotFound",
-                        $"Shelf material batch not found: {lineRequest.ModelId}"
+                        "The batch must be on a shelf in your department and its material must be linked to your department."
                     );
 
                 adjustmentLine.ShelfMaterialBatchId = shelfBatch.Id;
@@ -96,7 +124,7 @@ public class StockAdjustmentRepository(
             else // Product
             {
                 var transferNote = await context.FinishedGoodsTransferNotes.FirstOrDefaultAsync(t =>
-                    t.Id == lineRequest.ModelId
+                    t.Id == lineRequest.ModelId && t.ToWarehouse.DepartmentId == departmentId
                 );
                 if (transferNote == null)
                     return Error.NotFound(
@@ -112,6 +140,8 @@ public class StockAdjustmentRepository(
             await context.StockAdjustmentLines.AddAsync(adjustmentLine);
         }
 
+        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanCreateMaterialStockAdjustment))
+            return Error.Forbidden("StockAdjustment.Permission", "You do not have permission to create stock adjustments.");
         await context.SaveChangesAsync();
 
         await approvalRepository.CreateInitialApprovalsAsync(
@@ -154,8 +184,10 @@ public class StockAdjustmentRepository(
         StockAdjustmentTarget? targetType = null
     )
     {
+        if (await ActorDepartment(context.CurrentActorId) is not { } departmentId) return DepartmentRequired;
         var query = context
             .StockAdjustments.AsSplitQuery()
+            .Where(adjustment => adjustment.DeletedAt == null && adjustment.DepartmentId == departmentId)
             .Include(a => a.Lines)
                 .ThenInclude(l => l.Item)
                     .ThenInclude(i => i.UnitOfMeasure)
@@ -257,8 +289,19 @@ public class StockAdjustmentRepository(
 
     public async Task<Result<StockAdjustmentDetailDto>> GetStockAdjustment(Guid id)
     {
-        var adjustment = await context
-            .StockAdjustments.AsSplitQuery()
+        if (context.CurrentActorId is not { } actorId) return DepartmentRequired;
+        var departmentId = await ActorDepartment(actorId);
+        var adjustments = context.StockAdjustments.Where(adjustment => adjustment.DeletedAt == null);
+        var visible = adjustments.Where(adjustment => departmentId.HasValue && adjustment.DepartmentId == departmentId);
+        var grants = await CurrentPermissionSet.Load(context, actorId);
+        if (grants.Contains(PermissionKeys.CanViewPendingApprovals))
+        {
+            var roles = await context.UserRoles.Where(link => link.UserId == actorId).Select(link => link.RoleId).ToListAsync();
+            var pending = (await PendingApprovalQueries.For(context, actorId, roles)).StockAdjustments.Select(item => item.Id);
+            visible = adjustments.Where(adjustment => (departmentId.HasValue && adjustment.DepartmentId == departmentId)
+                || pending.Contains(adjustment.Id));
+        }
+        var adjustment = await visible.AsSplitQuery()
             .Include(a => a.Lines)
                 .ThenInclude(l => l.Item)
                     .ThenInclude(i => i.UnitOfMeasure)

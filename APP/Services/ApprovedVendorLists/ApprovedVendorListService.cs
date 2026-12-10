@@ -12,9 +12,8 @@ using SHARED;
 namespace APP.Services.ApprovedVendorLists;
 
 /// <summary>
-/// QA's approved vendor list: the first list, corrections while it is in review, and new revisions of the
-/// approved list. Saving opens the document review ("Checked by"); confirming it starts the approval
-/// ("Approved by"), whose final approval supersedes the previous revision.
+/// QA's approved vendor list, including numbered revisions and same-revision corrections.
+/// Each submission is checked and approved before it replaces the current approved copy.
 /// </summary>
 public sealed partial class ApprovedVendorListService(ApplicationDbContext context, IApprovalRepository approvals)
 {
@@ -22,14 +21,17 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
 
     public async Task<List<ApprovedVendorListSummaryDto>> List()
     {
-        var lists = await context.ApprovedVendorLists.AsNoTracking()
+        var lists = await context.ApprovedVendorLists.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => item.DeletedAt == null)
             .OrderByDescending(item => item.RevisionNumber).ThenByDescending(item => item.CreatedAt)
             .Select(item => new ApprovedVendorListSummaryDto
             {
                 Id = item.Id, AnnexureNumber = item.AnnexureNumber, RevisionNumber = item.RevisionNumber,
-                SupersedesRevision = item.SupersedesRevision, Status = item.Status, LineCount = item.Lines.Count,
+                SupersedesRevision = item.SupersedesRevision, Status = item.Status, LineCount = item.Lines.Count(line => line.DeletedAt == null),
                 CreatedAt = item.CreatedAt, ApprovedAt = item.ApprovedAt,
                 PreparedBy = item.CreatedBy == null ? null : (item.CreatedBy.FirstName + " " + item.CreatedBy.LastName).Trim(),
+                CorrectionOfId = context.ApprovedVendorLists.Any(parent =>
+                    parent.Id == item.PreviousRevisionId && parent.RevisionNumber == item.RevisionNumber) ? item.PreviousRevisionId : null,
             }).ToListAsync();
         var pending = lists.Where(item => item.Status == ApprovedVendorListStatus.Pending).Select(item => item.Id).ToList();
         if (pending.Count == 0) return lists;
@@ -63,6 +65,11 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
             .FirstOrDefaultAsync();
         if (list is null) return NotFound;
         var id = list.Id;
+        var isCorrection = list.RevisionNumber == await ParentRevisionNumber(list.PreviousRevisionId);
+        var followUp = await context.ApprovedVendorLists.AsNoTracking()
+            .Where(item => item.PreviousRevisionId == id && item.RevisionNumber == list.RevisionNumber
+                && (item.Status == ApprovedVendorListStatus.Pending || item.ApprovedAt.HasValue))
+            .OrderByDescending(item => item.CreatedAt).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
         var today = DateTime.UtcNow.Date;
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
         var confirmed = await context.DocumentReviews.AsNoTracking()
@@ -76,6 +83,9 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
             SupersedesRevision = list.SupersedesRevision, Status = list.Status, LineCount = list.Lines.Count,
             CreatedAt = list.CreatedAt, ApprovedAt = list.ApprovedAt, SupersededAt = list.SupersededAt,
             PreviousRevisionId = list.PreviousRevisionId,
+            CorrectionOfId = isCorrection ? list.PreviousRevisionId : null,
+            FollowUpCorrectionId = followUp,
+            HasListInPreparation = list.Status == ApprovedVendorListStatus.Approved && (followUp.HasValue || await InPreparation()),
             PreparedBy = list.CreatedBy == null ? null : $"{list.CreatedBy.FirstName} {list.CreatedBy.LastName}".Trim(),
             ReviewStatus = list.Status == ApprovedVendorListStatus.Pending ? OpenReviewStatus(review) : null,
             ReviewVersion = review?.Version, DraftVersion = list.DraftVersion,
@@ -141,6 +151,11 @@ public sealed partial class ApprovedVendorListService(ApplicationDbContext conte
 
     public Task<List<ApprovedVendorEligibilityDto>> Eligibility(ApprovedVendorEligibilityRequest request) =>
         ApprovedVendorRules.Eligibility(context, request?.MaterialIds ?? [], DateTime.UtcNow.Date);
+
+    private Task<int?> ParentRevisionNumber(Guid? parentId) => parentId is { } id
+        ? context.ApprovedVendorLists.IgnoreQueryFilters().AsNoTracking().Where(item => item.Id == id)
+            .Select(item => (int?)item.RevisionNumber).SingleOrDefaultAsync()
+        : Task.FromResult<int?>(null);
 
     private static Error NotFound => Error.NotFound("ApprovedVendorList.NotFound", "Approved vendor list not found.");
 
