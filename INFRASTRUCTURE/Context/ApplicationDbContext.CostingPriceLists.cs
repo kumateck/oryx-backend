@@ -14,11 +14,12 @@ public partial class ApplicationDbContext
         var list = builder.Entity<CostingPriceList>();
         list.HasQueryFilter(item => item.DeletedAt == null);
         list.Property(item => item.Version).IsConcurrencyToken();
-        list.HasIndex(item => new { item.Division, item.RevisionNumber }).IsUnique();
+        list.HasIndex(item => new { item.Division, item.RevisionNumber }).IsUnique().HasFilter("\"CorrectionOfId\" IS NULL");
         list.HasIndex(item => item.Division).IsUnique().HasFilter("\"DeletedAt\" IS NULL AND \"Status\" IN (0, 4)")
             .HasDatabaseName("IX_CostingPriceLists_OneOpenPerDivision");
         list.HasIndex(item => new { item.Division, item.Status, item.EffectiveFrom });
         list.HasOne(item => item.PreviousRevision).WithMany().HasForeignKey(item => item.PreviousRevisionId).OnDelete(DeleteBehavior.Restrict);
+        list.HasOne(item => item.CorrectionOf).WithMany().HasForeignKey(item => item.CorrectionOfId).OnDelete(DeleteBehavior.Restrict);
         list.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
         list.HasMany(item => item.Lines).WithOne(item => item.CostingPriceList).HasForeignKey(item => item.CostingPriceListId).OnDelete(DeleteBehavior.Cascade);
         list.HasMany(item => item.Approvals).WithOne(item => item.CostingPriceList).HasForeignKey(item => item.CostingPriceListId).OnDelete(DeleteBehavior.Cascade);

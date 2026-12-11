@@ -70,6 +70,8 @@ public class CostingPriceListSignatoryDto
 
 public class CostingPriceListDetailDto : CostingPriceListSummaryDto
 {
+    public Guid? CorrectionOfId { get; set; }
+    public Guid? OpenCorrectionId { get; set; }
     public CostingPriceListSignatoryDto PreparedBySignatory { get; set; }
     public CostingPriceListSignatoryDto CheckedBy { get; set; }
     public CostingPriceListSignatoryDto ApprovedBy { get; set; }

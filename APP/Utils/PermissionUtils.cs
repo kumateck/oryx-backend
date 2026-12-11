@@ -1141,6 +1141,10 @@ public static class PermissionKeys
     public const string CanCreateCostingPriceList = "CanCreateCostingPriceList";
     /// <summary>Correct an editable price-list revision.</summary>
     public const string CanEditCostingPriceList = "CanEditCostingPriceList";
+    /// <summary>Remove a price-list revision from use while retaining its history.</summary>
+    public const string CanDeleteCostingPriceList = "CanDeleteCostingPriceList";
+    /// <summary>Prepare a correction of an approved price-list revision for review.</summary>
+    public const string CanCorrectCostingPriceList = "CanCorrectCostingPriceList";
     /// <summary>Prepare a replacement price-list revision.</summary>
     public const string CanReviseCostingPriceList = "CanReviseCostingPriceList";
     /// <summary>Submit a price-list revision for review.</summary>
@@ -2535,6 +2539,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanEditCostingPriceList);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanDeleteCostingPriceList);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCorrectCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReviseCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanSubmitCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReviewCostingPriceList);

@@ -1955,6 +1955,20 @@
   {
     "module": "Finance",
     "submodule": "Costing",
+    "key": "CanDeleteCostingPriceList",
+    "name": "Can Delete Costing Price List",
+    "description": "Allows the user to  delete costing price list."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCorrectCostingPriceList",
+    "name": "Can Correct Costing Price List",
+    "description": "Allows the user to  correct costing price list."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
     "key": "CanReviseCostingPriceList",
     "name": "Can Revise Costing Price List",
     "description": "Allows the user to  revise costing price list."

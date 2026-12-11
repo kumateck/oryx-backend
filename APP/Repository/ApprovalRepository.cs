@@ -3968,7 +3968,8 @@ public class ApprovalRepository(
         await Collect(context.SupplierPricingAgreementApprovals.Where(stage => stage.ActivatedAt.HasValue));
         await Collect(context.ApprovedVendorListApprovals.Where(stage => stage.ActivatedAt.HasValue));
         await Collect(context.StpRevisionApprovals.Where(stage => stage.ActivatedAt.HasValue));
-        await Collect(context.CostingPriceListApprovals.Where(stage => stage.ActivatedAt.HasValue));
+        await Collect(context.CostingPriceListApprovals.Where(stage =>
+            stage.CostingPriceList.DeletedAt == null && stage.CostingPriceList.Status == DOMAIN.Entities.Costing.CostingPriceListStatus.Pending));
         await Collect(context.AllocateProductionOrderApprovals);
         await Collect(context.RndProjectApprovals);
         await Collect(context.RndFormulationApprovals.Where(stage => stage.ActivatedAt.HasValue));

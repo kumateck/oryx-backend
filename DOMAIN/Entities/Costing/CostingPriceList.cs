@@ -13,6 +13,8 @@ public class CostingPriceList : BaseEntity
     public int RevisionNumber { get; set; }
     public Guid? PreviousRevisionId { get; set; }
     public CostingPriceList PreviousRevision { get; set; }
+    public Guid? CorrectionOfId { get; set; }
+    public CostingPriceList CorrectionOf { get; set; }
     public DateTime EffectiveFrom { get; set; }
     [StringLength(2000)] public string RevisionReason { get; set; }
     public CostingPriceListStatus Status { get; set; }

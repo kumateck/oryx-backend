@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Services.Reviews;
@@ -28,23 +27,52 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
         return await PaginationHelper.GetPaginatedResultAsync(rows, Math.Max(1, page), Math.Clamp(pageSize, 1, 100), row => row);
     }
 
-    private static readonly Expression<Func<CostingPriceList, CostingPriceListSummaryDto>> Summary = list => new()
+    private IQueryable<CostingPriceList> ActiveRevisions => context.CostingPriceLists.AsNoTracking().Where(list => list.DeletedAt == null);
+
+    private IQueryable<CostingPriceList> OpenRevisions(Division division) => ActiveRevisions.Where(list => list.Division == division
+        && (list.Status == CostingPriceListStatus.Draft || list.Status == CostingPriceListStatus.Pending));
+
+    internal static IQueryable<CostingPriceList> ApprovedCorrections(ApplicationDbContext db, DateTime asOf) =>
+        db.CostingPriceLists.AsNoTracking().Where(list => list.CorrectionOfId.HasValue && list.DeletedAt == null
+            && list.Status == CostingPriceListStatus.Approved && list.ApprovedAt <= asOf)
+            .OrderByDescending(list => list.ApprovedAt).ThenByDescending(list => list.Id);
+
+    internal static async Task<Guid> PublishedSnapshotId(ApplicationDbContext db, Guid revisionId, DateTime asOf) =>
+        await ApprovedCorrections(db, asOf).Where(list => list.CorrectionOfId == revisionId)
+            .Select(list => (Guid?)list.Id).FirstOrDefaultAsync() ?? revisionId;
+
+    private IQueryable<CostingPriceListSummaryDto> Summaries(IQueryable<CostingPriceList> revisions, DateTime asOf)
     {
-        Id = list.Id, Division = list.Division, DocumentNumber = list.DocumentNumber, RevisionNumber = list.RevisionNumber,
-        PreviousRevisionId = list.PreviousRevisionId, SupersedesRevision = list.PreviousRevisionId.HasValue ? list.PreviousRevision.RevisionNumber : null,
-        EffectiveFrom = list.EffectiveFrom, RevisionReason = list.RevisionReason, Status = list.Status, Version = list.Version,
-        LineCount = list.Lines.Count, CreatedAt = list.CreatedAt, ApprovedAt = list.ApprovedAt,
-        PreparedBy = list.CreatedBy == null ? null : (list.CreatedBy.FirstName + " " + list.CreatedBy.LastName).Trim(),
-    };
+        var approvedCorrections = ApprovedCorrections(context, asOf);
+        var history = context.CostingPriceLists.IgnoreQueryFilters();
+        return from list in revisions
+               let copy = approvedCorrections.FirstOrDefault(item => item.CorrectionOfId == list.Id)
+               select new CostingPriceListSummaryDto
+               {
+                   Id = list.Id, Division = list.Division, RevisionNumber = list.RevisionNumber,
+                   DocumentNumber = copy == null ? list.DocumentNumber : copy.DocumentNumber,
+                   RevisionReason = copy == null ? list.RevisionReason : copy.RevisionReason,
+                   PreviousRevisionId = list.PreviousRevisionId,
+                   SupersedesRevision = history.Where(previous => previous.Id == list.PreviousRevisionId)
+                       .Select(previous => (int?)previous.RevisionNumber).FirstOrDefault(),
+                   EffectiveFrom = list.EffectiveFrom, Status = list.Status, Version = list.Version,
+                   LineCount = context.CostingPriceListLines.Count(line => line.DeletedAt == null
+                       && line.CostingPriceListId == (copy == null ? list.Id : copy.Id)),
+                   CreatedAt = list.CreatedAt, ApprovedAt = list.ApprovedAt,
+                   PreparedBy = list.CreatedBy == null || list.CreatedBy.DeletedAt != null
+                       ? null : (list.CreatedBy.FirstName + " " + list.CreatedBy.LastName).Trim(),
+               };
+    }
 
     public async Task<CostingPriceListPageDto> List(Division division, int page, int pageSize, string search)
     {
-        var query = context.CostingPriceLists.AsNoTracking().Where(list => list.Division == division);
+        var now = Now;
+        var divisionRevisions = ActiveRevisions.Where(list => list.Division == division && list.CorrectionOfId == null);
+        var query = Summaries(divisionRevisions, now);
         if (!string.IsNullOrWhiteSpace(search)) query = query.WhereSearch(search, list => list.DocumentNumber, list => list.RevisionReason);
-        var result = await PaginationHelper.GetPaginatedResultAsync(query.OrderByDescending(list => list.RevisionNumber).Select(Summary),
+        var result = await PaginationHelper.GetPaginatedResultAsync(query.OrderByDescending(list => list.RevisionNumber),
             Math.Max(1, page), Math.Clamp(pageSize, 1, 100), row => row);
         var rows = result.Data.ToList();
-        var now = Now;
         var current = await EffectiveRevision(context, division, now).Select(list => (Guid?)list.Id).FirstOrDefaultAsync();
         var ids = rows.Where(row => row.Status == CostingPriceListStatus.Pending).Select(row => row.Id).ToList();
         var reviews = await context.DocumentReviews.AsNoTracking().Where(review => review.ModelType == ModelType && ids.Contains(review.ModelId))
@@ -54,24 +82,27 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             row.ReviewStatus = reviews.FirstOrDefault(review => review.ModelId == row.Id)?.Status;
             row.Stage = Stage(row, current, now);
         }
-        var latestApproved = await context.CostingPriceLists.AsNoTracking()
-            .Where(list => list.Division == division && list.Status == CostingPriceListStatus.Approved)
-            .OrderByDescending(list => list.RevisionNumber).Select(Summary).FirstOrDefaultAsync();
+        var latestApproved = await Summaries(divisionRevisions.Where(list => list.Status == CostingPriceListStatus.Approved), now)
+            .OrderByDescending(list => list.RevisionNumber).FirstOrDefaultAsync();
         if (latestApproved is not null) latestApproved.Stage = Stage(latestApproved, current, now);
         return new CostingPriceListPageDto
         {
             Data = rows, PageIndex = result.PageIndex, PageCount = result.PageCount, TotalRecordCount = result.TotalRecordCount,
             NumberOfPagesToShow = result.NumberOfPagesToShow, StartPageIndex = result.StartPageIndex, StopPageIndex = result.StopPageIndex,
             LatestApproved = latestApproved,
-            OpenRevisionId = await context.CostingPriceLists.Where(list => list.Division == division &&
-                (list.Status == CostingPriceListStatus.Draft || list.Status == CostingPriceListStatus.Pending)).Select(list => (Guid?)list.Id).FirstOrDefaultAsync(),
-            NextRevisionNumber = (await context.CostingPriceLists.Where(list => list.Division == division).MaxAsync(list => (int?)list.RevisionNumber) ?? -1) + 1,
+            OpenRevisionId = await OpenRevisions(division).Select(list => (Guid?)list.Id).FirstOrDefaultAsync(),
+            NextRevisionNumber = (await context.CostingPriceLists.IgnoreQueryFilters().Where(list => list.Division == division && list.CorrectionOfId == null)
+                .MaxAsync(list => (int?)list.RevisionNumber) ?? -1) + 1,
         };
     }
 
+    internal static IQueryable<CostingPriceList> ApprovedThrough(ApplicationDbContext db, DateTime through) =>
+        db.CostingPriceLists.IgnoreQueryFilters().AsNoTracking().Where(list => list.Status == CostingPriceListStatus.Approved
+            && list.EffectiveFrom <= through && list.ApprovedAt.HasValue && list.ApprovedAt <= through);
+
     internal static IQueryable<CostingPriceList> EffectiveRevision(ApplicationDbContext db, Division division, DateTime asOf) =>
-        db.CostingPriceLists.AsNoTracking().Where(list => list.Division == division && list.Status == CostingPriceListStatus.Approved
-            && list.EffectiveFrom <= asOf && list.ApprovedAt.HasValue && list.ApprovedAt <= asOf)
+        ApprovedThrough(db, asOf).Where(list => list.Division == division && list.CorrectionOfId == null
+            && (!list.DeletedAt.HasValue || list.DeletedAt > asOf))
             .OrderByDescending(list => list.EffectiveFrom).ThenByDescending(list => list.RevisionNumber);
 
     private static string Stage(CostingPriceListSummaryDto row, Guid? current, DateTime now) => row.Status switch
@@ -88,25 +119,33 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
 
     public async Task<Result<CostingPriceListDetailDto>> Get(Guid id)
     {
-        var row = await context.CostingPriceLists.AsNoTracking().Where(list => list.Id == id).Select(Summary).FirstOrDefaultAsync();
-        if (row is null) return Missing;
         var now = Now;
+        var revision = await ActiveRevisions.Where(list => list.Id == id)
+            .Select(list => new { list.CorrectionOfId }).SingleOrDefaultAsync();
+        if (revision is null) return Missing;
+        var row = await Summaries(ActiveRevisions.Where(list => list.Id == id), now).SingleOrDefaultAsync();
+        if (row is null) return Missing;
         var current = await EffectiveRevision(context, row.Division, now).Select(list => (Guid?)list.Id).FirstOrDefaultAsync();
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
         row.ReviewStatus = review?.Status;
-        var prepared = await context.CostingPriceLists.Where(list => list.Id == id).Select(list => list.CreatedById).SingleAsync();
-        var confirmed = await context.DocumentReviews.AsNoTracking().Where(item => item.ModelType == ModelType && item.ModelId == id
+        var snapshotId = await PublishedSnapshotId(context, id, now);
+        var prepared = await ActiveRevisions.Where(list => list.Id == snapshotId).Select(list => new { list.CreatedById, list.CreatedAt }).SingleOrDefaultAsync();
+        var confirmed = await context.DocumentReviews.AsNoTracking().Where(item => item.ModelType == ModelType && item.ModelId == snapshotId
             && item.Status == DocumentReviewStatus.Confirmed).OrderByDescending(item => item.Submission)
             .Select(item => new { item.ReviewedById, item.ReviewedAt }).FirstOrDefaultAsync();
-        var approved = await ReviewDocumentTypes.FinalApproverAsync(context, ModelType, id);
+        var approved = await ReviewDocumentTypes.FinalApproverAsync(context, ModelType, snapshotId);
         return new CostingPriceListDetailDto
         {
             Id = row.Id, Division = row.Division, DocumentNumber = row.DocumentNumber, RevisionNumber = row.RevisionNumber,
             PreviousRevisionId = row.PreviousRevisionId, SupersedesRevision = row.SupersedesRevision,
             EffectiveFrom = row.EffectiveFrom, RevisionReason = row.RevisionReason, Status = row.Status, Version = row.Version,
             LineCount = row.LineCount, CreatedAt = row.CreatedAt, ApprovedAt = row.ApprovedAt, PreparedBy = row.PreparedBy,
-            ReviewStatus = row.ReviewStatus, Stage = Stage(row, current, now),
-            PreparedBySignatory = await Sign(prepared, row.CreatedAt),
+            ReviewStatus = row.ReviewStatus,
+            Stage = revision.CorrectionOfId.HasValue && row.Status == CostingPriceListStatus.Approved ? "Correction approved" : Stage(row, current, now),
+            CorrectionOfId = revision.CorrectionOfId,
+            OpenCorrectionId = await OpenRevisions(row.Division).Where(item => item.CorrectionOfId == id)
+                .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(),
+            PreparedBySignatory = await Sign(prepared?.CreatedById, prepared?.CreatedAt),
             CheckedBy = await Sign(confirmed?.ReviewedById, confirmed?.ReviewedAt),
             ApprovedBy = await Sign(approved.UserId, approved.At),
         };
@@ -123,7 +162,7 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
         return person;
     }
 
-    internal IQueryable<CostingPriceListLineDto> LineQuery(Guid id, string search)
+    internal IQueryable<CostingPriceListLineDto> LineQuery(Guid id, string search, Guid? previousId = null)
     {
         var lines = context.CostingPriceListLines.AsNoTracking().Where(line => line.CostingPriceListId == id);
         if (!string.IsNullOrWhiteSpace(search)) lines = lines.WhereSearch(search, line => line.ProductName, line => line.ProductCode, line => line.PackingStyle);
@@ -132,27 +171,37 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             Id = line.Id, ProductId = line.ProductId, ProductPackingId = line.ProductPackingId, PackingStyle = line.PackingStyle,
             ProductCode = line.ProductCode, ProductName = line.ProductName, Price = line.Price, PriceUoM = line.PriceUoM,
             CurrencyId = line.CurrencyId, CurrencyName = line.CurrencyName, CurrencySymbol = line.CurrencySymbol,
-            PreviousPrice = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == line.CostingPriceList.PreviousRevisionId
+            PreviousPrice = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == previousId
                 && previous.ProductId == line.ProductId && previous.ProductPackingId == line.ProductPackingId).Select(previous => previous.Price).FirstOrDefault(),
-            PreviousCurrencySymbol = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == line.CostingPriceList.PreviousRevisionId
+            PreviousCurrencySymbol = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == previousId
                 && previous.ProductId == line.ProductId && previous.ProductPackingId == line.ProductPackingId).Select(previous => previous.CurrencySymbol).FirstOrDefault(),
-            PreviousPriceUoM = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == line.CostingPriceList.PreviousRevisionId
+            PreviousPriceUoM = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == previousId
                 && previous.ProductId == line.ProductId && previous.ProductPackingId == line.ProductPackingId).Select(previous => previous.PriceUoM).FirstOrDefault(),
-            PreviousCurrencyId = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == line.CostingPriceList.PreviousRevisionId
+            PreviousCurrencyId = context.CostingPriceListLines.Where(previous => previous.CostingPriceListId == previousId
                 && previous.ProductId == line.ProductId && previous.ProductPackingId == line.ProductPackingId).Select(previous => previous.CurrencyId).FirstOrDefault(),
         });
+    }
+
+    private async Task<IQueryable<CostingPriceListLineDto>> PublishedLines(Guid id, string search)
+    {
+        var snapshot = await PublishedSnapshotId(context, id, Now);
+        var source = await ActiveRevisions.Where(list => list.Id == snapshot)
+            .Select(list => new { PreviousId = list.CorrectionOfId ?? list.PreviousRevisionId, list.CreatedAt }).SingleOrDefaultAsync();
+        var previousSnapshot = source?.PreviousId is { } previous
+            ? await PublishedSnapshotId(context, previous, source.CreatedAt) : (Guid?)null;
+        return LineQuery(snapshot, search, previousSnapshot);
     }
 
     public async Task<Result<Paginateable<IEnumerable<CostingPriceListLineDto>>>> Lines(Guid id, int page, int pageSize, string search)
     {
         if (!await context.CostingPriceLists.AnyAsync(list => list.Id == id)) return Missing;
-        return await PaginationHelper.GetPaginatedResultAsync(LineQuery(id, search), Math.Max(1, page), Math.Clamp(pageSize, 1, 100), row => row);
+        return await PaginationHelper.GetPaginatedResultAsync(await PublishedLines(id, search), Math.Max(1, page), Math.Clamp(pageSize, 1, 100), row => row);
     }
 
     public async Task<Result<CostingPriceListPrintDto>> Print(Guid id)
     {
         var revision = await Get(id);
         if (revision.IsFailure) return revision.Error;
-        return new CostingPriceListPrintDto { Revision = revision.Value, Lines = await LineQuery(id, null).ToListAsync() };
+        return new CostingPriceListPrintDto { Revision = revision.Value, Lines = await (await PublishedLines(id, null)).ToListAsync() };
     }
 }
