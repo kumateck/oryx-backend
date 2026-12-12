@@ -29,19 +29,23 @@ public class CostingPostgresTests
             var options=new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).Options;
             await using var db=new ApplicationDbContext(options,new AvlActor());
             await db.Database.ExecuteSqlRawAsync("""
-                CREATE TABLE users ("Id" uuid PRIMARY KEY);
+                CREATE TABLE users ("Id" uuid PRIMARY KEY, "FirstName" text, "LastName" text, "DeletedAt" timestamptz);
                 CREATE TABLE roles ("Id" uuid PRIMARY KEY);
                 CREATE TABLE "Approvals" ("Id" uuid PRIMARY KEY);
                 CREATE TABLE "ProformaInvoiceProducts" ("Id" uuid PRIMARY KEY);
                 CREATE TABLE "ProductionOrderProducts" ("Id" uuid PRIMARY KEY);
                 CREATE TABLE "CustomerQuotationItems" ("Id" uuid PRIMARY KEY);
                 CREATE TABLE "Products" ("Id" uuid PRIMARY KEY,"Division" integer NOT NULL,"DeletedAt" timestamptz);
+                CREATE TABLE "DocumentReviews" ("ModelId" uuid, "ModelType" text, "Submission" integer, "Status" integer);
                 CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY,"ProductVersion" varchar(32) NOT NULL);
                 """);
             var migrations=db.Database.GetMigrations().ToList(); var target=migrations.Single(id=>id.EndsWith("_AddVersionedCostingPriceLists"));
             var index=migrations.IndexOf(target);
             var sql=db.GetService<IMigrator>().GenerateScript(migrations[index-1],target);
             await db.Database.ExecuteSqlRawAsync(sql);
+            var correctionMigration = migrations.Single(item => item.EndsWith("_AddCostingPriceListCorrections"));
+            var correctionIndex = migrations.IndexOf(correctionMigration);
+            await db.Database.ExecuteSqlRawAsync(db.GetService<IMigrator>().GenerateScript(migrations[correctionIndex - 1], correctionMigration));
             var id=Guid.NewGuid();var product=Guid.NewGuid();var packing=Guid.NewGuid();var currency=Guid.NewGuid();var date=DateTime.UtcNow.Date;
             var list=new CostingPriceList { Id=id,DocumentNumber="FIN/PL",RevisionReason="First",Division=(Division)0,RevisionNumber=0,
                 EffectiveFrom=date,Status=CostingPriceListStatus.Draft,Version=1,
@@ -65,6 +69,40 @@ public class CostingPostgresTests
             var query=lines.Take(30).ToQueryString();
             Assert.DoesNotContain("Warehouse",query);Assert.DoesNotContain("ProductPrices",query);
             Assert.Equal("24 bottles",Assert.Single(await lines.ToListAsync()).PackingStyle);
+
+            var correction = new CostingPriceList
+            {
+                Id = Guid.NewGuid(), CorrectionOfId = id, Division = list.Division, RevisionNumber = list.RevisionNumber,
+                DocumentNumber = "FIN/CORRECTED", RevisionReason = "Corrected price", EffectiveFrom = date,
+                ApprovedAt = date.AddHours(1), Status = CostingPriceListStatus.Approved, Version = 1,
+                Lines = [new CostingPriceListLine
+                {
+                    Id = Guid.NewGuid(), ProductId = product, ProductPackingId = packing, ProductName = "Snapshot",
+                    PackingStyle = "24 bottles", Price = 135m, CurrencyId = currency,
+                }],
+            };
+            db.CostingPriceLists.Add(correction);
+            await db.SaveChangesAsync();
+            var prices = await EffectiveCostingPrice.Load(db, [product], date.AddHours(2));
+            Assert.Equal(123m, prices(product, packing, date).Price);
+            Assert.Equal(135m, prices(product, packing, date.AddHours(2)).Price);
+            Assert.Equal(prices(product, packing, date.AddHours(2)), await EffectiveCostingPrice.Resolve(db, product, packing, date.AddHours(2)));
+
+            var lists = new CostingPriceListService(db, null!, new CostingTestClock(date.AddHours(2)));
+            var row = Assert.Single((await lists.List(Division.BetaLactam, 1, 20, "corrected")).Data);
+            Assert.Equal(id, row.Id);
+            Assert.Equal("FIN/CORRECTED", row.DocumentNumber);
+            Assert.Equal(135m, Assert.Single((await lists.Lines(id, 1, 30, "bottles")).Value.Data).Price);
+            list.DeletedAt = date.AddHours(3);
+            await db.SaveChangesAsync();
+            Assert.False((await EffectiveCostingPrice.Resolve(db, product, packing, list.DeletedAt.Value)).HasRevision);
+            Assert.Equal(135m, (await EffectiveCostingPrice.Resolve(db, product, packing, date.AddHours(2))).Price);
+            Assert.Empty((await lists.List(Division.BetaLactam, 1, 20, null)).Data);
         } finally { await new NpgsqlCommand($"DROP DATABASE {name} WITH (FORCE)",admin).ExecuteNonQueryAsync(); }
+    }
+
+    private sealed class CostingTestClock(DateTime asOf) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(asOf);
     }
 }

@@ -56,9 +56,18 @@ internal static class CostingPriceListApprovalHandler
             .OrderBy(item => item.Order).FirstOrDefault() : null;
         var final = approve && (next is null || list.Approvals.Where(item => item.Required && item.Id != stage.Id)
             .All(item => item.Status == ApprovalStatus.Approved));
-        if (final)
+        CostingPriceList correctedRevision = null;
+        if (final && list.CorrectionOfId is { } revisionId)
         {
-            var latest = await context.CostingPriceLists.AsNoTracking().Where(item => item.Division == list.Division && item.Status == CostingPriceListStatus.Approved)
+            correctedRevision = await context.CostingPriceLists.SingleOrDefaultAsync(item => item.Id == revisionId
+                && item.Status == CostingPriceListStatus.Approved && item.CorrectionOfId == null);
+            if (correctedRevision is null)
+                return Error.Conflict("CostingPriceList.Correction", "The revision to correct is no longer available.");
+        }
+        else if (final)
+        {
+            var latest = await context.CostingPriceLists.AsNoTracking().Where(item => item.Division == list.Division
+                    && item.CorrectionOfId == null && item.Status == CostingPriceListStatus.Approved)
                 .OrderByDescending(item => item.RevisionNumber).FirstOrDefaultAsync();
             if (latest?.Id != list.PreviousRevisionId || latest is not null &&
                 (latest.RevisionNumber >= list.RevisionNumber || latest.EffectiveFrom >= list.EffectiveFrom))
@@ -71,6 +80,7 @@ internal static class CostingPriceListApprovalHandler
         else if (!approve) list.Status = CostingPriceListStatus.Rejected;
         else if (next is not null) next.ActivatedAt = now;
         list.Version++; list.UpdatedAt = now; list.LastUpdatedById = actor;
+        if (correctedRevision is not null) correctedRevision.Version++;
         context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = id, UserId = actor, Status = stage.Status, Comments = comments?.Trim() });
         if (!(await CurrentPermissionSet.Load(context, actor)).Contains(key)) return Error.Forbidden("CostingPriceList.Permission", $"You need {key}.");
         await context.SaveChangesAsync();

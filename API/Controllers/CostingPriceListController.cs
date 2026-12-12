@@ -105,6 +105,34 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
+    [HttpPost("{id:guid}/correction")]
+    [Authorize(PermissionKeys.CanCorrectCostingPriceList)]
+    [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CorrectPriceList(Guid id, [FromQuery] int version)
+    {
+        if (Actor is not { } actor) return TypedResults.Unauthorized();
+        var result = await lists.Correct(id, version, actor);
+        return result.IsSuccess
+            ? TypedResults.Created($"/api/v1/costing/price-lists/{result.Value}", result.Value)
+            : result.ToProblemDetails();
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(PermissionKeys.CanDeleteCostingPriceList)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> DeletePriceList(Guid id, [FromQuery] int version)
+    {
+        if (Actor is not { } actor) return TypedResults.Unauthorized();
+        var result = await lists.Delete(id, version, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     [HttpPost("{id:guid}/submit")]
     [Authorize(PermissionKeys.CanSubmitCostingPriceList)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
