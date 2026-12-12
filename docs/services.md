@@ -534,7 +534,7 @@ complete without weakening authorization on the requested endpoint.
 - All configurable document entities implement `IRequireApproval`; downstream repositories call the shared fail-closed guard before business or inventory mutation.
 - The guard covers requisition issue/sourcing, purchase-order and proforma sends, billing-sheet payment, shipment distribution, production order/allocation/loading/delivery, transfer-note acceptance, extra-material issue, stock-adjustment application, job execution, and R&D project/formulation/trial progression.
 - An unapproved document returns `Approval.Required` without mutation. Stock issue retains the domain-specific `Requisition.ApprovalRequired` code and checks before warehouses, stock, reservations, bin cards, or movement records are resolved.
-- Missing or zero-stage configurations set the same approval flag through an audited automatic decision; payroll runs are included in that path.
+- Missing or zero-stage configurations set the same approval flag through an audited automatic decision; payroll runs are excluded and cannot be submitted without a required stage.
 - `POST /api/v1/requisition/{requisitionId}/issue` is retained for contract compatibility but returns `Requisition.ApprovalWorkflowRequired`. Only `POST /api/v1/approval/approve/{modelType}/{modelId}` may authorize a configured stage, subject to assigned-user/role checks.
 
 ## Governed formula question boundary (2026-09-10)

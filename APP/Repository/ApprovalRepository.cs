@@ -2,6 +2,7 @@ using System.Data;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Repository.QcWorksheets;
+using APP.Services.Leave;
 using APP.Services.Authorization;
 using APP.Services.Production;
 using APP.Services.ProductionActivityStepEventPublisher;
@@ -10,6 +11,7 @@ using APP.Utils;
 using APP.Services.Forms;
 using APP.Services.Formulas;
 using Microsoft.AspNetCore.Http;
+using APP.Services;
 using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Approvals;
@@ -801,6 +803,8 @@ public class ApprovalRepository(
                         "LeaveRequest.NotFound",
                         $"Leave Request {modelId} not found."
                     );
+                if (LeaveDecision.Refused(leaveRequest, userId) is { } refusedLeave)
+                    return refusedLeave;
 
                 var leaveRequestApprovalStages = leaveRequest
                     .Approvals.Select(item => new ResponsibleApprovalStage
@@ -839,6 +843,7 @@ public class ApprovalRepository(
                 );
 
                 stageToApproveLr.Status = ApprovalStatus.Approved;
+                stageToApproveLr.ApprovedById = userId;
                 stageToApproveLr.ApprovalTime = DateTime.UtcNow;
                 stageToApproveLr.Comments = comments;
                 //context.LeaveRequestApprovals.Update(stageToApproveLr);
@@ -929,6 +934,9 @@ public class ApprovalRepository(
                         "PayrollRun.NotFound",
                         $"Payroll run {modelId} not found."
                     );
+
+                if (await PayrollControls.MayNotApprove(context, payrollRun, userId) is { } refusedPayroll)
+                    return refusedPayroll;
 
                 var payrollRunApprovalStages = payrollRun
                     .Approvals.Select(item => new ResponsibleApprovalStage
@@ -1216,6 +1224,7 @@ public class ApprovalRepository(
                 );
 
                 stageToApproveOr.Status = ApprovalStatus.Approved;
+                stageToApproveOr.ApprovedById = userId;
                 stageToApproveOr.ApprovalTime = DateTime.UtcNow;
                 stageToApproveOr.Comments = comments;
                 //context.OvertimeRequestApprovals.Update(stageToApproveOr);
@@ -2381,6 +2390,7 @@ public class ApprovalRepository(
             {
                 var leaveRequest = await context
                     .LeaveRequests.Include(lr => lr.Approvals)
+                    .Include(lr => lr.Employee)
                     .FirstOrDefaultAsync(lr => lr.Id == modelId);
 
                 if (leaveRequest is null)
@@ -2388,6 +2398,8 @@ public class ApprovalRepository(
                         "LeaveRequest.NotFound",
                         $"Leave Request {modelId} not found."
                     );
+                if (LeaveDecision.Refused(leaveRequest, userId) is { } refusedLeave)
+                    return refusedLeave;
 
                 var leaveRequestApprovalStages = leaveRequest
                     .Approvals.Select(item => new ResponsibleApprovalStage
@@ -2443,23 +2455,14 @@ public class ApprovalRepository(
                 );
                 await context.SaveChangesAsync();
 
-                await using var transaction = await context.Database.BeginTransactionAsync();
+                await using var transaction = context.Database.IsRelational()
+                    ? await context.Database.BeginTransactionAsync() : null;
 
-                var employee = await context.Employees.FirstOrDefaultAsync(e =>
-                    e.Id == leaveRequest.EmployeeId
-                );
-
-                if (employee != null)
-                {
-                    employee.AnnualLeaveDays +=
-                        leaveRequest.PaidDays ?? 0 + leaveRequest.UnpaidDays ?? 0;
-                    await context.SaveChangesAsync();
-                }
-
+                var ledger = new LeaveLedger(context);
+                await ledger.Lock(leaveRequest.EmployeeId);
                 leaveRequest.LeaveStatus = LeaveStatus.Rejected;
-
-                await context.SaveChangesAsync();
-                await transaction.CommitAsync();
+                await ledger.Settle(leaveRequest, "Request rejected", DateTime.UtcNow);
+                if (transaction is not null) await transaction.CommitAsync();
 
                 break;
             }
@@ -2475,6 +2478,9 @@ public class ApprovalRepository(
                         "PayrollRun.NotFound",
                         $"Payroll run {modelId} not found."
                     );
+
+                if (payrollRun.Status != PayrollRunStatus.PendingApproval)
+                    return Error.Conflict("PayrollRun.InvalidStatus", "Only a payroll run waiting for approval can be rejected.");
 
                 var payrollRunApprovalStages = payrollRun
                     .Approvals.Select(item => new ResponsibleApprovalStage
@@ -4676,6 +4682,10 @@ public class ApprovalRepository(
             logger.LogWarning("No {ModelType} approval workflow is configured; issue {ModelId} stays unchecked.", modelType, modelId);
             return;
         }
+
+        // Payroll is money leaving the company, so a person always approves it.
+        if (modelType == nameof(PayrollRun) && (approval is null || !stages.Any(stage => stage.Required)))
+            throw new InvalidOperationException("Payroll requires a configured approval with at least one required stage.");
 
         // A price-list signature requires a configured human approval; it is never automatic.
         if (modelType == CostingPriceListApprovalHandler.ModelType && (approval is null || stages.Count == 0)) return;

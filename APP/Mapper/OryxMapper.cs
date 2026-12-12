@@ -1,3 +1,4 @@
+using APP.Services.Employees;
 using APP.Mapper.Resolvers;
 using APP.Mapper.Resolvers.MaterialBatch;
 using APP.Utils;
@@ -1033,7 +1034,14 @@ public class OryxMapper : Profile
                 opt => opt.MapFrom(src => src.EmploymentHistory)
             );
 
+        // EmploymentStatus.Apply sets the status fields, so the reason and dates always agree with the status.
         CreateMap<UpdateEmployeeRequest, Employee>()
+            .ForMember(dest => dest.Status, opt => opt.Ignore())
+            .ForMember(dest => dest.ActiveStatus, opt => opt.Ignore())
+            .ForMember(dest => dest.InactiveStatus, opt => opt.Ignore())
+            .ForMember(dest => dest.SuspensionStartDate, opt => opt.Ignore())
+            .ForMember(dest => dest.SuspensionEndDate, opt => opt.Ignore())
+            .ForMember(dest => dest.ExitDate, opt => opt.Ignore())
             .ForMember(dest => dest.StaffNumber, opt => opt.MapFrom(src => src.StaffNumber))
             .ForMember(dest => dest.Mother, opt => opt.MapFrom(src => src.Mother))
             .ForMember(dest => dest.Father, opt => opt.MapFrom(src => src.Father))
@@ -1061,7 +1069,11 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.Designation, opt => opt.Ignore());
 
         CreateMap<Employee, EmployeeDto>()
-            .ForMember(dest => dest.Avatar, opt => opt.MapFrom<EmployeeAvatarResolver>());
+            .ForMember(dest => dest.Avatar, opt => opt.MapFrom<EmployeeAvatarResolver>())
+            .AfterMap((_, dest, context) =>
+            {
+                if (!context.IncludesPrivateDetails()) EmployeePrivacy.Hide(dest);
+            });
 
         CreateMap<EmployeeUserDto, Employee>();
 
@@ -1076,7 +1088,6 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.Designation, opt => opt.MapFrom(src => src.Designation.Name))
             .ForMember(dest => dest.Department, opt => opt.MapFrom(src => src.Department.Name));
 
-        CreateMap<UpdateEmployeeStatus, Employee>();
         #endregion
 
         #region Children
@@ -1145,11 +1156,12 @@ public class OryxMapper : Profile
         CreateMap<CreatePayGradeRequest, PayGrade>();
         CreateMap<PayGrade, PayGradeDto>();
 
-        CreateMap<CreatePayeTaxBandRequest, PayeTaxBand>();
-        CreateMap<PayeTaxBand, PayeTaxBandDto>();
+        CreateMap<PayrollRules, PayrollRulesDto>().ReverseMap();
 
         CreateMap<CreateSsnitRateRequest, SsnitRate>();
         CreateMap<SsnitRate, SsnitRateDto>();
+        CreateMap<CreateOvertimeRateRequest, OvertimeRate>();
+        CreateMap<OvertimeRate, OvertimeRateDto>();
 
         CreateMap<CreatePayrollDeductionRequest, PayrollDeduction>();
         CreateMap<PayrollDeduction, PayrollDeductionDto>()
@@ -1185,7 +1197,8 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.Department,
                 opt => opt.MapFrom(src => src.Employee != null && src.Employee.Department != null ? src.Employee.Department.Name : null))
             .ForMember(dest => dest.Designation,
-                opt => opt.MapFrom(src => src.Employee != null && src.Employee.Designation != null ? src.Employee.Designation.Name : null));
+                opt => opt.MapFrom(src => src.Employee != null && src.Employee.Designation != null ? src.Employee.Designation.Name : null))
+            .ForMember(dest => dest.LeftOn, opt => opt.MapFrom(src => src.Employee != null && src.Employee.Status == EmployeeStatus.Inactive ? src.Employee.ExitDate : null));
 
         #endregion
 
@@ -1207,6 +1220,8 @@ public class OryxMapper : Profile
         CreateMap<GoalRating, GoalRatingDto>()
             .ForMember(dest => dest.GoalTitle, opt => opt.MapFrom(src => src.Goal != null ? src.Goal.Title : null));
         CreateMap<PerformanceReview, PerformanceReviewDto>()
+            .ForMember(dest => dest.SelfAssessmentRecordedByName,
+                opt => opt.MapFrom(src => src.SelfAssessmentRecordedBy != null ? $"{src.SelfAssessmentRecordedBy.FirstName} {src.SelfAssessmentRecordedBy.LastName}" : null))
             .ForMember(dest => dest.EmployeeName,
                 opt => opt.MapFrom(src => src.Employee != null ? $"{src.Employee.FirstName} {src.Employee.LastName}" : null))
             .ForMember(dest => dest.CycleName, opt => opt.MapFrom(src => src.Cycle != null ? src.Cycle.Name : null))

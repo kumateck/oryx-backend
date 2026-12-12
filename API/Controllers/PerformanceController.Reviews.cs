@@ -68,6 +68,16 @@ public partial class PerformanceController
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
+    /// <summary>Records an employee's self-assessment for them, whether or not they have an account.</summary>
+    [HttpPost("reviews/{id:guid}/self-assessment/on-behalf")]
+    [Authorize(PermissionKeys.CanRecordSelfAssessment)]
+    public async Task<IResult> RecordSelfAssessment([FromRoute] Guid id, [FromBody] SubmitSelfAssessmentRequest request)
+    {
+        if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.RecordSelfAssessment(id, request, userId);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     /// <summary>
     /// Submits the manager's assessment and moves the review to pending approval.
     /// </summary>

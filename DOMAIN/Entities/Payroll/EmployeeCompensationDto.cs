@@ -10,6 +10,9 @@ public class CreateEmployeeCompensationRequest
     public string BankAccountNumber { get; set; }
     public string TinNumber { get; set; }
     public bool Tier3VoluntaryEnrolled { get; set; }
+    public decimal Tier3Rate { get; set; }
+    public PayTaxStatus TaxStatus { get; set; }
+    public bool SsnitExempt { get; set; }
     public DateTime EffectiveFrom { get; set; }
     public List<CreateCompensationAllowanceRequest> Allowances { get; set; } = [];
 }
@@ -36,6 +39,9 @@ public class EmployeeCompensationDto
     public string BankAccountNumber { get; set; }
     public string TinNumber { get; set; }
     public bool Tier3VoluntaryEnrolled { get; set; }
+    public decimal Tier3Rate { get; set; }
+    public PayTaxStatus TaxStatus { get; set; }
+    public bool SsnitExempt { get; set; }
     public DateTime EffectiveFrom { get; set; }
     public DateTime? EffectiveTo { get; set; }
     public decimal TotalAllowances { get; set; }

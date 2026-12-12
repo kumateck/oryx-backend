@@ -13,6 +13,9 @@ public class WorkingHoursPolicy : BaseEntity
 {
     public decimal MaxHoursPerDay { get; set; }
     public decimal MaxHoursPerWeek { get; set; }
+
+    /// <summary>The weekly limit is met on average over this many weeks, 1 to 4. With 1, every week must meet it.</summary>
+    public int AveragingWeeks { get; set; } = 1;
     public decimal MinDailyRestHours { get; set; }
     public decimal MinWeeklyRestHours { get; set; }
     public DateTime EffectiveFrom { get; set; }

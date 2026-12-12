@@ -1812,7 +1812,8 @@ public class ReportController(IReportRepository repository) : ControllerBase
         [FromQuery] Guid? departmentId,
         [FromQuery] EmployeeType? employeeType,
         [FromQuery] EmployeeLevel? gradeLevel,
-        [FromQuery] EmployeeStatus? status)
+        [FromQuery] EmployeeStatus? status,
+        [FromServices] IAuthorizationService authorization)
     {
         var filter = new EmployeeMasterListFilter
         {
@@ -1822,6 +1823,8 @@ public class ReportController(IReportRepository repository) : ControllerBase
             Status = status,
         };
         var result = await repository.GetEmployeeMasterList(filter);
+        if (result.IsSuccess && !(await authorization.AuthorizeAsync(User, PermissionKeys.CanViewEmployeePrivateDetails)).Succeeded)
+            result.Value.ForEach(APP.Services.Employees.EmployeePrivacy.Hide);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

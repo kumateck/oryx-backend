@@ -51,6 +51,30 @@ public class ProductionActivityBoardTests
         Assert.Equal(20_000m, read.Value.ExpectedYield);
     }
 
+    [Fact]
+    public async Task A_stopped_signature_leaves_the_step_and_the_packing_record_as_they_were()
+    {
+        await using var fixture = await Fixture.Create();
+        var run = fixture.Run("stopped", fixture.Syrup, fixture.Secondary);
+        fixture.Packing(run, "syrup");
+        var step = run.Steps[0];
+        step.IsCritical = false;
+        fixture.Context.Add(new DOMAIN.Entities.StepSigning.StepSigningRules { Id = Guid.NewGuid(), Mode = DOMAIN.Entities.StepSigning.StepSigningMode.Stop });
+        await fixture.Context.SaveChangesAsync();
+
+        var completed = await fixture.Repository.UpdateStatusOfProductionActivityStep(step.Id, ProductionStatus.Completed, Guid.NewGuid());
+        Assert.Equal("ProductionStep.ExceptionNeeded", completed.Error.Code);
+        Assert.Equal(ProductionStatus.InProgress, step.Status);
+
+        var packed = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
+        {
+            ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = step.Id,
+            YieldTotalQuantityPacked = 20_025, TotalNumberOfBottles = 20_010, TotalQuantityPacked = 20_010,
+        }, Guid.NewGuid());
+        Assert.Equal("ProductionStep.ExceptionNeeded", packed.Error.Code);
+        Assert.Empty(await fixture.Context.FinalPackings.ToListAsync());
+    }
+
     [Theory]
     [InlineData("tube")]
     [InlineData("capsules")]

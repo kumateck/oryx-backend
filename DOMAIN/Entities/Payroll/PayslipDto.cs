@@ -23,6 +23,23 @@ public class PayslipDto
     public decimal PayeTax { get; set; }
     public decimal TotalDeductions { get; set; }
     public decimal NetPay { get; set; }
+
+    public decimal MonthlySalary { get; set; }
+    public int PeriodDays { get; set; }
+    public int PaidDays { get; set; }
+    public int UnpaidLeaveDays { get; set; }
+
+    public PayTaxStatus TaxStatus { get; set; }
+    public decimal PensionablePay { get; set; }
+    public decimal Tier3Contribution { get; set; }
+    public decimal OtherTaxablePay { get; set; }
+    public decimal Bonus { get; set; }
+    public decimal BonusAtSpecialRate { get; set; }
+    public decimal BonusTax { get; set; }
+    public decimal OvertimeAtSpecialRate { get; set; }
+    public decimal OvertimeTax { get; set; }
+    /// <summary>When the person left. Set on final pay.</summary>
+    public DateTime? LeftOn { get; set; }
     public List<PayslipLineItemDto> LineItems { get; set; } = [];
 }
 

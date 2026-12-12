@@ -9,9 +9,9 @@ public class StaffLeaveSummaryDto
 {
     public string DepartmentName { get; set; }
     public int StaffDueForLeave { get; set; }
-    public int TotalLeaveEntitlement { get; set; }
+    public decimal TotalLeaveEntitlement { get; set; }
     public int DaysUsed { get; set; }
-    public int DaysLeft => TotalLeaveEntitlement - DaysUsed;
-    public double PercentUsed => (double)DaysUsed / TotalLeaveEntitlement * 100;
+    public decimal DaysLeft => TotalLeaveEntitlement - DaysUsed;
+    public double PercentUsed => TotalLeaveEntitlement > 0 ? (double)(DaysUsed / TotalLeaveEntitlement * 100) : 0;
     public double PercentLeft => 100 - PercentUsed;
 }

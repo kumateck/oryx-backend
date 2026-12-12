@@ -39,7 +39,7 @@ public interface IProductionScheduleRepository
     Task<Result<ProductionMaterialRepairPreview>> PreviewMaterialRepair(Guid activityId, Guid actorId, MaterialKind kind);
     Task<Result<ProductionMaterialRepairResult>> ApplyMaterialRepair(Guid activityId, Guid actorId, MaterialKind kind, ApplyProductionMaterialRepair request);
     Task<Result> UpdateStatusOfProductionActivityStep(Guid productionStepId, ProductionStatus status,
-        Guid userId);
+        Guid userId, string signingReason = null);
     Task<Result<Paginateable<IEnumerable<ProductionActivityListDto>>>> GetProductionActivities(
         ProductionFilter filter);
     Task<Result<ProductionActivityDto>> GetProductionActivityById(Guid productionActivityId);
@@ -110,7 +110,7 @@ public interface IProductionScheduleRepository
         Guid departmentId);
     Task<Result<ApprovedProductDetailDto>> GetApprovedProduct(Guid productId);
     Task<Result<IEnumerable<FinishedGoodsTransferNoteDto>>> GetApprovedProductDetails(Guid productId);
-    Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request);
+    Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request, Guid? signedBy = null);
     Task<Result<FinalPackingDto>> GetFinalPacking(Guid finalPackingId);
     Task<Result<FinalPackingDto>> GetFinalPackingByScheduleProduct(Guid productionScheduleProductId);
     Task<Result<Paginateable<IEnumerable<FinalPackingDto>>>> GetFinalPackings(int page, int pageSize, string searchQuery);

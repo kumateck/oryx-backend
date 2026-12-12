@@ -42,29 +42,47 @@ public partial class PayrollController
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
-    [HttpPost("tax-bands")]
+    /// <summary>Adds a complete set of PAYE bands that applies from a date onwards.</summary>
+    [HttpPost("tax-schedules")]
     [Authorize(PermissionKeys.CanManagePayrollConfiguration)]
-    public async Task<IResult> CreatePayeTaxBand([FromBody] CreatePayeTaxBandRequest request)
+    public async Task<IResult> CreateTaxSchedule([FromBody] CreatePayeTaxScheduleRequest request)
     {
-        var result = await repository.CreatePayeTaxBand(request);
-        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+        var result = await repository.CreateTaxSchedule(request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
-    [HttpGet("tax-bands")]
+    [HttpGet("tax-schedules")]
     [Authorize(PermissionKeys.CanViewPayrollConfiguration)]
-    public async Task<IResult> GetPayeTaxBands()
+    public async Task<IResult> GetTaxSchedules()
     {
-        var result = await repository.GetPayeTaxBands();
+        var result = await repository.GetTaxSchedules();
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
-    [HttpDelete("tax-bands/{id:guid}")]
+    [HttpDelete("tax-schedules/{effectiveFrom:datetime}")]
     [Authorize(PermissionKeys.CanManagePayrollConfiguration)]
-    public async Task<IResult> DeletePayeTaxBand([FromRoute] Guid id)
+    public async Task<IResult> DeleteTaxSchedule([FromRoute] DateTime effectiveFrom)
     {
         if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
 
-        var result = await repository.DeletePayeTaxBand(id, userId);
+        var result = await repository.DeleteTaxSchedule(effectiveFrom, userId);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>How part of a month is paid, and the tax rates that sit outside the bands.</summary>
+    [HttpGet("rules")]
+    [Authorize(PermissionKeys.CanViewPayrollConfiguration)]
+    public async Task<IResult> GetPayrollRules()
+    {
+        var result = await repository.GetPayrollRules();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpPut("rules")]
+    [Authorize(PermissionKeys.CanManagePayrollConfiguration)]
+    public async Task<IResult> UpdatePayrollRules([FromBody] PayrollRulesDto request)
+    {
+        var result = await repository.UpdatePayrollRules(request);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
@@ -91,6 +109,33 @@ public partial class PayrollController
         if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
 
         var result = await repository.DeleteSsnitRate(id, userId);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>Adds the rates approved overtime is paid at from a date onwards.</summary>
+    [HttpPost("overtime-rates")]
+    [Authorize(PermissionKeys.CanManagePayrollConfiguration)]
+    public async Task<IResult> CreateOvertimeRate([FromBody] CreateOvertimeRateRequest request)
+    {
+        var result = await repository.CreateOvertimeRate(request);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpGet("overtime-rates")]
+    [Authorize(PermissionKeys.CanViewPayrollConfiguration)]
+    public async Task<IResult> GetOvertimeRates()
+    {
+        var result = await repository.GetOvertimeRates();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpDelete("overtime-rates/{id:guid}")]
+    [Authorize(PermissionKeys.CanManagePayrollConfiguration)]
+    public async Task<IResult> DeleteOvertimeRate([FromRoute] Guid id)
+    {
+        if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+
+        var result = await repository.DeleteOvertimeRate(id, userId);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 }

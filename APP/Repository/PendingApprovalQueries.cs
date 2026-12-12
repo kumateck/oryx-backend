@@ -112,7 +112,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
 
     internal IQueryable<PayrollRun> PayrollRuns => departmentScope.Apply(context.PayrollRuns
         .Where(bs =>
-            bs.Approvals.Any(a =>
+            bs.Status == PayrollRunStatus.PendingApproval && bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
                 && a.Status == ApprovalStatus.Pending
                 && a.ActivatedAt.HasValue

@@ -15,7 +15,9 @@ public class EmployeeMasterListReportDto
     public string Email { get; set; }
     public string PhoneNumber { get; set; }
     public string Gender { get; set; }
-    public DateTime DateOfBirth { get; set; }
+    /// <summary>Left out when the reader may not see private details.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? DateOfBirth { get; set; }
     public DateTime DateEmployed { get; set; }
     public string EmploymentType { get; set; }
     public string GradeLevel { get; set; }
@@ -136,9 +138,9 @@ public class LeaveBalanceReportDto
     public string StaffNumber { get; set; }
     public string Department { get; set; }
     public int LeaveYear { get; set; }
-    public int DaysAllowed { get; set; }
-    public int DaysUsed { get; set; }
-    public int DaysRemaining { get; set; }
+    public decimal DaysAllowed { get; set; }
+    public decimal DaysUsed { get; set; }
+    public decimal DaysRemaining { get; set; }
     public double Utilisation { get; set; }
 }
 
@@ -182,7 +184,7 @@ public class OvertimeRequestRegisterReportDto
     public DateTime OvertimeDate { get; set; }
     public string StartTime { get; set; }
     public string EndTime { get; set; }
-    public int TotalHours { get; set; }
+    public decimal TotalHours { get; set; }
     public string Justification { get; set; }
     public string Status { get; set; }
     public string ApprovedBy { get; set; }
@@ -310,6 +312,9 @@ public class ShiftScheduleRegisterReportDto
     public string ShiftType { get; set; }
     public DateTime ShiftDate { get; set; }
     public string RotationType { get; set; }
+
+    /// <summary>Draft, Submitted or Published. Staff see only published shifts.</summary>
+    public string Roster { get; set; }
 }
 
 public class ShiftScheduleRegisterFilter

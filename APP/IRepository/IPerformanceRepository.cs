@@ -24,6 +24,8 @@ public interface IPerformanceRepository
     Task<Result<Paginateable<IEnumerable<PerformanceReviewDto>>>> GetReviews(Guid? employeeId, Guid? cycleId, int page, int pageSize);
     Task<Result<PerformanceReviewDto>> GetReview(Guid id);
     Task<Result> SubmitSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Guid employeeId);
+    /// <summary>Enters an employee's self-assessment for them and keeps the name of the person who entered it.</summary>
+    Task<Result> RecordSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Guid userId);
     Task<Result> SubmitManagerReview(Guid id, SubmitManagerReviewRequest request, Guid userId, Guid reviewerEmployeeId);
 
     // Ownership

@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text.Json;
 using System.Text;
 using APP.IRepository;
 using DOMAIN.Entities.ActivityLogs;
 using Microsoft.AspNetCore.Http;
 using APP.Services.Background;
+using APP.Services.ErrorLogging;
 
 namespace APP.Middlewares;
 
@@ -41,8 +41,8 @@ public class ActivityLogMiddleware(RequestDelegate next)
         var userAgent = request.Headers["User-Agent"].ToString();
         var module = request.Headers["Module"].ToString();
         var subModule = request.Headers["SubModule"].ToString();
-        var queryParams = request.QueryString.ToString();
-        var headers = JsonSerializer.Serialize(request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString()));
+        var queryParams = ActivityLogContent.Query(request.QueryString);
+        var headers = ErrorLogRequestSnapshot.Headers(request);
 
         var pathValue = request.Path.Value?.ToLower();
         var requestBody = await ReadRequestBodyAsync(request);
@@ -122,8 +122,8 @@ public class ActivityLogMiddleware(RequestDelegate next)
                 UserAgent = userAgent,
                 QueryParams = queryParams,
                 Headers = headers,
-                Payload = requestBody,
-                ResponsePayload = responseBody,
+                Payload = ActivityLogContent.Body(request.Path, request.ContentType, requestBody),
+                ResponsePayload = ActivityLogContent.Body(request.Path, context.Response.ContentType, responseBody),
                 CreatedAt = DateTime.UtcNow
             };
 

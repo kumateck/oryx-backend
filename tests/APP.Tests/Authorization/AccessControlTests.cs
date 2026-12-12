@@ -228,6 +228,24 @@ public sealed class AccessControlTests
         Assert.True((await db.Users.AsNoTracking().SingleAsync(user => user.Id == other.Id)).IsDisabled);
     }
 
+    [Fact]
+    public async Task An_account_stays_blocked_while_its_employee_is_recorded_as_having_left()
+    {
+        var actorId = Guid.NewGuid();
+        await using var db = Context(actorId);
+        var actor = AddUser(db, AddRole(db, "it", PermissionKeys.CanUnblockUser));
+        actor.Id = actorId;
+        var left = AddUser(db, disabled: true);
+        var employee = new DOMAIN.Entities.Employees.Employee { Id = Guid.NewGuid(), UserId = left.Id, Status = DOMAIN.Entities.Employees.EmployeeStatus.Inactive };
+        db.Add(employee);
+        await db.SaveChangesAsync();
+
+        Assert.Equal("User.EmployeeInactive", (await Users(db).ToggleDisableUser(left.Id, actorId)).Error.Code);
+        employee.Status = DOMAIN.Entities.Employees.EmployeeStatus.Active;
+        await db.SaveChangesAsync();
+        Assert.True((await Users(db).ToggleDisableUser(left.Id, actorId)).IsSuccess);
+    }
+
     private static PermissionRepository Permissions(ApplicationDbContext db) =>
         new(db, null!, DispatchProxy.Create<IDatabase, NoRedis>(), NullLogger<PermissionRepository>.Instance);
 

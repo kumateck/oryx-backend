@@ -16,7 +16,19 @@ public class AttendanceRecordController(IAttendanceRepository repository) : Cont
 {
 
     /// <summary>
-    /// Upload daily attendance record
+    /// Upload an attendance export. It may cover several days; good rows are saved and the others are listed with a reason.
+    /// </summary>
+    [HttpPost("upload")]
+    [Authorize(PermissionKeys.CanSubmitAttendanceReportUpload)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(AttendanceUploadResultDto))]
+    public async Task<IResult> UploadAttendanceExport([FromForm] CreateAttendanceRequest request)
+    {
+        var result = await repository.UploadAttendance(request);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Upload one day's attendance. Kept for clients that cannot show skipped rows: any bad row refuses the file.
     /// </summary>
     [HttpPost("upload/{date:datetime}")]
     [Authorize(PermissionKeys.CanSubmitAttendanceReportUpload)]
@@ -51,6 +63,45 @@ public class AttendanceRecordController(IAttendanceRepository repository) : Cont
     public async Task<IResult> GeneralDailySummary([FromQuery] Guid? departmentId = null)
     {
         var result = await repository.GeneralAttendanceReport(departmentId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Late arrivals, early departures, absence without approval, missing clock-ins and work outside the shift.
+    /// </summary>
+    [ReportDepartmentScope]
+    [HttpGet("reports/exceptions")]
+    [Authorize(PermissionKeys.CanViewAttendanceExceptionsReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(AttendanceExceptionsReportDto))]
+    public async Task<IResult> AttendanceExceptions([FromQuery] AttendanceReportFilter filter)
+    {
+        var result = await repository.AttendanceExceptions(filter);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Planned and worked hours per person for each month, with the days behind them.
+    /// </summary>
+    [ReportDepartmentScope]
+    [HttpGet("reports/hours")]
+    [Authorize(PermissionKeys.CanViewAttendanceHoursReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(AttendanceHoursReportDto))]
+    public async Task<IResult> AttendanceHours([FromQuery] AttendanceReportFilter filter)
+    {
+        var result = await repository.AttendanceHours(filter);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Attendance by department and month, and by day, with the days that were never uploaded.
+    /// </summary>
+    [ReportDepartmentScope]
+    [HttpGet("reports/trend")]
+    [Authorize(PermissionKeys.CanViewAttendanceTrendReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(AttendanceTrendReportDto))]
+    public async Task<IResult> AttendanceTrend([FromQuery] AttendanceReportFilter filter)
+    {
+        var result = await repository.AttendanceTrend(filter);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

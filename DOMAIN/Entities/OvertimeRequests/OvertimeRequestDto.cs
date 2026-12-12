@@ -24,5 +24,5 @@ public class OvertimeRequestDto : BaseDto
 
     public DepartmentDto Department { get; set; }
 
-    public int TotalHours { get; set; }
+    public decimal TotalHours { get; set; }
 }

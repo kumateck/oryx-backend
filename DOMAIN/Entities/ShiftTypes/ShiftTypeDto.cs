@@ -13,6 +13,10 @@ public class ShiftTypeDto : BaseDto
     public string EndTime { get; set; }
 
     public List<DayOfWeek> ApplicableDays { get; set; }
+
+    public int UnpaidBreakMinutes { get; set; }
+
+    public bool RunsOnHolidays { get; set; }
 }
 
 public class MinimalShiftTypeDto
