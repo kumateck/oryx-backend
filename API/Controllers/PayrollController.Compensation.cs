@@ -51,7 +51,9 @@ public partial class PayrollController
     [Authorize(PermissionKeys.CanManageCompensation)]
     public async Task<IResult> CreatePayrollDeduction([FromBody] CreatePayrollDeductionRequest request)
     {
-        var result = await repository.CreatePayrollDeduction(request);
+        if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+
+        var result = await repository.CreatePayrollDeduction(request, userId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -87,7 +89,9 @@ public partial class PayrollController
     [Authorize(PermissionKeys.CanManageCompensation)]
     public async Task<IResult> CreatePayrollAddition([FromBody] CreatePayrollAdditionRequest request)
     {
-        var result = await repository.CreatePayrollAddition(request);
+        if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+
+        var result = await repository.CreatePayrollAddition(request, userId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -117,7 +121,9 @@ public partial class PayrollController
     [Authorize(PermissionKeys.CanManageCompensation)]
     public async Task<IResult> CreateTaxRelief([FromBody] CreateEmployeeTaxReliefRequest request)
     {
-        var result = await repository.CreateTaxRelief(request);
+        if (!TryGetUserId(out var userId)) return TypedResults.Unauthorized();
+
+        var result = await repository.CreateTaxRelief(request, userId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

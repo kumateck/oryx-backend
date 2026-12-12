@@ -154,6 +154,8 @@ public static class PermissionSubmodules
     public const string StaffRequisition = "Staff Requisition";
     public const string LeaveManagement = "Leave Management";
     public const string LeaveTypeConfiguration = "Leave Type Configuration";
+    public const string LeaveBalances = "Leave Balances";
+    public const string MyLeave = "My Leave";
     public const string AttendanceReportUpload = "Attendance Report Upload";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
@@ -211,6 +213,18 @@ public static class PermissionSubmodules
     public const string ShiftsSchedule = "Shifts Schedule";
     public const string ShiftCategory = "Shift Category";
     public const string WorkingHoursPolicy = "Working Hours Policy";
+    public const string ShiftCrews = "Shift Crews";
+    public const string ShiftPatterns = "Shift Patterns";
+    public const string ShiftRosters = "Shift Rosters";
+    public const string MyShifts = "My Shifts";
+    public const string StaffTraining = "Staff Training";
+    public const string EmploymentContracts = "Employment Contracts";
+    public const string Leavers = "Leavers";
+    public const string Recruitment = "Recruitment";
+    public const string StaffCases = "Discipline and Grievance";
+    public const string StaffingNeeds = "Staffing Needs";
+    public const string ShiftHandovers = "Shift Handovers";
+    public const string StepSigning = "Batch Step Signing";
 
     // Reports
     public const string Reports = "Reports";
@@ -271,6 +285,9 @@ public static class ReportPermissions
         PermissionKeys.CanViewLeaveOverviewReport,
         PermissionKeys.CanViewDailyAttendanceReport,
         PermissionKeys.CanViewDepartmentAttendanceReport,
+        PermissionKeys.CanViewAttendanceExceptionsReport,
+        PermissionKeys.CanViewAttendanceHoursReport,
+        PermissionKeys.CanViewAttendanceTrendReport,
     ];
 }
 
@@ -1451,6 +1468,8 @@ public static class PermissionKeys
     public const string CanUpdateEmployeeInfo = "CanUpdateEmployeeInfo";
     public const string CanUpdateEmployeeEmail = "CanUpdateEmployeeEmail";
     public const string CanViewEmployeeDetails = "CanViewEmployeeDetails";
+    /// <summary>See an employee's bank, SSNIT and Ghana Card numbers, birth date, address, marital status, religion and family.</summary>
+    public const string CanViewEmployeePrivateDetails = "CanViewEmployeePrivateDetails";
     public const string CanViewDepartmentEmployee = "CanViewDepartmentEmployee";
     public const string CanExportDepartmentEmployee = "CanExportDepartmentEmployee";
     public const string CanViewDesignation = "CanViewDesignation";
@@ -1473,6 +1492,13 @@ public static class PermissionKeys
     public const string CanCreateLeaveEntitlement = "CanCreateLeaveEntitlement";
     public const string CanEditLeaveEntitlement = "CanEditLeaveEntitlement";
     public const string CanDeleteLeaveEntitlement = "CanDeleteLeaveEntitlement";
+    public const string CanViewLeaveBalances = "CanViewLeaveBalances";
+    public const string CanAdjustLeaveBalance = "CanAdjustLeaveBalance";
+    public const string CanSetOpeningLeaveBalances = "CanSetOpeningLeaveBalances";
+    public const string CanViewLeaveRules = "CanViewLeaveRules";
+    public const string CanManageLeaveRules = "CanManageLeaveRules";
+    public const string CanViewOwnLeave = "CanViewOwnLeave";
+    public const string CanRequestOwnLeave = "CanRequestOwnLeave";
     /// <summary>Delete a leave request record (not cancel or recall).</summary>
     public const string CanDeleteLeaveRequest = "CanDeleteLeaveRequest";
     /// <summary>Delete an employee record.</summary>
@@ -1498,6 +1524,14 @@ public static class PermissionKeys
     public const string CanViewOwnPayslip = "CanViewOwnPayslip";
     public const string CanExportBankAdvice = "CanExportBankAdvice";
     public const string CanExportPayrollRegister = "CanExportPayrollRegister";
+    /// <summary>Exports the monthly PAYE schedule for GRA.</summary>
+    public const string CanExportPayeReturn = "CanExportPayeReturn";
+    /// <summary>Exports the yearly PAYE schedule for GRA.</summary>
+    public const string CanExportAnnualPayeReturn = "CanExportAnnualPayeReturn";
+    /// <summary>Exports the monthly SSNIT contributions.</summary>
+    public const string CanExportSsnitReturn = "CanExportSsnitReturn";
+    /// <summary>Exports the monthly Tier 2 and Tier 3 contributions.</summary>
+    public const string CanExportTier2Return = "CanExportTier2Return";
     public const string CanViewPerformanceCycles = "CanViewPerformanceCycles";
     public const string CanManagePerformanceCycles = "CanManagePerformanceCycles";
     public const string CanViewOwnGoals = "CanViewOwnGoals";
@@ -1507,6 +1541,8 @@ public static class PermissionKeys
     public const string CanDeleteGoal = "CanDeleteGoal";
     public const string CanViewPerformanceReviews = "CanViewPerformanceReviews";
     public const string CanSubmitSelfAssessment = "CanSubmitSelfAssessment";
+    /// <summary>Records a self-assessment for another employee, with or without an account.</summary>
+    public const string CanRecordSelfAssessment = "CanRecordSelfAssessment";
     public const string CanSubmitManagerReview = "CanSubmitManagerReview";
     public const string CanApprovePerformanceReview = "CanApprovePerformanceReview";
 
@@ -1794,6 +1830,69 @@ public static class PermissionKeys
     public const string CanDeleteShiftCategory = "CanDeleteShiftCategory";
     public const string CanViewWorkingHoursPolicy = "CanViewWorkingHoursPolicy";
     public const string CanManageWorkingHoursPolicy = "CanManageWorkingHoursPolicy";
+    public const string CanViewShiftCrews = "CanViewShiftCrews";
+    public const string CanCreateShiftCrew = "CanCreateShiftCrew";
+    public const string CanEditShiftCrew = "CanEditShiftCrew";
+    public const string CanDeleteShiftCrew = "CanDeleteShiftCrew";
+    public const string CanViewShiftPatterns = "CanViewShiftPatterns";
+    public const string CanCreateShiftPattern = "CanCreateShiftPattern";
+    public const string CanEditShiftPattern = "CanEditShiftPattern";
+    public const string CanDeleteShiftPattern = "CanDeleteShiftPattern";
+    public const string CanSubmitShiftRoster = "CanSubmitShiftRoster";
+    public const string CanApproveShiftRoster = "CanApproveShiftRoster";
+    public const string CanChangePublishedShiftRoster = "CanChangePublishedShiftRoster";
+    public const string CanPlanAllDepartmentShifts = "CanPlanAllDepartmentShifts";
+    public const string CanViewShiftRosterRules = "CanViewShiftRosterRules";
+    public const string CanManageShiftRosterRules = "CanManageShiftRosterRules";
+    public const string CanViewShiftSwapRequests = "CanViewShiftSwapRequests";
+    public const string CanApproveShiftSwap = "CanApproveShiftSwap";
+    public const string CanViewOwnShifts = "CanViewOwnShifts";
+    public const string CanRequestShiftSwap = "CanRequestShiftSwap";
+    public const string CanViewSkills = "CanViewSkills";
+    public const string CanCreateSkill = "CanCreateSkill";
+    public const string CanEditSkill = "CanEditSkill";
+    public const string CanDeleteSkill = "CanDeleteSkill";
+    public const string CanViewTrainingRecords = "CanViewTrainingRecords";
+    public const string CanCreateTrainingRecord = "CanCreateTrainingRecord";
+    public const string CanWithdrawTrainingRecord = "CanWithdrawTrainingRecord";
+    public const string CanViewStaffingNeeds = "CanViewStaffingNeeds";
+    public const string CanCreateStaffingNeed = "CanCreateStaffingNeed";
+    public const string CanEditStaffingNeed = "CanEditStaffingNeed";
+    public const string CanDeleteStaffingNeed = "CanDeleteStaffingNeed";
+    public const string CanViewShiftHandovers = "CanViewShiftHandovers";
+    public const string CanWriteShiftHandover = "CanWriteShiftHandover";
+    public const string CanReceiveShiftHandover = "CanReceiveShiftHandover";
+    public const string CanViewStepSigningRules = "CanViewStepSigningRules";
+    public const string CanManageStepSigningRules = "CanManageStepSigningRules";
+    public const string CanViewStepExceptions = "CanViewStepExceptions";
+    public const string CanApproveStepException = "CanApproveStepException";
+    public const string CanViewEmploymentContracts = "CanViewEmploymentContracts";
+    public const string CanCreateEmploymentContract = "CanCreateEmploymentContract";
+    public const string CanEditEmploymentContract = "CanEditEmploymentContract";
+    public const string CanConfirmProbation = "CanConfirmProbation";
+    public const string CanViewEmploymentRules = "CanViewEmploymentRules";
+    public const string CanManageEmploymentRules = "CanManageEmploymentRules";
+    public const string CanViewLeavers = "CanViewLeavers";
+    public const string CanCreateLeaver = "CanCreateLeaver";
+    public const string CanEditLeaver = "CanEditLeaver";
+    public const string CanClearLeaverItem = "CanClearLeaverItem";
+    public const string CanCompleteLeaver = "CanCompleteLeaver";
+    public const string CanViewLeaverChecklist = "CanViewLeaverChecklist";
+    public const string CanManageLeaverChecklist = "CanManageLeaverChecklist";
+    public const string CanViewVacancies = "CanViewVacancies";
+    public const string CanCreateVacancy = "CanCreateVacancy";
+    public const string CanEditVacancy = "CanEditVacancy";
+    public const string CanViewCandidates = "CanViewCandidates";
+    public const string CanCreateCandidate = "CanCreateCandidate";
+    public const string CanEditCandidate = "CanEditCandidate";
+    public const string CanRecordInterview = "CanRecordInterview";
+    public const string CanMakeJobOffer = "CanMakeJobOffer";
+    public const string CanHireCandidate = "CanHireCandidate";
+    public const string CanDeleteCandidate = "CanDeleteCandidate";
+    public const string CanViewStaffCases = "CanViewStaffCases";
+    public const string CanCreateStaffCase = "CanCreateStaffCase";
+    public const string CanEditStaffCase = "CanEditStaffCase";
+    public const string CanDecideStaffCase = "CanDecideStaffCase";
 
     // Reports
     public const string CanViewHumanResourcesReport = "CanViewHumanResourcesReport";
@@ -1893,6 +1992,12 @@ public static class PermissionKeys
     public const string CanViewDailyAttendanceReport = "CanViewDailyAttendanceReport";
     /// <summary>Run and print the department attendance report.</summary>
     public const string CanViewDepartmentAttendanceReport = "CanViewDepartmentAttendanceReport";
+    /// <summary>Run and print the report on lateness, absence, missing punches and work outside the shift.</summary>
+    public const string CanViewAttendanceExceptionsReport = "CanViewAttendanceExceptionsReport";
+    /// <summary>Run and print the report on planned and worked hours.</summary>
+    public const string CanViewAttendanceHoursReport = "CanViewAttendanceHoursReport";
+    /// <summary>Run and print the report on attendance trend by department.</summary>
+    public const string CanViewAttendanceTrendReport = "CanViewAttendanceTrendReport";
 
     // IT Support Tickets
     public const string CanCreateTicket = "CanCreateTicket";
@@ -4553,6 +4658,11 @@ public static class PermissionUtils
         );
         addPermission(
             PermissionModules.HumanResources,
+            PermissionSubmodules.EmployeeManagement,
+            PermissionKeys.CanViewEmployeePrivateDetails
+        );
+        addPermission(
+            PermissionModules.HumanResources,
             PermissionSubmodules.DepartmentEmployeeExport,
             PermissionKeys.CanViewDepartmentEmployee
         );
@@ -4666,6 +4776,13 @@ public static class PermissionUtils
             PermissionSubmodules.LeaveTypeConfiguration,
             PermissionKeys.CanDeleteLeaveEntitlement
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanViewLeaveBalances);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanAdjustLeaveBalance);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanSetOpeningLeaveBalances);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanViewLeaveRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanManageLeaveRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLeave, PermissionKeys.CanViewOwnLeave);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLeave, PermissionKeys.CanRequestOwnLeave);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.AttendanceReportUpload,
@@ -4773,6 +4890,26 @@ public static class PermissionUtils
         );
         addPermission(
             PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportPayeReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportAnnualPayeReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportSsnitReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportTier2Return
+        );
+        addPermission(
+            PermissionModules.HumanResources,
             PermissionSubmodules.PerformanceCycleManagement,
             PermissionKeys.CanViewPerformanceCycles
         );
@@ -4815,6 +4952,11 @@ public static class PermissionUtils
             PermissionModules.HumanResources,
             PermissionSubmodules.PerformanceReviewManagement,
             PermissionKeys.CanSubmitSelfAssessment
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PerformanceReviewManagement,
+            PermissionKeys.CanRecordSelfAssessment
         );
         addPermission(
             PermissionModules.HumanResources,
@@ -5821,6 +5963,101 @@ public static class PermissionUtils
             PermissionSubmodules.WorkingHoursPolicy,
             PermissionKeys.CanManageWorkingHoursPolicy
         );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanViewShiftCrews
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanCreateShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanEditShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanDeleteShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanViewShiftPatterns
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanCreateShiftPattern
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanEditShiftPattern
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanDeleteShiftPattern
+        );
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanSubmitShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanApproveShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanChangePublishedShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanPlanAllDepartmentShifts);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanViewShiftRosterRules);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanManageShiftRosterRules);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanViewShiftSwapRequests);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanApproveShiftSwap);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.MyShifts, PermissionKeys.CanViewOwnShifts);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.MyShifts, PermissionKeys.CanRequestShiftSwap);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanViewSkills);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanCreateSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanEditSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanDeleteSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanViewTrainingRecords);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanCreateTrainingRecord);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanWithdrawTrainingRecord);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanViewStaffingNeeds);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanCreateStaffingNeed);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanEditStaffingNeed);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanDeleteStaffingNeed);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanViewShiftHandovers);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanWriteShiftHandover);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanReceiveShiftHandover);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanViewStepSigningRules);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanManageStepSigningRules);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanViewStepExceptions);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanApproveStepException);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanViewEmploymentContracts);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanCreateEmploymentContract);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanEditEmploymentContract);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanConfirmProbation);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanViewEmploymentRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanManageEmploymentRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanViewLeavers);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanCreateLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanEditLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanClearLeaverItem);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanCompleteLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanViewLeaverChecklist);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanManageLeaverChecklist);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanViewVacancies);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanCreateVacancy);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanEditVacancy);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanViewCandidates);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanCreateCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanEditCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanRecordInterview);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanMakeJobOffer);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanHireCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanDeleteCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanViewStaffCases);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanCreateStaffCase);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanEditStaffCase);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanDecideStaffCase);
 
         // Reports
         addPermission(
@@ -5902,6 +6139,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewLeaveOverviewReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewDailyAttendanceReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewDepartmentAttendanceReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceExceptionsReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceHoursReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceTrendReport);
 
         // Audit
         addPermission(

@@ -7,6 +7,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using APP.Extensions;
+using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Auth;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
@@ -299,6 +300,9 @@ public class UserRepository(ApplicationDbContext context, UserManager<User> user
             ? AccessGuard.Missing(actor, PermissionKeys.CanUnblockUser, "unblock users")
             : AccessGuard.Missing(actor, PermissionKeys.CanBlockUser, "block users");
         if (refused is not null) return refused;
+
+        if (user.IsDisabled && await context.Employees.AnyAsync(e => e.UserId == id && e.Status == EmployeeStatus.Inactive))
+            return Error.Conflict("User.EmployeeInactive", "This person is recorded as having left. Make the employee active again before unblocking the account.");
 
         user.IsDisabled = !user.IsDisabled;
         if (!user.IsDisabled)

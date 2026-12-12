@@ -39,6 +39,8 @@ public class PerformanceReviewDto
     public PerformanceReviewStatus Status { get; set; }
     public string SelfAssessmentComments { get; set; }
     public DateTime? SelfAssessmentSubmittedAt { get; set; }
+    /// <summary>The person who entered it for the employee, or empty when the employee sent it.</summary>
+    public string SelfAssessmentRecordedByName { get; set; }
     public string ManagerComments { get; set; }
     public DateTime? ManagerSubmittedAt { get; set; }
     public PerformanceRating? OverallRating { get; set; }

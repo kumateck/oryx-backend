@@ -1,5 +1,6 @@
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftTypes;
 
 namespace DOMAIN.Entities.ShiftSchedules;
@@ -18,6 +19,10 @@ public class ShiftScheduleDto : BaseDto
     public Guid DepartmentId { get; set; }
 
     public ScheduleStatus ScheduleStatus { get; set; }
+
+    public RosterStatus RosterStatus { get; set; }
+
+    public int RosterVersion { get; set; }
 
     public DepartmentDto Department { get; set; }
 

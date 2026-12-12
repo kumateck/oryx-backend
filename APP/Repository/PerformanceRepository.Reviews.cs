@@ -45,6 +45,7 @@ public partial class PerformanceRepository
             .Include(r => r.Employee)
             .Include(r => r.Cycle)
             .Include(r => r.Reviewer)
+            .Include(r => r.SelfAssessmentRecordedBy)
             .AsQueryable();
 
         if (employeeId.HasValue)
@@ -69,6 +70,7 @@ public partial class PerformanceRepository
             .Include(r => r.Employee)
             .Include(r => r.Cycle)
             .Include(r => r.Reviewer)
+            .Include(r => r.SelfAssessmentRecordedBy)
             .Include(r => r.GoalRatings).ThenInclude(gr => gr.Goal)
             .FirstOrDefaultAsync(r => r.Id == id);
 
@@ -77,7 +79,21 @@ public partial class PerformanceRepository
             : mapper.Map<PerformanceReviewDto>(review);
     }
 
-    public async Task<Result> SubmitSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Guid employeeId)
+    public async Task<Result> SubmitSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Guid employeeId) =>
+        await SaveSelfAssessment(id, request, review => review.EmployeeId == employeeId ? null
+            : Error.Validation("PerformanceReview.NotYours", "Only the employee being reviewed can submit the self-assessment."), recordedBy: null);
+
+    public async Task<Result> RecordSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Guid userId)
+    {
+        var own = await EmployeeOf(userId);
+        return await SaveSelfAssessment(id, request, review =>
+            review.EmployeeId == own ? Error.Validation("PerformanceReview.Own", "Submit your own self-assessment from My goals.")
+            // One person must not write both sides of a review.
+            : own is not null && review.ReviewerId == own ? Error.Validation("PerformanceReview.Reviewer", "You are the reviewer, so someone else must record the employee's self-assessment.")
+            : null, recordedBy: userId);
+    }
+
+    private async Task<Result> SaveSelfAssessment(Guid id, SubmitSelfAssessmentRequest request, Func<PerformanceReview, Error> refusal, Guid? recordedBy)
     {
         var review = await context.PerformanceReviews
             .Include(r => r.GoalRatings)
@@ -92,13 +108,13 @@ public partial class PerformanceRepository
         {
             return Error.Validation("PerformanceReview.InvalidStatus", "This review is not awaiting a self-assessment");
         }
-        if (review.EmployeeId != employeeId)
-            return Error.Validation("PerformanceReview.NotYours", "Only the employee being reviewed can submit the self-assessment.");
+        if (refusal(review) is { } refused) return refused;
         var ratings = await ValidRatings(review, request.GoalRatings);
         if (ratings.IsFailure) return ratings;
 
         review.SelfAssessmentComments = request.Comments;
         review.SelfAssessmentSubmittedAt = DateTime.UtcNow;
+        review.SelfAssessmentRecordedById = recordedBy;
         review.Status = PerformanceReviewStatus.ManagerReview;
 
         await UpsertGoalRatings(review, request.GoalRatings);

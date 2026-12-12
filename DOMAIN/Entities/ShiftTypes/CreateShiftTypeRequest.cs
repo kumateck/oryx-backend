@@ -13,4 +13,8 @@ public class CreateShiftTypeRequest
     [Required, StringLength(8)] public string EndTime { get; set; }
 
     [Required] public List<DayOfWeek> ApplicableDays { get; set; }
+
+    public int UnpaidBreakMinutes { get; set; }
+
+    public bool RunsOnHolidays { get; set; }
 }

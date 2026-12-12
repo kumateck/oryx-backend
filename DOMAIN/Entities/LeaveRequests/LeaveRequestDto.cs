@@ -32,12 +32,15 @@ public class LeaveRequestDto : WithAttachment
 
     public int NumberOfDays => UnpaidDays + PaidDays;
 
-    public int NumberOfDaysUsed => Employee.Designation.MaximumLeaveDays - Employee.AnnualLeaveDays;
+    /// <summary>Approved annual leave of the leave year this request starts in. Filled when one request is opened.</summary>
+    public decimal? NumberOfDaysUsed { get; set; }
 
     public Guid EmployeeId { get; set; }
 
     public EmployeeDto Employee { get; set; }
 
-    public int LeaveBalance => Employee.AnnualLeaveDays - NumberOfDays;
+    /// <summary>What is left in that leave year, after this request. Filled when one request is opened.</summary>
+    public decimal? LeaveBalance { get; set; }
+
     public string Destination { get; set; }
 }

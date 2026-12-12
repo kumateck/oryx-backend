@@ -42,4 +42,12 @@ public enum NotificationType
     TicketCommentAdded = 19,
     JobRequestAssigned = 20,
     CertificateChangeRequested = 21,
+    PayrollApproval = 22,
+    ShiftRosterApproval = 23,
+    ShiftSwapApproval = 24,
+    StaffTraining = 25,
+    StepException = 26,
+    ShiftHandover = 27,
+    EmploymentContract = 28,
+    Leaver = 29,
 }

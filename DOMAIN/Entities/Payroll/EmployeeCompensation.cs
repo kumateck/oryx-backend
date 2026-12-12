@@ -20,6 +20,12 @@ public class EmployeeCompensation : BaseEntity
     [StringLength(20)] public string TinNumber { get; set; }
 
     public bool Tier3VoluntaryEnrolled { get; set; }
+    /// <summary>The share of basic salary an enrolled employee pays into Tier 3. It is taken before tax.</summary>
+    public decimal Tier3Rate { get; set; }
+
+    public PayTaxStatus TaxStatus { get; set; }
+    /// <summary>No SSNIT or Tier 2, for example someone already drawing a pension.</summary>
+    public bool SsnitExempt { get; set; }
 
     public DateTime EffectiveFrom { get; set; }
     public DateTime? EffectiveTo { get; set; }
