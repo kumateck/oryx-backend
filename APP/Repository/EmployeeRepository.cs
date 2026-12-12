@@ -7,7 +7,10 @@ using System.Text;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Services.Email;
+using APP.Services.Employees;
+using APP.Services.Leave;
 using APP.Services.Storage;
+using APP.Services.Shifts;
 using APP.Utils;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
@@ -242,16 +245,8 @@ public partial class EmployeeRepository(ApplicationDbContext context,
     }
 
 
-    public async Task<Result<IEnumerable<MinimalEmployeeInfoDto>>> GetAvailableEmployeesByDepartment(Guid shiftScheduleId, DateTime date)
+    public async Task<Result<IEnumerable<MinimalEmployeeInfoDto>>> GetAvailableEmployeesByDepartment(Guid shiftScheduleId, DateTime? date)
     {
-        var isHoliday = await context.Holidays
-            .AnyAsync(h => h.Date.Date == date.Date);
-
-        if (isHoliday)
-        {
-            return Result.Success(Enumerable.Empty<MinimalEmployeeInfoDto>());
-        }
-
         var shiftSchedule = await context.ShiftSchedules.FirstOrDefaultAsync(ss => ss.Id == shiftScheduleId);
 
         if (shiftSchedule == null)
@@ -259,46 +254,40 @@ public partial class EmployeeRepository(ApplicationDbContext context,
             return Error.NotFound("ShiftSchedule.NotFound", "ShiftSchedule not found");
         }
 
-        // Get IDs of employees unavailable due to leave
-        var leaveEmployeeIdsQuery = context.LeaveRequests
-            .Where(l =>
-                l.LeaveStatus == LeaveStatus.Approved &&
-                l.StartDate.Date <= date.Date &&
-                l.EndDate.Date >= date.Date)
-            .Select(l => l.EmployeeId);
+        var employees = context.Employees
+            .Where(e => e.DepartmentId == shiftSchedule.DepartmentId && e.Status == EmployeeStatus.Active);
 
-        // Get IDs of employees with assigned shift
-        var scheduledEmployeeIdsQuery = context.ShiftAssignments
-            .Where(s => s.ShiftSchedules.StartDate <= date.Date
-                        && s.ShiftSchedules.EndDate >= date.Date)
-            .Select(s => s.EmployeeId);
+        // For one day, leave out people who are away or already on a shift. The full check happens when the roster is saved.
+        if (date is { } value && value != default)
+        {
+            var day = ShiftRoster.Utc(value);
+            var away = ShiftRoster.Away(context.LeaveRequests, day, day).Select(l => l.EmployeeId);
+            var working = context.ShiftAssignments
+                .Where(s => s.ScheduleDate >= day && s.ScheduleDate < day.AddDays(1)).Select(s => s.EmployeeId);
+            employees = employees.Where(e => !away.Contains(e.Id) && !working.Contains(e.Id));
+        }
 
-        // Combine both into one set
-        var unavailableEmployeeIds = await leaveEmployeeIdsQuery
-            .Union(scheduledEmployeeIdsQuery)
-            .Distinct()
-            .ToListAsync();
-
-        // Fetch available employees directly from DB, filter and project to DTO
-        var availableEmployees = await context.Employees
-            .Where(e => !unavailableEmployeeIds.Contains(e.Id) && e.DepartmentId == shiftSchedule.DepartmentId)
+        return Result.Success((await employees
             .ProjectTo<MinimalEmployeeInfoDto>(mapper.ConfigurationProvider)
-            .ToListAsync();
-
-        return Result.Success(availableEmployees.AsEnumerable());
+            .ToListAsync()).AsEnumerable());
     }
 
-    public async Task<Result<EmployeeDto>> GetEmployee(Guid id)
+    public async Task<Result<EmployeeDto>> GetEmployee(Guid id, Guid actorId)
     {
         var employee = await context.Employees
             .Include(e => e.Department)
             .Include(e => e.Designation)
             .FirstOrDefaultAsync(e => e.Id == id);
 
-        return employee is null ?
-            Error.NotFound("Employee.NotFound", "Employee not found") :
-            mapper.Map<EmployeeDto>(employee,
-                opts => { opts.Items[AppConstants.ModelType] = nameof(Employee); });
+        if (employee is null) return Error.NotFound("Employee.NotFound", "Employee not found");
+
+        var showPrivate = employee.UserId == actorId
+            || (await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanViewEmployeePrivateDetails);
+        return mapper.Map<EmployeeDto>(employee, opts =>
+        {
+            opts.Items[AppConstants.ModelType] = nameof(Employee);
+            if (showPrivate) opts.IncludePrivateDetails();
+        });
     }
     public async Task<Result<Paginateable<IEnumerable<EmployeeDto>>>> GetEmployees(int page, int pageSize,
         EmployeeStatus? activeStatus,
@@ -324,8 +313,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
                 q => q.Email,
                 q => q.FirstName + " " + q.LastName,
                 q => q.StaffNumber,
-                q => q.PhoneNumber,
-                q => q.GhanaCardNumber);
+                q => q.PhoneNumber);
         }
 
         if (!string.IsNullOrEmpty(designation))
@@ -413,18 +401,6 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         return SaveEmployeeUpdate(id, request.Email, actorId, request);
     }
 
-    public async Task<Result> UpdateEmployeeStatus(Guid employeeId, UpdateEmployeeStatus status)
-    {
-        var employee = await context.Employees.FirstOrDefaultAsync(e => e.Id == employeeId);
-        if (employee == null) return Error.NotFound("Employee.NotFound", "Employee not found");
-
-        mapper.Map(status, employee);
-
-        context.Employees.Update(employee);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
     public async Task<Result> AssignEmployee(Guid id, AssignEmployeeDto employeeDto)
     {
         var employee = await context.Employees
@@ -510,12 +486,15 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         employee.ReportingManagerId = reportingManagerId;
         employee.DepartmentId = employeeDto.DepartmentId;
         employee.DesignationId = employeeDto.DesignationId;
-        employee.AnnualLeaveDays = designation.MaximumLeaveDays;
       
         employee.Status = EmployeeStatus.Active;
+        EmploymentStatus.Rejoin(employee);
 
+        await JobHistory.Record(context, employee, DateTime.UtcNow);
         context.Employees.Update(employee);
         await context.SaveChangesAsync();
+        // Gives a new person their days. Somebody who only moves keeps their balance and gets any days the new post adds.
+        await new LeaveLedger(context).Give([employee], DateTime.UtcNow);
 
         var user = await userManager.FindByEmailAsync(employee.Email);
         if (user == null) return Result.Success();
@@ -572,22 +551,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         if (employee == null) return Error.NotFound("Employee.NotFound", "Employee not found");
 
         employee.Type = employeeType;
-        context.Employees.Update(employee);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
-    public async Task<Result> DeleteEmployee(Guid id, Guid userId)
-    {
-        var employee = await context.Employees.FirstOrDefaultAsync(e => e.Id == id);
-
-        if (employee == null)
-        {
-            return Error.NotFound("Employee.NotFound", "Employee not found");
-        }
-        employee.DeletedAt = DateTime.UtcNow;
-        employee.LastDeletedById = userId;
-
+        await JobHistory.Record(context, employee, DateTime.UtcNow);
         context.Employees.Update(employee);
         await context.SaveChangesAsync();
         return Result.Success();
@@ -645,7 +609,13 @@ public partial class EmployeeRepository(ApplicationDbContext context,
             }
 
             if (profile is not null)
+            {
+                if (profile.Status == EmployeeStatus.Inactive && EndingOwnEmployment(employee, actorId) is { } self) return self;
+                if (!grants.Contains(PermissionKeys.CanViewEmployeePrivateDetails))
+                    EmployeePrivacy.KeepStored(profile, employee, mapper);
                 mapper.Map(profile, employee);
+                if (EmploymentStatus.Apply(employee, profile, DateTime.UtcNow) is { } invalid) return invalid;
+            }
             employee.Email = changeEmail ? newEmail : savedEmail;
 
             if (user is not null)
@@ -682,6 +652,8 @@ public partial class EmployeeRepository(ApplicationDbContext context,
                 }
             }
 
+            if (profile is not null && employee.Status == EmployeeStatus.Inactive) await SignInClosure.Close(context, employee);
+            if (profile is not null) await JobHistory.Record(context, employee, DateTime.UtcNow);
             await context.SaveChangesAsync();
             if (transaction is not null) await transaction.CommitAsync();
             return Result.Success();

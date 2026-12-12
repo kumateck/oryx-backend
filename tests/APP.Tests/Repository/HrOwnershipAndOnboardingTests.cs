@@ -5,6 +5,7 @@ using AutoMapper;
 using DOMAIN.Entities.Countries;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Performance;
+using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using SHARED.Services.Identity;
@@ -136,6 +137,29 @@ public class HrOwnershipAndOnboardingTests
         Assert.Equal("Review.Ratings", (await repository.SubmitSelfAssessment(review.Id, Ratings(mine.Id, mine.Id), me.Id)).Error.Code);
         Assert.True((await repository.SubmitSelfAssessment(review.Id, Ratings(mine.Id), me.Id)).IsSuccess);
         Assert.Equal(PerformanceReviewStatus.ManagerReview, (await c.PerformanceReviews.SingleAsync()).Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HrRecordsASelfAssessmentForAnyoneButThemselvesAndTheirOwnReviewee(bool hasAccount)
+    {
+        await using var c = Context(); var (hr, manager, cycle) = await People(c);
+        c.Add(new User { Id = Actor, FirstName = "Efua", LastName = "Boateng" });
+        var worker = new Employee { Id = Guid.NewGuid(), FirstName = "Yaw", Email = "yaw@example.com", UserId = hasAccount ? Guid.NewGuid() : null };
+        PerformanceReview Review(Guid employee, Guid reviewer) => new() { Id = Guid.NewGuid(), EmployeeId = employee, CycleId = cycle.Id, ReviewerId = reviewer, Status = PerformanceReviewStatus.SelfAssessment };
+        var (theirs, own, reviewing) = (Review(worker.Id, manager.Id), Review(hr.Id, manager.Id), Review(worker.Id, hr.Id));
+        c.AddRange(worker, theirs, own, reviewing); await c.SaveChangesAsync();
+        var repository = Performance(c);
+        var request = new SubmitSelfAssessmentRequest { Comments = "Told to HR" };
+        Assert.Equal("PerformanceReview.Own", (await repository.RecordSelfAssessment(own.Id, request, Actor)).Error.Code);
+        Assert.Equal("PerformanceReview.Reviewer", (await repository.RecordSelfAssessment(reviewing.Id, request, Actor)).Error.Code);
+        Assert.True((await repository.RecordSelfAssessment(theirs.Id, request, Actor)).IsSuccess);
+        var saved = (await repository.GetReview(theirs.Id)).Value;
+        Assert.Equal((PerformanceReviewStatus.ManagerReview, "Told to HR", "Efua Boateng"), (saved.Status, saved.SelfAssessmentComments, saved.SelfAssessmentRecordedByName));
+        Assert.Equal("PerformanceReview.InvalidStatus", (await repository.RecordSelfAssessment(theirs.Id, request, Actor)).Error.Code);
+        Assert.True((await repository.SubmitSelfAssessment(own.Id, request, hr.Id)).IsSuccess);
+        Assert.Null((await repository.GetReview(own.Id)).Value.SelfAssessmentRecordedByName);
     }
 
     [Fact]

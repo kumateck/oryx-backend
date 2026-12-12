@@ -9,7 +9,7 @@ namespace APP.Services.Background;
 /// <para>
 /// A <see cref="BackgroundService"/> on a 24-hour delay, matching the convention every other
 /// scheduled job in this codebase already follows (<see cref="MaterialBatchExpiryService"/>,
-/// <see cref="LeaveExpiryService"/>, <see cref="ServiceExpiryService"/> and the rest). No
+/// <see cref="HrDailyJobsService"/>, <see cref="ServiceExpiryService"/> and the rest). No
 /// scheduler package is introduced for one job — there is none in the solution today, and adding
 /// Hangfire or Quartz to schedule a single daily sweep would be a new infrastructure dependency
 /// for no behaviour the existing pattern does not already give.

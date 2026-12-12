@@ -2,6 +2,7 @@ using APP.Extensions;
 using APP.IRepository;
 using APP.Utils;
 using DOMAIN.Entities.ShiftAssignments;
+using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftSchedules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,18 +28,95 @@ public class ShiftScheduleController(IShiftScheduleRepository repository) : Cont
     }
 
     /// <summary>
-    /// Assigns employees a shift schedule
+    /// Assigns employees to a shift on every day it runs. The response lists anyone skipped and why.
     /// </summary>
     [HttpPost("assign")]
     [Authorize(PermissionKeys.CanCreateShiftSchedule)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ShiftRosterResultDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> AssignShiftToEmployee([FromBody] AssignShiftRequest request)
     {
         var result = await repository.AssignEmployeesToShift(request);
-        return result.IsSuccess ? TypedResults.Ok() : result.ToProblemDetails();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>
+    /// Puts crews on a schedule, each following a rotating pattern. The response lists anyone skipped and why.
+    /// </summary>
+    [HttpPost("{id:guid}/roster-crews")]
+    [Authorize(PermissionKeys.CanCreateShiftSchedule)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ShiftRosterResultDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> RosterCrews([FromRoute] Guid id, [FromBody] RosterCrewsRequest request)
+    {
+        var result = await repository.RosterCrews(id, request);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Returns whether the roster is a draft, submitted or published, what needs correcting, and its history.
+    /// </summary>
+    [HttpGet("{id:guid}/roster")]
+    [Authorize(PermissionKeys.CanViewShiftSchedule)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ShiftRosterStateDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetRoster([FromRoute] Guid id)
+    {
+        var result = await repository.GetRoster(id);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Sends a draft roster for approval, or publishes it when the roster rules ask for no approval.
+    /// </summary>
+    [HttpPost("{id:guid}/roster/submit")]
+    [Authorize(PermissionKeys.CanSubmitShiftRoster)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> SubmitRoster([FromRoute] Guid id, [FromBody] RosterDecisionRequest request)
+    {
+        var result = await repository.SubmitRoster(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Takes a submitted roster back to draft so it can be changed.
+    /// </summary>
+    [HttpPost("{id:guid}/roster/withdraw")]
+    [Authorize(PermissionKeys.CanSubmitShiftRoster)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> WithdrawRoster([FromRoute] Guid id)
+    {
+        var result = await repository.WithdrawRoster(id);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Approves a submitted roster and publishes it to staff. Refused for anyone who helped prepare it.
+    /// </summary>
+    [HttpPost("{id:guid}/roster/approve")]
+    [Authorize(PermissionKeys.CanApproveShiftRoster)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> ApproveRoster([FromRoute] Guid id, [FromBody] RosterDecisionRequest request)
+    {
+        var result = await repository.ApproveRoster(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Returns a submitted roster to its planner with a reason.
+    /// </summary>
+    [HttpPost("{id:guid}/roster/return")]
+    [Authorize(PermissionKeys.CanApproveShiftRoster)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> ReturnRoster([FromRoute] Guid id, [FromBody] RosterDecisionRequest request)
+    {
+        var result = await repository.ReturnRoster(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
 
     /// <summary>
     /// Swap an employee shift assignment with another employee
@@ -132,15 +210,18 @@ public class ShiftScheduleController(IShiftScheduleRepository repository) : Cont
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
+    /// <summary>
+    /// Adds people to a shift, or takes them off it, for one day or a range of days.
+    /// </summary>
     [HttpPut("{id:guid}/update-schedule")]
     [Authorize(PermissionKeys.CanEditShiftSchedule)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ShiftRosterResultDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> UpdateAssignments([FromRoute] Guid id, [FromBody] UpdateShiftAssignment request)
     {
         var result = await repository.UpdateShiftAssignment(id, request);
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
     /// <summary>
@@ -150,30 +231,31 @@ public class ShiftScheduleController(IShiftScheduleRepository repository) : Cont
     [Authorize(PermissionKeys.CanDeleteShiftSchedule)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> DeleteShiftSchedule([FromRoute] Guid id)
+    public async Task<IResult> DeleteShiftSchedule([FromRoute] Guid id, [FromQuery] string reason = null)
     {
         var userId = (string)HttpContext.Items["Sub"];
         if (userId == null) return TypedResults.Unauthorized();
 
-        var result = await repository.DeleteShiftSchedule(id, Guid.Parse(userId));
+        var result = await repository.DeleteShiftSchedule(id, Guid.Parse(userId), reason);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
     /// <summary>
-    /// Imports shift assignments from an Excel file.
+    /// Imports shift assignments from an Excel file. The response lists every skipped row and why.
     /// </summary>
     /// <param name="file">The Excel file containing the shift assignments.</param>
     /// <param name="departmentId">The department the shift assignment is for</param>
     /// <param name="shiftId">The shift schedule</param>
+    /// <param name="reason">Why the roster changes. Required once it is published.</param>
     [HttpPost("assign/import")]
     [Authorize(PermissionKeys.CanSubmitShiftScheduleReportUpload)]
     [Consumes("multipart/form-data")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ShiftRosterResultDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> ImportShiftAssignmentsFromExcel(IFormFile file, [FromQuery] Guid departmentId,
-        [FromQuery] Guid shiftId)
+        [FromQuery] Guid shiftId, [FromQuery] string reason = null)
     {
-        var result = await repository.ImportShiftAssignmentsFromExcel(file, departmentId, shiftId);
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+        var result = await repository.ImportShiftAssignmentsFromExcel(file, departmentId, shiftId, reason);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 }

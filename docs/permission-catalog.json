@@ -5349,6 +5349,13 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanViewEmployeePrivateDetails",
+    "name": "Can View Employee Private Details",
+    "description": "Allows the user to  view employee private details."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Department Employee Export",
     "key": "CanViewDepartmentEmployee",
     "name": "Can View Department Employee",
@@ -5510,6 +5517,55 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Leave Balances",
+    "key": "CanViewLeaveBalances",
+    "name": "Can View Leave Balances",
+    "description": "Allows the user to  view leave balances."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leave Balances",
+    "key": "CanAdjustLeaveBalance",
+    "name": "Can Adjust Leave Balance",
+    "description": "Allows the user to  adjust leave balance."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leave Balances",
+    "key": "CanSetOpeningLeaveBalances",
+    "name": "Can Set Opening Leave Balances",
+    "description": "Allows the user to  set opening leave balances."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leave Balances",
+    "key": "CanViewLeaveRules",
+    "name": "Can View Leave Rules",
+    "description": "Allows the user to  view leave rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leave Balances",
+    "key": "CanManageLeaveRules",
+    "name": "Can Manage Leave Rules",
+    "description": "Allows the user to  manage leave rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Leave",
+    "key": "CanViewOwnLeave",
+    "name": "Can View Own Leave",
+    "description": "Allows the user to  view own leave."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Leave",
+    "key": "CanRequestOwnLeave",
+    "name": "Can Request Own Leave",
+    "description": "Allows the user to  request own leave."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Attendance Report Upload",
     "key": "CanViewAttendanceReportUpload",
     "name": "Can View Attendance Report Upload",
@@ -5657,6 +5713,34 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Payroll Management",
+    "key": "CanExportPayeReturn",
+    "name": "Can Export Paye Return",
+    "description": "Allows the user to  export paye return."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Payroll Management",
+    "key": "CanExportAnnualPayeReturn",
+    "name": "Can Export Annual Paye Return",
+    "description": "Allows the user to  export annual paye return."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Payroll Management",
+    "key": "CanExportSsnitReturn",
+    "name": "Can Export Ssnit Return",
+    "description": "Allows the user to  export ssnit return."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Payroll Management",
+    "key": "CanExportTier2Return",
+    "name": "Can Export Tier2 Return",
+    "description": "Allows the user to  export tier2 return."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Performance Cycle Management",
     "key": "CanViewPerformanceCycles",
     "name": "Can View Performance Cycles",
@@ -5717,6 +5801,13 @@
     "key": "CanSubmitSelfAssessment",
     "name": "Can Submit Self Assessment",
     "description": "Allows the user to  submit self assessment."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Performance Review Management",
+    "key": "CanRecordSelfAssessment",
+    "name": "Can Record Self Assessment",
+    "description": "Allows the user to  record self assessment."
   },
   {
     "module": "Human Resources",
@@ -7182,6 +7273,447 @@
     "description": "Allows the user to  manage working hours policy."
   },
   {
+    "module": "Organizational Structure",
+    "submodule": "Shift Crews",
+    "key": "CanViewShiftCrews",
+    "name": "Can View Shift Crews",
+    "description": "Allows the user to  view shift crews."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Crews",
+    "key": "CanCreateShiftCrew",
+    "name": "Can Create Shift Crew",
+    "description": "Allows the user to  create shift crew."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Crews",
+    "key": "CanEditShiftCrew",
+    "name": "Can Edit Shift Crew",
+    "description": "Allows the user to  edit shift crew."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Crews",
+    "key": "CanDeleteShiftCrew",
+    "name": "Can Delete Shift Crew",
+    "description": "Allows the user to  delete shift crew."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Patterns",
+    "key": "CanViewShiftPatterns",
+    "name": "Can View Shift Patterns",
+    "description": "Allows the user to  view shift patterns."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Patterns",
+    "key": "CanCreateShiftPattern",
+    "name": "Can Create Shift Pattern",
+    "description": "Allows the user to  create shift pattern."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Patterns",
+    "key": "CanEditShiftPattern",
+    "name": "Can Edit Shift Pattern",
+    "description": "Allows the user to  edit shift pattern."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Patterns",
+    "key": "CanDeleteShiftPattern",
+    "name": "Can Delete Shift Pattern",
+    "description": "Allows the user to  delete shift pattern."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanSubmitShiftRoster",
+    "name": "Can Submit Shift Roster",
+    "description": "Allows the user to  submit shift roster."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanApproveShiftRoster",
+    "name": "Can Approve Shift Roster",
+    "description": "Allows the user to  approve shift roster."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanChangePublishedShiftRoster",
+    "name": "Can Change Published Shift Roster",
+    "description": "Allows the user to  change published shift roster."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanPlanAllDepartmentShifts",
+    "name": "Can Plan All Department Shifts",
+    "description": "Allows the user to  plan all department shifts."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanViewShiftRosterRules",
+    "name": "Can View Shift Roster Rules",
+    "description": "Allows the user to  view shift roster rules."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanManageShiftRosterRules",
+    "name": "Can Manage Shift Roster Rules",
+    "description": "Allows the user to  manage shift roster rules."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanViewShiftSwapRequests",
+    "name": "Can View Shift Swap Requests",
+    "description": "Allows the user to  view shift swap requests."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Shift Rosters",
+    "key": "CanApproveShiftSwap",
+    "name": "Can Approve Shift Swap",
+    "description": "Allows the user to  approve shift swap."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "My Shifts",
+    "key": "CanViewOwnShifts",
+    "name": "Can View Own Shifts",
+    "description": "Allows the user to  view own shifts."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "My Shifts",
+    "key": "CanRequestShiftSwap",
+    "name": "Can Request Shift Swap",
+    "description": "Allows the user to  request shift swap."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanViewSkills",
+    "name": "Can View Skills",
+    "description": "Allows the user to  view skills."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanCreateSkill",
+    "name": "Can Create Skill",
+    "description": "Allows the user to  create skill."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanEditSkill",
+    "name": "Can Edit Skill",
+    "description": "Allows the user to  edit skill."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanDeleteSkill",
+    "name": "Can Delete Skill",
+    "description": "Allows the user to  delete skill."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanViewTrainingRecords",
+    "name": "Can View Training Records",
+    "description": "Allows the user to  view training records."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanCreateTrainingRecord",
+    "name": "Can Create Training Record",
+    "description": "Allows the user to  create training record."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Training",
+    "key": "CanWithdrawTrainingRecord",
+    "name": "Can Withdraw Training Record",
+    "description": "Allows the user to  withdraw training record."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Staffing Needs",
+    "key": "CanViewStaffingNeeds",
+    "name": "Can View Staffing Needs",
+    "description": "Allows the user to  view staffing needs."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Staffing Needs",
+    "key": "CanCreateStaffingNeed",
+    "name": "Can Create Staffing Need",
+    "description": "Allows the user to  create staffing need."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Staffing Needs",
+    "key": "CanEditStaffingNeed",
+    "name": "Can Edit Staffing Need",
+    "description": "Allows the user to  edit staffing need."
+  },
+  {
+    "module": "Organizational Structure",
+    "submodule": "Staffing Needs",
+    "key": "CanDeleteStaffingNeed",
+    "name": "Can Delete Staffing Need",
+    "description": "Allows the user to  delete staffing need."
+  },
+  {
+    "module": "Production",
+    "submodule": "Shift Handovers",
+    "key": "CanViewShiftHandovers",
+    "name": "Can View Shift Handovers",
+    "description": "Allows the user to  view shift handovers."
+  },
+  {
+    "module": "Production",
+    "submodule": "Shift Handovers",
+    "key": "CanWriteShiftHandover",
+    "name": "Can Write Shift Handover",
+    "description": "Allows the user to  write shift handover."
+  },
+  {
+    "module": "Production",
+    "submodule": "Shift Handovers",
+    "key": "CanReceiveShiftHandover",
+    "name": "Can Receive Shift Handover",
+    "description": "Allows the user to  receive shift handover."
+  },
+  {
+    "module": "Production",
+    "submodule": "Batch Step Signing",
+    "key": "CanViewStepSigningRules",
+    "name": "Can View Step Signing Rules",
+    "description": "Allows the user to  view step signing rules."
+  },
+  {
+    "module": "Production",
+    "submodule": "Batch Step Signing",
+    "key": "CanManageStepSigningRules",
+    "name": "Can Manage Step Signing Rules",
+    "description": "Allows the user to  manage step signing rules."
+  },
+  {
+    "module": "Production",
+    "submodule": "Batch Step Signing",
+    "key": "CanViewStepExceptions",
+    "name": "Can View Step Exceptions",
+    "description": "Allows the user to  view step exceptions."
+  },
+  {
+    "module": "Production",
+    "submodule": "Batch Step Signing",
+    "key": "CanApproveStepException",
+    "name": "Can Approve Step Exception",
+    "description": "Allows the user to  approve step exception."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanViewEmploymentContracts",
+    "name": "Can View Employment Contracts",
+    "description": "Allows the user to  view employment contracts."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanCreateEmploymentContract",
+    "name": "Can Create Employment Contract",
+    "description": "Allows the user to  create employment contract."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanEditEmploymentContract",
+    "name": "Can Edit Employment Contract",
+    "description": "Allows the user to  edit employment contract."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanConfirmProbation",
+    "name": "Can Confirm Probation",
+    "description": "Allows the user to  confirm probation."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanViewEmploymentRules",
+    "name": "Can View Employment Rules",
+    "description": "Allows the user to  view employment rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employment Contracts",
+    "key": "CanManageEmploymentRules",
+    "name": "Can Manage Employment Rules",
+    "description": "Allows the user to  manage employment rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanViewLeavers",
+    "name": "Can View Leavers",
+    "description": "Allows the user to  view leavers."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanCreateLeaver",
+    "name": "Can Create Leaver",
+    "description": "Allows the user to  create leaver."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanEditLeaver",
+    "name": "Can Edit Leaver",
+    "description": "Allows the user to  edit leaver."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanClearLeaverItem",
+    "name": "Can Clear Leaver Item",
+    "description": "Allows the user to  clear leaver item."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanCompleteLeaver",
+    "name": "Can Complete Leaver",
+    "description": "Allows the user to  complete leaver."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanViewLeaverChecklist",
+    "name": "Can View Leaver Checklist",
+    "description": "Allows the user to  view leaver checklist."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Leavers",
+    "key": "CanManageLeaverChecklist",
+    "name": "Can Manage Leaver Checklist",
+    "description": "Allows the user to  manage leaver checklist."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanViewVacancies",
+    "name": "Can View Vacancies",
+    "description": "Allows the user to  view vacancies."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanCreateVacancy",
+    "name": "Can Create Vacancy",
+    "description": "Allows the user to  create vacancy."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanEditVacancy",
+    "name": "Can Edit Vacancy",
+    "description": "Allows the user to  edit vacancy."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanViewCandidates",
+    "name": "Can View Candidates",
+    "description": "Allows the user to  view candidates."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanCreateCandidate",
+    "name": "Can Create Candidate",
+    "description": "Allows the user to  create candidate."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanEditCandidate",
+    "name": "Can Edit Candidate",
+    "description": "Allows the user to  edit candidate."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanRecordInterview",
+    "name": "Can Record Interview",
+    "description": "Allows the user to  record interview."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanMakeJobOffer",
+    "name": "Can Make Job Offer",
+    "description": "Allows the user to  make job offer."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanHireCandidate",
+    "name": "Can Hire Candidate",
+    "description": "Allows the user to  hire candidate."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Recruitment",
+    "key": "CanDeleteCandidate",
+    "name": "Can Delete Candidate",
+    "description": "Allows the user to  delete candidate."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Discipline and Grievance",
+    "key": "CanViewStaffCases",
+    "name": "Can View Staff Cases",
+    "description": "Allows the user to  view staff cases."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Discipline and Grievance",
+    "key": "CanCreateStaffCase",
+    "name": "Can Create Staff Case",
+    "description": "Allows the user to  create staff case."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Discipline and Grievance",
+    "key": "CanEditStaffCase",
+    "name": "Can Edit Staff Case",
+    "description": "Allows the user to  edit staff case."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Discipline and Grievance",
+    "key": "CanDecideStaffCase",
+    "name": "Can Decide Staff Case",
+    "description": "Allows the user to  decide staff case."
+  },
+  {
     "module": "Reports",
     "submodule": "Reports",
     "key": "CanViewHumanResourcesReport",
@@ -7537,6 +8069,27 @@
     "key": "CanViewDepartmentAttendanceReport",
     "name": "Can View Department Attendance Report",
     "description": "Allows the user to  view department attendance report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "People Reports",
+    "key": "CanViewAttendanceExceptionsReport",
+    "name": "Can View Attendance Exceptions Report",
+    "description": "Allows the user to  view attendance exceptions report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "People Reports",
+    "key": "CanViewAttendanceHoursReport",
+    "name": "Can View Attendance Hours Report",
+    "description": "Allows the user to  view attendance hours report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "People Reports",
+    "key": "CanViewAttendanceTrendReport",
+    "name": "Can View Attendance Trend Report",
+    "description": "Allows the user to  view attendance trend report."
   },
   {
     "module": "Audit",

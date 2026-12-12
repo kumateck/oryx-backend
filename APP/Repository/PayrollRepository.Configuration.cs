@@ -1,3 +1,4 @@
+using APP.Services;
 using DOMAIN.Entities.Payroll;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
@@ -49,45 +50,18 @@ public partial class PayrollRepository
         return Result.Success();
     }
 
-    public async Task<Result<Guid>> CreatePayeTaxBand(CreatePayeTaxBandRequest request)
-    {
-        if (request.UpperBound.HasValue && request.UpperBound <= request.LowerBound)
-        {
-            return Error.Validation("PayeTaxBand.InvalidRange", "Upper bound must be greater than lower bound");
-        }
-
-        var band = mapper.Map<PayeTaxBand>(request);
-        await context.PayeTaxBands.AddAsync(band);
-        await context.SaveChangesAsync();
-        return band.Id;
-    }
-
-    public async Task<Result<List<PayeTaxBandDto>>> GetPayeTaxBands()
-    {
-        var bands = await context.PayeTaxBands
-            .Where(b => b.EffectiveTo == null)
-            .OrderBy(b => b.LowerBound)
-            .ToListAsync();
-        return mapper.Map<List<PayeTaxBandDto>>(bands);
-    }
-
-    public async Task<Result> DeletePayeTaxBand(Guid id, Guid userId)
-    {
-        var band = await context.PayeTaxBands.FirstOrDefaultAsync(b => b.Id == id);
-        if (band is null)
-        {
-            return Error.NotFound("PayeTaxBand.NotFound", "PAYE tax band not found");
-        }
-
-        band.DeletedAt = DateTime.UtcNow;
-        band.LastDeletedById = userId;
-        context.PayeTaxBands.Update(band);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
     public async Task<Result<Guid>> CreateSsnitRate(CreateSsnitRateRequest request)
     {
+        if (new[] { request.EmployeeRate, request.EmployerRate, request.Tier2Rate }.Any(value => value is < 0 or > 100))
+            return Error.Validation("SsnitRate.Rate", "Enter each rate as a percentage from 0 to 100.");
+        if (request.Tier2Rate > request.EmployeeRate + request.EmployerRate)
+            return Error.Validation("SsnitRate.Tier2", "Tier 2 is part of the employee and employer contributions, so it cannot be more than both together.");
+        if (request.InsurableEarningsCeiling <= 0)
+            return Error.Validation("SsnitRate.Ceiling", "Enter the highest monthly salary that contributions are charged on.");
+        request.EffectiveFrom = PayrollPeriod.Day(request.EffectiveFrom);
+        if (await context.SsnitRates.AnyAsync(r => r.EffectiveFrom == request.EffectiveFrom))
+            return Error.Conflict("SsnitRate.Exists", "A SSNIT rate already starts on that date. Delete it first to replace it.");
+
         var rate = mapper.Map<SsnitRate>(request);
         await context.SsnitRates.AddAsync(rate);
         await context.SaveChangesAsync();
@@ -113,6 +87,40 @@ public partial class PayrollRepository
         rate.DeletedAt = DateTime.UtcNow;
         rate.LastDeletedById = userId;
         context.SsnitRates.Update(rate);
+        await context.SaveChangesAsync();
+        return Result.Success();
+    }
+
+    public async Task<Result<Guid>> CreateOvertimeRate(CreateOvertimeRateRequest request)
+    {
+        if (request.MonthlyHours is <= 0 or > 744)
+            return Error.Validation("OvertimeRate.MonthlyHours", "Enter the normal working hours in a month, up to 744.");
+        if (new[] { request.WorkingDayRate, request.RestDayRate, request.HolidayRate }.Any(rate => rate is < 0 or > 10))
+            return Error.Validation("OvertimeRate.Rate", "A rate is a multiple of hourly pay, from 0 to 10. Time and a half is 1.5.");
+        if (!request.JuniorStaff && !request.SeniorStaff && !request.SeniorManagement)
+            return Error.Validation("OvertimeRate.Grades", "Choose at least one staff grade that is paid overtime.");
+
+        var start = DateTime.SpecifyKind(request.EffectiveFrom.Date, DateTimeKind.Utc);
+        if (await context.OvertimeRates.AnyAsync(r => r.EffectiveFrom == start))
+            return Error.Conflict("OvertimeRate.Exists", "An overtime rate already starts on that date. Delete it first to replace it.");
+
+        var rate = mapper.Map<OvertimeRate>(request);
+        rate.EffectiveFrom = start;
+        await context.OvertimeRates.AddAsync(rate);
+        await context.SaveChangesAsync();
+        return rate.Id;
+    }
+
+    public async Task<Result<List<OvertimeRateDto>>> GetOvertimeRates() =>
+        mapper.Map<List<OvertimeRateDto>>(await context.OvertimeRates.OrderByDescending(r => r.EffectiveFrom).ToListAsync());
+
+    public async Task<Result> DeleteOvertimeRate(Guid id, Guid userId)
+    {
+        var rate = await context.OvertimeRates.FirstOrDefaultAsync(r => r.Id == id);
+        if (rate is null) return Error.NotFound("OvertimeRate.NotFound", "Overtime rate not found");
+
+        rate.DeletedAt = DateTime.UtcNow;
+        rate.LastDeletedById = userId;
         await context.SaveChangesAsync();
         return Result.Success();
     }

@@ -113,7 +113,7 @@ public partial class EmployeeRepository
     public async Task<Result<EmployeeDto>> GetEmployeeForUser(Guid userId)
     {
         var id = await context.Employees.Where(e => e.UserId == userId).Select(e => (Guid?)e.Id).FirstOrDefaultAsync();
-        return id == null ? Error.NotFound("Employee.NotLinked", "Your account is not linked to an employee record.") : await GetEmployee(id.Value);
+        return id == null ? Error.NotFound("Employee.NotLinked", "Your account is not linked to an employee record.") : await GetEmployee(id.Value, userId);
     }
 
     private async Task<Result<EmployeeInvitation>> OpenInvitation(string token)

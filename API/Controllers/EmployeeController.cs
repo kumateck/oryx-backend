@@ -101,12 +101,12 @@ public class EmployeeController(IEmployeeRepository repository, INFRASTRUCTURE.C
     }
 
     /// <summary>
-    /// Returns a list of employees available for shift assignment
+    /// Returns the department's active employees; with a date, only those free on that day
     /// </summary>
     [HttpGet("{shiftScheduleId:guid}/available")]
     [AnyPermission("CanViewEmployeeDetails", "CanViewShiftCategories", "CanViewShiftSchedule", "CanViewWorkingHoursPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<MinimalEmployeeInfoDto>))]
-    public async Task<IResult> GetAvailableEmployees([FromRoute] Guid shiftScheduleId, [FromQuery] DateTime date)
+    public async Task<IResult> GetAvailableEmployees([FromRoute] Guid shiftScheduleId, [FromQuery] DateTime? date)
     {
         var result = await repository.GetAvailableEmployeesByDepartment(shiftScheduleId, date);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
@@ -120,7 +120,8 @@ public class EmployeeController(IEmployeeRepository repository, INFRASTRUCTURE.C
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEmployee([FromRoute] Guid id)
     {
-        var result = await repository.GetEmployee(id);
+        if (Actor() is not { } actor) return TypedResults.Unauthorized();
+        var result = await repository.GetEmployee(id, actor);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -184,7 +185,8 @@ public class EmployeeController(IEmployeeRepository repository, INFRASTRUCTURE.C
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> ChangeEmployeeType([FromRoute] Guid id, [FromBody] UpdateEmployeeStatus status)
     {
-        var result = await repository.UpdateEmployeeStatus(id, status);
+        if (Actor() is not { } actor) return TypedResults.Unauthorized();
+        var result = await repository.UpdateEmployeeStatus(id, status, actor);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 

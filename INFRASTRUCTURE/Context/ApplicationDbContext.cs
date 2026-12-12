@@ -38,6 +38,7 @@ using DOMAIN.Entities.ItemShipments;
 using DOMAIN.Entities.ItemStockRequisitions;
 using DOMAIN.Entities.ItemTransactionLogs;
 using DOMAIN.Entities.JobRequests;
+using DOMAIN.Entities.LeaveBalances;
 using DOMAIN.Entities.LeaveEntitlements;
 using DOMAIN.Entities.LeaveRequests;
 using DOMAIN.Entities.LeaveTypes;
@@ -77,8 +78,20 @@ using DOMAIN.Entities.QualityRoutines;
 using DOMAIN.Entities.Routes;
 using DOMAIN.Entities.Services;
 using DOMAIN.Entities.ShiftAssignments;
+using DOMAIN.Entities.ShiftCrews;
+using DOMAIN.Entities.ShiftHandovers;
+using DOMAIN.Entities.EmploymentContracts;
+using DOMAIN.Entities.Leavers;
+using DOMAIN.Entities.Recruitment;
+using DOMAIN.Entities.StaffCases;
+using DOMAIN.Entities.ShiftPatterns;
+using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftSchedules;
+using DOMAIN.Entities.ShiftSwaps;
 using DOMAIN.Entities.ShiftTypes;
+using DOMAIN.Entities.StaffingNeeds;
+using DOMAIN.Entities.StaffTraining;
+using DOMAIN.Entities.StepSigning;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.Sites;
 using DOMAIN.Entities.StaffRequisitions;
@@ -544,6 +557,9 @@ public partial class ApplicationDbContext(
     #region Leave
     public DbSet<LeaveType> LeaveTypes { get; set; }
     public DbSet<LeaveEntitlement> LeaveEntitlements { get; set; }
+    public DbSet<LeaveRules> LeaveRules { get; set; }
+    public DbSet<LeaveGradeRule> LeaveGradeRules { get; set; }
+    public DbSet<LeaveEntry> LeaveEntries { get; set; }
     public DbSet<LeaveRequest> LeaveRequests { get; set; }
     public DbSet<LeaveRequestApproval> LeaveRequestApprovals { get; set; }
 
@@ -563,6 +579,8 @@ public partial class ApplicationDbContext(
     public DbSet<PayGrade> PayGrades { get; set; }
     public DbSet<PayeTaxBand> PayeTaxBands { get; set; }
     public DbSet<SsnitRate> SsnitRates { get; set; }
+    public DbSet<OvertimeRate> OvertimeRates { get; set; }
+    public DbSet<PayrollRules> PayrollRules { get; set; }
     public DbSet<PayrollDeduction> PayrollDeductions { get; set; }
     public DbSet<PayrollAddition> PayrollAdditions { get; set; }
     public DbSet<EmployeeTaxRelief> EmployeeTaxReliefs { get; set; }
@@ -600,6 +618,32 @@ public partial class ApplicationDbContext(
 
     public DbSet<ShiftCategory> ShiftCategories { get; set; }
     public DbSet<WorkingHoursPolicy> WorkingHoursPolicies { get; set; }
+    public DbSet<ShiftPattern> ShiftPatterns { get; set; }
+    public DbSet<ShiftPatternDay> ShiftPatternDays { get; set; }
+    public DbSet<ShiftCrew> ShiftCrews { get; set; }
+    public DbSet<ShiftCrewMember> ShiftCrewMembers { get; set; }
+    public DbSet<ShiftRosterRules> ShiftRosterRules { get; set; }
+    public DbSet<ShiftRosterEvent> ShiftRosterEvents { get; set; }
+    public DbSet<ShiftRosterChange> ShiftRosterChanges { get; set; }
+    public DbSet<ShiftSwapRequest> ShiftSwapRequests { get; set; }
+    public DbSet<Skill> Skills { get; set; }
+    public DbSet<TrainingRecord> TrainingRecords { get; set; }
+    public DbSet<StaffingNeed> StaffingNeeds { get; set; }
+    public DbSet<StepSigningRules> StepSigningRules { get; set; }
+    public DbSet<StepException> StepExceptions { get; set; }
+    public DbSet<ShiftHandover> ShiftHandovers { get; set; }
+    public DbSet<ShiftHandoverBatch> ShiftHandoverBatches { get; set; }
+    public DbSet<EmploymentContract> EmploymentContracts { get; set; }
+    public DbSet<EmploymentRules> EmploymentRules { get; set; }
+    public DbSet<JobHistoryEntry> JobHistory { get; set; }
+    public DbSet<LeaverCase> LeaverCases { get; set; }
+    public DbSet<LeaverItem> LeaverItems { get; set; }
+    public DbSet<LeaverChecklistItem> LeaverChecklist { get; set; }
+    public DbSet<Vacancy> Vacancies { get; set; }
+    public DbSet<Candidate> Candidates { get; set; }
+    public DbSet<InterviewNote> InterviewNotes { get; set; }
+    public DbSet<StaffCase> StaffCases { get; set; }
+    public DbSet<StaffCaseNote> StaffCaseNotes { get; set; }
 
     #endregion
 
@@ -2131,6 +2175,170 @@ public partial class ApplicationDbContext(
 
         #endregion
 
+        #region Working Hours Policy
+
+        modelBuilder.Entity<WorkingHoursPolicy>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+
+        #endregion
+
+        #region Shift patterns and crews
+
+        modelBuilder.Entity<ShiftPattern>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftPatternDay>().HasQueryFilter(entity => !entity.ShiftPattern.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftPatternDay>().HasOne(entity => entity.ShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftCrew>().HasQueryFilter(entity => !entity.DeletedAt.HasValue && !entity.Department.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftCrewMember>().HasQueryFilter(entity => !entity.ShiftCrew.DeletedAt.HasValue && !entity.Employee.DeletedAt.HasValue);
+        // A person is in one crew at a time.
+        modelBuilder.Entity<ShiftCrewMember>().HasIndex(entity => entity.EmployeeId).IsUnique();
+
+        #endregion
+
+        #region Roster approval and swaps
+
+        modelBuilder.Entity<ShiftRosterRules>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftRosterEvent>().HasQueryFilter(entity => !entity.DeletedAt.HasValue && !entity.ShiftSchedule.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftRosterChange>().HasQueryFilter(entity => !entity.ShiftRosterEvent.DeletedAt.HasValue && !entity.ShiftRosterEvent.ShiftSchedule.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftRosterChange>().HasOne(entity => entity.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftRosterChange>().HasOne(entity => entity.ShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftSwapRequest>().HasQueryFilter(entity => !entity.DeletedAt.HasValue && !entity.ShiftSchedule.DeletedAt.HasValue);
+        modelBuilder.Entity<ShiftSwapRequest>().HasOne(entity => entity.Requester).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftSwapRequest>().HasOne(entity => entity.Colleague).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftSwapRequest>().HasOne(entity => entity.ShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftSwapRequest>().HasOne(entity => entity.ReturnShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ShiftSwapRequest>().HasIndex(entity => entity.ShiftAssignmentId);
+        modelBuilder.Entity<ShiftSwapRequest>().HasIndex(entity => entity.Status);
+
+        #endregion
+
+        #region Training, staffing needs, step signing and handover
+
+        modelBuilder.Entity<Skill>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<SkillOperation>(entity =>
+        {
+            entity.HasKey(link => new { link.SkillId, link.OperationId });
+            entity.HasQueryFilter(link => !link.Skill.DeletedAt.HasValue && !link.Operation.DeletedAt.HasValue);
+        });
+        modelBuilder.Entity<TrainingRecord>(entity =>
+        {
+            entity.HasQueryFilter(record => !record.DeletedAt.HasValue && !record.Employee.DeletedAt.HasValue && !record.Skill.DeletedAt.HasValue);
+            entity.HasOne(record => record.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(record => record.Skill).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(record => new { record.EmployeeId, record.SkillId });
+            entity.HasIndex(record => record.ExpiresOn);
+        });
+        modelBuilder.Entity<StaffingNeed>(entity =>
+        {
+            entity.HasQueryFilter(need => !need.DeletedAt.HasValue && !need.Department.DeletedAt.HasValue && !need.ShiftCategory.DeletedAt.HasValue);
+            entity.HasOne(need => need.ShiftCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(need => need.ShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(need => new { need.DepartmentId, need.ShiftCategoryId, need.ShiftTypeId }).IsUnique().AreNullsDistinct(false).HasFilter("\"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<StaffingNeedSkill>(entity =>
+        {
+            entity.HasKey(need => new { need.StaffingNeedId, need.SkillId });
+            entity.HasQueryFilter(need => !need.StaffingNeed.DeletedAt.HasValue && !need.StaffingNeed.Department.DeletedAt.HasValue
+                && !need.StaffingNeed.ShiftCategory.DeletedAt.HasValue && !need.Skill.DeletedAt.HasValue);
+            entity.HasOne(need => need.Skill).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StepSigningRules>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<StepException>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            entity.HasOne(item => item.ProductionActivityStep).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.User).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.DecidedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            // Two people cannot decide the same request, and an approval cannot be used twice.
+            entity.Property(item => item.Status).IsConcurrencyToken();
+            entity.HasIndex(item => new { item.ProductionActivityStepId, item.UserId });
+            entity.HasIndex(item => item.Status);
+        });
+        modelBuilder.Entity<ShiftHandover>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            entity.HasOne(item => item.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.ShiftCategory).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.OutgoingShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.IncomingShiftType).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.HandedOverBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.ReceivedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.Property(item => item.Status).IsConcurrencyToken();
+            entity.HasIndex(item => new { item.DepartmentId, item.ShiftCategoryId, item.Date, item.OutgoingShiftTypeId }).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<ShiftHandoverBatch>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.ShiftHandover.DeletedAt.HasValue);
+            entity.HasOne(item => item.ProductionActivity).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+
+        #endregion
+
+        #region Contracts, leavers, recruitment and staff cases
+
+        modelBuilder.Entity<EmploymentRules>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<EmploymentContract>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Employee.DeletedAt.HasValue);
+            entity.HasOne(item => item.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.ConfirmedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.Property(item => item.ClosedOn).IsConcurrencyToken();
+            // One current contract per person.
+            entity.HasIndex(item => item.EmployeeId).IsUnique().HasFilter("\"ClosedOn\" IS NULL AND \"DeletedAt\" IS NULL");
+            entity.HasIndex(item => new { item.EmployeeId, item.StartDate });
+        });
+        modelBuilder.Entity<JobHistoryEntry>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Employee.DeletedAt.HasValue);
+            entity.HasOne(item => item.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(item => new { item.EmployeeId, item.Date });
+        });
+        modelBuilder.Entity<LeaverCase>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Employee.DeletedAt.HasValue);
+            entity.HasOne(item => item.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.ClosedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.Property(item => item.Status).IsConcurrencyToken();
+            entity.HasIndex(item => item.EmployeeId).IsUnique().HasFilter("\"Status\" = 0 AND \"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<LeaverItem>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.LeaverCase.DeletedAt.HasValue && !item.LeaverCase.Employee.DeletedAt.HasValue);
+            entity.HasOne(item => item.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.ClearedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<LeaverChecklistItem>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            entity.HasOne(item => item.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Vacancy>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            entity.HasOne(item => item.StaffRequisition).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Department).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.Designation).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.Property(item => item.Status).IsConcurrencyToken();
+            entity.HasIndex(item => item.StaffRequisitionId).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<Candidate>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Vacancy.DeletedAt.HasValue);
+            entity.Property(item => item.OfferSalary).HasPrecision(18, 2);
+            entity.Property(item => item.Stage).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<InterviewNote>().HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Candidate.DeletedAt.HasValue && !item.Candidate.Vacancy.DeletedAt.HasValue);
+        modelBuilder.Entity<StaffCase>(entity =>
+        {
+            entity.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            entity.HasOne(item => item.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.DecidedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(item => item.AppealDecidedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.Property(item => item.Status).IsConcurrencyToken();
+            entity.HasIndex(item => new { item.EmployeeId, item.OutcomeUntil });
+        });
+        modelBuilder.Entity<StaffCaseNote>().HasQueryFilter(item => !item.DeletedAt.HasValue && !item.StaffCase.DeletedAt.HasValue);
+
+        #endregion
+
         #region Shift Schedule
 
         modelBuilder
@@ -2146,7 +2354,8 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<ShiftAssignment>()
             .HasQueryFilter(entity =>
-                !entity.ShiftCategory.DeletedAt.HasValue
+                !entity.DeletedAt.HasValue
+                && !entity.ShiftCategory.DeletedAt.HasValue
                 && !entity.Employee.DeletedAt.HasValue
                 && !entity.ShiftSchedules.DeletedAt.HasValue
                 && !entity.ShiftType.DeletedAt.HasValue
@@ -2169,6 +2378,27 @@ public partial class ApplicationDbContext(
         #region Leave Type
 
         modelBuilder.Entity<LeaveType>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+
+        modelBuilder.Entity<LeaveRules>(entity =>
+        {
+            entity.HasQueryFilter(rules => !rules.DeletedAt.HasValue);
+            entity.HasMany(rules => rules.Grades).WithOne().HasForeignKey(grade => grade.LeaveRulesId);
+        });
+        modelBuilder.Entity<LeaveGradeRule>(entity =>
+        {
+            entity.Property(grade => grade.Id).ValueGeneratedNever();
+            entity.HasIndex(grade => new { grade.LeaveRulesId, grade.Level }).IsUnique();
+        });
+        modelBuilder.Entity<LeaveEntry>(entity =>
+        {
+            entity.HasQueryFilter(line => !line.DeletedAt.HasValue && !line.Employee.DeletedAt.HasValue);
+            entity.Property(line => line.Days).HasPrecision(9, 2);
+            entity.HasIndex(line => new { line.EmployeeId, line.Year });
+            entity.HasIndex(line => new { line.EmployeeId, line.Key }).IsUnique().HasFilter("\"Key\" IS NOT NULL");
+            entity.HasOne(line => line.Employee).WithMany().HasForeignKey(line => line.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(line => line.LeaveRequest).WithMany().HasForeignKey(line => line.LeaveRequestId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Employee>().Property(employee => employee.AnnualLeaveDays).HasPrecision(9, 2);
 
         #endregion
 
@@ -2254,6 +2484,27 @@ public partial class ApplicationDbContext(
         #region Overtime Request
 
         modelBuilder.Entity<OvertimeRequest>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+
+        #endregion
+
+        #region Payroll
+
+        // Without these, a deleted deduction, tax band or payslip would still count in pay.
+        modelBuilder.Entity<EmployeeCompensation>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<CompensationAllowance>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayGrade>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayeTaxBand>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<SsnitRate>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<OvertimeRate>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayrollRules>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayslipLineItem>().HasIndex(line => line.PayrollAdditionId);
+        modelBuilder.Entity<PayslipLineItem>().HasIndex(line => line.PayrollDeductionId);
+        modelBuilder.Entity<PayrollDeduction>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayrollAddition>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<EmployeeTaxRelief>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayrollRun>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<Payslip>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<PayslipLineItem>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
 
         #endregion
 
@@ -2607,6 +2858,9 @@ public partial class ApplicationDbContext(
                 a.RoleId,
             })
             .IsUnique();
+
+        // People work overtime again and again, so a person is linked to every request that names them.
+        modelBuilder.Entity<OvertimeRequest>().HasMany(item => item.Employees).WithMany().UsingEntity("OvertimeRequestEmployees");
 
         // Overtime Request Approvals
         modelBuilder

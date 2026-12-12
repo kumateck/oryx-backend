@@ -133,12 +133,25 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IDesignationRepository, DesignationRepository>();
         services.AddScoped<ILeaveEntitlementRepository, LeaveEntitlementRepository>();
+        services.AddScoped<ILeaveBalanceRepository, LeaveBalanceRepository>();
         services.AddScoped<ILeaveTypeRepository, LeaveTypeRepository>();
         services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
         services.AddScoped<IShiftTypeRepository, ShiftTypeRepository>();
         services.AddScoped<IShiftScheduleRepository, ShiftScheduleRepository>();
         services.AddScoped<IShiftCategoryRepository, ShiftCategoryRepository>();
         services.AddScoped<IWorkingHoursPolicyRepository, WorkingHoursPolicyRepository>();
+        services.AddScoped<IShiftPatternRepository, ShiftPatternRepository>();
+        services.AddScoped<IShiftCrewRepository, ShiftCrewRepository>();
+        services.AddScoped<IShiftSwapRepository, ShiftSwapRepository>();
+        services.AddScoped<ITrainingRepository, TrainingRepository>();
+        services.AddScoped<IStaffingNeedRepository, StaffingNeedRepository>();
+        services.AddScoped<IStepSigningRepository, StepSigningRepository>();
+        services.AddScoped<IShiftHandoverRepository, ShiftHandoverRepository>();
+        services.AddScoped<IEmploymentContractRepository, EmploymentContractRepository>();
+        services.AddScoped<ILeaverRepository, LeaverRepository>();
+        services.AddScoped<IRecruitmentRepository, RecruitmentRepository>();
+        services.AddScoped<IStaffCaseRepository, StaffCaseRepository>();
+        services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();
         services.AddScoped<ICompanyWorkingDaysRepository, CompanyWorkingDaysRepository>();
         services.AddScoped<IHolidayRepository, HolidayRepository>();
         services.AddScoped<ICountryRepository, CountryRepository>();
@@ -293,15 +306,14 @@ public static class DependencyInjection
         services.AddHostedService<NotificationDeliveryWorker>();
         services.AddHostedService<NotificationEmailWorker>();
         services.AddScoped<IProductionActivityStepEventPublisher, ProductionActivityStepEventPublisher>();
-        //services.AddHostedService<ApprovalEscalationService>();
-        services.AddHostedService<LeaveExpiryService>();
         services.AddHostedService<ServiceExpiryService>();
         services.AddHostedService<MaterialStockService>();
         services.AddHostedService<MaterialBatchExpiryService>();
         services.AddScoped<APP.Services.Materials.IMaterialRetestService, APP.Services.Materials.MaterialRetestService>();
         services.AddScoped<APP.Services.QcWorksheets.IResponseReworkService, APP.Services.QcWorksheets.ResponseReworkService>();
         services.AddHostedService<MaterialRetestScanBackgroundService>();
-        services.AddHostedService<EmployeeSuspensionService>();
+        services.AddScoped<APP.Services.Hr.HrDailyJobs>();
+        services.AddHostedService<HrDailyJobsService>();
         services.AddHostedService<WaterStockMaintenanceService>();
 
         // Milestone 6 — the daily QC monitoring due-date scan. A plain BackgroundService on a

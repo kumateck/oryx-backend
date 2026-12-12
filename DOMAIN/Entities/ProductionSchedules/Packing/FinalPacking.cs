@@ -10,6 +10,9 @@ public class CreateFinalPacking
 {
     public Guid ProductionScheduleProductId { get; set; }
     public Guid? ProductionActivityStepId { get; set; }
+
+    /// <summary>Why the person signs although they are off shift or not trained. Only asked for while the step check warns.</summary>
+    public string SigningReason { get; set; }
     public List<CreateFinalPackingMaterial> Materials { get; set; } = [];
     public decimal NumberOfBottlesPerShipper { get; set; }
     public decimal NUmberOfFullShipperPacked { get; set; }

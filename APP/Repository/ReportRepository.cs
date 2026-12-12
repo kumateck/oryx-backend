@@ -1,4 +1,5 @@
 using APP.IRepository;
+using APP.Services.Leave;
 using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Approvals;
@@ -473,9 +474,10 @@ public partial class ReportRepository(
         DateTime? endDate
     )
     {
-        var presentEmployees = await context.AttendanceRecords.CountAsync(a =>
-            a.TimeStamp >= startDate && a.TimeStamp < endDate && a.WorkState == WorkState.CheckIn
-        );
+        // People, not clock-ins: someone who clocks in after a break is still one person.
+        var presentEmployees = await context.AttendanceRecords
+            .Where(a => a.TimeStamp >= startDate && a.TimeStamp < endDate && a.WorkState == WorkState.CheckIn)
+            .Select(a => a.EmployeeId).Distinct().CountAsync();
 
         var totalEmployees = await context.Employees.ToListAsync();
 
@@ -508,6 +510,7 @@ public partial class ReportRepository(
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(e => e.Department)
+            .Where(e => !e.DeletedAt.HasValue)
             .Where(e =>
                 (e.DateEmployed >= start && e.DateEmployed <= end)
                 || (
@@ -549,10 +552,9 @@ public partial class ReportRepository(
                         dto.PermanentNew++;
                         totals.PermanentNew++;
                     }
-                    continue;
                 }
 
-                // Exit: Status is Inactive and ExitDate falls within the period
+                // Exit: Status is Inactive and ExitDate falls within the period. Someone who joined and left within it is both.
                 if (
                     emp.Status == EmployeeStatus.Inactive
                     && emp.ExitDate.HasValue
@@ -630,7 +632,7 @@ public partial class ReportRepository(
             .IgnoreAutoIncludes()
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(e => e.Status == EmployeeStatus.Active
+            .Where(e => e.DeletedAt == null && e.Status == EmployeeStatus.Active
                 && (e.Type == EmployeeType.Casual || e.Type == EmployeeType.Permanent));
 
         if (filter.DepartmentId.HasValue)
@@ -665,7 +667,8 @@ public partial class ReportRepository(
             .Employees.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(employee =>
-                employee.Status == EmployeeStatus.Active
+                employee.DeletedAt == null
+                && employee.Status == EmployeeStatus.Active
                 && (employee.Type == EmployeeType.Casual
                     || employee.Type == EmployeeType.Permanent)
             );
@@ -675,13 +678,13 @@ public partial class ReportRepository(
 
         if (filter.StartDate.HasValue)
         {
-            var start = filter.StartDate.Value.Date;
+            var start = DateTime.SpecifyKind(filter.StartDate.Value.Date, DateTimeKind.Utc);
             query = query.Where(employee => employee.DateEmployed >= start);
         }
 
         if (filter.EndDate.HasValue)
         {
-            var endExclusive = filter.EndDate.Value.Date.AddDays(1);
+            var endExclusive = DateTime.SpecifyKind(filter.EndDate.Value.Date.AddDays(1), DateTimeKind.Utc);
             query = query.Where(employee => employee.DateEmployed < endExclusive);
         }
 
@@ -832,20 +835,10 @@ public partial class ReportRepository(
 
         var employeeIds = employees.Select(e => e.Id).ToList();
 
-        var leaveRequests = await context
-            .LeaveRequests.Where(l =>
-                employeeIds.Contains(l.EmployeeId)
-                && l.Approved
-                && l.RequestCategory == RequestCategory.LeaveRequest
-                && l.StartDate <= end
-                && l.EndDate >= start
-            )
-            .ToListAsync();
-
-        logger.LogInformation(
-            "Fetched {LeaveRequestCount} approved leave requests in date range",
-            leaveRequests.Count
-        );
+        var policy = await LeavePolicy.Load(context);
+        var totals = await LeaveBook.Totals(context, policy, employeeIds, LeaveYear.Of(end, policy.StartMonth));
+        var calendar = await LeaveCalendar.Load(context);
+        var taken = (await LeaveBook.Standing(context, employeeIds, start, end)).Where(l => l.Approved && l.Deducts).ToLookup(l => l.EmployeeId);
 
         var grouped = employees.GroupBy(e => e.Department?.Name ?? "Unassigned");
 
@@ -855,12 +848,9 @@ public partial class ReportRepository(
         {
             var departmentName = group.Key ?? "Unassigned";
             var count = group.Count(e => e.DateEmployed.AddMonths(12) <= today);
-            var totalEntitlement = group.Sum(e => e.AnnualLeaveDays);
-            var deptEmployeeIds = group.Select(e => e.Id).ToList();
+            var totalEntitlement = group.Sum(e => totals.GetValueOrDefault(e.Id, LeaveTotals.None).Allowed);
 
-            var daysUsed = leaveRequests
-                .Where(r => deptEmployeeIds.Contains(r.EmployeeId))
-                .Sum(r => (r.PaidDays ?? 0) + (r.UnpaidDays ?? 0));
+            var daysUsed = group.Sum(e => taken[e.Id].DaysBetween(calendar, start, end));
 
             logger.LogInformation(
                 "Dept: {Dept}, DueForLeave: {Count}, TotalLeave: {Entitlement}, DaysUsed: {Used}",
@@ -899,7 +889,7 @@ public partial class ReportRepository(
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(e => e.Department)
-            .Where(e => e.DateEmployed <= end)
+            .Where(e => !e.DeletedAt.HasValue && e.DateEmployed <= end)
             .ToListAsync();
 
         var headcountAtStart = employees.Count(e =>
@@ -8385,7 +8375,7 @@ public partial class ReportRepository(
     {
         d.Status,
         d.DeptName,
-        TotalHours = ComputeOvertimeHours(d.StartTime, d.EndTime),
+        TotalHours = OvertimeHours.Between(d.StartTime, d.EndTime),
     }).ToList();
 
     var allStatuses = new[]
@@ -8567,6 +8557,7 @@ public partial class ReportRepository(
             StaffRequisitionStatus.Pending,
             StaffRequisitionStatus.Approved,
             StaffRequisitionStatus.Rejected,
+            StaffRequisitionStatus.Expired,
         };
 
         if (departmentId.HasValue)
@@ -8782,11 +8773,11 @@ public partial class ReportRepository(
                     && e.ExitDate <= endDate);
 
             var startHeadcount = await baseQuery
-                .CountAsync(e => e.CreatedAt < startDate
+                .CountAsync(e => e.DateEmployed < startDate
                     && (!e.ExitDate.HasValue || e.ExitDate >= startDate));
 
             var endHeadcount = await baseQuery
-                .CountAsync(e => e.CreatedAt <= endDate
+                .CountAsync(e => e.DateEmployed <= endDate
                     && (!e.ExitDate.HasValue || e.ExitDate > endDate));
 
             var avgHeadcount = (startHeadcount + endHeadcount) / 2m;
@@ -8816,13 +8807,13 @@ public partial class ReportRepository(
                 .ToListAsync();
 
             var startByDept = await baseQuery
-                .Where(e => e.CreatedAt < startDate && (!e.ExitDate.HasValue || e.ExitDate >= startDate))
+                .Where(e => e.DateEmployed < startDate && (!e.ExitDate.HasValue || e.ExitDate >= startDate))
                 .GroupBy(e => e.Department.Name)
                 .Select(g => new { Department = g.Key, Count = g.Count() })
                 .ToListAsync();
 
             var endByDept = await baseQuery
-                .Where(e => e.CreatedAt <= endDate && (!e.ExitDate.HasValue || e.ExitDate > endDate))
+                .Where(e => e.DateEmployed <= endDate && (!e.ExitDate.HasValue || e.ExitDate > endDate))
                 .GroupBy(e => e.Department.Name)
                 .Select(g => new { Department = g.Key, Count = g.Count() })
                 .ToListAsync();
@@ -8862,104 +8853,21 @@ public partial class ReportRepository(
     {
         var year = filter.Year ?? DateTime.UtcNow.Year;
 
-        var employeeBase = context.Employees.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => !e.DeletedAt.HasValue);
+        var people = await context.Employees.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
+            .Where(e => !e.DeletedAt.HasValue && e.Status == EmployeeStatus.Active && (departmentId == null || e.DepartmentId == departmentId))
+            .Select(e => new { e.Id, Department = e.Department != null ? e.Department.Name : null }).ToListAsync();
+        var totals = await LeaveBook.Totals(context, await LeavePolicy.Load(context), people.Select(e => e.Id).ToList(), year);
 
-        if (departmentId.HasValue)
-            employeeBase = employeeBase.Where(e => e.DepartmentId == departmentId.Value);
-
-        if (departmentId.HasValue)
+        return Result.Success(people.GroupBy(e => e.Department ?? "Unassigned Department").Select(group =>
         {
-            var deptName = await employeeBase
-                .Select(e => e.Department.Name)
-                .FirstOrDefaultAsync() ?? "Unassigned Department";
-
-            var staffDue = await employeeBase.CountAsync();
-
-            var totalDaysAllowed = await employeeBase
-                .SumAsync(e => e.Designation != null ? e.Designation.MaximumLeaveDays : 0);
-
-            var daysUsedData = await context.LeaveRequests.IgnoreQueryFilters().AsNoTracking()
-                .Where(lr => !lr.DeletedAt.HasValue
-                    && lr.Approved
-                    && lr.Employee.DepartmentId == departmentId.Value
-                    && lr.StartDate.Year == year)
-                .Select(lr => new { lr.StartDate, lr.EndDate })
-                .ToListAsync();
-
-            var totalDaysUsed = daysUsedData.Sum(lr => (lr.EndDate - lr.StartDate).Days);
-            var utilisationRate = totalDaysAllowed > 0
-                ? Math.Round((decimal)totalDaysUsed / totalDaysAllowed * 100, 2)
-                : 0;
-
-            return Result.Success(new List<LeaveUtilisationRateDto>
+            var allowed = group.Sum(e => totals.GetValueOrDefault(e.Id, LeaveTotals.None).Allowed);
+            var used = group.Sum(e => totals.GetValueOrDefault(e.Id, LeaveTotals.None).Used);
+            return new LeaveUtilisationRateDto
             {
-                new LeaveUtilisationRateDto
-                {
-                    Department = deptName,
-                    StaffDueForLeave = staffDue,
-                    TotalDaysAllowed = totalDaysAllowed,
-                    TotalDaysUsed = totalDaysUsed,
-                    UtilisationPercent = utilisationRate,
-                }
-            }.AsEnumerable());
-        }
-        else
-        {
-            var staffAndAllowedByDept = await
-                (from e in employeeBase
-                 group e by e.Department.Name into g
-                 select new
-                 {
-                     Department = g.Key,
-                     StaffDue = g.Count(),
-                     TotalAllowed = g.Sum(e => e.Designation != null ? e.Designation.MaximumLeaveDays : 0)
-                 })
-                .ToListAsync();
-
-            var daysUsedByDept = await
-                (from lr in context.LeaveRequests.IgnoreQueryFilters().AsNoTracking()
-                 join e in context.Employees.IgnoreQueryFilters().AsNoTracking()
-                     .Where(emp => !emp.DeletedAt.HasValue)
-                     on lr.EmployeeId equals e.Id
-                 where !lr.DeletedAt.HasValue
-                     && lr.Approved
-                     && lr.StartDate.Year == year
-                 select new { DaysDiff = (lr.EndDate - lr.StartDate).Days, DeptName = e.Department.Name })
-                .GroupBy(x => x.DeptName)
-                .Select(g => new { Department = g.Key, Total = g.Sum(x => x.DaysDiff) })
-                .ToListAsync();
-
-            var allDepts = staffAndAllowedByDept.Select(d => d.Department)
-                .Union(daysUsedByDept.Select(d => d.Department))
-                .Distinct()
-                .ToList();
-
-            var results = allDepts
-                .Select(dept =>
-                {
-                    var staffInfo = staffAndAllowedByDept.FirstOrDefault(s => s.Department == dept);
-                    var staffDue = staffInfo?.StaffDue ?? 0;
-                    var daysAllowed = staffInfo?.TotalAllowed ?? 0;
-                    var daysUsed = daysUsedByDept.FirstOrDefault(d => d.Department == dept)?.Total ?? 0;
-                    var utilisationRate = daysAllowed > 0
-                        ? Math.Round((decimal)daysUsed / daysAllowed * 100, 2)
-                        : 0;
-
-                    return new LeaveUtilisationRateDto
-                    {
-                        Department = dept ?? "Unassigned Department",
-                        StaffDueForLeave = staffDue,
-                        TotalDaysAllowed = daysAllowed,
-                        TotalDaysUsed = daysUsed,
-                        UtilisationPercent = utilisationRate,
-                    };
-                })
-                .OrderBy(r => r.Department)
-                .ToList();
-
-            return Result.Success(results.AsEnumerable());
-        }
+                Department = group.Key, StaffDueForLeave = group.Count(), TotalDaysAllowed = allowed, TotalDaysUsed = used,
+                UtilisationPercent = allowed > 0 ? Math.Round(used / allowed * 100, 2) : 0,
+            };
+        }).OrderBy(r => r.Department).ToList().AsEnumerable());
     }
 
     public async Task<Result<IEnumerable<ActiveDisciplinaryActionsDto>>> GetActiveDisciplinaryActions(
@@ -9053,6 +8961,7 @@ public partial class ReportRepository(
         var result = await query
             .OrderBy(e => e.LastName)
             .ThenBy(e => e.FirstName)
+            .ThenBy(e => e.Id)
             .Select(e => new EmployeeMasterListReportDto
             {
                 StaffNumber = e.StaffNumber,
@@ -9078,13 +8987,18 @@ public partial class ReportRepository(
                 BankAccountNumber = e.BankAccountNumber,
                 SsnitNumber = e.SsnitNumber,
                 GhanaCardNumber = e.GhanaCardNumber,
-                AnnualLeaveEntitlement = e.AnnualLeaveDays,
             })
             .ToListAsync();
+        // Read in the same order, because days a year follow the person's own figure, grade and designation.
+        var policy = await LeavePolicy.Load(context);
+        var entitled = await query.OrderBy(e => e.LastName).ThenBy(e => e.FirstName).ThenBy(e => e.Id)
+            .Select(e => new Employee { Id = e.Id, Level = e.Level, DesignationId = e.DesignationId }).ToListAsync();
+        var leaveYear = LeaveYear.Of(DateTime.UtcNow, policy.StartMonth);
 
         var numbered = result.Select((e, idx) =>
         {
             e.No = idx + 1;
+            if (idx < entitled.Count) e.AnnualLeaveEntitlement = policy.DaysPerYear(entitled[idx], leaveYear);
             return e;
         }).ToList();
 
@@ -9371,15 +9285,6 @@ public partial class ReportRepository(
         return Result.Success(numbered);
     }
 
-    private static int ComputeOvertimeHours(string startTime, string endTime)
-    {
-        if (!TimeOnly.TryParse(startTime, out var start) || !TimeOnly.TryParse(endTime, out var end))
-            return 0;
-
-        var duration = end.ToTimeSpan() - start.ToTimeSpan();
-        return (int)duration.TotalHours;
-    }
-
     public async Task<Result<List<LeaveRegisterReportDto>>> GetLeaveRegister(LeaveRegisterFilter filter)
     {
         var query = context.LeaveRequests
@@ -9392,6 +9297,7 @@ public partial class ReportRepository(
             .Include(lr => lr.LeaveType)
             .Include(lr => lr.Approvals)
             .ThenInclude(a => a.ApprovedBy)
+            .Where(lr => lr.DeletedAt == null)
             .AsQueryable();
 
         if (filter.DepartmentId.HasValue)
@@ -9403,11 +9309,17 @@ public partial class ReportRepository(
         if (filter.Status.HasValue)
             query = query.Where(lr => lr.LeaveStatus == filter.Status.Value);
 
-        if (filter.StartDate.HasValue)
-            query = query.Where(lr => lr.StartDate >= filter.StartDate.Value);
+        if (filter.StartDate is { } from)
+        {
+            from = DateTime.SpecifyKind(from, DateTimeKind.Utc);
+            query = query.Where(lr => lr.StartDate >= from);
+        }
 
-        if (filter.EndDate.HasValue)
-            query = query.Where(lr => lr.EndDate <= filter.EndDate.Value);
+        if (filter.EndDate is { } to)
+        {
+            to = DateTime.SpecifyKind(to, DateTimeKind.Utc);
+            query = query.Where(lr => lr.EndDate <= to);
+        }
 
         var leaveRequests = await query.ToListAsync();
 
@@ -9455,6 +9367,7 @@ public partial class ReportRepository(
             .AsNoTracking()
             .Include(e => e.Department)
             .Include(e => e.Designation)
+            .Where(e => !e.DeletedAt.HasValue && e.Status == EmployeeStatus.Active)
             .AsQueryable();
 
         if (filter.DepartmentId.HasValue)
@@ -9465,35 +9378,14 @@ public partial class ReportRepository(
 
         var employeeList = await employees.ToListAsync();
 
-        var employeeIds = employeeList.Select(e => e.Id).Distinct().ToList();
-
-        var approvedLeaves = await context.LeaveRequests
-            .AsSplitQuery()
-            .IgnoreAutoIncludes()
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(lr =>
-                employeeIds.Contains(lr.EmployeeId)
-                && lr.LeaveStatus == LeaveStatus.Approved
-                && lr.StartDate.Year == year
-            )
-            .ToListAsync();
-
-        var daysUsedByEmployee = approvedLeaves
-            .GroupBy(lr => lr.EmployeeId)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Sum(lr => (lr.EndDate - lr.StartDate).Days + 1)
-            );
+        var policy = await LeavePolicy.Load(context);
+        var totals = await LeaveBook.Totals(context, policy, employeeList.Select(e => e.Id).ToList(), year);
 
         var result = employeeList.Select((emp, idx) =>
         {
-            var daysAllowed = emp.Designation?.MaximumLeaveDays ?? 0;
-            var daysUsed = daysUsedByEmployee.TryGetValue(emp.Id, out var used) ? used : 0;
-            var daysRemaining = daysAllowed - daysUsed;
-            var utilisation = daysAllowed > 0
-                ? Math.Round((double)daysUsed / daysAllowed * 100, 1)
-                : 0;
+            var leave = totals.GetValueOrDefault(emp.Id, LeaveTotals.None);
+            var (daysAllowed, daysUsed, daysRemaining) = (leave.Allowed, leave.Used, leave.Balance);
+            var utilisation = daysAllowed > 0 ? Math.Round((double)(daysUsed / daysAllowed * 100), 1) : 0;
 
             return new LeaveBalanceReportDto
             {
@@ -9635,7 +9527,7 @@ public partial class ReportRepository(
                 OvertimeDate = o.OvertimeDate,
                 StartTime = o.StartTime,
                 EndTime = o.EndTime,
-                TotalHours = o.TotalHours,
+                TotalHours = OvertimeHours.Between(o.StartTime, o.EndTime),
                 Justification = o.Justification,
                 Status = o.Status.ToString(),
                 ApprovedBy = o.Approvals
@@ -9814,9 +9706,8 @@ public partial class ReportRepository(
                 TenureYears = e.DateEmployed > DateTime.MinValue
                     ? (int)(((e.ExitDate ?? e.UpdatedAt ?? e.CreatedAt) - e.DateEmployed).TotalDays / 365.25)
                     : 0,
-                NoticePeriodServed = e.ExitDate.HasValue
-                    ? $"{Math.Max(0, (e.ExitDate.Value - e.DateEmployed).Days)} days"
-                    : "N/A",
+                // The date notice was given is not recorded anywhere yet.
+                NoticePeriodServed = "Not recorded",
             })
             .ToListAsync();
 
@@ -9980,6 +9871,7 @@ public partial class ReportRepository(
                 ShiftType = sa.ShiftType.ShiftName,
                 ShiftDate = sa.ScheduleDate,
                 RotationType = sa.ShiftType.RotationType.ToString(),
+                Roster = sa.ShiftSchedules.RosterStatus.ToString(),
             })
             .ToListAsync();
 

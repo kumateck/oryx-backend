@@ -74,6 +74,8 @@ public static partial class ErrorLogRequestSnapshot
     [
         "password", "passwd", "secret", "token", "apikey", "api_key", "authorization",
         "credential", "privatekey", "private_key", "connectionstring",
+        // Pay and identity details of staff.
+        "bankaccount", "accountnumber", "ssnitnumber", "ghanacard", "salary", "netpay", "grosspay",
     ];
     private static readonly HashSet<string> SensitiveExact = new(StringComparer.OrdinalIgnoreCase) { "pin", "otp", "cvv" };
     private static readonly string[] CapturedHeaders =
@@ -90,9 +92,7 @@ public static partial class ErrorLogRequestSnapshot
         entry.RouteTemplate = ErrorLogFactory.Truncate((context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText, 512);
         entry.QueryString = RedactPairs(request.QueryString.Value?.TrimStart('?'));
         entry.RequestBody = requestBody;
-        entry.RequestHeaders = JsonSerializer.Serialize(CapturedHeaders
-            .Where(h => request.Headers.ContainsKey(h))
-            .ToDictionary(h => h, h => request.Headers[h].ToString()));
+        entry.RequestHeaders = Headers(request);
         entry.UserId = ResolveUserId(context);
         entry.UserEmail = ErrorLogFactory.Truncate(
             context.User?.FindFirstValue(ClaimTypes.Email) ?? context.User?.FindFirstValue("email"), 256);
@@ -101,6 +101,11 @@ public static partial class ErrorLogRequestSnapshot
             ?? context.Connection.RemoteIpAddress?.ToString(), 64);
         entry.ElapsedMs = elapsedMs;
     }
+
+    /// <summary>The few headers worth keeping. Authorization and cookies are never among them.</summary>
+    public static string Headers(HttpRequest request) => JsonSerializer.Serialize(CapturedHeaders
+        .Where(h => request.Headers.ContainsKey(h))
+        .ToDictionary(h => h, h => request.Headers[h].ToString()));
 
     /// <summary>Reads the buffered request body (text formats only), capped and redacted.</summary>
     public static async Task<string> ReadBodyAsync(HttpRequest request, int maxChars)
@@ -158,7 +163,7 @@ public static partial class ErrorLogRequestSnapshot
         return Guid.TryParse(value, out var id) ? id : null;
     }
 
-    private static bool IsText(string contentType)
+    public static bool IsText(string contentType)
     {
         if (string.IsNullOrEmpty(contentType)) return false;
         var type = contentType.Split(';')[0].Trim().ToLowerInvariant();

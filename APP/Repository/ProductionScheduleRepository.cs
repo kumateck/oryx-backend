@@ -20,6 +20,7 @@ using DOMAIN.Entities.Products;
 using DOMAIN.Entities.Products.Production;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.Routes;
+using DOMAIN.Entities.StepSigning;
 using DOMAIN.Entities.Users;
 using DOMAIN.Entities.Warehouses;
 using INFRASTRUCTURE.Context;
@@ -558,14 +559,15 @@ public partial class ProductionScheduleRepository(
     public async Task<Result> UpdateStatusOfProductionActivityStep(
         Guid productionStepId,
         ProductionStatus status,
-        Guid userId
+        Guid userId,
+        string signingReason = null
     )
     {
         try
         {
             if (context.Database.IsRelational() && context.Database.CurrentTransaction is null)
-                return await ProductionMaterialTransaction.Run(context, () => UpdateStatusOfProductionActivityStepCore(productionStepId, status, userId));
-            return await UpdateStatusOfProductionActivityStepCore(productionStepId, status, userId);
+                return await ProductionMaterialTransaction.Run(context, () => UpdateStatusOfProductionActivityStepCore(productionStepId, status, userId, signingReason));
+            return await UpdateStatusOfProductionActivityStepCore(productionStepId, status, userId, signingReason);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -578,7 +580,8 @@ public partial class ProductionScheduleRepository(
     private async Task<Result> UpdateStatusOfProductionActivityStepCore(
         Guid productionStepId,
         ProductionStatus status,
-        Guid userId
+        Guid userId,
+        string signingReason
     )
     {
         var activityStep = await context
@@ -624,6 +627,14 @@ public partial class ProductionScheduleRepository(
         if (status == ProductionStatus.InProgress && activityStep.Operation.Name is { } operationName
             && (operationName.StartsWith("Product Preparation") || operationName.StartsWith("Final Packing")))
             context.Entry(activityStep.ProductionActivity).Property(item => item.UpdatedAt).IsModified = true;
+
+        var action = status switch
+        {
+            ProductionStatus.InProgress => StepSigningAction.Start,
+            ProductionStatus.Completed => StepSigningAction.Complete,
+            _ => StepSigningAction.Other,
+        };
+        if (await StepSigningCheck.Check(context, activityStep, action, userId, signingReason, DateTime.UtcNow) is { } refused) return refused;
 
         activityStep.Status = status;
 
@@ -2154,6 +2165,8 @@ public partial class ProductionScheduleRepository(
                 "ProductionActivityStep",
                 $"Production activity step" + $" {request.ProductionActivityStepId} not found"
             );
+        if (await StepSigningCheck.Check(context, productionActivityStep, StepSigningAction.TransferNote, userId, request.SigningReason, DateTime.UtcNow) is { } refused)
+            return refused;
 
         productionActivityStep.StartedAt =
             (request.IsPartial && transferNotes.Count == 0) || !request.IsPartial
@@ -3596,10 +3609,10 @@ public partial class ProductionScheduleRepository(
         return insufficientMaterials;
     }
 
-    public async Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request)
+    public async Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request, Guid? signedBy = null)
     {
         if (context.Database.IsRelational() && context.Database.CurrentTransaction is null)
-            return await ProductionMaterialTransaction.Run(context, () => CreateFinalPacking(request));
+            return await ProductionMaterialTransaction.Run(context, () => CreateFinalPacking(request, signedBy));
 
         var activityStep = request.ProductionActivityStepId.HasValue
             ? await context.ProductionActivitySteps.Include(step => step.ProductionActivity)
@@ -3620,6 +3633,9 @@ public partial class ProductionScheduleRepository(
 
         var expected = await CalculateFinalPackingExpectedYield(request);
         if (expected.IsFailure) return expected.Error;
+        if (activityStep is not null && signedBy is { } signer
+            && await StepSigningCheck.Check(context, activityStep, StepSigningAction.FinalPacking, signer, request.SigningReason, DateTime.UtcNow) is { } refused)
+            return refused;
         var finalPacking = mapper.Map<FinalPacking>(request);
         ApplyFinalPackingYield(finalPacking, expected.Value);
 

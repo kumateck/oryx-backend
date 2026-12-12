@@ -1,7 +1,9 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Leave;
 using APP.Utils;
 using AutoMapper;
+using DOMAIN.Entities.LeaveBalances;
 using DOMAIN.Entities.LeaveEntitlements;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -13,10 +15,7 @@ public class LeaveEntitlementRepository(ApplicationDbContext context, IMapper ma
 {
     public async Task<Result<Guid>> CreateLeaveEntitlement(LeaveEntitlementDto leaveEntitlementRequest)
     {
-        if (leaveEntitlementRequest.Year < DateTime.UtcNow.Year)
-        {
-            return Error.Validation("Invalid Year", "Year must be greater than or equal to the current year");
-        }
+        if (await Problem(leaveEntitlementRequest) is { } problem) return problem;
 
         var employee = await context.Employees
             .FirstOrDefaultAsync(e => e.Id == leaveEntitlementRequest.EmployeeId);
@@ -30,7 +29,7 @@ public class LeaveEntitlementRepository(ApplicationDbContext context, IMapper ma
             await context.LeaveEntitlements.FirstOrDefaultAsync(l =>
                 l.EmployeeId == leaveEntitlementRequest.EmployeeId
                 && l.Year == leaveEntitlementRequest.Year
-                && l.LastDeletedById == null); ;
+                && l.LastDeletedById == null);
 
         if (existingEntitlement is not null)
         {
@@ -41,6 +40,7 @@ public class LeaveEntitlementRepository(ApplicationDbContext context, IMapper ma
 
         await context.LeaveEntitlements.AddAsync(leaveEntitlement);
         await context.SaveChangesAsync();
+        await new LeaveLedger(context).Give([employee], DateTime.UtcNow);
 
         return leaveEntitlement.Id;
     }
@@ -85,11 +85,25 @@ public class LeaveEntitlementRepository(ApplicationDbContext context, IMapper ma
             return Error.NotFound("LeaveEntitlement.NotFound", "Leave entitlement is not found");
         }
 
-        mapper.Map(leaveEntitlementDto, leaveEntitlement);
+        if (await Problem(leaveEntitlementDto) is { } problem) return problem;
+        if (leaveEntitlementDto.EmployeeId != leaveEntitlement.EmployeeId || leaveEntitlementDto.Year != leaveEntitlement.Year)
+            return Error.Validation("LeaveEntitlement.Identity", "Only the days can change. Make a new entitlement for another person or year.");
 
-        context.LeaveEntitlements.Update(leaveEntitlement);
+        leaveEntitlement.DaysAllowed = leaveEntitlementDto.DaysAllowed;
         await context.SaveChangesAsync();
+        if (await context.Employees.FirstOrDefaultAsync(e => e.Id == leaveEntitlement.EmployeeId) is { } employee)
+            await new LeaveLedger(context).Give([employee], DateTime.UtcNow);
         return Result.Success();
+    }
+
+    /// <summary>The year is the one the leave year starts in, and no year that is over can change.</summary>
+    private async Task<Error> Problem(LeaveEntitlementDto request)
+    {
+        var rules = await LeavePolicy.Rules(context);
+        if (request.Year < LeaveYear.Of(DateTime.UtcNow, rules.YearStartMonth))
+            return Error.Validation("LeaveEntitlement.Year", "The leave year must be this one or a later one.");
+        return request.DaysAllowed < LeaveRules.LegalMinimum
+            ? Error.Validation("LeaveEntitlement.Days", $"The Labour Act gives at least {LeaveRules.LegalMinimum} working days a year.") : null;
     }
 
     public async Task<Result> DeleteLeaveEntitlement(Guid id, Guid userId)

@@ -1,3 +1,4 @@
+using APP.Services;
 using APP.Utils;
 using DOMAIN.Entities.Payroll;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +15,21 @@ public partial class PayrollRepository
         {
             return Error.NotFound("Employee.NotFound", "Employee not found");
         }
+        if (PayrollControls.OwnPay(employee, userId) is { } own) return own;
 
         var current = await context.EmployeeCompensations
             .FirstOrDefaultAsync(c => c.EmployeeId == request.EmployeeId && c.EffectiveTo == null);
+
+        if (request.BasicSalary < 0 || request.Allowances.Any(a => a.Amount < 0))
+            return Error.Validation("Compensation.Amount", "Salary and allowances cannot be below 0.");
+        if (!Enum.IsDefined(request.TaxStatus)) return Error.Validation("Compensation.TaxStatus", "Choose how the employee is taxed.");
+        // Contributions up to this share of basic salary are free of tax.
+        if (request.Tier3VoluntaryEnrolled && request.Tier3Rate is <= 0 or > 16.5m)
+            return Error.Validation("Compensation.Tier3", "Enter the employee's Tier 3 contribution as a percentage of basic salary, up to 16.5.");
+        if (!request.Tier3VoluntaryEnrolled) request.Tier3Rate = 0;
+        request.EffectiveFrom = PayrollPeriod.Day(request.EffectiveFrom);
+        if (current is not null && request.EffectiveFrom < current.EffectiveFrom)
+            return Error.Validation("Compensation.EffectiveFrom", $"The new salary must start on or after the current one, {current.EffectiveFrom:dd MMM yyyy}.");
 
         if (current is not null)
         {
@@ -63,13 +76,14 @@ public partial class PayrollRepository
             query, page, pageSize, mapper.Map<EmployeeCompensationDto>);
     }
 
-    public async Task<Result<Guid>> CreatePayrollDeduction(CreatePayrollDeductionRequest request)
+    public async Task<Result<Guid>> CreatePayrollDeduction(CreatePayrollDeductionRequest request, Guid userId)
     {
         var employee = await context.Employees.FindAsync(request.EmployeeId);
         if (employee is null)
         {
             return Error.NotFound("Employee.NotFound", "Employee not found");
         }
+        if (PayrollControls.OwnPay(employee, userId) is { } own) return own;
 
         var deduction = mapper.Map<PayrollDeduction>(request);
         await context.PayrollDeductions.AddAsync(deduction);
@@ -98,11 +112,13 @@ public partial class PayrollRepository
 
     public async Task<Result> DeletePayrollDeduction(Guid id, Guid userId)
     {
-        var deduction = await context.PayrollDeductions.FirstOrDefaultAsync(d => d.Id == id);
+        var deduction = await context.PayrollDeductions.Include(d => d.Employee).FirstOrDefaultAsync(d => d.Id == id);
         if (deduction is null)
         {
             return Error.NotFound("PayrollDeduction.NotFound", "Payroll deduction not found");
         }
+
+        if (PayrollControls.OwnPay(deduction.Employee, userId) is { } own) return own;
 
         deduction.DeletedAt = DateTime.UtcNow;
         deduction.LastDeletedById = userId;
@@ -112,13 +128,14 @@ public partial class PayrollRepository
         return Result.Success();
     }
 
-    public async Task<Result<Guid>> CreatePayrollAddition(CreatePayrollAdditionRequest request)
+    public async Task<Result<Guid>> CreatePayrollAddition(CreatePayrollAdditionRequest request, Guid userId)
     {
         var employee = await context.Employees.FindAsync(request.EmployeeId);
         if (employee is null)
         {
             return Error.NotFound("Employee.NotFound", "Employee not found");
         }
+        if (PayrollControls.OwnPay(employee, userId) is { } own) return own;
 
         var addition = mapper.Map<PayrollAddition>(request);
         await context.PayrollAdditions.AddAsync(addition);
@@ -147,11 +164,13 @@ public partial class PayrollRepository
 
     public async Task<Result> DeletePayrollAddition(Guid id, Guid userId)
     {
-        var addition = await context.PayrollAdditions.FirstOrDefaultAsync(a => a.Id == id);
+        var addition = await context.PayrollAdditions.Include(a => a.Employee).FirstOrDefaultAsync(a => a.Id == id);
         if (addition is null)
         {
             return Error.NotFound("PayrollAddition.NotFound", "Payroll addition not found");
         }
+
+        if (PayrollControls.OwnPay(addition.Employee, userId) is { } own) return own;
 
         addition.DeletedAt = DateTime.UtcNow;
         addition.LastDeletedById = userId;
@@ -161,13 +180,14 @@ public partial class PayrollRepository
         return Result.Success();
     }
 
-    public async Task<Result<Guid>> CreateTaxRelief(CreateEmployeeTaxReliefRequest request)
+    public async Task<Result<Guid>> CreateTaxRelief(CreateEmployeeTaxReliefRequest request, Guid userId)
     {
         var employee = await context.Employees.FindAsync(request.EmployeeId);
         if (employee is null)
         {
             return Error.NotFound("Employee.NotFound", "Employee not found");
         }
+        if (PayrollControls.OwnPay(employee, userId) is { } own) return own;
 
         var relief = mapper.Map<EmployeeTaxRelief>(request);
         await context.EmployeeTaxReliefs.AddAsync(relief);
@@ -189,11 +209,13 @@ public partial class PayrollRepository
 
     public async Task<Result> DeleteTaxRelief(Guid id, Guid userId)
     {
-        var relief = await context.EmployeeTaxReliefs.FirstOrDefaultAsync(r => r.Id == id);
+        var relief = await context.EmployeeTaxReliefs.Include(r => r.Employee).FirstOrDefaultAsync(r => r.Id == id);
         if (relief is null)
         {
             return Error.NotFound("EmployeeTaxRelief.NotFound", "Tax relief not found");
         }
+
+        if (PayrollControls.OwnPay(relief.Employee, userId) is { } own) return own;
 
         relief.DeletedAt = DateTime.UtcNow;
         relief.LastDeletedById = userId;

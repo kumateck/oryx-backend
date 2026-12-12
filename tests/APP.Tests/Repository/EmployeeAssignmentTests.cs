@@ -1,10 +1,12 @@
 using System.Text.Json;
 using APP.Mapper;
 using APP.Repository;
+using APP.Services.Leave;
 using AutoMapper;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Designations;
 using DOMAIN.Entities.Employees;
+using DOMAIN.Entities.LeaveBalances;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -27,6 +29,8 @@ public sealed partial class EmployeeAssignmentTests
     {
         await using var db = InMemory();
         var (employee, request) = await Seed(db);
+        db.Add(new LeaveRules { Id = Guid.NewGuid() });
+        await db.SaveChangesAsync();
         var result = await Repository(db).AssignEmployee(employee.Id, request);
         Assert.True(result.IsSuccess);
         db.ChangeTracker.Clear();
@@ -37,6 +41,11 @@ public sealed partial class EmployeeAssignmentTests
         Assert.Equal(request.DesignationId, saved.DesignationId);
         Assert.Equal("EBO", saved.StaffNumber);
         Assert.Equal(20, saved.AnnualLeaveDays);
+
+        // Assigning again does not start the balance over.
+        await new LeaveLedger(db).Adjust(saved, -6, "Leave taken", DateTime.UtcNow);
+        Assert.True((await Repository(db).AssignEmployee(saved.Id, request)).IsSuccess);
+        Assert.Equal(14, (await db.Employees.SingleAsync()).AnnualLeaveDays);
     }
 
     [Theory]

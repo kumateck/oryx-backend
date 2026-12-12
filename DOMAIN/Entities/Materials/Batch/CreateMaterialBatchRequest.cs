@@ -37,6 +37,9 @@ public class CreateFinishedGoodsTransferNoteRequest
     public string TransferNoteNumber { get; set; }
     public Guid BatchManufacturingRecordId { get; set; }
     public Guid? ProductionActivityStepId { get; set; }
+
+    /// <summary>Why the person signs although they are off shift or not trained. Only asked for while the step check warns.</summary>
+    public string SigningReason { get; set; }
     public decimal QuantityPerPack { get; set; }
     public Guid? ProductPackingId { get; set; }
     public decimal TotalQuantity { get; set; }
