@@ -30,11 +30,11 @@ public sealed partial class CostingPriceListService
         catch (PostgresException exception) when (exception.SqlState is "23505" or "40001") { return Conflict; }
     }
 
-    private Error Header(PrepareCostingPriceListRequest request)
+    private Error Header(PrepareCostingPriceListRequest request, bool isCorrection = false)
     {
         if (!Enum.IsDefined(request.Division) || string.IsNullOrWhiteSpace(request.DocumentNumber) || string.IsNullOrWhiteSpace(request.RevisionReason))
             return Error.Validation("CostingPriceList.Header", "Choose a division and enter the document number and revision reason.");
-        if (request.RevisionNumber < 0 || request.EffectiveFrom == default || request.EffectiveFrom.Date < Now.Date)
+        if (request.RevisionNumber < 0 || request.EffectiveFrom == default || (!isCorrection && request.EffectiveFrom.Date < Now.Date))
             return Error.Validation("CostingPriceList.EffectiveDate", "Enter a revision number and an effective date of today or later.");
         return null;
     }
@@ -44,10 +44,10 @@ public sealed partial class CostingPriceListService
         var key = revise ? PermissionKeys.CanReviseCostingPriceList : PermissionKeys.CanCreateCostingPriceList;
         var denied = await Require(actor, key); if (denied is not null) return denied;
         var problem = Header(request); if (problem is not null) return problem;
-        if (await context.CostingPriceLists.AnyAsync(list => list.Division == request.Division
-            && (list.Status == CostingPriceListStatus.Draft || list.Status == CostingPriceListStatus.Pending)))
+        if (await OpenRevisions(request.Division).AnyAsync())
             return Error.Conflict("CostingPriceList.Open", "A revision for this division is already being prepared.");
-        var previous = await context.CostingPriceLists.AsNoTracking().Where(list => list.Division == request.Division && list.Status == CostingPriceListStatus.Approved)
+        var previous = await ActiveRevisions.Where(list => list.Division == request.Division && list.CorrectionOfId == null
+                && list.Status == CostingPriceListStatus.Approved)
             .OrderByDescending(list => list.RevisionNumber).FirstOrDefaultAsync();
         if (revise != (previous is not null) || request.PreviousRevisionId != previous?.Id)
             return Error.Conflict("CostingPriceList.Previous", "Prepare a new revision from the latest approved price list.");
@@ -62,14 +62,7 @@ public sealed partial class CostingPriceListService
         };
         if (previous is not null)
         {
-            var source = await context.CostingPriceListLines.AsNoTracking().Where(line => line.CostingPriceListId == previous.Id).ToListAsync();
-            list.Lines = source.Select(line => new CostingPriceListLine
-            {
-                Id = Guid.NewGuid(), ProductId = line.ProductId, ProductPackingId = line.ProductPackingId, PackingStyle = line.PackingStyle,
-                ProductCode = line.ProductCode, ProductName = line.ProductName, DepartmentId = line.DepartmentId,
-                Price = line.Price, PriceUoM = line.PriceUoM, CurrencyId = line.CurrencyId, CurrencyName = line.CurrencyName,
-                CurrencySymbol = line.CurrencySymbol, CreatedAt = Now, CreatedById = actor,
-            }).ToList();
+            list.Lines = await CopyLines(await PublishedSnapshotId(context, previous.Id, Now), actor);
         }
         else
         {
@@ -113,17 +106,91 @@ public sealed partial class CostingPriceListService
     private void Changed(CostingPriceList list, Guid actor)
     { list.Version++; list.UpdatedAt = Now; list.LastUpdatedById = actor; }
 
+    private Task<List<CostingPriceListLine>> CopyLines(Guid sourceId, Guid actor)
+    {
+        var now = Now;
+        return context.CostingPriceListLines.AsNoTracking().Where(line => line.CostingPriceListId == sourceId)
+            .Select(line => new CostingPriceListLine
+            {
+                Id = Guid.NewGuid(), ProductId = line.ProductId, ProductPackingId = line.ProductPackingId, PackingStyle = line.PackingStyle,
+                ProductCode = line.ProductCode, ProductName = line.ProductName, DepartmentId = line.DepartmentId,
+                Price = line.Price, PriceUoM = line.PriceUoM, CurrencyId = line.CurrencyId, CurrencyName = line.CurrencyName,
+                CurrencySymbol = line.CurrencySymbol, CreatedAt = now, CreatedById = actor,
+            }).ToListAsync();
+    }
+
+    public Task<Result<Guid>> Correct(Guid id, int version, Guid actor) => Write(async () =>
+    {
+        var denied = await Require(actor, PermissionKeys.CanCorrectCostingPriceList);
+        if (denied is not null) return denied;
+        var revision = await context.CostingPriceLists.SingleOrDefaultAsync(list => list.Id == id);
+        if (revision is null) return Missing;
+        if (revision.Version != version) return Conflict;
+        if (revision.Status != CostingPriceListStatus.Approved || revision.CorrectionOfId.HasValue)
+            return Error.Conflict("CostingPriceList.Correction", "Open an approved price-list revision to start a correction.");
+        if (await OpenRevisions(revision.Division).AnyAsync())
+            return Error.Conflict("CostingPriceList.Open", "Finish or delete the revision or correction already in progress for this division.");
+
+        var snapshotId = await PublishedSnapshotId(context, id, Now);
+        var source = await ActiveRevisions.SingleAsync(list => list.Id == snapshotId);
+        var correction = new CostingPriceList
+        {
+            Id = Guid.NewGuid(), CorrectionOfId = id, Division = revision.Division,
+            RevisionNumber = revision.RevisionNumber, PreviousRevisionId = revision.PreviousRevisionId,
+            EffectiveFrom = revision.EffectiveFrom, Status = CostingPriceListStatus.Draft, Version = 1,
+            DocumentNumber = source.DocumentNumber, RevisionReason = source.RevisionReason,
+            CreatedAt = Now, CreatedById = actor,
+            Lines = await CopyLines(snapshotId, actor),
+        };
+
+        denied = await Require(actor, PermissionKeys.CanCorrectCostingPriceList);
+        if (denied is not null) return denied;
+        Changed(revision, actor);
+        context.CostingPriceLists.Add(correction);
+        await context.SaveChangesAsync();
+        return correction.Id;
+    });
+
+    public Task<Result<Guid>> Delete(Guid id, int version, Guid actor) => Write(async () =>
+    {
+        var denied = await Require(actor, PermissionKeys.CanDeleteCostingPriceList);
+        if (denied is not null) return denied;
+        var list = await context.CostingPriceLists.SingleOrDefaultAsync(item => item.Id == id);
+        if (list is null) return Missing;
+        if (list.Version != version) return Conflict;
+        if (list.CorrectionOfId.HasValue && list.Status == CostingPriceListStatus.Approved)
+            return Error.Conflict("CostingPriceList.Correction", "An approved correction is part of its revision. Delete the revision to remove it from use.");
+        var openCorrection = await OpenRevisions(list.Division).AsTracking().SingleOrDefaultAsync(item => item.CorrectionOfId == id);
+
+        denied = await Require(actor, PermissionKeys.CanDeleteCostingPriceList);
+        if (denied is not null) return denied;
+        MarkDeleted(list, actor);
+        if (openCorrection is not null) MarkDeleted(openCorrection, actor);
+        await context.SaveChangesAsync();
+        return id;
+    });
+
+    private void MarkDeleted(CostingPriceList list, Guid actor)
+    {
+        list.DeletedAt = Now;
+        list.LastDeletedById = actor;
+        Changed(list, actor);
+    }
+
     public Task<Result<Guid>> Update(Guid id, UpdateCostingPriceListRequest request, Guid actor) => Write(async () =>
     {
         var denied = await Require(actor, PermissionKeys.CanEditCostingPriceList); if (denied is not null) return denied;
         var loaded = await Editable(id, request.Version); if (loaded.IsFailure) return loaded.Error;
         var list = loaded.Value;
-        var problem = Header(request); if (problem is not null) return problem;
+        var isCorrection = list.CorrectionOfId.HasValue;
+        var problem = Header(request, isCorrection); if (problem is not null) return problem;
         if (request.Division != list.Division || request.PreviousRevisionId != list.PreviousRevisionId)
             return Error.Validation("CostingPriceList.Scope", "The revision's division and predecessor cannot change.");
-        if (list.PreviousRevisionId.HasValue)
+        if (isCorrection && (request.RevisionNumber != list.RevisionNumber || request.EffectiveFrom.Date != list.EffectiveFrom.Date))
+            return Error.Validation("CostingPriceList.Correction", "A correction keeps the same revision number and effective date.");
+        if (!isCorrection && list.PreviousRevisionId.HasValue)
         {
-            var previous = await context.CostingPriceLists.AsNoTracking().SingleAsync(item => item.Id == list.PreviousRevisionId);
+            var previous = await context.CostingPriceLists.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == list.PreviousRevisionId);
             if (request.RevisionNumber <= previous.RevisionNumber || request.EffectiveFrom.Date <= previous.EffectiveFrom.Date)
                 return Error.Validation("CostingPriceList.Revision", "Use a later revision number and effective date than the preceding revision.");
         }
@@ -176,7 +243,8 @@ public sealed partial class CostingPriceListService
         if (list.Status != CostingPriceListStatus.Draft) return Error.Conflict("CostingPriceList.Status", "Only a draft can be submitted.");
         if (!await context.Approvals.AnyAsync(item => item.ItemType == ModelType && item.ApprovalStages.Any(stage => stage.Required)))
             return Error.Validation("CostingPriceList.Workflow", "Configure at least one required price-list approval stage before submitting.");
-        if (list.EffectiveFrom.Date < Now.Date) return Error.Validation("CostingPriceList.EffectiveDate", "Update the effective date before submitting.");
+        if (!list.CorrectionOfId.HasValue && list.EffectiveFrom.Date < Now.Date)
+            return Error.Validation("CostingPriceList.EffectiveDate", "Update the effective date before submitting.");
         if (!await context.CostingPriceListLines.AnyAsync(line => line.CostingPriceListId == id && line.Price > 0))
             return Error.Validation("CostingPriceList.Lines", "Set at least one product packing-style price before submitting.");
         list.Status = CostingPriceListStatus.Pending; Changed(list, actor);

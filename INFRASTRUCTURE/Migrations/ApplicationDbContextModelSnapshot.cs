@@ -2003,6 +2003,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CorrectionOfId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2050,6 +2053,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CorrectionOfId");
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("Division")
@@ -2064,7 +2069,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("PreviousRevisionId");
 
                     b.HasIndex("Division", "RevisionNumber")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"CorrectionOfId\" IS NULL");
 
                     b.HasIndex("Division", "Status", "EffectiveFrom");
 
@@ -30583,6 +30589,11 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.Costing.CostingPriceList", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.Costing.CostingPriceList", "CorrectionOf")
+                        .WithMany()
+                        .HasForeignKey("CorrectionOfId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
@@ -30600,6 +30611,8 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("PreviousRevisionId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CorrectionOf");
 
                     b.Navigation("CreatedBy");
 

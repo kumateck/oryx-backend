@@ -70,7 +70,8 @@ public class CostingPriceListTests
             ["GetPriceList"] = PermissionKeys.CanViewCostingPriceList, ["GetPriceListLines"] = PermissionKeys.CanViewCostingPriceList,
             ["GetPriceListPrint"] = PermissionKeys.CanPrintCostingPriceList, ["PreparePriceList"] = PermissionKeys.CanCreateCostingPriceList,
             ["RevisePriceList"] = PermissionKeys.CanReviseCostingPriceList, ["UpdatePriceList"] = PermissionKeys.CanEditCostingPriceList,
-            ["SavePriceListLine"] = PermissionKeys.CanEditCostingPriceList, ["SubmitPriceList"] = PermissionKeys.CanSubmitCostingPriceList };
+            ["SavePriceListLine"] = PermissionKeys.CanEditCostingPriceList, ["SubmitPriceList"] = PermissionKeys.CanSubmitCostingPriceList,
+            ["DeletePriceList"] = PermissionKeys.CanDeleteCostingPriceList, ["CorrectPriceList"] = PermissionKeys.CanCorrectCostingPriceList };
         foreach (var (name,key) in expected) {
             var method = typeof(CostingPriceListController).GetMethod(name)!;
             Assert.Empty(method.GetCustomAttributes<AllowAnonymousAttribute>());
@@ -186,6 +187,144 @@ public class CostingPriceListTests
         Assert.True((await Lists().Prepare(Header(1,first),author,true)).IsSuccess);
         var filtered=await Lists().List((Division)0,1,20,"nothing matches");
         Assert.NotNull(filtered.OpenRevisionId);Assert.Equal(2,filtered.NextRevisionNumber);
+    }
+
+    [Fact]
+    public async Task Correction_keeps_the_revision_number_and_publishes_only_after_review_and_approval()
+    {
+        var masters = await Masters();
+        var editor = await Person(PermissionKeys.CanEditCostingPriceList);
+        var author = await Person(PermissionKeys.CanCreateCostingPriceList, PermissionKeys.CanCorrectCostingPriceList,
+            PermissionKeys.CanEditCostingPriceList, PermissionKeys.CanSubmitCostingPriceList, PermissionKeys.CanReviseCostingPriceList);
+        var id = await Draft(author);
+        var lists = Lists();
+        var line = new SaveCostingPriceListLineRequest
+        {
+            Version = 1, ProductId = masters.Product.Id, ProductPackingId = masters.A.Id, CurrencyId = masters.Currency, Price = 12m,
+        };
+        Assert.True((await lists.SaveLine(id, line, author)).IsSuccess);
+        var original = await db.CostingPriceLists.SingleAsync(item => item.Id == id);
+        original.Status = CostingPriceListStatus.Approved;
+        original.EffectiveFrom = Today.AddDays(-10);
+        original.ApprovedAt = Today.AddDays(-10);
+        var manager = await Person(PermissionKeys.CanApproveCostingPriceList);
+        var reviewer = await Person(PermissionKeys.CanReviewCostingPriceList);
+        db.Approvals.Add(new Approval
+        {
+            Id = Guid.NewGuid(), ItemType = CostingPriceListService.ModelType,
+            ApprovalStages = [new ApprovalStage { Id = Guid.NewGuid(), UserId = manager, Order = 1, Required = true }],
+        });
+        await db.SaveChangesAsync();
+        actor.Current = author;
+
+        Assert.Equal(ErrorType.Forbidden, (await lists.Correct(id, 2, editor)).Errors[0].Type);
+        var correction = (await lists.Correct(id, 2, author)).Value;
+        Assert.Equal(correction, (await lists.Get(id)).Value.OpenCorrectionId);
+        Assert.Equal(original.RevisionNumber, (await lists.Get(correction)).Value.RevisionNumber);
+        var visible = await lists.List(Division.BetaLactam, 1, 20, null);
+        Assert.Equal(id, Assert.Single(visible.Data).Id);
+        Assert.Equal(1, visible.NextRevisionNumber);
+        Assert.Equal(ErrorType.Conflict, (await lists.Correct(id, original.Version, author)).Errors[0].Type);
+
+        var header = new UpdateCostingPriceListRequest
+        {
+            Version = 1, RevisionNumber = 1, Division = Division.BetaLactam, EffectiveFrom = original.EffectiveFrom,
+            DocumentNumber = "FIN/CORRECTED", RevisionReason = "Corrected pack price",
+        };
+        Assert.Equal(ErrorType.Validation, (await lists.Update(correction, header, author)).Errors[0].Type);
+        header.RevisionNumber = original.RevisionNumber;
+        Assert.True((await lists.Update(correction, header, author)).IsSuccess);
+        line.Version = 2;
+        line.Price = 20m;
+        Assert.True((await lists.SaveLine(correction, line, author)).IsSuccess);
+        Assert.True((await lists.Submit(correction, new() { Version = 3 }, author)).IsSuccess);
+        Assert.Equal(12m, Assert.Single((await lists.Print(id)).Value.Lines, item => item.Price.HasValue).Price);
+        Assert.Equal(ErrorType.Conflict, (await Approvals().ApproveItem(CostingPriceListService.ModelType, correction, manager, [], "OK", null)).Errors[0].Type);
+        actor.Current = reviewer;
+        Assert.True((await Reviews().Confirm(CostingPriceListService.ModelType, correction, new(), reviewer)).IsSuccess);
+        actor.Current = manager;
+        Assert.True((await Approvals().ApproveItem(CostingPriceListService.ModelType, correction, manager, [], "OK", null)).IsSuccess);
+
+        var print = (await lists.Print(id)).Value;
+        Assert.Equal(id, print.Revision.Id);
+        Assert.Equal(original.RevisionNumber, print.Revision.RevisionNumber);
+        Assert.Equal(original.EffectiveFrom, print.Revision.EffectiveFrom);
+        Assert.Equal("FIN/CORRECTED", print.Revision.DocumentNumber);
+        Assert.Null(print.Revision.OpenCorrectionId);
+        Assert.Equal(20m, Assert.Single(print.Lines, item => item.Price.HasValue).Price);
+        var now = DateTime.UtcNow;
+        var resolved = await EffectiveCostingPrice.Resolve(db, masters.Product.Id, masters.A.Id, now);
+        Assert.Equal(id, resolved.RevisionId);
+        Assert.Equal(20m, resolved.Price);
+        var history = await EffectiveCostingPrice.Load(db, [masters.Product.Id], now);
+        Assert.Equal(12m, history(masters.Product.Id, masters.A.Id, Today.AddDays(-1)).Price);
+        Assert.Equal(resolved, history(masters.Product.Id, masters.A.Id, now));
+        Assert.Equal(id, Assert.Single((await lists.List(Division.BetaLactam, 1, 20, "corrected")).Data).Id);
+        actor.Current = author;
+        var next = (await lists.Prepare(Header(1, id), author, true)).Value;
+        Assert.Equal(20m, Assert.Single((await lists.Lines(next, 1, 20, null)).Value.Data, item => item.Price.HasValue).Price);
+    }
+
+    [Fact]
+    public async Task Deleting_approved_revisions_preserves_their_prices_history_and_revision_numbers()
+    {
+        var masters = await Masters();
+        var viewer = await Person(PermissionKeys.CanViewCostingPriceList, PermissionKeys.CanEditCostingPriceList);
+        var remover = await Person(PermissionKeys.CanDeleteCostingPriceList);
+        var prior = AddRevision(1, Today.AddDays(-2), 10m, null);
+        var current = AddRevision(2, Today.AddDays(-1), 20m, prior.Id);
+        var scheduled = AddRevision(3, Today.AddDays(1), 30m, current.Id);
+        await db.SaveChangesAsync();
+
+        var lists = Lists();
+        Assert.Equal("Superseded", (await lists.Get(prior.Id)).Value.Stage);
+        Assert.Equal("Current", (await lists.Get(current.Id)).Value.Stage);
+        Assert.Equal("Scheduled", (await lists.Get(scheduled.Id)).Value.Stage);
+        Assert.Equal(ErrorType.Forbidden, (await lists.Delete(current.Id, 1, viewer)).Errors[0].Type);
+        Assert.Equal(ErrorType.Conflict, (await lists.Delete(current.Id, 2, remover)).Errors[0].Type);
+        Assert.True((await lists.Delete(current.Id, 1, remover)).IsSuccess);
+        Assert.Equal(ErrorType.NotFound, (await lists.Delete(current.Id, 1, remover)).Errors[0].Type);
+        Assert.Equal(ErrorType.NotFound, (await lists.Lines(current.Id, 1, 30, null)).Errors[0].Type);
+        Assert.Equal(ErrorType.NotFound, (await lists.Print(current.Id)).Errors[0].Type);
+        Assert.Equal(remover, current.LastDeletedById);
+        var deletedAt = Assert.IsType<DateTime>(current.DeletedAt);
+        var active = (await lists.List(Division.BetaLactam, 1, 20, null)).Data.ToList();
+        Assert.DoesNotContain(active, row => row.Id == current.Id);
+        Assert.Equal("Current", active.Single(row => row.Id == prior.Id).Stage);
+        Assert.Equal(2, active.Single(row => row.Id == scheduled.Id).SupersedesRevision);
+        Assert.Equal(20m, Assert.Single((await lists.Lines(scheduled.Id, 1, 30, null)).Value.Data).PreviousPrice);
+
+        var history = await EffectiveCostingPrice.Load(db, [masters.Product.Id], scheduled.EffectiveFrom);
+        Assert.Equal(20m, history(masters.Product.Id, masters.A.Id, deletedAt.AddTicks(-1)).Price);
+        Assert.Equal(10m, history(masters.Product.Id, masters.A.Id, deletedAt).Price);
+        Assert.Equal(prior.Id, (await EffectiveCostingPrice.Resolve(db, masters.Product.Id, masters.A.Id, deletedAt)).RevisionId);
+
+        Assert.True((await lists.Delete(scheduled.Id, 1, remover)).IsSuccess);
+        Assert.Equal(prior.Id, (await EffectiveCostingPrice.Resolve(db, masters.Product.Id, masters.A.Id, scheduled.EffectiveFrom)).RevisionId);
+        Assert.True((await lists.Delete(prior.Id, 1, remover)).IsSuccess);
+        Assert.False((await EffectiveCostingPrice.Resolve(db, masters.Product.Id, masters.A.Id, scheduled.EffectiveFrom)).HasRevision);
+        var empty = await lists.List(Division.BetaLactam, 1, 20, null);
+        Assert.Empty(empty.Data);
+        Assert.Null(empty.LatestApproved);
+        Assert.Equal(4, empty.NextRevisionNumber);
+        Assert.Equal(3, await db.CostingPriceListLines.CountAsync());
+
+        CostingPriceList AddRevision(int number, DateTime effective, decimal price, Guid? previous)
+        {
+            var list = new CostingPriceList
+            {
+                Id = Guid.NewGuid(), Division = Division.BetaLactam, DocumentNumber = "FIN/PL/001",
+                RevisionNumber = number, PreviousRevisionId = previous, RevisionReason = "Updated pack prices",
+                EffectiveFrom = effective, ApprovedAt = Today.AddDays(-3), Status = CostingPriceListStatus.Approved, Version = 1,
+                Lines = [new CostingPriceListLine
+                {
+                    Id = Guid.NewGuid(), ProductId = masters.Product.Id, ProductPackingId = masters.A.Id,
+                    ProductName = masters.Product.Name, PackingStyle = masters.A.Name, Price = price, CurrencyId = masters.Currency,
+                }],
+            };
+            db.CostingPriceLists.Add(list);
+            return list;
+        }
     }
 
     [Fact]
