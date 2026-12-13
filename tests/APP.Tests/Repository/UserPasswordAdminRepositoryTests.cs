@@ -41,7 +41,7 @@ public class UserPasswordAdminRepositoryTests
         Assert.True(await fixture.Manager.CheckPasswordAsync(updated, StrongPassword));
         Assert.All(await fixture.Context.RefreshTokens.Where(t => t.UserId == target.Id).ToListAsync(),
             t => Assert.NotNull(t.DeletedAt));
-        var renewal = await new AuthRepository(null!, fixture.Context, fixture.Manager, null!, null!, null!, null!)
+        var renewal = await new AuthRepository(null!, fixture.Context, fixture.Manager, null!, null!)
             .LoginWithRefreshToken(new LoginWithRefreshToken { RefreshToken = "old-session" });
         Assert.Equal(ErrorType.NotFound, renewal.Errors.Single().Type);
 

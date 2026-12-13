@@ -19,21 +19,23 @@ public class NotificationService(ApplicationDbContext context) : INotificationSe
         var channels = alertTypes.Distinct().ToList();
         if (channels.Any(channel => !Enum.IsDefined(channel))) throw new ArgumentException("Invalid alert channel.");
         var now = DateTime.UtcNow;
+        // A later time is an alert rule's delivery delay: the alert is stored now and is neither sent nor listed until then.
+        var sendAt = notification.SentAt > now ? notification.SentAt : now;
         foreach (var channel in channels)
         {
             var stored = new Notification {
                 Id = Guid.NewGuid(), Message = notification.Message, Type = notification.Type, ShipmentDocumentId = notification.ShipmentDocumentId, RelatedEntityType = notification.RelatedEntityType, RelatedEntityId = notification.RelatedEntityId, RelatedEntityCode = notification.RelatedEntityCode, RelatedEntityName = notification.RelatedEntityName, RelatedEntityStatus = notification.RelatedEntityStatus, RelatedEntityPriority = notification.RelatedEntityPriority,
-                Recipients = recipients, AlertType = channel, SentAt = now,
+                Recipients = recipients, AlertType = channel, SentAt = sendAt,
             };
             context.Notifications.Add(stored);
             context.Set<NotificationDelivery>().Add(new NotificationDelivery {
-                Id = stored.Id, NotificationId = stored.Id, Notification = stored, NextAttemptAt = now,
+                Id = stored.Id, NotificationId = stored.Id, Notification = stored, NextAttemptAt = sendAt,
             });
             if (channel == AlertType.InApp || !channels.Contains(AlertType.InApp)) notification.Id = stored.Id;
         }
         // Notification and channel work are committed together. Neither RabbitMQ nor SMTP runs here.
         await context.SaveChangesAsync();
-        notification.SentAt = now;
+        notification.SentAt = sendAt;
     }
 
     private static void ValidateRelatedEntity(NotificationDto notification)

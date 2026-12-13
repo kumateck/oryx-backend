@@ -1,4 +1,5 @@
 using APP.Services.Authorization;
+using APP.Services.NotificationService;
 using APP.Utils;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -40,7 +41,7 @@ public sealed class ShiftPlanner
 
     /// <summary>
     /// Who to tell that a department's roster needs them: people with the key in that department, or in its parent. Only
-    /// when there is nobody there, the people who plan for every department.
+    /// when there is nobody there, the people who plan for every department, except those in another production department.
     /// </summary>
     public static async Task<List<User>> Holders(ApplicationDbContext context, string key, Guid departmentId, CancellationToken token = default)
     {
@@ -49,6 +50,8 @@ public sealed class ShiftPlanner
             .Where(user => user.DepartmentId == departmentId || (parent != null && user.DepartmentId == parent)).ToListAsync(token);
         if (near.Count > 0) return near;
         var everywhere = PermissionHolders.Query(context, [PermissionKeys.CanPlanAllDepartmentShifts]).Select(user => user.Id);
-        return await PermissionHolders.Query(context, [key]).Where(user => everywhere.Contains(user.Id)).ToListAsync(token);
+        var mayTell = await new AlertDepartments(context).MayTell(token);
+        return (await PermissionHolders.Query(context, [key]).Where(user => everywhere.Contains(user.Id)).ToListAsync(token))
+            .Where(user => mayTell(user, departmentId)).ToList();
     }
 }
