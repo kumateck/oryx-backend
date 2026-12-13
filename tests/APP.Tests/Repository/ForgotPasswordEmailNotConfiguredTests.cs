@@ -156,7 +156,7 @@ public class ForgotPasswordEmailNotConfiguredTests
             new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(), null,
             NullLogger<UserManager<User>>.Instance);
         manager.RegisterTokenProvider(TokenOptions.DefaultProvider, new FixedTokenProvider());
-        return new AuthRepository(email, context, manager, null!, null!, null!, new HttpContextAccessor());
+        return new AuthRepository(email, context, manager, null!, new HttpContextAccessor());
     }
 
     // Behaves like EmailService: on a server without SMTP settings, SendMail throws.

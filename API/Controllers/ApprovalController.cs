@@ -150,6 +150,41 @@ public class ApprovalController(IApprovalRepository repository, IApprovalDelegat
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>The document types a person always approves, and whether Settings has an approval document for each.</summary>
+    [HttpGet("required-documents")]
+    [SignedInUser("The notice on the pages of these documents, and in Settings, when nobody is set up to approve them. It names no person.")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<RequiredApprovalDto>))]
+    public async Task<IResult> GetRequiredDocuments() => TypedResults.Ok(await repository.GetRequiredDocuments());
+
+    /// <summary>Who rejected a document and why, and whether the caller may send it for approval again. Empty when it is not rejected.</summary>
+    [HttpGet("rejection/{modelType}/{modelId:guid}")]
+    [SignedInUser("The rejection notice shown on the page of every record that goes through approval, beside its approval history.")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ApprovalRejectionDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetRejection(string modelType, Guid modelId)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.GetRejection(modelType, modelId, userId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Sends a rejected document for approval again, through its review when it has one.</summary>
+    [HttpPost("resubmit/{modelType}/{modelId:guid}")]
+    [PermissionCheckedInAction("Needs the key for correcting that document, which depends on its type and its stored kind.")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> Resubmit(string modelType, Guid modelId, [FromBody] ResubmitForApprovalRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.Resubmit(modelType, modelId, userId, request?.Comments);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     /// <summary>Details of a document in the caller's active pending queue.</summary>
     [HttpGet("my-pending/{modelType}/{modelId:guid}")]
     [AnyPermission("CanViewActiveEmployee", "CanViewEmployeeDetails", "CanViewOwnGoals", "CanViewPayrollRuns", "CanViewPayslip", "CanViewPendingApprovals", "CanViewPerformanceCycles", "CanViewPerformanceReviews", "CanViewShipmentDiscrepancy", "CanViewStockDiscrepancy", "CanViewTeamGoals")]

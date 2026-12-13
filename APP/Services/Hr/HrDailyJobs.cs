@@ -123,18 +123,19 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             .Where(r => r.WithdrawnAt == null && r.ExpiresOn >= today && r.ExpiresOn <= soon && r.Employee.Status == EmployeeStatus.Active
                 && !context.TrainingRecords.Any(later => later.EmployeeId == r.EmployeeId && later.SkillId == r.SkillId && later.WithdrawnAt == null
                     && later.CompletedOn > r.CompletedOn))
-            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId })
+            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId, r.Employee.DepartmentId })
             .ToListAsync(token);
         if (ending.Count == 0) return 0;
 
         var keepers = await PermissionHolders.Query(context, [PermissionKeys.CanCreateTrainingRecord]).ToListAsync(token);
+        var mayTell = await new AlertDepartments(context).MayTell(token);
         var sent = 0;
         foreach (var record in ending)
         {
             var key = $"training-ending:{record.Id}";
             if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
             var own = await context.Users.Where(u => u.Id == record.UserId && !u.IsDisabled).ToListAsync(token);
-            var people = keepers.Concat(own).DistinctBy(u => u.Id).ToList();
+            var people = keepers.Where(user => mayTell(user, record.DepartmentId)).Concat(own).DistinctBy(u => u.Id).ToList();
             if (people.Count == 0) continue;
             alerts.Stage($"{record.Person}'s training in {record.Skill} runs out on {ShiftRules.Day(record.ExpiresOn!.Value)}.", NotificationType.StaffTraining,
                 users: people, sourceKey: key, relatedEntityType: nameof(TrainingRecord), relatedEntityId: record.Id, relatedEntityName: record.Skill,
@@ -174,15 +175,18 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
 
         var makers = await PermissionHolders.Query(context, [PermissionKeys.CanCreateEmploymentContract]).ToListAsync(token);
         var confirmers = await PermissionHolders.Query(context, [PermissionKeys.CanConfirmProbation]).ToListAsync(token);
+        var mayTell = await new AlertDepartments(context).MayTell(token);
+        // The monthly count covers the whole company, so it is not for people in one production department.
+        var companyMakers = makers.Where(user => mayTell(user, null)).ToList();
         var sent = 0;
 
         // Casual staff from before contracts were recorded can be many, so they are one alert a month, not one each.
         var unrecorded = due.Where(item => item.Look.Attention == ContractAttention.TemporaryLimit && item.Look.Date < now.Date && !contracts[item.Person.Id].Any()).ToList();
         var monthKey = $"contract:unrecorded:{now:yyyyMM}";
-        if (unrecorded.Count != 0 && makers.Count != 0 && !await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == monthKey, token))
+        if (unrecorded.Count != 0 && companyMakers.Count != 0 && !await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == monthKey, token))
         {
             alerts.Stage($"{unrecorded.Count} casual staff {(unrecorded.Count == 1 ? "member has" : "have")} worked more than {rules.TemporaryLimitMonths} months with no contract recorded. The law may already count them as permanent staff.",
-                NotificationType.EmploymentContract, users: makers, sourceKey: monthKey);
+                NotificationType.EmploymentContract, users: companyMakers, sourceKey: monthKey);
             sent++;
         }
 
@@ -191,7 +195,7 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             var key = $"contract:{person.Id}:{attention}:{date:yyyyMMdd}";
             if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
             // Nobody is told about their own contract here.
-            var to = (attention is ContractAttention.ProbationEnding or ContractAttention.ProbationOver ? confirmers : makers).Where(user => user.Id != person.UserId).ToList();
+            var to = (attention is ContractAttention.ProbationEnding or ContractAttention.ProbationOver ? confirmers : makers).Where(user => user.Id != person.UserId && mayTell(user, person.DepartmentId)).ToList();
             if (to.Count == 0) continue;
             var name = $"{person.FirstName} {person.LastName}".Trim();
             var day = ShiftRules.Day(date!.Value);
@@ -215,15 +219,16 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
     {
         var today = DateTime.SpecifyKind(now.Date, DateTimeKind.Utc);
         var late = await context.LeaverCases.AsNoTracking().Where(item => item.Status == LeaverStatus.Open && item.LastDay < today)
-            .Select(item => new { item.Id, item.LastDay, Name = item.Employee.FirstName + " " + item.Employee.LastName, item.Employee.UserId }).ToListAsync(token);
+            .Select(item => new { item.Id, item.LastDay, Name = item.Employee.FirstName + " " + item.Employee.LastName, item.Employee.UserId, item.Employee.DepartmentId }).ToListAsync(token);
         if (late.Count == 0) return 0;
         var people = await PermissionHolders.Query(context, [PermissionKeys.CanCompleteLeaver]).ToListAsync(token);
+        var mayTell = await new AlertDepartments(context).MayTell(token);
         var sent = 0;
         foreach (var item in late)
         {
             var key = $"leaver-open:{item.Id}:{item.LastDay:yyyyMMdd}:{(int)(today - item.LastDay).TotalDays / 7}";
             if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
-            var to = people.Where(user => user.Id != item.UserId).ToList();
+            var to = people.Where(user => user.Id != item.UserId && mayTell(user, item.DepartmentId)).ToList();
             if (to.Count == 0) continue;
             alerts.Stage($"{item.Name}'s last day was {ShiftRules.Day(item.LastDay)}, and they can still sign in. Complete the leaver record.", NotificationType.Leaver,
                 users: to, sourceKey: key, relatedEntityType: nameof(LeaverCase), relatedEntityId: item.Id, relatedEntityName: item.Name, relatedEntityStatus: "Late");

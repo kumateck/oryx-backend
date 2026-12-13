@@ -380,7 +380,8 @@ public sealed class ProductAssayReportingTests
     {
         await using var f = new Fixture(); await f.Seed(PermissionKeys.CanViewProductAssayReporting, PermissionKeys.CanEditProductAssayReporting, PermissionKeys.CanApproveResponse);
         Assert.True((await f.Save(f.Rule(f.FirstField))).IsSuccess);
-        f.Spec.IsVerified = true; f.Response.CheckedAt = DateTime.UtcNow;
+        // Somebody else entered the result: nobody approves what they entered.
+        f.Spec.IsVerified = true; f.Response.CheckedAt = DateTime.UtcNow; f.Response.CreatedById = Guid.NewGuid();
         foreach (var order in new[] { 1, 2 }) f.Db.ResponseApprovals.Add(new() { Id = Guid.NewGuid(), ResponseId = f.Response.Id,
             ApprovalId = Guid.NewGuid(), ApprovalRound = 1, Required = true, Order = order, UserId = order == 1 ? f.Actor.UserId : Guid.NewGuid(),
             ActivatedAt = order == 1 ? DateTime.UtcNow : null });
@@ -409,7 +410,8 @@ public sealed class ProductAssayReportingTests
     {
         await using var f = new Fixture(); await f.Seed(PermissionKeys.CanViewProductAssayReporting, PermissionKeys.CanEditProductAssayReporting, PermissionKeys.CanApproveResponse);
         Assert.True((await f.Save(f.Rule(f.FirstField))).IsSuccess);
-        f.Spec.IsVerified = true; f.Response.CheckedAt = DateTime.UtcNow;
+        // Somebody else entered the result: nobody approves what they entered.
+        f.Spec.IsVerified = true; f.Response.CheckedAt = DateTime.UtcNow; f.Response.CreatedById = Guid.NewGuid();
         var stp = new DOMAIN.Entities.ProductStandardTestProcedures.ProductStandardTestProcedure { Id = Guid.NewGuid(), ProductId = f.Spec.ProductId, StpNumber = "STP" };
         f.Db.ProductStandardTestProcedures.Add(stp);
         var ard = new DOMAIN.Entities.ProductAnalyticalRawData.ProductAnalyticalRawData { Id = Guid.NewGuid(), FormId = f.Form, StpId = stp.Id,

@@ -1,5 +1,7 @@
 # Unified pending approvals
 
+The current reference for all approvals is [approvals.md](approvals.md). This note records the September queue design.
+
 Date: 2026-09-29. Status: implemented read model and selected no-workflow transitions; deployment verification pending.
 
 ## Scope

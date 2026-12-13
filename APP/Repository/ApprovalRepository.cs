@@ -1,8 +1,10 @@
 using System.Data;
+using System.Linq.Expressions;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Repository.QcWorksheets;
 using APP.Services.Leave;
+using APP.Services.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Production;
 using APP.Services.ProductionActivityStepEventPublisher;
@@ -159,6 +161,8 @@ public class ApprovalRepository(
         return Result.Success();
     }
 
+    public Task<List<RequiredApprovalDto>> GetRequiredDocuments() => APP.Services.Approvals.RequiredApprovals.Status(context);
+
     public async Task<Result> DeleteApproval(Guid approvalId, Guid userId)
     {
         var approval = await context.Approvals.FirstOrDefaultAsync(a => a.Id == approvalId);
@@ -192,53 +196,8 @@ public class ApprovalRepository(
                 return Error.Conflict("Approval.StaleRevision", "This stock requisition was repaired. Reload and review its current quantities before deciding.");
         }
 
-        if (modelType == nameof(StockDiscrepancy))
-            return await StockDiscrepancyApprovalHandler.ReviewAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Approved);
-        if (modelType == nameof(ShipmentDiscrepancy))
-            return await ShipmentDiscrepancyApprovalHandler.ReviewAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Approved);
         if (modelType == StockRequisitionIssueApprovalHandler.ModelType)
             return Error.Conflict("StockRequisitionIssue.Review", "Issued stock is checked on its review: confirm or return it from Pending reviews.");
-        if (modelType == nameof(StaffRequisition))
-            return await StaffAndProductionApprovalHandler.ReviewStaffAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Approved);
-        if (modelType == nameof(ProductionOrder))
-            return await StaffAndProductionApprovalHandler.ReviewProductionAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Approved);
-
-        if (modelType == nameof(AllocateProductionOrder))
-            return await AllocateProductionOrderApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(CustomerQuotation))
-            return await CustomerQuotationApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(SupplierPricingAgreement))
-            return await SupplierPricingAgreementApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == CostingPriceListApprovalHandler.ModelType)
-            return await CostingPriceListApprovalHandler.Decide(context, modelId, userId, comments, true);
-
-        if (modelType == ApprovedVendorListApprovalHandler.ModelType)
-            return await ApprovedVendorListApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == StpRevisionApprovalHandler.ModelType)
-            return await StpRevisionApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(RndProject))
-            return await RndProjectApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-        if (modelType == nameof(RndFormulation))
-            return await RndFormulationApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
-        if (modelType == nameof(RndTechnologyTransfer))
-            return await RndTechnologyTransferApprovalHandler.ApproveAsync(
-                context, modelId, userId, roleIds, comments);
 
         // Rebuilt QC module. The handler refuses unless the caller re-authenticated during
         // this request, so reaching this through the generic approval endpoint cannot sign
@@ -249,1063 +208,8 @@ public class ApprovalRepository(
                 serviceProvider.GetService<IQcReauthContext>(),
                 modelType, modelId, userId, roleIds, comments);
 
-        if (modelType is "PurchaseRequisition" or "StockRequisition" or "TrialRequisition")
-        {
-            var requisition = await context
-                .Requisitions.AsSplitQuery()
-                .Include(r => r.Approvals)
-                .Include(requisition => requisition.Items)
-                .FirstOrDefaultAsync(r => r.Id == modelId);
-
-            if (requisition is null)
-                return RequisitionErrors.NotFound(modelId);
-
-            var expectedType = modelType switch
-            {
-                "PurchaseRequisition" => RequisitionType.Purchase,
-                "StockRequisition" => RequisitionType.Stock,
-                "TrialRequisition" => RequisitionType.Trial,
-                _ => throw new NotSupportedException($"Unsupported requisition modelType '{modelType}'."),
-            };
-
-            if (requisition.RequisitionType != expectedType)
-            {
-                return Error.Validation(
-                    "Approval.TypeMismatch",
-                    $"Requisition type mismatch. Expected {expectedType} but got {requisition.RequisitionType}."
-                );
-            }
-
-            if (requisition.RequisitionType == RequisitionType.Stock && requisition.Status == RequestStatus.Rejected)
-                return Error.Conflict("StockRequisition.Rejected", "This request was rejected. Raise and approve a new stock requisition.");
-            if (requisition.RequisitionType == RequisitionType.Stock
-                && (requisition.Status == RequestStatus.Completed
-                    || requisition.Items.Any(item => item.Status == RequestStatus.Completed || item.QuantityReceived > 0)
-                    || await StockRequisitionState.HasIssueEvidence(context, modelId)))
-                return Error.Conflict("StockRequisition.AlreadyIssued", "This stock requisition has already been issued. Use the existing issue for its warehouse check.");
-
-            var approvalStages = requisition
-                .Approvals.Select(item => new ResponsibleApprovalStage
-                {
-                    RoleId = item.RoleId,
-                    UserId = item.UserId,
-                    Order = item.Order,
-                    Status = item.Status,
-                    Required = item.Required,
-                    ApprovalTime = item.ApprovalTime,
-                    ActivatedAt = item.ActivatedAt,
-                    Comments = item.Comments,
-                })
-                .ToList();
-
-            var currentApprovals = GetCurrentApprovalStage(approvalStages, userId, roleIds);
-
-            var approvableStage = currentApprovals.FirstOrDefault();
-
-            if (approvableStage == null)
-            {
-                return Error.Validation(
-                    "Approval.Unauthorized",
-                    "You are not authorized to approve this resource at this time."
-                );
-            }
-
-            // Approve the stage in the actual tracked list (not the mapped one)
-            var stageToApprove = requisition.Approvals.First(stage =>
-                stage.Status != ApprovalStatus.Approved && stage.Order == approvableStage.Order
-            );
-
-            stageToApprove.Status = ApprovalStatus.Approved;
-            stageToApprove.ApprovalTime = DateTime.UtcNow;
-            stageToApprove.Comments = comments;
-            stageToApprove.ApprovedById = userId;
-            context.RequisitionApprovals.Update(stageToApprove);
-
-            // Optionally mark requisition as fully approved if all required stages are approved
-            var allRequiredApproved = requisition
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                requisition.Approved = true;
-                requisition.Status = RequestStatus.Pending;
-                foreach (var item in requisition.Items)
-                {
-                    item.Status = RequestStatus.Pending;
-                }
-                context.Requisitions.Update(requisition);
-            }
-            context.Requisitions.Update(requisition);
-            await context.SaveChangesAsync();
-
-            //activate next pending stages
-            var nextPendingStages = requisition
-                .Approvals.Where(s => s.Status == ApprovalStatus.Pending && s.ActivatedAt == null)
-                .OrderBy(s => s.Order)
-                .ToList();
-
-            if (nextPendingStages.Count != 0)
-            {
-                // Get the current approval stages after the approval
-                var updatedApprovalStages = requisition
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var newlyActiveStages = GetNextApprovalStages(
-                        updatedApprovalStages,
-                        userId,
-                        roleIds
-                    )
-                    .Where(s => !s.ActivatedAt.HasValue)
-                    .ToList();
-
-                foreach (var stageToActivate in newlyActiveStages)
-                {
-                    var actualStage = requisition.Approvals.First(ra =>
-                        ra.Status == ApprovalStatus.Pending
-                        && !ra.ActivatedAt.HasValue
-                        && ra.Order == stageToActivate.Order
-                        && (
-                            ra.UserId == stageToActivate.UserId && stageToActivate.UserId.HasValue
-                            || (
-                                ra.RoleId == stageToActivate.RoleId
-                                && stageToActivate.RoleId.HasValue
-                            )
-                        )
-                    );
-                    actualStage.ActivatedAt = DateTime.UtcNow;
-                    context.RequisitionApprovals.Update(actualStage);
-                }
-            }
-            await context.SaveChangesAsync();
-            await AddApprovalLogs(
-                new CreateApprovalLog
-                {
-                    UserId = userId,
-                    Comments = comments,
-                    Status = ApprovalStatus.Approved,
-                    ModelId = requisition.Id,
-                }
-            );
-            return Result.Success();
-        }
-
-        // Handle other models
         switch (modelType)
         {
-            case nameof(PurchaseOrder):
-                var purchaseOrder = await context
-                    .PurchaseOrders.Include(po => po.Approvals)
-                    .FirstOrDefaultAsync(po => po.Id == modelId);
-
-                if (purchaseOrder is null)
-                    return Error.Validation(
-                        "PurchaseOrder.NotFound",
-                        $"Purchase Order {modelId} not found."
-                    );
-
-                var purchaseOrderApprovalStages = purchaseOrder
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var purchaseOrderCurrentApprovals = GetCurrentApprovalStage(
-                    purchaseOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var purchaseOrderApprovingStage = purchaseOrderCurrentApprovals.FirstOrDefault();
-
-                if (purchaseOrderApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the purchase order stage in the actual tracked list
-                var stageToApprovePo = purchaseOrder.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == purchaseOrderApprovingStage.Order
-                );
-
-                stageToApprovePo.Status = ApprovalStatus.Approved;
-                stageToApprovePo.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePo.Comments = comments;
-                stageToApprovePo.ApprovedById = userId;
-
-                // Optionally mark purchase order as fully approved
-                var allRequiredPoApproved = purchaseOrder
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequiredPoApproved)
-                {
-                    purchaseOrder.Approved = true;
-                    purchaseOrder.Status = PurchaseOrderStatus.Approved;
-                    purchaseOrder.Approved = true;
-                    context.PurchaseOrders.Update(purchaseOrder);
-                }
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextPendingStages = purchaseOrder
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextPendingStages.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = purchaseOrder
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = purchaseOrder.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.PurchaseOrderApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = purchaseOrder.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(BillingSheet):
-                var billingSheet = await context
-                    .BillingSheets.Include(bs => bs.Approvals)
-                    .FirstOrDefaultAsync(bs => bs.Id == modelId);
-
-                if (billingSheet is null)
-                    return Error.Validation(
-                        "BillingSheet.NotFound",
-                        $"Billing Sheet {modelId} not found."
-                    );
-
-                var billingSheetApprovalStages = billingSheet
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var billingSheetCurrentApprovals = GetCurrentApprovalStage(
-                    billingSheetApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var billingSheetApprovingStage = billingSheetCurrentApprovals.FirstOrDefault();
-
-                if (billingSheetApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the billing sheet stage in the actual tracked list
-                var stageToApproveBs = billingSheet.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == billingSheetApprovingStage.Order
-                );
-
-                stageToApproveBs.Status = ApprovalStatus.Approved;
-                stageToApproveBs.ApprovalTime = DateTime.UtcNow;
-                stageToApproveBs.Comments = comments;
-                stageToApproveBs.ApprovedById = userId;
-
-                // Optionally mark billing sheet as fully approved
-                var allRequiredBsApproved = billingSheet
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequiredBsApproved)
-                {
-                    billingSheet.Approved = true;
-                    billingSheet.Status = BillingSheetStatus.Pending;
-                    context.BillingSheets.Update(billingSheet);
-                }
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextBillingStages = billingSheet
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextBillingStages.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = billingSheet
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = billingSheet.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.BillingSheetApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = billingSheet.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(StaffRequisition):
-                var staffRequisition = await context
-                    .StaffRequisitions.Include(lr => lr.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (staffRequisition is null)
-                    return Error.Validation(
-                        "StaffRequisition.NotFound",
-                        $"Staff Requisition {modelId} not found."
-                    );
-
-                var staffRequisitionApprovalStages = staffRequisition
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var staffRequisitionCurrentApprovals = GetCurrentApprovalStage(
-                    staffRequisitionApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var staffRequisitionApprovingStage =
-                    staffRequisitionCurrentApprovals.FirstOrDefault();
-
-                if (staffRequisitionApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveSr = staffRequisition.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == staffRequisitionApprovingStage.Order
-                );
-
-                stageToApproveSr.Status = ApprovalStatus.Approved;
-                stageToApproveSr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveSr.Comments = comments;
-                stageToApproveSr.ApprovedById = userId;
-
-                // Optionally mark staff requisition as fully approved
-                var allRequiredSrApproved = staffRequisition
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-                if (allRequiredSrApproved)
-                {
-                    staffRequisition.Approved = true;
-                    staffRequisition.StaffRequisitionStatus = StaffRequisitionStatus.Approved;
-                    context.StaffRequisitions.Update(staffRequisition);
-                }
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextStaffRequisitionStage = staffRequisition
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextStaffRequisitionStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = staffRequisition
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = staffRequisition.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.StaffRequisitionApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = staffRequisition.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(LeaveRequest):
-                var leaveRequest = await context
-                    .LeaveRequests.Include(lr => lr.Approvals)
-                    .Include(lr => lr.Employee)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (leaveRequest is null)
-                    return Error.Validation(
-                        "LeaveRequest.NotFound",
-                        $"Leave Request {modelId} not found."
-                    );
-                if (LeaveDecision.Refused(leaveRequest, userId) is { } refusedLeave)
-                    return refusedLeave;
-
-                var leaveRequestApprovalStages = leaveRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var leaveRequestCurrentApprovals = GetCurrentApprovalStage(
-                    leaveRequestApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var leaveRequestApprovingStage = leaveRequestCurrentApprovals.FirstOrDefault();
-
-                if (leaveRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveLr = leaveRequest.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == leaveRequestApprovingStage.Order
-                );
-
-                stageToApproveLr.Status = ApprovalStatus.Approved;
-                stageToApproveLr.ApprovedById = userId;
-                stageToApproveLr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveLr.Comments = comments;
-                //context.LeaveRequestApprovals.Update(stageToApproveLr);
-
-                // Optionally mark a leave request as fully approved
-                var allRequiredLrApproved = leaveRequest
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-                if (allRequiredLrApproved)
-                {
-                    leaveRequest.Approved = true;
-                    leaveRequest.LeaveStatus = LeaveStatus.Approved;
-                    context.LeaveRequests.Update(leaveRequest);
-                }
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextLeaveStage = leaveRequest
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextLeaveStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = leaveRequest
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = leaveRequest.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.LeaveRequestApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = leaveRequest.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(PayrollRun):
-                var payrollRun = await context
-                    .PayrollRuns.Include(pr => pr.Approvals)
-                    .FirstOrDefaultAsync(pr => pr.Id == modelId);
-
-                if (payrollRun is null)
-                    return Error.Validation(
-                        "PayrollRun.NotFound",
-                        $"Payroll run {modelId} not found."
-                    );
-
-                if (await PayrollControls.MayNotApprove(context, payrollRun, userId) is { } refusedPayroll)
-                    return refusedPayroll;
-
-                var payrollRunApprovalStages = payrollRun
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var payrollRunCurrentApprovals = GetCurrentApprovalStage(
-                    payrollRunApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var payrollRunApprovingStage = payrollRunCurrentApprovals.FirstOrDefault();
-
-                if (payrollRunApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                var stageToApprovePr = payrollRun.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == payrollRunApprovingStage.Order
-                );
-
-                stageToApprovePr.Status = ApprovalStatus.Approved;
-                stageToApprovePr.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePr.Comments = comments;
-                stageToApprovePr.ApprovedById = userId;
-
-                var allRequiredPrApproved = payrollRun
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequiredPrApproved)
-                {
-                    payrollRun.Approved = true;
-                    payrollRun.Status = PayrollRunStatus.Approved;
-                    context.PayrollRuns.Update(payrollRun);
-                }
-                await context.SaveChangesAsync();
-
-                var nextPayrollRunStages = payrollRun
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextPayrollRunStages.Count != 0)
-                {
-                    var updatedApprovalStages = payrollRun
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = payrollRun.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.PayrollRunApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = payrollRun.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(PerformanceReview):
-                var performanceReview = await context
-                    .PerformanceReviews.Include(pr => pr.Approvals)
-                    .FirstOrDefaultAsync(pr => pr.Id == modelId);
-
-                if (performanceReview is null)
-                    return Error.Validation(
-                        "PerformanceReview.NotFound",
-                        $"Performance review {modelId} not found."
-                    );
-
-                var performanceReviewApprovalStages = performanceReview
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var performanceReviewCurrentApprovals = GetCurrentApprovalStage(
-                    performanceReviewApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var performanceReviewApprovingStage = performanceReviewCurrentApprovals.FirstOrDefault();
-
-                if (performanceReviewApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                var stageToApprovePrf = performanceReview.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == performanceReviewApprovingStage.Order
-                );
-
-                stageToApprovePrf.Status = ApprovalStatus.Approved;
-                stageToApprovePrf.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePrf.Comments = comments;
-                stageToApprovePrf.ApprovedById = userId;
-
-                var allRequiredPrfApproved = performanceReview
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequiredPrfApproved)
-                {
-                    performanceReview.Approved = true;
-                    performanceReview.Status = PerformanceReviewStatus.Completed;
-                    context.PerformanceReviews.Update(performanceReview);
-                }
-                await context.SaveChangesAsync();
-
-                var nextPerformanceReviewStages = performanceReview
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextPerformanceReviewStages.Count != 0)
-                {
-                    var updatedApprovalStages = performanceReview
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = performanceReview.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.PerformanceReviewApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = performanceReview.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(OvertimeRequest):
-                var overtimeRequest = await context
-                    .OvertimeRequests.Include(lr => lr.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (overtimeRequest is null)
-                    return Error.Validation(
-                        "OvertimeRequest.NotFound",
-                        $"Overtime Request {modelId} not found."
-                    );
-
-                var overtimeRequestApprovalStages = overtimeRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var overtimeRequestCurrentApprovals = GetCurrentApprovalStage(
-                    overtimeRequestApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var overtimeRequestApprovingStage =
-                    overtimeRequestCurrentApprovals.FirstOrDefault();
-
-                if (overtimeRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the overtime request stage in the actual tracked list
-                var stageToApproveOr = overtimeRequest.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == overtimeRequestApprovingStage.Order
-                );
-
-                stageToApproveOr.Status = ApprovalStatus.Approved;
-                stageToApproveOr.ApprovedById = userId;
-                stageToApproveOr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveOr.Comments = comments;
-                //context.OvertimeRequestApprovals.Update(stageToApproveOr);
-
-                // Optionally mark a overtime request as fully approved
-                var allRequiredOrApproved = overtimeRequest
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-                if (allRequiredOrApproved)
-                {
-                    overtimeRequest.Approved = true;
-                    overtimeRequest.Status = OvertimeStatus.Approved;
-                    overtimeRequest.ApprovalStatus = ApprovalStatus.Approved;
-                    context.OvertimeRequests.Update(overtimeRequest);
-                }
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextOvertimeStage = overtimeRequest
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextOvertimeStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = overtimeRequest
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = overtimeRequest.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.OvertimeRequestApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = overtimeRequest.Id,
-                    }
-                );
-                return Result.Success();
-
             case nameof(Response):
             try
             {
@@ -1336,7 +240,8 @@ public class ApprovalRepository(
                     return Error.Conflict("Response.RequiredApproval",
                         "This response round has no required approver. Configure the Response workflow and use the audited revision process.");
 
-                var stageToApproveRe = ResponseApprovalRoundManager.DecisionStage(currentResponseApprovals, userId, roleIds);
+                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
 
@@ -1346,16 +251,8 @@ public class ApprovalRepository(
                 if (!(await APP.Services.Authorization.CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanApproveResponse))
                     return Error.Forbidden("Response.Permission", "Your certificate approval permission changed. Reload before approving.");
 
-                stageToApproveRe.Status = ApprovalStatus.Approved;
-                stageToApproveRe.ApprovalTime = DateTime.UtcNow;
-                stageToApproveRe.Comments = comments;
-                stageToApproveRe.ApprovedById = userId;
-                //context.ResponseApprovals.Update(stageToApproveRe);
-
-                // Optionally mark a leave request as fully approved
-                var allRequiredReApproved = currentResponseApprovals
-                    .Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
+                var allRequiredReApproved = ApprovalSteps.Decide(currentResponseApprovals, stageToApproveRe, ApprovalStatus.Approved,
+                    userId, comments, DateTime.UtcNow);
 
                 if (allRequiredReApproved)
                 {
@@ -1363,10 +260,6 @@ public class ApprovalRepository(
                         context, response, userId);
                     if (!finalApproval.IsSuccess)
                         return finalApproval;
-                }
-                else
-                {
-                    ResponseApprovalRoundManager.ActivateEligible(currentResponseApprovals, DateTime.UtcNow);
                 }
                 if (!(await APP.Services.Authorization.CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanApproveResponse))
                     return Error.Forbidden("Response.Permission", "Your certificate approval permission changed. Reload before approving.");
@@ -1396,691 +289,22 @@ public class ApprovalRepository(
 
                 return Result.Success();
             }
-            catch (Exception error) when (IsResponseDecisionConflict(error))
+            catch (Exception error) when (ApprovalDecision.IsConflict(error))
             {
                 context.ChangeTracker.Clear();
                 return Error.Conflict("Response.ApprovalChanged", "Another decision changed this approval. Reload the response before trying again.");
             }
 
-            case nameof(ProformaInvoice):
-                var proformaInvoice = await context
-                    .ProformaInvoices.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .Include(proformaInvoice => proformaInvoice.AllocateProductionOrder)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (proformaInvoice is null)
-                    return Error.Validation(
-                        "AllocationProductionOrder.NotFound",
-                        $"Allocation production order {modelId} not found."
-                    );
-
-                var allocateProductionOrderApprovalStages = proformaInvoice
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var allocationCurrentApprovals = GetCurrentApprovalStage(
-                    allocateProductionOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var allocationApprovingStage = allocationCurrentApprovals.FirstOrDefault();
-
-                if (allocationApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveAl = proformaInvoice.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == allocationApprovingStage.Order
-                );
-
-                stageToApproveAl.Status = ApprovalStatus.Approved;
-                stageToApproveAl.ApprovalTime = DateTime.UtcNow;
-                stageToApproveAl.Comments = comments;
-                stageToApproveAl.ApprovedById = userId;
-                //context.ProductionOrderApprovals.Update(stageToApproveAl);
-
-                // Optionally mark a leave request as fully approved
-                var allRequiredAlApproved = proformaInvoice
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequiredAlApproved)
-                {
-                    proformaInvoice.Approved = true;
-                    proformaInvoice.AllocateProductionOrder.Approved = true;
-                    context.ProformaInvoices.Update(proformaInvoice);
-                }
-
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextAllocationStage = proformaInvoice
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextAllocationStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = proformaInvoice
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = proformaInvoice.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.ProformaInvoiceApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = proformaInvoice.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(ShipmentDocument):
-                var shipmentDocument = await context
-                    .ShipmentDocuments.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (shipmentDocument is null)
-                    return Error.Validation(
-                        "ShipmentDocument.NotFound",
-                        $"Shipment document {modelId} not found."
-                    );
-
-                var shipmentDocumentOrderApprovalStages = shipmentDocument
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var shipmentDocumentCurrentApprovals = GetCurrentApprovalStage(
-                    shipmentDocumentOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var shipmentDocumentApprovingStage =
-                    shipmentDocumentCurrentApprovals.FirstOrDefault();
-
-                if (shipmentDocumentApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveSd = shipmentDocument.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == shipmentDocumentApprovingStage.Order
-                );
-
-                stageToApproveSd.Status = ApprovalStatus.Approved;
-                stageToApproveSd.ApprovalTime = DateTime.UtcNow;
-                stageToApproveSd.Comments = comments;
-                stageToApproveSd.ApprovedById = userId;
-                //context.ProductionOrderApprovals.Update(stageToApproveAl);
-
-                // Optionally mark a leave request as fully approved
-                var allRequireSdlApproved = shipmentDocument
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequireSdlApproved)
-                {
-                    shipmentDocument.Approved = true;
-                }
-
-                context.ShipmentDocuments.Update(shipmentDocument);
-                await context.SaveChangesAsync();
-
-                //activate next pending stages
-                var nextShipmentStage = shipmentDocument
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextShipmentStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = shipmentDocument
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = shipmentDocument.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.ShipmentDocumentApprovals.Update(actualStage);
-                    }
-                }
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = shipmentDocument.Id,
-                    }
-                );
-                return Result.Success();
-
-            case nameof(JobRequest):
-                var jobRequest = await context
-                    .JobRequests.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (jobRequest is null)
-                    return Error.Validation(
-                        "JobRequest.NotFound",
-                        $"Job request {modelId} not found."
-                    );
-
-                var jobRequestOrderApprovalStages = jobRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var jobRequestCurrentApprovals = GetCurrentApprovalStage(
-                    jobRequestOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var jobRequestApprovingStage = jobRequestCurrentApprovals.FirstOrDefault();
-
-                if (jobRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the job request stage in the actual tracked list
-                var stageToApproveJr = jobRequest.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == jobRequestApprovingStage.Order
-                );
-
-                stageToApproveJr.Status = ApprovalStatus.Approved;
-                stageToApproveJr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveJr.Comments = comments;
-                stageToApproveJr.ApprovedById = userId;
-
-                // Check if the job request is fully approved
-                var allRequireJrApproved = jobRequest
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequireJrApproved)
-                {
-                    jobRequest.Approved = true;
-                }
-
-                context.JobRequests.Update(jobRequest);
-                await context.SaveChangesAsync();
-
-                // Activate next pending stages
-                var nextJobRequestStage = jobRequest
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextJobRequestStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = jobRequest
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = jobRequest.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.JobRequestApprovals.Update(actualStage);
-                    }
-                }
-
-                await context.SaveChangesAsync();
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = jobRequest.Id,
-                    }
-                );
-
-                return Result.Success();
-
-            case nameof(ProductionExtraPacking):
-                var productionExtraPacking = await context
-                    .ProductionExtraPackings.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (productionExtraPacking is null)
-                    return Error.Validation(
-                        "ProductionExtraPacking.NotFound",
-                        $"Production extra packing {modelId} not found."
-                    );
-
-                var productionExtraPackingOrderApprovalStages = productionExtraPacking
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var productionExtraPackingCurrentApprovals = GetCurrentApprovalStage(
-                    productionExtraPackingOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var productionExtraPackingApprovingStage =
-                    productionExtraPackingCurrentApprovals.FirstOrDefault();
-
-                if (productionExtraPackingApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the production extra packing stage in the actual tracked list
-                var stageToApprovePep = productionExtraPacking.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == productionExtraPackingApprovingStage.Order
-                );
-
-                stageToApprovePep.Status = ApprovalStatus.Approved;
-                stageToApprovePep.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePep.Comments = comments;
-                stageToApprovePep.ApprovedById = userId;
-
-                // Check if the production extra packing is fully approved
-                var allRequirePepApproved = productionExtraPacking
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequirePepApproved)
-                {
-                    productionExtraPacking.Approved = true;
-                    productionExtraPacking.Status = ProductionExtraPackingStatus.InProgress;
-                }
-
-                context.ProductionExtraPackings.Update(productionExtraPacking);
-                await context.SaveChangesAsync();
-
-                // Activate next pending stages
-                var nextPepStage = productionExtraPacking
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextPepStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = productionExtraPacking
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = productionExtraPacking.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.ProductionExtraPackingApprovals.Update(actualStage);
-                    }
-                }
-
-                await context.SaveChangesAsync();
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = productionExtraPacking.Id,
-                    }
-                );
-
-                return Result.Success();
-
-            case nameof(FinishedGoodsTransferNote):
-                var finishedGoodsTransferNote = await context
-                    .FinishedGoodsTransferNotes.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (finishedGoodsTransferNote is null)
-                    return Error.Validation(
-                        "FinishedGoodsTransferNote.NotFound",
-                        $"Finished goods transfer note {modelId} not found."
-                    );
-
-                var fgtnOrderApprovalStages = finishedGoodsTransferNote
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var fgtnCurrentApprovals = GetCurrentApprovalStage(
-                    fgtnOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var fgtnApprovingStage = fgtnCurrentApprovals.FirstOrDefault();
-
-                if (fgtnApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the finished goods transfer note stage in the actual tracked list
-                var stageToApproveFgtn = finishedGoodsTransferNote.Approvals.First(stage =>
-                    stage.Status != ApprovalStatus.Approved
-                    && stage.Order == fgtnApprovingStage.Order
-                );
-
-                stageToApproveFgtn.Status = ApprovalStatus.Approved;
-                stageToApproveFgtn.ApprovalTime = DateTime.UtcNow;
-                stageToApproveFgtn.Comments = comments;
-                stageToApproveFgtn.ApprovedById = userId;
-
-                // Check if the finished goods transfer note is fully approved
-                var allRequireFgtnApproved = finishedGoodsTransferNote
-                    .Approvals.Where(s => s.Required)
-                    .All(s => s.Status == ApprovalStatus.Approved);
-
-                if (allRequireFgtnApproved)
-                {
-                    finishedGoodsTransferNote.Approved = true;
-                }
-
-                context.FinishedGoodsTransferNotes.Update(finishedGoodsTransferNote);
-                await context.SaveChangesAsync();
-
-                // Activate next pending stages
-                var nextFgtnStage = finishedGoodsTransferNote
-                    .Approvals.Where(s =>
-                        s.Status == ApprovalStatus.Pending && s.ActivatedAt == null
-                    )
-                    .OrderBy(s => s.Order)
-                    .ToList();
-
-                if (nextFgtnStage.Count != 0)
-                {
-                    // Get the current approval stages after the approval
-                    var updatedApprovalStages = finishedGoodsTransferNote
-                        .Approvals.Select(item => new ResponsibleApprovalStage
-                        {
-                            RoleId = item.RoleId,
-                            UserId = item.UserId,
-                            Order = item.Order,
-                            Status = item.Status,
-                            Required = item.Required,
-                            ApprovalTime = item.ApprovalTime,
-                            ActivatedAt = item.ActivatedAt,
-                            Comments = item.Comments,
-                        })
-                        .ToList();
-
-                    var newlyActiveStages = GetNextApprovalStages(
-                            updatedApprovalStages,
-                            userId,
-                            roleIds
-                        )
-                        .Where(s => !s.ActivatedAt.HasValue)
-                        .ToList();
-
-                    foreach (var stageToActivate in newlyActiveStages)
-                    {
-                        var actualStage = finishedGoodsTransferNote.Approvals.First(ra =>
-                            ra.Status == ApprovalStatus.Pending
-                            && !ra.ActivatedAt.HasValue
-                            && ra.Order == stageToActivate.Order
-                            && (
-                                ra.UserId == stageToActivate.UserId
-                                    && stageToActivate.UserId.HasValue
-                                || (
-                                    ra.RoleId == stageToActivate.RoleId
-                                    && stageToActivate.RoleId.HasValue
-                                )
-                            )
-                        );
-
-                        actualStage.ActivatedAt = DateTime.UtcNow;
-                        context.FinishedGoodsTransferNoteApprovals.Update(actualStage);
-                    }
-                }
-
-                await context.SaveChangesAsync();
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Approved,
-                        ModelId = finishedGoodsTransferNote.Id,
-                    }
-                );
-
-                return Result.Success();
-
             case nameof(StockAdjustment):
                 return await DecideStockAdjustment(modelId, userId, roleIds, comments, ApprovalStatus.Approved);
 
             default:
-                return Error.Validation(
-                    "Approval.InvalidType",
-                    $"Unsupported model type: {modelType}"
-                );
+                return await ApprovalDecision.Make(context, modelType, modelId, userId, roleIds, comments, ApprovalStatus.Approved, CallerId);
         }
     }
+
+    /// <summary>Who is signed in. It differs from the approver when they decide for someone who delegated to them.</summary>
+    private Guid? CallerId => Guid.TryParse(httpContextAccessor?.HttpContext?.Items["Sub"] as string, out var caller) ? caller : null;
 
     public async Task<Result> RejectItem(
         string modelType,
@@ -2101,53 +325,8 @@ public class ApprovalRepository(
                 return Error.Conflict("Approval.StaleRevision", "This stock requisition was repaired. Reload and review its current quantities before deciding.");
         }
 
-        if (modelType == nameof(StockDiscrepancy))
-            return await StockDiscrepancyApprovalHandler.ReviewAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
-        if (modelType == nameof(ShipmentDiscrepancy))
-            return await ShipmentDiscrepancyApprovalHandler.ReviewAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
         if (modelType == StockRequisitionIssueApprovalHandler.ModelType)
             return Error.Conflict("StockRequisitionIssue.Review", "Issued stock is checked on its review: confirm or return it from Pending reviews.");
-        if (modelType == nameof(StaffRequisition))
-            return await StaffAndProductionApprovalHandler.ReviewStaffAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
-        if (modelType == nameof(ProductionOrder))
-            return await StaffAndProductionApprovalHandler.ReviewProductionAsync(
-                context, modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
-
-        if (modelType == nameof(AllocateProductionOrder))
-            return await AllocateProductionOrderApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(CustomerQuotation))
-            return await CustomerQuotationApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(SupplierPricingAgreement))
-            return await SupplierPricingAgreementApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == CostingPriceListApprovalHandler.ModelType)
-            return await CostingPriceListApprovalHandler.Decide(context, modelId, userId, comments, false);
-
-        if (modelType == ApprovedVendorListApprovalHandler.ModelType)
-            return await ApprovedVendorListApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == StpRevisionApprovalHandler.ModelType)
-            return await StpRevisionApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-
-        if (modelType == nameof(RndProject))
-            return await RndProjectApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-        if (modelType == nameof(RndFormulation))
-            return await RndFormulationApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
-        if (modelType == nameof(RndTechnologyTransfer))
-            return await RndTechnologyTransferApprovalHandler.RejectAsync(
-                context, modelId, userId, roleIds, comments);
 
         // Rebuilt QC module — same re-authentication gate as ApproveItem above.
         if (QcWorksheetModelTypes.IsQcWorksheetModelType(modelType))
@@ -2156,535 +335,8 @@ public class ApprovalRepository(
                 serviceProvider.GetService<IQcReauthContext>(),
                 modelType, modelId, userId, roleIds, comments);
 
-        if (modelType is "PurchaseRequisition" or "StockRequisition" or "TrialRequisition")
-        {
-            var requisition = await context
-                .Requisitions.Include(r => r.Approvals).Include(r => r.Items).ThenInclude(i => i.Material)
-                .FirstOrDefaultAsync(r => r.Id == modelId);
-
-            if (requisition is null)
-                return RequisitionErrors.NotFound(modelId);
-
-            var expectedType = modelType switch
-            {
-                "PurchaseRequisition" => RequisitionType.Purchase,
-                "StockRequisition" => RequisitionType.Stock,
-                "TrialRequisition" => RequisitionType.Trial,
-                _ => throw new NotSupportedException($"Unsupported requisition modelType '{modelType}'."),
-            };
-
-            if (requisition.RequisitionType != expectedType)
-            {
-                return Error.Validation(
-                    "Approval.TypeMismatch",
-                    $"Requisition type mismatch. Expected {expectedType} but got {requisition.RequisitionType}."
-                );
-            }
-
-            if (requisition.RequisitionType == RequisitionType.Stock)
-            {
-                var valid = await StockRequisitionRejection.Validate(context, requisition, userId, comments);
-                if (valid.IsFailure) return valid;
-                roleIds = await context.UserRoles.Where(role => role.UserId == userId).Select(role => role.RoleId).ToListAsync();
-            }
-            var approvalStages = requisition
-                .Approvals.Select(item => new ResponsibleApprovalStage
-                {
-                    RoleId = item.RoleId,
-                    UserId = item.UserId,
-                    Order = item.Order,
-                    Status = item.Status,
-                    Required = item.Required,
-                    ApprovalTime = item.ApprovalTime,
-                    ActivatedAt = item.ActivatedAt,
-                    Comments = item.Comments,
-                })
-                .ToList();
-
-            var currentApprovals = GetCurrentApprovalStage(approvalStages, userId, roleIds);
-
-            var approvableStage = currentApprovals.FirstOrDefault();
-
-            if (approvableStage == null)
-            {
-                return Error.Validation(
-                    "Approval.Unauthorized",
-                    "You are not authorized to approve this resource at this time."
-                );
-            }
-
-            // Reject the stage in the actual tracked list (not the mapped one)
-            var stageToApprove = requisition.Approvals.First(stage => stage.Order == approvableStage.Order
-                && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue && (
-                (stage.UserId == approvableStage.UserId && stage.UserId == userId)
-                || (
-                    stage.RoleId == approvableStage.RoleId
-                    && approvableStage.RoleId.HasValue
-                    && roleIds.Contains(approvableStage.RoleId.Value)
-                ))
-            );
-
-            if (requisition.RequisitionType == RequisitionType.Stock)
-            {
-                var valid = await StockRequisitionRejection.Validate(context, requisition, userId, comments);
-                if (valid.IsFailure) return valid;
-                StockRequisitionRejection.Apply(requisition);
-            }
-            stageToApprove.Status = ApprovalStatus.Rejected;
-            stageToApprove.ApprovalTime = DateTime.UtcNow;
-            stageToApprove.Comments = comments;
-            stageToApprove.ApprovedById = userId;
-            context.RequisitionApprovals.Update(stageToApprove);
-            await context.SaveChangesAsync();
-            if (requisition.RequisitionType == RequisitionType.Stock
-                && !(await APP.Services.Authorization.CurrentPermissionSet.Load(context, userId)).Contains(StockRequisitionRejection.Key(requisition.Items[0].Material.Kind)))
-                return Error.Forbidden("StockRequisition.Permission", "Your current permissions changed before recording the rejection.");
-            await AddApprovalLogs(
-                new CreateApprovalLog
-                {
-                    UserId = userId,
-                    Comments = comments,
-                    Status = ApprovalStatus.Rejected,
-                    ModelId = requisition.Id,
-                }
-            );
-            return Result.Success();
-        }
-
-        // Handle other models
         switch (modelType)
         {
-            case nameof(PurchaseOrder):
-                var purchaseOrder = await context
-                    .PurchaseOrders.Include(po => po.Approvals)
-                    .FirstOrDefaultAsync(po => po.Id == modelId);
-
-                if (purchaseOrder is null)
-                    return Error.Validation(
-                        "PurchaseOrder.NotFound",
-                        $"Purchase Order {modelId} not found."
-                    );
-
-                var purchaseOrderApprovalStages = purchaseOrder
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var purchaseOrderCurrentApprovals = GetCurrentApprovalStage(
-                    purchaseOrderApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var purchaseOrderApprovingStage = purchaseOrderCurrentApprovals.FirstOrDefault();
-
-                if (purchaseOrderApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the purchase order stage in the actual tracked list
-                var stageToApprovePo = purchaseOrder.Approvals.First(stage =>
-                    (stage.UserId == purchaseOrderApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == purchaseOrderApprovingStage.RoleId
-                        && purchaseOrderApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(purchaseOrderApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApprovePo.Status = ApprovalStatus.Rejected;
-                stageToApprovePo.Comments = comments;
-                stageToApprovePo.ApprovedById = userId;
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = purchaseOrder.Id,
-                    }
-                );
-                break;
-
-            case nameof(BillingSheet):
-                var billingSheet = await context
-                    .BillingSheets.Include(bs => bs.Approvals)
-                    .FirstOrDefaultAsync(bs => bs.Id == modelId);
-
-                if (billingSheet is null)
-                    return Error.Validation(
-                        "BillingSheet.NotFound",
-                        $"Billing Sheet {modelId} not found."
-                    );
-
-                var billingSheetApprovalStages = billingSheet
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var billingSheetCurrentApprovals = GetCurrentApprovalStage(
-                    billingSheetApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var billingSheetApprovingStage = billingSheetCurrentApprovals.FirstOrDefault();
-
-                if (billingSheetApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the billing sheet stage in the actual tracked list
-                var stageToApproveBs = billingSheet.Approvals.First(stage =>
-                    (stage.UserId == billingSheetApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == billingSheetApprovingStage.RoleId
-                        && billingSheetApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(billingSheetApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveBs.Status = ApprovalStatus.Rejected;
-                stageToApproveBs.ApprovalTime = DateTime.UtcNow;
-                stageToApproveBs.Comments = comments;
-                await context.SaveChangesAsync();
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = billingSheet.Id,
-                    }
-                );
-                break;
-
-            case nameof(LeaveRequest):
-            {
-                var leaveRequest = await context
-                    .LeaveRequests.Include(lr => lr.Approvals)
-                    .Include(lr => lr.Employee)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (leaveRequest is null)
-                    return Error.Validation(
-                        "LeaveRequest.NotFound",
-                        $"Leave Request {modelId} not found."
-                    );
-                if (LeaveDecision.Refused(leaveRequest, userId) is { } refusedLeave)
-                    return refusedLeave;
-
-                var leaveRequestApprovalStages = leaveRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var leaveRequestCurrentApprovals = GetCurrentApprovalStage(
-                    leaveRequestApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var leaveRequestApprovingStage = leaveRequestCurrentApprovals.FirstOrDefault();
-
-                if (leaveRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveLr = leaveRequest.Approvals.First(stage =>
-                    (stage.UserId == leaveRequestApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == leaveRequestApprovingStage.RoleId
-                        && leaveRequestApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(leaveRequestApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveLr.Status = ApprovalStatus.Rejected;
-                stageToApproveLr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveLr.Comments = comments;
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = leaveRequest.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-
-                await using var transaction = context.Database.IsRelational()
-                    ? await context.Database.BeginTransactionAsync() : null;
-
-                var ledger = new LeaveLedger(context);
-                await ledger.Lock(leaveRequest.EmployeeId);
-                leaveRequest.LeaveStatus = LeaveStatus.Rejected;
-                await ledger.Settle(leaveRequest, "Request rejected", DateTime.UtcNow);
-                if (transaction is not null) await transaction.CommitAsync();
-
-                break;
-            }
-
-            case nameof(PayrollRun):
-            {
-                var payrollRun = await context
-                    .PayrollRuns.Include(pr => pr.Approvals)
-                    .FirstOrDefaultAsync(pr => pr.Id == modelId);
-
-                if (payrollRun is null)
-                    return Error.Validation(
-                        "PayrollRun.NotFound",
-                        $"Payroll run {modelId} not found."
-                    );
-
-                if (payrollRun.Status != PayrollRunStatus.PendingApproval)
-                    return Error.Conflict("PayrollRun.InvalidStatus", "Only a payroll run waiting for approval can be rejected.");
-
-                var payrollRunApprovalStages = payrollRun
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var payrollRunCurrentApprovals = GetCurrentApprovalStage(
-                    payrollRunApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var payrollRunApprovingStage = payrollRunCurrentApprovals.FirstOrDefault();
-
-                if (payrollRunApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                var stageToApprovePr = payrollRun.Approvals.First(stage =>
-                    (stage.UserId == payrollRunApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == payrollRunApprovingStage.RoleId
-                        && payrollRunApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(payrollRunApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApprovePr.Status = ApprovalStatus.Rejected;
-                stageToApprovePr.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePr.Comments = comments;
-
-                payrollRun.Status = PayrollRunStatus.Draft;
-                context.PayrollRuns.Update(payrollRun);
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = payrollRun.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-
-                break;
-            }
-
-            case nameof(PerformanceReview):
-            {
-                var performanceReview = await context
-                    .PerformanceReviews.Include(pr => pr.Approvals)
-                    .FirstOrDefaultAsync(pr => pr.Id == modelId);
-
-                if (performanceReview is null)
-                    return Error.Validation(
-                        "PerformanceReview.NotFound",
-                        $"Performance review {modelId} not found."
-                    );
-
-                var performanceReviewApprovalStages = performanceReview
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var performanceReviewCurrentApprovals = GetCurrentApprovalStage(
-                    performanceReviewApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var performanceReviewApprovingStage = performanceReviewCurrentApprovals.FirstOrDefault();
-
-                if (performanceReviewApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                var stageToApprovePrf = performanceReview.Approvals.First(stage =>
-                    (stage.UserId == performanceReviewApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == performanceReviewApprovingStage.RoleId
-                        && performanceReviewApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(performanceReviewApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApprovePrf.Status = ApprovalStatus.Rejected;
-                stageToApprovePrf.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePrf.Comments = comments;
-
-                performanceReview.Status = PerformanceReviewStatus.ManagerReview;
-                context.PerformanceReviews.Update(performanceReview);
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = performanceReview.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-
-                break;
-            }
-
-            case nameof(OvertimeRequest):
-                var overtimeRequest = await context
-                    .OvertimeRequests.Include(lr => lr.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (overtimeRequest is null)
-                    return Error.Validation(
-                        "OvertimeRequest.NotFound",
-                        $"overtime Request {modelId} not found."
-                    );
-
-                var overtimeRequestApprovalStages = overtimeRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var overtimeRequestCurrentApprovals = GetCurrentApprovalStage(
-                    overtimeRequestApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var overtimeRequestApprovingStage =
-                    overtimeRequestCurrentApprovals.FirstOrDefault();
-
-                if (overtimeRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the overtime request stage in the actual tracked list
-                var stageToApproveOr = overtimeRequest.Approvals.First(stage =>
-                    (stage.UserId == overtimeRequestApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == overtimeRequestApprovingStage.RoleId
-                        && overtimeRequestApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(overtimeRequestApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveOr.Status = ApprovalStatus.Rejected;
-                stageToApproveOr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveOr.Comments = comments;
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = overtimeRequest.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-
-                overtimeRequest.Status = OvertimeStatus.Rejected;
-                context.OvertimeRequests.Update(overtimeRequest);
-                await context.SaveChangesAsync();
-                break;
-
             case nameof(Response):
             try
             {
@@ -2718,14 +370,12 @@ public class ApprovalRepository(
                 var currentResponseApprovals = ResponseApprovalRoundManager.Current(
                     response.Approvals
                 );
-                var stageToApproveRe = ResponseApprovalRoundManager.DecisionStage(currentResponseApprovals, userId, roleIds);
+                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
 
-                stageToApproveRe.Status = ApprovalStatus.Rejected;
-                stageToApproveRe.ApprovalTime = DateTime.UtcNow;
-                stageToApproveRe.Comments = comments;
-                stageToApproveRe.ApprovedById = userId;
+                ApprovalSteps.Decide(currentResponseApprovals, stageToApproveRe, ApprovalStatus.Rejected, userId, comments, DateTime.UtcNow);
                 response.Approved = false;
                 response.Rejected = true;
                 response.RejectionOutcome = responseOutcome ?? ResponseRejectionOutcome.Disposed;
@@ -2804,370 +454,22 @@ public class ApprovalRepository(
                     CreatedAt = DateTime.UtcNow,
                     Comments = comments,
                 });
+                ApprovalDecision.TellRequester(context, nameof(Response), response.Id, "Test result", [response.CreatedById], CallerId ?? userId, comments);
                 await context.SaveChangesAsync();
                 if (responseDecision is not null) await responseDecision.CommitAsync();
                 break;
             }
-            catch (Exception error) when (IsResponseDecisionConflict(error))
+            catch (Exception error) when (ApprovalDecision.IsConflict(error))
             {
                 context.ChangeTracker.Clear();
                 return Error.Conflict("Response.ApprovalChanged", "Another decision changed this approval. Reload the response before trying again.");
             }
 
-            case nameof(ProformaInvoice):
-                var proformaInvoice = await context
-                    .ProformaInvoices.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (proformaInvoice is null)
-                    return Error.Validation("Proforma.NotFound", $"Invoice {modelId} not found.");
-
-                var allocationApprovalStages = proformaInvoice
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var allocationCurrentApprovals = GetCurrentApprovalStage(
-                    allocationApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var allocationApprovingStage = allocationCurrentApprovals.FirstOrDefault();
-
-                if (allocationApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveAl = proformaInvoice.Approvals.First(stage =>
-                    (stage.UserId == allocationApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == allocationApprovingStage.RoleId
-                        && allocationApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(allocationApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveAl.Status = ApprovalStatus.Rejected;
-                stageToApproveAl.ApprovalTime = DateTime.UtcNow;
-                stageToApproveAl.Comments = comments;
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = proformaInvoice.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-                break;
-
-            case nameof(ShipmentDocument):
-                var shipmentDocument = await context
-                    .ShipmentDocuments.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (shipmentDocument is null)
-                    return Error.Validation(
-                        "ShipmentDocument.NotFound",
-                        $"Shipment document {modelId} not found."
-                    );
-
-                var shipmentDocumentApprovalStages = shipmentDocument
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var shipmentDocumentCurrentApprovals = GetCurrentApprovalStage(
-                    shipmentDocumentApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var shipmentDocumentApprovingStage =
-                    shipmentDocumentCurrentApprovals.FirstOrDefault();
-
-                if (shipmentDocumentApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve the leave request stage in the actual tracked list
-                var stageToApproveSd = shipmentDocument.Approvals.First(stage =>
-                    (
-                        stage.UserId == shipmentDocumentApprovingStage.UserId
-                        && stage.UserId == userId
-                    )
-                    || (
-                        stage.RoleId == shipmentDocumentApprovingStage.RoleId
-                        && shipmentDocumentApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(shipmentDocumentApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveSd.Status = ApprovalStatus.Rejected;
-                stageToApproveSd.ApprovalTime = DateTime.UtcNow;
-                stageToApproveSd.Comments = comments;
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = shipmentDocument.Id,
-                    }
-                );
-                await context.SaveChangesAsync();
-                break;
-
-            case nameof(JobRequest):
-                var jobRequest = await context
-                    .JobRequests.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (jobRequest is null)
-                    return Error.Validation(
-                        "JobRequest.NotFound",
-                        $"Job request {modelId} not found."
-                    );
-
-                var jobRequestApprovalStages = jobRequest
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var jobRequestCurrentApprovals = GetCurrentApprovalStage(
-                    jobRequestApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var jobRequestApprovingStage = jobRequestCurrentApprovals.FirstOrDefault();
-
-                if (jobRequestApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve/Reject the stage in the actual tracked list
-                var stageToApproveJr = jobRequest.Approvals.First(stage =>
-                    (stage.UserId == jobRequestApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == jobRequestApprovingStage.RoleId
-                        && jobRequestApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(jobRequestApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveJr.Status = ApprovalStatus.Rejected;
-                stageToApproveJr.ApprovalTime = DateTime.UtcNow;
-                stageToApproveJr.Comments = comments;
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = jobRequest.Id,
-                    }
-                );
-
-                await context.SaveChangesAsync();
-                break;
-
-            case nameof(ProductionExtraPacking):
-                var productionExtraPacking = await context
-                    .ProductionExtraPackings.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (productionExtraPacking is null)
-                    return Error.Validation(
-                        "ProductionExtraPacking.NotFound",
-                        $"Production extra packing {modelId} not found."
-                    );
-
-                var productionExtraPackingApprovalStages = productionExtraPacking
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var productionExtraPackingCurrentApprovals = GetCurrentApprovalStage(
-                    productionExtraPackingApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var productionExtraPackingApprovingStage =
-                    productionExtraPackingCurrentApprovals.FirstOrDefault();
-
-                if (productionExtraPackingApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve/Reject the stage in the actual tracked list
-                var stageToApprovePep = productionExtraPacking.Approvals.First(stage =>
-                    (
-                        stage.UserId == productionExtraPackingApprovingStage.UserId
-                        && stage.UserId == userId
-                    )
-                    || (
-                        stage.RoleId == productionExtraPackingApprovingStage.RoleId
-                        && productionExtraPackingApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(productionExtraPackingApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApprovePep.Status = ApprovalStatus.Rejected;
-                stageToApprovePep.ApprovalTime = DateTime.UtcNow;
-                stageToApprovePep.Comments = comments;
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = productionExtraPacking.Id,
-                    }
-                );
-
-                await context.SaveChangesAsync();
-                break;
-
-            case nameof(FinishedGoodsTransferNote):
-                var finishedGoodsTransferNote = await context
-                    .FinishedGoodsTransferNotes.AsSplitQuery()
-                    .Include(a => a.Approvals)
-                    .FirstOrDefaultAsync(lr => lr.Id == modelId);
-
-                if (finishedGoodsTransferNote is null)
-                    return Error.Validation(
-                        "FinishedGoodsTransferNote.NotFound",
-                        $"Finished goods transfer note {modelId} not found."
-                    );
-
-                var fgtnApprovalStages = finishedGoodsTransferNote
-                    .Approvals.Select(item => new ResponsibleApprovalStage
-                    {
-                        RoleId = item.RoleId,
-                        UserId = item.UserId,
-                        Order = item.Order,
-                        Status = item.Status,
-                        Required = item.Required,
-                        ApprovalTime = item.ApprovalTime,
-                        ActivatedAt = item.ActivatedAt,
-                        Comments = item.Comments,
-                    })
-                    .ToList();
-
-                var fgtnCurrentApprovals = GetCurrentApprovalStage(
-                    fgtnApprovalStages,
-                    userId,
-                    roleIds
-                );
-
-                var fgtnApprovingStage = fgtnCurrentApprovals.FirstOrDefault();
-
-                if (fgtnApprovingStage == null)
-                {
-                    return Error.Validation(
-                        "Approval.Unauthorized",
-                        "You are not authorized to approve this resource at this time."
-                    );
-                }
-
-                // Approve/Reject the stage in the actual tracked list
-                var stageToApproveFgtn = finishedGoodsTransferNote.Approvals.First(stage =>
-                    (stage.UserId == fgtnApprovingStage.UserId && stage.UserId == userId)
-                    || (
-                        stage.RoleId == fgtnApprovingStage.RoleId
-                        && fgtnApprovingStage.RoleId.HasValue
-                        && roleIds.Contains(fgtnApprovingStage.RoleId.Value)
-                    )
-                );
-
-                stageToApproveFgtn.Status = ApprovalStatus.Rejected;
-                stageToApproveFgtn.ApprovalTime = DateTime.UtcNow;
-                stageToApproveFgtn.Comments = comments;
-
-                await AddApprovalLogs(
-                    new CreateApprovalLog
-                    {
-                        UserId = userId,
-                        Comments = comments,
-                        Status = ApprovalStatus.Rejected,
-                        ModelId = finishedGoodsTransferNote.Id,
-                    }
-                );
-
-                await context.SaveChangesAsync();
-                break;
-
             case nameof(StockAdjustment):
                 return await DecideStockAdjustment(modelId, userId, roleIds, comments, ApprovalStatus.Rejected);
 
             default:
-                return Error.Validation(
-                    "Approval.InvalidType",
-                    $"Unsupported model type: {modelType}"
-                );
+                return await ApprovalDecision.Make(context, modelType, modelId, userId, roleIds, comments, ApprovalStatus.Rejected, CallerId);
         }
 
         return Result.Success();
@@ -3185,8 +487,7 @@ public class ApprovalRepository(
             return Error.Conflict("StockAdjustment.Decided", "This stock adjustment has already been decided.");
 
         // For delegated decisions, the caller needs the permission and the principal needs the assignment.
-        var actorId = Guid.TryParse(httpContextAccessor?.HttpContext?.Items["Sub"] as string, out var caller)
-            ? caller : assigneeId;
+        var actorId = CallerId ?? assigneeId;
         var currentRoles = await context.UserRoles
             .Where(link => link.UserId == assigneeId && roleIds.Contains(link.RoleId)
                 && context.Roles.Any(role => role.Id == link.RoleId))
@@ -3195,8 +496,8 @@ public class ApprovalRepository(
         if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
 
-        var stage = GetCurrentApprovalStage(stockAdjustment.Approvals.Cast<ResponsibleApprovalStage>().ToList(),
-            assigneeId, currentRoles).FirstOrDefault();
+        if (ApprovalDecision.OwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
+        var stage = ApprovalSteps.Current(stockAdjustment.Approvals, assigneeId, currentRoles);
         if (stage is null)
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");
 
@@ -3206,28 +507,8 @@ public class ApprovalRepository(
             return Error.Forbidden("Approval.Permission", "You do not have permission to make this stock adjustment decision.");
 
         var now = DateTime.UtcNow;
-        stage.Status = decision;
-        stage.ApprovalTime = now;
-        stage.ApprovedById = assigneeId;
-        stage.Comments = comments;
-
-        var levels = stockAdjustment.Approvals.GroupBy(item => item.Order).ToList();
-        var unresolved = levels.Where(level => level.All(item => item.Status == ApprovalStatus.Pending))
-            .OrderBy(level => level.Key).ToList();
-        stockAdjustment.Approved = decision == ApprovalStatus.Approved
-            && !unresolved.Any(level => level.Any(item => item.Required));
-
-        foreach (var alternative in stockAdjustment.Approvals.Where(item => item.Status == ApprovalStatus.Pending))
-        {
-            if (alternative.Order == stage.Order || stockAdjustment.Approved || decision == ApprovalStatus.Rejected)
-                alternative.ActivatedAt = null;
-        }
-        if (decision == ApprovalStatus.Approved && !stockAdjustment.Approved)
-        {
-            var next = unresolved.FirstOrDefault(level => level.All(item => !item.ActivatedAt.HasValue));
-            if (next is not null)
-                foreach (var candidate in next) candidate.ActivatedAt = now;
-        }
+        // Several roles may share a level here, and one of them is enough.
+        stockAdjustment.Approved = ApprovalSteps.Decide(stockAdjustment.Approvals, stage, decision, assigneeId, comments, now, alternatives: true);
 
         context.ApprovalActionLogs.Add(new ApprovalActionLog
         {
@@ -3236,6 +517,9 @@ public class ApprovalRepository(
         if (stockAdjustment.Approved)
             return await serviceProvider.GetRequiredService<IStockAdjustmentRepository>()
                 .ApplyStockAdjustment(modelId, assigneeId);
+        if (decision == ApprovalStatus.Rejected)
+            ApprovalDecision.TellRequester(context, nameof(StockAdjustment), modelId, $"Stock adjustment {stockAdjustment.AdjustmentNumber}",
+                [stockAdjustment.CreatedById], actorId, comments);
 
         await context.SaveChangesAsync();
         return Result.Success();
@@ -3923,6 +1207,10 @@ public class ApprovalRepository(
             }));
         }
 
+        if (modelType is null || DirectApprovals.Handles(modelType))
+            entitiesRequiringApproval.AddRange(await DirectEntities(
+                await DirectApprovals.Waiting(context, userId, roleIds ?? [], viewerId, modelType)));
+
         if (!string.IsNullOrEmpty(modelType))
         {
             entitiesRequiringApproval = entitiesRequiringApproval
@@ -3932,6 +1220,23 @@ public class ApprovalRepository(
 
         await ResponseApprovalIdentity.Apply(context, entitiesRequiringApproval);
         return entitiesRequiringApproval.OrderByDescending(a => a.CreatedAt).ToList();
+    }
+
+    private async Task<List<ApprovalEntity>> DirectEntities(List<(DirectType Type, DirectDocument Document)> waiting)
+    {
+        if (waiting.Count == 0) return [];
+        var departmentIds = waiting.Select(item => item.Document.DepartmentId).Distinct().ToList();
+        var userIds = waiting.Select(item => item.Document.RequestedById).Distinct().ToList();
+        var departments = await context.Departments.IgnoreQueryFilters().AsNoTracking().Where(item => departmentIds.Contains(item.Id)).ToDictionaryAsync(item => item.Id);
+        var users = await context.Users.IgnoreQueryFilters().AsNoTracking().Where(item => userIds.Contains(item.Id)).ToDictionaryAsync(item => item.Id);
+        return waiting.Select(item => new ApprovalEntity
+        {
+            ModelType = item.Type.Name, Id = item.Document.Id, ParentId = item.Document.ParentId,
+            Code = item.Document.Code, CreatedAt = item.Document.RaisedAt,
+            Department = mapper.Map<DepartmentDto>(departments.GetValueOrDefault(item.Document.DepartmentId ?? Guid.Empty)),
+            RequestedBy = mapper.Map<UserDto>(users.GetValueOrDefault(item.Document.RequestedById ?? Guid.Empty)),
+            ApprovalLogs = GetApprovalLogs(item.Document.Id),
+        }).ToList();
     }
 
     public async Task<List<UserDto>> GetUsersWithPendingApprovals()
@@ -3993,6 +1298,12 @@ public class ApprovalRepository(
             )
         );
 
+        foreach (var stage in await DirectApprovals.OpenStages(context))
+        {
+            if (stage.UserId is { } person) userIdsFromStages.Add(person);
+            if (stage.RoleId is { } role) roleIdsFromStages.Add(role);
+        }
+
         var finalUserIds = new HashSet<Guid>(userIdsFromStages);
 
         if (roleIdsFromStages.Count != 0)
@@ -4019,6 +1330,8 @@ public class ApprovalRepository(
         var keys = new List<PendingApprovalKey>();
         foreach (var query in (await PendingApprovalQueries.For(context, userId, roleIds ?? [], viewerId)).Keys())
             keys.AddRange(await query.ToListAsync());
+        keys.AddRange((await DirectApprovals.Waiting(context, userId, roleIds ?? [], viewerId))
+            .Select(item => new PendingApprovalKey(item.Type.Name, item.Document.Id)));
         return keys;
     }
 
@@ -4560,25 +1873,6 @@ public class ApprovalRepository(
         }
     }
 
-    private static List<ResponsibleApprovalStage> GetNextApprovalStages(
-        List<ResponsibleApprovalStage> stages,
-        Guid _,
-        IReadOnlyCollection<Guid> __
-    )
-    {
-        var nextOrder = stages
-            .Where(stage => stage.Status == ApprovalStatus.Pending
-                            && !stage.ActivatedAt.HasValue)
-            .OrderBy(stage => stage.Order)
-            .Select(stage => (int?)stage.Order)
-            .FirstOrDefault();
-        return nextOrder.HasValue
-            ? stages.Where(stage => stage.Status == ApprovalStatus.Pending
-                                    && !stage.ActivatedAt.HasValue
-                                    && stage.Order == nextOrder.Value).ToList()
-            : [];
-    }
-
     public List<ResponsibleApprovalStage> GetCurrentApprovalStage(
         List<ResponsibleApprovalStage> stages,
         Guid userId,
@@ -4590,53 +1884,20 @@ public class ApprovalRepository(
         List<ResponsibleApprovalStage> stages,
         Guid userId,
         IReadOnlyCollection<Guid> roleIds
-    )
-    {
-        var result = new List<ResponsibleApprovalStage>();
+    ) => ApprovalSteps.Open(stages, userId, roleIds);
 
-        // Sort by order first
-        var sortedStages = stages
-            .Where(s => s.Status == ApprovalStatus.Pending && s.ActivatedAt.HasValue)
-            .OrderBy(s => s.Order).ToList();
+    public Task<Result<ApprovalRejectionDto>> GetRejection(string modelType, Guid modelId, Guid userId) =>
+        ApprovalResubmission.Read(context, modelType, modelId, userId);
 
-        // Find the next required unapproved stage
-        var nextRequired = sortedStages.FirstOrDefault(s =>
-            s.Required
-            && s.Status != ApprovalStatus.Approved
-            && (s.UserId == userId || (s.RoleId.HasValue && roleIds.Contains(s.RoleId.Value)))
-        );
-
-        if (nextRequired == null)
-        {
-            // If there's no more required stages, return any unapproved unrequired ones
-            result.AddRange(
-                sortedStages.Where(s =>
-                    !s.Required
-                    && s.Status != ApprovalStatus.Approved
-                    && (s.UserId == userId || (s.RoleId.HasValue && roleIds.Contains(s.RoleId.Value)))
-                )
-            );
-            return result;
-        }
-
-        // Get all unrequired unapproved stages that come *before* the required one
-        var priorUnrequired = sortedStages
-            .Where(s =>
-                !s.Required && s.Status != ApprovalStatus.Approved && s.Order < nextRequired.Order
-                && (s.UserId == userId || (s.RoleId.HasValue && roleIds.Contains(s.RoleId.Value)))
-            )
-            .ToList();
-
-        result.AddRange(priorUnrequired);
-        result.Add(nextRequired);
-
-        return result;
-    }
+    public Task<Result> Resubmit(string modelType, Guid modelId, Guid userId, string comments) =>
+        ApprovalResubmission.Send(context, this, modelType, modelId, userId, comments);
 
     public async Task CreateInitialApprovalsAsync(string modelType, Guid modelId, Guid? triggeringActorId = null)
     {
         if (modelType == nameof(StockAdjustment) && await context.StockAdjustments.AnyAsync(item =>
                 item.Id == modelId && (item.Approved || item.Approvals.Any()))) return;
+
+        await ApprovalResubmission.Clear(context, modelType, modelId);
 
         // A document type with a review step goes to review first; its approvals start when the review is confirmed.
         if (!await APP.Services.Reviews.DocumentReviewGate.MayStartApprovalsAsync(context, modelType, modelId, triggeringActorId))
@@ -4718,10 +1979,12 @@ public class ApprovalRepository(
         switch (modelType)
         {
             case nameof(StockDiscrepancy):
-                await StockDiscrepancyApprovalHandler.CreateAsync(context, modelId, stages, approval!);
+                await StartRound(row => row.StockDiscrepancyId == modelId, stages,
+                    () => new StockDiscrepancyApproval { StockDiscrepancyId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ShipmentDiscrepancy):
-                await ShipmentDiscrepancyApprovalHandler.CreateAsync(context, modelId, stages, approval!);
+                await StartRound(row => row.ShipmentDiscrepancyId == modelId, stages,
+                    () => new ShipmentDiscrepancyApproval { ShipmentDiscrepancyId = modelId, ApprovalId = approval.Id });
                 break;
             case StockRequisitionIssueApprovalHandler.ModelType:
                 await StockRequisitionIssueApprovalHandler.CreateAsync(context, modelId, stages, approval!);
@@ -4731,64 +1994,77 @@ public class ApprovalRepository(
             case "PurchaseRequisition":
             case "TrialRequisition":
             case "Requisition":
-                await CreateRequisitionApprovals(modelId, stages, approval);
+                await StartRequisitionRound(modelId, stages, approval);
                 break;
             case nameof(BillingSheet):
-                await CreateBillingSheetApprovals(modelId, stages, approval);
+                await StartRound(row => row.BillingSheetId == modelId, stages,
+                    () => new BillingSheetApproval { BillingSheetId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PurchaseOrder):
-                await CreatePurchaseOrderApprovals(modelId, stages, approval);
+                await StartPurchaseOrderRound(modelId, stages, approval);
                 break;
             case nameof(LeaveRequest):
-                await CreateLeaveRequestApprovals(modelId, stages, approval);
+                await StartRound(row => row.LeaveRequestId == modelId, stages,
+                    () => new LeaveRequestApproval { LeaveRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(OvertimeRequest):
-                await CreateOvertimeRequestApprovals(modelId, stages, approval);
+                await StartRound(row => row.OvertimeRequestId == modelId, stages,
+                    () => new OvertimeRequestApproval { OvertimeRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PayrollRun):
-                await CreatePayrollRunApprovals(modelId, stages, approval);
+                await StartRound(row => row.PayrollRunId == modelId, stages,
+                    () => new PayrollRunApproval { PayrollRunId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PerformanceReview):
-                await CreatePerformanceReviewApprovals(modelId, stages, approval);
+                await StartRound(row => row.PerformanceReviewId == modelId, stages,
+                    () => new PerformanceReviewApproval { PerformanceReviewId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(Response):
-                await CreateResponseApprovals(modelId, stages, approval);
+                await ResponseApprovalRoundManager.StartAsync(context, modelId, stages, approval);
                 break;
             case nameof(ProformaInvoice):
-                await CreateProformaInvoiceApprovals(modelId, stages, approval);
+                await StartRound(row => row.ProformaInvoiceId == modelId, stages,
+                    () => new ProformaInvoiceApproval { ProformaInvoiceId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ShipmentDocument):
-                await CreateShipmentDocumentApprovals(modelId, stages, approval);
+                await StartRound(row => row.ShipmentDocumentId == modelId, stages,
+                    () => new ShipmentDocumentApproval { ShipmentDocumentId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(JobRequest):
-                await CreateJobRequestApprovals(modelId, stages, approval);
+                await StartRound(row => row.JobRequestId == modelId, stages,
+                    () => new JobRequestApproval { JobRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ProductionExtraPacking):
-                await CreateProductionExtraPackingApprovals(modelId, stages, approval);
+                await StartRound(row => row.ProductionExtraPackingId == modelId, stages,
+                    () => new ProductionExtraPackingApproval { ProductionExtraPackingId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(FinishedGoodsTransferNote):
-                await CreateFinishedGoodsTransferNoteApprovals(modelId, stages, approval);
+                await StartRound(row => row.FinishedGoodsTransferNoteId == modelId, stages,
+                    () => new FinishedGoodsTransferNoteApproval { FinishedGoodsTransferNoteId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(StockAdjustment):
-                await CreateStockAdjustmentApprovals(modelId, stages, approval);
+                await StartRound(row => row.StockAdjustmentId == modelId, stages,
+                    () => new StockAdjustmentApproval { StockAdjustmentId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(AllocateProductionOrder):
-                await AllocateProductionOrderApprovalHandler.CreateAsync(
-                    context, modelId, stages, approval);
+                await StartRound(row => row.AllocateProductionOrderId == modelId, stages,
+                    () => new AllocateProductionOrderApprovals { AllocateProductionOrderId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(StaffRequisition):
-                await CreateStaffRequisitionApprovals(modelId, stages, approval);
+                await StartRound(row => row.StaffRequisitionId == modelId, stages,
+                    () => new StaffRequisitionApproval { StaffRequisitionId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ProductionOrder):
-                await CreateProductionOrderApprovals(modelId, stages, approval);
+                await StartRound(row => row.ProductionOrderId == modelId, stages,
+                    () => new ProductionOrderApprovals { ProductionOrderId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(CustomerQuotation):
-                await CustomerQuotationApprovalHandler.CreateAsync(
-                    context, modelId, stages, approval);
+                await StartRound(row => row.CustomerQuotationId == modelId, stages,
+                    () => new CustomerQuotationApproval { CustomerQuotationId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(SupplierPricingAgreement):
-                await SupplierPricingAgreementApprovalHandler.CreateAsync(
-                    context, modelId, stages, approval);
+                await StartRound(row => row.SupplierPricingAgreementId == modelId, stages,
+                    () => new SupplierPricingAgreementApproval { SupplierPricingAgreementId = modelId, ApprovalId = approval.Id });
                 break;
             case CostingPriceListApprovalHandler.ModelType:
                 await CostingPriceListApprovalHandler.CreateAsync(context, modelId, stages, approval, triggeringActorId);
@@ -4800,13 +2076,16 @@ public class ApprovalRepository(
                 await StpRevisionApprovalHandler.CreateAsync(context, modelId, stages, approval);
                 break;
             case nameof(RndProject):
-                await RndProjectApprovalHandler.CreateAsync(context, modelId, stages, approval);
+                await StartRound(row => row.RndProjectId == modelId, stages,
+                    () => new RndProjectApprovals { RndProjectId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(RndFormulation):
-                await RndFormulationApprovalHandler.CreateAsync(context, modelId, stages, approval);
+                await StartRound(row => row.RndFormulationId == modelId, stages,
+                    () => new RndFormulationApprovals { RndFormulationId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(RndTechnologyTransfer):
-                await RndTechnologyTransferApprovalHandler.CreateAsync(context, modelId, stages, approval);
+                await StartRound(row => row.RndTechnologyTransferId == modelId, stages,
+                    () => new RndTechnologyTransferApprovals { RndTechnologyTransferId = modelId, ApprovalId = approval.Id });
                 break;
             case QcWorksheetModelTypes.StandardTestProcedure:
             case QcWorksheetModelTypes.WorksheetTemplate:
@@ -4823,486 +2102,47 @@ public class ApprovalRepository(
     }
 
 
-    private async Task CreateRequisitionApprovals(
-        Guid requisitionId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
+    /// <summary>
+    /// Opens the document's approval from the workflow. Nothing happens while a round is waiting, so starting twice is safe.
+    /// A rejected round is replaced, so a document submitted again waits for its approvers again; its decisions stay in
+    /// <see cref="ApprovalActionLog"/>.
+    /// </summary>
+    private async Task StartRound<T>(Expression<Func<T, bool>> ofDocument, List<ApprovalStage> workflow, Func<T> row, Func<List<T>, bool> replaces = null)
+        where T : ResponsibleApprovalStage
     {
-        var contentRevision = await context.Requisitions.Where(item => item.Id == requisitionId)
-            .Select(item => item.ContentRevision).SingleAsync();
-        var exists = await context.RequisitionApprovals.AnyAsync(a =>
-            a.RequisitionId == requisitionId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new RequisitionApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                RequisitionId = requisitionId,
-                ContentRevision = contentRevision,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.RequisitionApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateBillingSheetApprovals(
-        Guid sheetId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.BillingSheetApprovals.AnyAsync(a =>
-            a.BillingSheetId == sheetId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new BillingSheetApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                BillingSheetId = sheetId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.BillingSheetApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreatePurchaseOrderApprovals(
-        Guid orderId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var previousRound = await context.PurchaseOrderApprovals
-            .Where(a => a.PurchaseOrderId == orderId)
-            .ToListAsync();
-
-        // A round still waiting on someone is the current one, so checking twice changes nothing.
-        if (previousRound.Any(a => a.Status == ApprovalStatus.Pending))
-            return;
-
-        // Every step of an earlier round was decided (a revised order checked again, or a rejected one).
-        // Those rows would block the new round: approve picks the first undecided row of an order, and an
-        // old rejected row never becomes approved. Decisions stay in ApprovalActionLogs, so replace the rows.
-        if (previousRound.Count != 0)
+        var previous = await context.Set<T>().Where(ofDocument).ToListAsync();
+        if (previous.Count != 0)
         {
-            context.PurchaseOrderApprovals.RemoveRange(previousRound);
-            var order = await context.PurchaseOrders.FirstOrDefaultAsync(po => po.Id == orderId);
-            if (order is not null)
-                order.Approved = false;
+            if (ApprovalSteps.Waiting(previous)) return;
+            if (!(replaces?.Invoke(previous) ?? previous.Any(stage => stage.Status == ApprovalStatus.Rejected))) return;
+            context.Set<T>().RemoveRange(previous);
         }
-
-        var approvals = stages
-            .Select(stage => new PurchaseOrderApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                PurchaseOrderId = orderId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.PurchaseOrderApprovals.AddRangeAsync(approvals);
+        context.Set<T>().AddRange(ApprovalSteps.Start(workflow, row, DateTime.UtcNow));
         await context.SaveChangesAsync();
     }
 
-    private async Task CreateLeaveRequestApprovals(
-        Guid leaveRequestId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
+    /// <summary>
+    /// A repaired requisition gets a new content revision, and the rows of earlier revisions stay as history. A rejected stock
+    /// requisition is final, because its stock was released; the others may be sent again.
+    /// </summary>
+    private async Task StartRequisitionRound(Guid id, List<ApprovalStage> workflow, Approval approval)
     {
-        var exists = await context.LeaveRequestApprovals.AnyAsync(a =>
-            a.LeaveRequestId == leaveRequestId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new LeaveRequestApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                LeaveRequestId = leaveRequestId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.LeaveRequestApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
+        var requisition = await context.Requisitions.Where(item => item.Id == id).Select(item => new { item.ContentRevision, item.RequisitionType }).SingleAsync();
+        await StartRound(row => row.RequisitionId == id, workflow,
+            () => new RequisitionApproval { RequisitionId = id, ApprovalId = approval.Id, ContentRevision = requisition.ContentRevision },
+            previous => requisition.RequisitionType != RequisitionType.Stock && previous.Any(stage => stage.Status == ApprovalStatus.Rejected));
     }
 
-    private async Task CreatePayrollRunApprovals(
-        Guid payrollRunId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
+    /// <summary>A revised order is checked and approved again, so any decided round is replaced, approved or not.</summary>
+    private async Task StartPurchaseOrderRound(Guid id, List<ApprovalStage> workflow, Approval approval)
     {
-        var exists = await context.PayrollRunApprovals.AnyAsync(a =>
-            a.PayrollRunId == payrollRunId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new PayrollRunApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                PayrollRunId = payrollRunId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.PayrollRunApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
+        var order = await context.PurchaseOrders.FirstOrDefaultAsync(item => item.Id == id);
+        await StartRound(row => row.PurchaseOrderId == id, workflow, () => new PurchaseOrderApproval { PurchaseOrderId = id, ApprovalId = approval.Id }, _ =>
+        {
+            if (order is not null) order.Approved = false;
+            return true;
+        });
     }
-
-    private async Task CreatePerformanceReviewApprovals(
-        Guid performanceReviewId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.PerformanceReviewApprovals.AnyAsync(a =>
-            a.PerformanceReviewId == performanceReviewId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new PerformanceReviewApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                PerformanceReviewId = performanceReviewId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.PerformanceReviewApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateOvertimeRequestApprovals(
-        Guid overtimeRequestId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.OvertimeRequestApprovals.AnyAsync(a =>
-            a.OvertimeRequestId == overtimeRequestId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new OvertimeRequestApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                OvertimeRequestId = overtimeRequestId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.OvertimeRequestApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateResponseApprovals(
-        Guid responseId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        await ResponseApprovalRoundManager.StartAsync(context, responseId, stages, approval);
-    }
-
-    private async Task CreateProductionOrderApprovals(
-        Guid productionOrderId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.ProductionOrderApprovals.AnyAsync(a =>
-            a.ProductionOrderId == productionOrderId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new ProductionOrderApprovals
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                ProductionOrderId = productionOrderId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.ProductionOrderApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateShipmentDocumentApprovals(
-        Guid shipmentDocumentId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.ShipmentDocumentApprovals.AnyAsync(a =>
-            a.ShipmentDocumentId == shipmentDocumentId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new ShipmentDocumentApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                ShipmentDocumentId = shipmentDocumentId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.ShipmentDocumentApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateStaffRequisitionApprovals(
-        Guid staffRequisitionId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.StaffRequisitionApprovals.AnyAsync(a =>
-            a.StaffRequisitionId == staffRequisitionId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new StaffRequisitionApproval()
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                StaffRequisitionId = staffRequisitionId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.StaffRequisitionApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateJobRequestApprovals(
-        Guid jobRequestId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.JobRequestApprovals.AnyAsync(a =>
-            a.JobRequestId == jobRequestId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new JobRequestApproval()
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                JobRequestId = jobRequestId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.JobRequestApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateProductionExtraPackingApprovals(
-        Guid productionExtraPackingId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.ProductionExtraPackingApprovals.AnyAsync(a =>
-            a.ProductionExtraPackingId == productionExtraPackingId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new ProductionExtraPackingApproval()
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                ProductionExtraPackingId = productionExtraPackingId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.ProductionExtraPackingApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateFinishedGoodsTransferNoteApprovals(
-        Guid finishedGoodsTransferNoteId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.FinishedGoodsTransferNoteApprovals.AnyAsync(a =>
-            a.FinishedGoodsTransferNoteId == finishedGoodsTransferNoteId
-            && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new FinishedGoodsTransferNoteApproval()
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                FinishedGoodsTransferNoteId = finishedGoodsTransferNoteId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.FinishedGoodsTransferNoteApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateStockAdjustmentApprovals(
-        Guid adjustmentId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.StockAdjustmentApprovals.AnyAsync(a =>
-            a.StockAdjustmentId == adjustmentId
-        );
-        if (exists)
-            return;
-
-        var firstLevel = stages.Min(stage => stage.Order);
-        var approvals = stages
-            .Select(stage => new StockAdjustmentApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                StockAdjustmentId = adjustmentId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == firstLevel ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.StockAdjustmentApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private async Task CreateProformaInvoiceApprovals(
-        Guid proformaInvoiceId,
-        List<ApprovalStage> stages,
-        Approval approval
-    )
-    {
-        var exists = await context.ProformaInvoiceApprovals.AnyAsync(a =>
-            a.ProformaInvoiceId == proformaInvoiceId && a.ApprovalId == approval.Id
-        );
-        if (exists)
-            return;
-
-        var approvals = stages
-            .Select(stage => new ProformaInvoiceApproval
-            {
-                Required = stage.Required,
-                Order = stage.Order,
-                ProformaInvoiceId = proformaInvoiceId,
-                CreatedAt = DateTime.UtcNow,
-                ApprovalId = approval.Id,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            })
-            .ToList();
-
-        await context.ProformaInvoiceApprovals.AddRangeAsync(approvals);
-        await context.SaveChangesAsync();
-    }
-
-    private static bool IsResponseDecisionConflict(Exception error) =>
-        (error is DbUpdateException ? error.InnerException : error) is PostgresException
-        { SqlState: PostgresErrorCodes.SerializationFailure };
 
     private async Task AddApprovalLogs(CreateApprovalLog log)
     {
@@ -5346,433 +2186,6 @@ public class ApprovalRepository(
                 Status = log.Status,
             })
             .ToList();
-    }
-
-    public async Task ProcessApprovalEscalations(Guid userId, Guid roleId)
-    {
-        var cacheKey = "ApprovalsWithEscalation";
-        if (!cache.TryGetValue(cacheKey, out List<Approval> approvalsWithEscalation))
-        {
-            approvalsWithEscalation = await context.Approvals.ToListAsync();
-
-            var cacheEntryOptions = new MemoryCacheEntryOptions().SetSlidingExpiration(
-                TimeSpan.FromMinutes(10)
-            ); // Adjust expiration as needed
-
-            cache.Set(cacheKey, approvalsWithEscalation, cacheEntryOptions);
-        }
-
-        // Get entities that are not fully approved
-        var unapprovedRequisitions = await context
-            .Requisitions.AsSplitQuery()
-            .Where(r => !r.Approved)
-            .Include(requisition => requisition.Approvals)
-            .ToListAsync();
-
-        var unapprovedBillingSheets = await context
-            .BillingSheets.AsSplitQuery()
-            .Where(r => !r.Approved)
-            .Include(requisition => requisition.Approvals)
-            .ToListAsync();
-
-        var unapprovedPurchaseOrders = await context
-            .PurchaseOrders.AsSplitQuery()
-            .Where(r => !r.Approved)
-            .Include(requisition => requisition.Approvals)
-            .ToListAsync();
-
-        var unapprovedLeaveRequests = await context
-            .LeaveRequests.AsSplitQuery()
-            .Where(r => !r.Approved)
-            .Include(requisition => requisition.Approvals)
-            .ToListAsync();
-
-        var unapprovedOverTimeRequests = await context
-            .OvertimeRequests.AsSplitQuery()
-            .Where(r => !r.Approved)
-            .Include(requisition => requisition.Approvals)
-            .ToListAsync();
-
-        foreach (var approval in approvalsWithEscalation)
-        {
-            switch (approval.ItemType)
-            {
-                case "PurchaseRequisition":
-                case "StockRequisition":
-                    var requisition = unapprovedRequisitions.FirstOrDefault(r =>
-                        r.Approvals.Any(a => a.ApprovalId == approval.Id)
-                    );
-                    if (requisition != null)
-                    {
-                        await ProcessRequisitionEscalations(
-                            requisition,
-                            approval.EscalationDuration,
-                            userId,
-                            roleId
-                        );
-                    }
-                    break;
-                case "BillingSheet":
-                    var billingSheet = unapprovedBillingSheets.FirstOrDefault(bs =>
-                        bs.Approvals.Any(a => a.ApprovalId == approval.Id)
-                    );
-                    if (billingSheet != null)
-                    {
-                        await ProcessBillingSheetEscalations(
-                            billingSheet,
-                            approval.EscalationDuration,
-                            userId,
-                            roleId
-                        );
-                    }
-                    break;
-                case "PurchaseOrder":
-                    var purchaseOrder = unapprovedPurchaseOrders.FirstOrDefault(po =>
-                        po.Approvals.Any(a => a.ApprovalId == approval.Id)
-                    );
-                    if (purchaseOrder != null)
-                    {
-                        await ProcessPurchaseOrderEscalations(
-                            purchaseOrder,
-                            approval.EscalationDuration,
-                            userId,
-                            roleId
-                        );
-                    }
-                    break;
-                case nameof(LeaveRequest):
-                    var leaveRequest = unapprovedLeaveRequests.FirstOrDefault(po =>
-                        po.Approvals.Any(a => a.ApprovalId == approval.Id)
-                    );
-                    if (leaveRequest != null)
-                    {
-                        await ProcessLeaveRequestEscalations(
-                            leaveRequest,
-                            approval.EscalationDuration,
-                            userId,
-                            roleId
-                        );
-                    }
-                    break;
-
-                case nameof(OvertimeRequest):
-                    var overtimeRequest = unapprovedOverTimeRequests.FirstOrDefault(po =>
-                        po.Approvals.Any(a => a.ApprovalId == approval.Id)
-                    );
-                    if (overtimeRequest != null)
-                    {
-                        await ProcessOvertimeRequestEscalations(
-                            overtimeRequest,
-                            approval.EscalationDuration,
-                            userId,
-                            roleId
-                        );
-                    }
-                    break;
-            }
-        }
-    }
-
-    private async Task ProcessRequisitionEscalations(
-        Requisition requisition,
-        TimeSpan escalationDuration,
-        Guid userId,
-        Guid roleId
-    )
-    {
-        if (requisition is null || requisition.Approvals.Count == 0)
-            return;
-
-        var currentApprovalStages = GetCurrentApprovalStage(
-            requisition
-                .Approvals.Select(a => new ResponsibleApprovalStage
-                {
-                    Status = a.Status,
-                    Required = a.Required,
-                    Order = a.Order,
-                    CreatedAt = a.CreatedAt,
-                    ActivatedAt = a.ActivatedAt, // Include ActivatedAt
-                })
-                .ToList(),
-            userId,
-            roleId
-        );
-
-        if (currentApprovalStages.Count <= 1)
-            return;
-
-        var stagesToAutoApprove = currentApprovalStages
-            .Where(s =>
-                s.Status == ApprovalStatus.Pending
-                && s.ActivatedAt.HasValue
-                && DateTime.UtcNow - s.ActivatedAt.Value > escalationDuration
-            )
-            .ToList();
-
-        if (stagesToAutoApprove.Count != 0)
-        {
-            foreach (var stage in stagesToAutoApprove)
-            {
-                //var actualStage = requisition.Approvals.First(a => a.Id == stage.Id);
-                stage.Status = ApprovalStatus.Approved;
-                stage.ApprovalTime = DateTime.UtcNow;
-                stage.Comments = "Approval stage exceeded escalation duration.";
-                // You might want to record who auto-approved it (e.g., a system user)
-            }
-
-            // Check if the requisition is now fully approved
-            var allRequiredApproved = requisition
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                requisition.Approved = true;
-            }
-
-            context.Requisitions.Update(requisition);
-            await context.SaveChangesAsync();
-        }
-    }
-
-    private async Task ProcessBillingSheetEscalations(
-        BillingSheet billingSheet,
-        TimeSpan escalationDuration,
-        Guid userId,
-        Guid roleId
-    )
-    {
-        if (billingSheet is null || billingSheet.Approvals.Count == 0)
-            return;
-
-        var currentApprovalStages = GetCurrentApprovalStage(
-            billingSheet
-                .Approvals.Select(a => new ResponsibleApprovalStage
-                {
-                    Status = a.Status,
-                    Required = a.Required,
-                    Order = a.Order,
-                    CreatedAt = a.CreatedAt,
-                    ActivatedAt = a.ActivatedAt,
-                })
-                .ToList(),
-            userId,
-            roleId
-        );
-
-        if (currentApprovalStages.Count <= 1)
-            return;
-
-        var stagesToAutoApprove = currentApprovalStages
-            .Where(s =>
-                s.Status == ApprovalStatus.Pending
-                && s.ActivatedAt.HasValue
-                && DateTime.UtcNow - s.ActivatedAt.Value > escalationDuration
-            )
-            .ToList();
-
-        if (stagesToAutoApprove.Count != 0)
-        {
-            foreach (var stage in stagesToAutoApprove)
-            {
-                //var actualStage = billingSheet.Approvals.First(a => a.Id == stage.Id);
-                stage.Status = ApprovalStatus.Approved;
-                stage.ApprovalTime = DateTime.UtcNow;
-                stage.Comments = "Approval stage exceeded escalation duration.";
-            }
-
-            var allRequiredApproved = billingSheet
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                billingSheet.Approved = true;
-            }
-
-            context.BillingSheets.Update(billingSheet);
-            await context.SaveChangesAsync();
-        }
-    }
-
-    private async Task ProcessPurchaseOrderEscalations(
-        PurchaseOrder purchaseOrder,
-        TimeSpan escalationDuration,
-        Guid userId,
-        Guid roleId
-    )
-    {
-        if (purchaseOrder is null || purchaseOrder.Approvals.Count == 0)
-            return;
-
-        var currentApprovalStages = GetCurrentApprovalStage(
-            purchaseOrder
-                .Approvals.Select(a => new ResponsibleApprovalStage
-                {
-                    Status = a.Status,
-                    Required = a.Required,
-                    Order = a.Order,
-                    CreatedAt = a.CreatedAt,
-                    ActivatedAt = a.ActivatedAt,
-                })
-                .ToList(),
-            userId,
-            roleId
-        );
-
-        if (currentApprovalStages.Count <= 1)
-            return;
-
-        var stagesToAutoApprove = currentApprovalStages
-            .Where(s =>
-                s.Status == ApprovalStatus.Pending
-                && s.ActivatedAt.HasValue
-                && DateTime.UtcNow - s.ActivatedAt.Value > escalationDuration
-            )
-            .ToList();
-
-        if (stagesToAutoApprove.Count != 0)
-        {
-            foreach (var stage in stagesToAutoApprove)
-            {
-                //var actualStage = purchaseOrder.Approvals.First(a => a.Id == stage.Id);
-                stage.Status = ApprovalStatus.Approved;
-                stage.ApprovalTime = DateTime.UtcNow;
-                stage.Comments = "Approval stage exceeded escalation duration.";
-            }
-
-            var allRequiredApproved = purchaseOrder
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                purchaseOrder.Approved = true;
-            }
-
-            await context.SaveChangesAsync();
-        }
-    }
-
-    private async Task ProcessLeaveRequestEscalations(
-        LeaveRequest leaveRequest,
-        TimeSpan escalationDuration,
-        Guid userId,
-        Guid roleId
-    )
-    {
-        if (leaveRequest is null || leaveRequest.Approvals.Count == 0)
-            return;
-
-        var currentApprovalStages = GetCurrentApprovalStage(
-            leaveRequest
-                .Approvals.Select(a => new ResponsibleApprovalStage
-                {
-                    Status = a.Status,
-                    Required = a.Required,
-                    Order = a.Order,
-                    CreatedAt = a.CreatedAt,
-                    ActivatedAt = a.ActivatedAt,
-                })
-                .ToList(),
-            userId,
-            roleId
-        );
-
-        if (currentApprovalStages.Count <= 1)
-            return;
-
-        var stagesToAutoApprove = currentApprovalStages
-            .Where(s =>
-                s.Status == ApprovalStatus.Pending
-                && s.ActivatedAt.HasValue
-                && DateTime.UtcNow - s.ActivatedAt.Value > escalationDuration
-            )
-            .ToList();
-
-        if (stagesToAutoApprove.Count != 0)
-        {
-            foreach (var stage in stagesToAutoApprove)
-            {
-                //var actualStage = purchaseOrder.Approvals.First(a => a.Id == stage.Id);
-                stage.Status = ApprovalStatus.Approved;
-                stage.ApprovalTime = DateTime.UtcNow;
-                stage.Comments = "Approval stage exceeded escalation duration.";
-            }
-
-            var allRequiredApproved = leaveRequest
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                leaveRequest.Approved = true;
-                leaveRequest.LeaveStatus = LeaveStatus.Approved;
-            }
-
-            await context.SaveChangesAsync();
-        }
-    }
-
-    private async Task ProcessOvertimeRequestEscalations(
-        OvertimeRequest overtimeRequest,
-        TimeSpan escalationDuration,
-        Guid userId,
-        Guid roleId
-    )
-    {
-        if (overtimeRequest is null || overtimeRequest.Approvals.Count == 0)
-            return;
-
-        var currentApprovalStages = GetCurrentApprovalStage(
-            overtimeRequest
-                .Approvals.Select(a => new ResponsibleApprovalStage
-                {
-                    Status = a.Status,
-                    Required = a.Required,
-                    Order = a.Order,
-                    CreatedAt = a.CreatedAt,
-                    ActivatedAt = a.ActivatedAt,
-                })
-                .ToList(),
-            userId,
-            roleId
-        );
-
-        if (currentApprovalStages.Count <= 1)
-            return;
-
-        var stagesToAutoApprove = currentApprovalStages
-            .Where(s =>
-                s.Status == ApprovalStatus.Pending
-                && s.ActivatedAt.HasValue
-                && DateTime.UtcNow - s.ActivatedAt.Value > escalationDuration
-            )
-            .ToList();
-
-        if (stagesToAutoApprove.Count != 0)
-        {
-            foreach (var stage in stagesToAutoApprove)
-            {
-                //var actualStage = purchaseOrder.Approvals.First(a => a.Id == stage.Id);
-                stage.Status = ApprovalStatus.Approved;
-                stage.ApprovalTime = DateTime.UtcNow;
-                stage.Comments = "Approval stage exceeded escalation duration.";
-            }
-
-            var allRequiredApproved = overtimeRequest
-                .Approvals.Where(s => s.Required)
-                .All(s => s.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-            {
-                overtimeRequest.Approved = true;
-                overtimeRequest.ApprovalStatus = ApprovalStatus.Approved;
-                overtimeRequest.Status = OvertimeStatus.Approved;
-            }
-
-            await context.SaveChangesAsync();
-        }
     }
 
     /*private async Task<Result> AllocateProduct(ProductionOrder request)
@@ -5892,7 +2305,7 @@ public class ApprovalRepository(
         context.SupplierPricingAgreementApprovals.IgnoreQueryFilters(), context.AllocateProductionOrderApprovals.IgnoreQueryFilters(), context.RndProjectApprovals.IgnoreQueryFilters(),
         context.RndFormulationApprovals.IgnoreQueryFilters(), context.RndTechnologyTransferApprovals.IgnoreQueryFilters(), context.FinishedGoodsTransferNoteApprovals.IgnoreQueryFilters(),
         context.ProductionExtraPackingApprovals.IgnoreQueryFilters(), context.PaymentApprovals.IgnoreQueryFilters(), context.ResponseApprovals.IgnoreQueryFilters(),
-        context.ApprovedVendorListApprovals, context.CostingPriceListApprovals, context.StpRevisionApprovals,
+        context.ApprovedVendorListApprovals, context.CostingPriceListApprovals, context.StpRevisionApprovals, context.DocumentApprovals,
     ];
 
     /// <summary>
@@ -6043,6 +2456,15 @@ public class ApprovalRepository(
                 )
                 .ToListAsync();
             foreach (var a in stpApprovals)
+                a.UserId = request.ToUserId;
+
+            // Documents decided on their own page
+            var documentApprovals = await context
+                .DocumentApprovals.Where(a =>
+                    a.UserId == request.FromUserId && a.Status == ApprovalStatus.Pending
+                )
+                .ToListAsync();
+            foreach (var a in documentApprovals)
                 a.UserId = request.ToUserId;
 
             // Service Memos

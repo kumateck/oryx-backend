@@ -1,4 +1,4 @@
-using System.Data;
+using APP.Services.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Reviews;
 using DOMAIN.Entities.Approvals;
@@ -22,63 +22,34 @@ internal static class StpRevisionApprovalHandler
     internal static async Task CreateAsync(ApplicationDbContext context, Guid revisionId, List<ApprovalStage> stages, Approval approval)
     {
         if (await context.StpRevisionApprovals.AnyAsync(item => item.StpRevisionId == revisionId && item.ApprovalId == approval.Id)) return;
-        await context.StpRevisionApprovals.AddRangeAsync(stages.Select((stage, index) => new StpRevisionApproval
-        {
-            Id = Guid.NewGuid(), StpRevisionId = revisionId, ApprovalId = approval.Id, Order = stage.Order,
-            Required = stage.Required, UserId = stage.UserId, RoleId = stage.RoleId,
-            ActivatedAt = index == 0 ? DateTime.UtcNow : null, CreatedAt = DateTime.UtcNow,
-        }));
+        context.StpRevisionApprovals.AddRange(ApprovalSteps.Start(stages,
+            () => new StpRevisionApproval { Id = Guid.NewGuid(), StpRevisionId = revisionId, ApprovalId = approval.Id }, DateTime.UtcNow));
         await context.SaveChangesAsync();
     }
 
-    internal static Task<Result> ApproveAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds, string comments) =>
-        DecideAsync(context, id, userId, roleIds, comments, ApprovalStatus.Approved);
-
-    internal static Task<Result> RejectAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds, string comments) =>
-        DecideAsync(context, id, userId, roleIds, comments, ApprovalStatus.Rejected);
-
-    private static async Task<Result> DecideAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds,
-        string comments, ApprovalStatus decision)
+    internal static async Task<Result<ApprovalDocument>> Load(ApplicationDbContext context, Guid id, Guid userId, ApprovalStatus decision)
     {
-        await using var transaction = context.Database.IsRelational()
-            ? await context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         var revision = await context.StpRevisions.Include(item => item.Approvals).FirstOrDefaultAsync(item => item.Id == id);
         if (revision is null) return Error.NotFound("StpRevision.NotFound", "STP revision not found.");
         var key = StpRevisionPermissions.Key(decision == ApprovalStatus.Approved ? StpRevisionTask.Approve : StpRevisionTask.Reject, revision.Kind);
-        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(key))
-            return Error.Forbidden("StpRevision.Permission", $"You need {key} for this.");
-        if (revision.Status != StpRevisionStatus.Pending)
-            return Error.Conflict("StpRevision.Status", "Only a revision awaiting approval can be approved or rejected.");
-        var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
-        if (review?.Status != DocumentReviewStatus.Confirmed)
-            return Error.Conflict("StpRevision.Review", "The revision must pass review before an approval decision.");
-        var stage = revision.Approvals.Where(item => item.Status == ApprovalStatus.Pending && item.ActivatedAt.HasValue)
-            .OrderBy(item => item.Order).FirstOrDefault();
-        if (stage is null) return Error.Conflict("StpRevision.Stage", "No approval stage is active.");
-        if (stage.UserId != userId && (!stage.RoleId.HasValue || roleIds?.Contains(stage.RoleId.Value) != true))
-            return Error.Validation("Approval.Unauthorized", "You are not assigned to this approval stage.");
-
-        stage.Status = decision;
-        stage.Comments = comments?.Trim();
-        stage.ApprovalTime = DateTime.UtcNow;
-        stage.ApprovedById = userId;
-        var next = decision == ApprovalStatus.Approved
-            ? revision.Approvals.Where(item => item.Status == ApprovalStatus.Pending && item.Order > stage.Order).OrderBy(item => item.Order).FirstOrDefault()
-            : null;
-        if (next is not null) next.ActivatedAt = DateTime.UtcNow;
-        if (decision == ApprovalStatus.Rejected) revision.Status = StpRevisionStatus.Rejected;
-        revision.UpdatedAt = DateTime.UtcNow;
-        revision.LastUpdatedById = userId;
-        context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = revision.Id, UserId = userId, Status = decision, Comments = comments?.Trim() });
-        await context.SaveChangesAsync();
-        var allRequired = revision.Approvals.Where(item => item.Required).All(item => item.Status == ApprovalStatus.Approved);
-        if (decision == ApprovalStatus.Approved && (next is null || allRequired))
+        return new ApprovalDocument
         {
-            var activation = await ActivateAsync(context, revision, userId);
-            if (activation.IsFailure) return activation;
-        }
-        if (transaction is not null) await transaction.CommitAsync();
-        return Result.Success();
+            Entity = revision, Stages = revision.Approvals, Name = $"STP {revision.StpNumber} revision {revision.RevisionNumber}",
+            Refused = async () =>
+            {
+                if (!(await CurrentPermissionSet.Load(context, userId)).Contains(key))
+                    return Error.Forbidden("StpRevision.Permission", $"You need {key} for this.");
+                if (revision.Status != StpRevisionStatus.Pending)
+                    return Error.Conflict("StpRevision.Status", "Only a revision awaiting approval can be approved or rejected.");
+                var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
+                return review?.Status == DocumentReviewStatus.Confirmed ? null
+                    : Error.Conflict("StpRevision.Review", "The revision must pass review before an approval decision.");
+            },
+            // The approved file is made from what is stored, so the signature is saved first.
+            SavedBeforeApproved = true,
+            Approved = async () => ApprovalDocument.Failure(await ActivateAsync(context, revision, userId)),
+            Rejected = ApprovalDocument.Do(() => revision.Status = StpRevisionStatus.Rejected),
+        };
     }
 
     /// <summary>Makes the revision the current one of its STP number and supersedes the one before it.</summary>

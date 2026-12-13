@@ -11,8 +11,10 @@ using SHARED;
 
 namespace DOMAIN.Entities.PurchaseOrders;
 
-public class PurchaseOrder : BaseEntity, IRequireApproval
+public class PurchaseOrder : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(100)] public string Code { get; set; }
     [StringLength(100)] public string ProFormaInvoiceNumber { get; set; }
     public Guid SourceRequisitionId { get; set; }
@@ -95,6 +97,7 @@ public enum PurchaseOrderAttachmentStatus
 
 public class PurchaseOrderDto : WithAttachment
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public string ProFormaInvoiceNumber { get; set; }
     public SupplierDto Supplier { get; set; }

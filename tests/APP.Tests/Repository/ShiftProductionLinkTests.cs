@@ -1,10 +1,13 @@
 using APP.Repository;
+using SHARED;
 using APP.Services.Background;
 using APP.Services.Hr;
 using APP.Services.NotificationService;
 using APP.Services.Production;
+using APP.Services.Shifts;
 using APP.Utils;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.OvertimeRequests;
@@ -166,6 +169,56 @@ public sealed partial class ShiftRosterTests
         Assert.Contains("Dispensing", (await w.Db.Set<AlertDispatchRequest>().SingleAsync()).Message);
     }
 
+    /// <summary>Puts people who hold the key in this production department, another one, and a non-production one.</summary>
+    private static async Task<(Guid Own, Guid Elsewhere, Guid Office)> Three(World w, params string[] keys)
+    {
+        var office = new Department { Id = Guid.NewGuid(), Name = "Quality", Type = DepartmentType.NonProduction };
+        w.Department.Type = w.Other.Type = DepartmentType.Production;
+        w.Db.Add(office);
+        await w.Db.SaveChangesAsync();
+        return (await w.User(w.Department.Id, keys), await w.User(w.Other.Id, keys), await w.User(office.Id, keys));
+    }
+
+    [Fact]
+    public async Task Ending_training_is_not_told_to_another_production_department()
+    {
+        await using var w = await World.Create();
+        var (own, elsewhere, office) = await Three(w, PermissionKeys.CanCreateTrainingRecord);
+        await Train(w, await SkillFor(w, "Dispensing"), LongAgo, HrTestWorld.Today.AddDays(10), w.Ama);
+        Assert.Equal(1, await new HrDailyJobs(w.Db, new AlertRequestStager(w.Db)).RemindEndingTraining(DateTime.UtcNow));
+        var told = (await w.Db.Set<AlertDispatchRequest>().SingleAsync()).AssignedUserIds;
+        Assert.Equal(new[] { own, office }.Order(), told.Order());
+        Assert.DoesNotContain(elsewhere, told);
+    }
+
+    [Fact]
+    public async Task A_step_exception_is_told_to_its_own_department_and_every_non_production_approver()
+    {
+        await using var w = await World.Create();
+        var (own, _, office) = await Three(w, PermissionKeys.CanApproveStepException);
+        // Without a workflow the system grants the exception and nobody has to be told.
+        await TestWorkflow.Set(w.Db, nameof(StepException), own);
+        var ama = await w.Login(w.Ama);
+        var step = await Step(w);
+        await Check(w, StepSigningMode.Stop);
+        w.Actor.UserId = ama;
+        Assert.True((await new StepSigningRepository(w.Db, w.Background, w.Actor)
+            .RequestException(new RequestStepExceptionRequest { ProductionActivityStepId = step.Id, Reason = "Called in" })).IsSuccess);
+        Assert.Equal(new[] { own, office }.Order(), w.Sent[^1].To.Order());
+    }
+
+    [Fact]
+    public async Task Planners_for_every_department_are_not_told_about_another_production_department()
+    {
+        await using var w = await World.Create();
+        var (own, _, office) = await Three(w, PermissionKeys.CanPlanAllDepartmentShifts, PermissionKeys.CanApproveShiftRoster);
+        async Task<List<Guid>> Told() => (await ShiftPlanner.Holders(w.Db, PermissionKeys.CanApproveShiftRoster, w.Department.Id)).Select(user => user.Id).ToList();
+        Assert.Equal([own], await Told());
+        (await w.Db.Users.SingleAsync(user => user.Id == own)).IsDisabled = true;
+        await w.Db.SaveChangesAsync();
+        Assert.Equal([office], await Told());
+    }
+
     [Fact]
     public async Task Nothing_is_checked_until_the_rules_are_saved()
     {
@@ -246,6 +299,7 @@ public sealed partial class ShiftRosterTests
         var ama = await w.Login(w.Ama);
         var step = await Step(w);
         await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), w.Planner);
         var request = new RequestStepExceptionRequest { ProductionActivityStepId = step.Id, Action = StepSigningAction.Start, Reason = "Called in" };
 
         w.Actor.UserId = ama;
@@ -274,6 +328,7 @@ public sealed partial class ShiftRosterTests
         var ama = await w.Login(w.Ama);
         var step = await Step(w);
         await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), w.Planner);
         w.Actor.UserId = ama;
         var id = (await Signing(w).RequestException(new RequestStepExceptionRequest { ProductionActivityStepId = step.Id, Reason = "Called in" })).Value;
         w.Actor.UserId = w.Planner;

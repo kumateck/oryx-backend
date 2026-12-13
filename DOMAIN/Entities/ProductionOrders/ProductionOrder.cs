@@ -9,8 +9,10 @@ using SHARED;
 
 namespace DOMAIN.Entities.ProductionOrders;
 
-public class ProductionOrder : BaseEntity, IRequireApproval
+public class ProductionOrder : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(1000)] public string Code { get; set; }
     public Guid CustomerId { get; set; }
     public Customer Customer { get; set; }
@@ -85,8 +87,10 @@ public class ProductionOrderProductQuantity
 }
 
 
-public class AllocateProductionOrder : BaseEntity, IRequireApproval
+public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     public DateTime? CostingConfirmedAt { get; set; }
     public Guid? CostingConfirmedById { get; set; }
     public List<FinishedGoodsCostingLine> CostingLines { get; set; } = [];

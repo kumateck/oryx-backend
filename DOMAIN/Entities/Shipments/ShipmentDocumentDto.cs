@@ -9,6 +9,7 @@ namespace DOMAIN.Entities.Shipments;
 
 public class ShipmentDocumentDto : WithAttachment
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public ShipmentInvoiceDto ShipmentInvoice { get; set; }
     public List<ShipmentDiscrepancyDto> Discrepancies { get; set; } = [];

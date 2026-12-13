@@ -74,18 +74,18 @@ public class StaffAndProductionApprovalTests
         db.StaffRequisitions.Add(request);
         await db.SaveChangesAsync();
 
-        var early = await StaffAndProductionApprovalHandler.ReviewStaffAsync(
-            db, request.Id, second, [], "too early", ApprovalStatus.Approved);
+        var early = await ApprovalDecision.Make(
+            db, nameof(StaffRequisition), request.Id, second, [], "too early", ApprovalStatus.Approved);
         Assert.False(early.IsSuccess);
 
-        var firstResult = await StaffAndProductionApprovalHandler.ReviewStaffAsync(
-            db, request.Id, first, [], "Reviewed", ApprovalStatus.Approved);
+        var firstResult = await ApprovalDecision.Make(
+            db, nameof(StaffRequisition), request.Id, first, [], "Reviewed", ApprovalStatus.Approved);
         Assert.True(firstResult.IsSuccess);
         Assert.NotNull(request.Approvals[1].ActivatedAt);
         Assert.False(request.Approved);
 
-        var final = await StaffAndProductionApprovalHandler.ReviewStaffAsync(
-            db, request.Id, second, [], "Approved", ApprovalStatus.Approved);
+        var final = await ApprovalDecision.Make(
+            db, nameof(StaffRequisition), request.Id, second, [], "Approved", ApprovalStatus.Approved);
         Assert.True(final.IsSuccess);
         Assert.True(request.Approved);
         Assert.Equal(StaffRequisitionStatus.Approved, request.StaffRequisitionStatus);
@@ -113,8 +113,8 @@ public class StaffAndProductionApprovalTests
         db.ProductionOrders.Add(order);
         await db.SaveChangesAsync();
 
-        var result = await StaffAndProductionApprovalHandler.ReviewProductionAsync(
-            db, order.Id, reviewer, [], "Capacity unavailable", ApprovalStatus.Rejected);
+        var result = await ApprovalDecision.Make(
+            db, nameof(ProductionOrder), order.Id, reviewer, [], "Capacity unavailable", ApprovalStatus.Rejected);
 
         Assert.True(result.IsSuccess);
         Assert.False(order.Approved);

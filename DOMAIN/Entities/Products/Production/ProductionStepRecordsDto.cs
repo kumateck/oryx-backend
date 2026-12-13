@@ -42,6 +42,7 @@ public sealed class ProductionStepExtraMaterialDto
     public decimal Quantity { get; set; }
     public int Status { get; set; }
     public bool Approved { get; set; }
+    public DateTime? ApprovalRejectedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public CollectionItemDto CreatedBy { get; set; }
     public DateTime? IssuedAt { get; set; }

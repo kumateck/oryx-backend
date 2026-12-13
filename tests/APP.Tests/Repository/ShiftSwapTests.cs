@@ -20,8 +20,12 @@ public sealed partial class ShiftRosterTests
     private static CreateShiftSwapRequest Ask(ShiftAssignment shift, Employee colleague, ShiftAssignment? back = null) =>
         new() { ShiftAssignmentId = shift.Id, ColleagueId = colleague.Id, ReturnAssignmentId = back?.Id, Reason = "Family event" };
 
-    private static async Task<(Guid Ama, Guid Kofi, Guid Supervisor)> Logins(World w) =>
-        (await w.Login(w.Ama), await w.Login(w.Kofi), await w.User(w.Department.Id, PermissionKeys.CanApproveShiftSwap));
+    private static async Task<(Guid Ama, Guid Kofi, Guid Supervisor)> Logins(World w)
+    {
+        var supervisor = await w.User(w.Department.Id, PermissionKeys.CanApproveShiftSwap);
+        await TestWorkflow.Set(w.Db, nameof(ShiftSwapRequest), supervisor);
+        return (await w.Login(w.Ama), await w.Login(w.Kofi), supervisor);
+    }
 
     [Fact]
     public async Task Staff_see_their_own_shifts_once_published_and_nobody_elses()
@@ -81,6 +85,21 @@ public sealed partial class ShiftRosterTests
         var swapped = (await w.Repo.GetRoster(schedule)).Value.History.Single(item => item.Kind == RosterEventKind.Swapped);
         Assert.Equal((2, 1, 1), (swapped.Version, swapped.ShiftsAdded, swapped.ShiftsRemoved));
         Assert.Equal("ShiftSwap.Decided", (await w.Swaps.RejectSwap(id, "Late")).Error.Code);
+    }
+
+    [Fact]
+    public async Task With_no_approval_document_the_swap_happens_when_the_colleague_agrees()
+    {
+        await using var w = await World.Create();
+        var (ama, kofi) = (await w.Login(w.Ama), await w.Login(w.Kofi));
+        await Published(w, w.Ama);
+        w.Actor.UserId = ama;
+        var id = (await w.Swaps.RequestSwap(Ask(await ShiftOf(w, w.Ama, w.Monday), w.Kofi))).Value;
+        w.Actor.UserId = kofi;
+        Assert.True((await w.Swaps.AcceptSwap(id)).IsSuccess);
+        Assert.Equal(w.Monday, Assert.Single(await w.DaysOf(w.Kofi)));
+        var swap = await w.Db.ShiftSwapRequests.SingleAsync();
+        Assert.Equal((ShiftSwapStatus.Approved, null), (swap.Status, swap.DecidedById));
     }
 
     [Fact]

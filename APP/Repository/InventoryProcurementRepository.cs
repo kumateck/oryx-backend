@@ -496,6 +496,7 @@ public partial class InventoryProcurementRepository(
 
         await context.StockEntries.AddRangeAsync(stockEntries);
         await context.SaveChangesAsync();
+        await ReceiveAutomatically(stockEntries.Select(entry => entry.Id).ToList(), stockEntries[0].CreatedById);
 
         return Result.Success();
     }

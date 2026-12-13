@@ -859,6 +859,7 @@ public class ProductionMaterialRepairPostgresTests
                 Assert.Equal("Swap.QuantityMismatch", unbalanced.Error.Code);
                 request.SecondSwapShelfMaterialBatches[0].Quantity = replacementQuantity;
             }
+            await TestWorkflow.Set(db, nameof(SwapRequest), Actor);
             var created = await repository.CreateSwapRequest(request, Actor);
             Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
         }
@@ -872,6 +873,15 @@ public class ProductionMaterialRepairPostgresTests
         await using (var db = Context())
         {
             var swapId = await db.SwapRequests.IgnoreQueryFilters().Select(item => item.Id).SingleAsync();
+            var own = await new WarehouseRepository(db, null!, null!, NullLogger<WarehouseRepository>.Instance).ApproveSwapRequest(swapId, Actor);
+            Assert.True(own.IsFailure);
+            await db.SwapRequests.IgnoreQueryFilters().ExecuteUpdateAsync(set => set.SetProperty(item => item.CreatedById, (Guid?)null));
+            // The store that gives the stock decides, and production people decide only for their own department.
+            var elsewhere = await new WarehouseRepository(db, null!, null!, NullLogger<WarehouseRepository>.Instance).ApproveSwapRequest(swapId, Actor);
+            Assert.Equal("Approval.Department", elsewhere.Error.Code);
+            var giving = await db.SwapRequests.IgnoreQueryFilters().Select(item => item.SecondWarehouse.DepartmentId).SingleAsync();
+            await db.Users.Where(user => user.Id == Actor).ExecuteUpdateAsync(set => set.SetProperty(user => user.DepartmentId, giving));
+            db.ChangeTracker.Clear();
             var approved = await new WarehouseRepository(db, null!, null!, NullLogger<WarehouseRepository>.Instance).ApproveSwapRequest(swapId, Actor);
             Assert.True(approved.IsSuccess, approved.IsFailure ? approved.Error.Description : null);
         }

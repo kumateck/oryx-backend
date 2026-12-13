@@ -11,8 +11,10 @@ using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.PurchaseOrders;
 
-public class BillingSheet : BaseEntity, IRequireApproval
+public class BillingSheet : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(1000)] public string Code { get; set; }
     [StringLength(1000)] public string BillOfLading { get; set; }
     public Guid? SupplierId { get; set; }
@@ -73,6 +75,7 @@ public enum BillingSheetStatus
 
 public class BillingSheetDto : WithAttachment
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public string BillOfLading { get; set; }
     public SupplierDto Supplier { get; set; }

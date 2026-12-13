@@ -175,8 +175,10 @@ public class FinishedProductBatchMovement : BaseEntity
     public MovementType MovementType { get; set; }
 }
 
-public class FinishedGoodsTransferNote : BaseEntity, IRequireApproval
+public class FinishedGoodsTransferNote : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string TransferNoteNumber { get; set; }
     public Guid? FromWarehouseId { get; set; }
     public Warehouse FromWarehouse { get; set; }
@@ -245,6 +247,7 @@ public class FinishedGoodsTransferNoteQuantity
 
 public class FinishedGoodsTransferNoteDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string TransferNoteNumber { get; set; }
     public WarehouseDto FromWarehouse { get; set; }
     public WarehouseDto ToWarehouse { get; set; }

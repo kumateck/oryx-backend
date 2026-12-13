@@ -9,6 +9,7 @@ namespace DOMAIN.Entities.ProductionOrders;
 
 public class ProductionOrderDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public CustomerDto Customer { get; set; }
     public List<ProductionOrderProductsDto> Products { get; set; } = [];
@@ -22,6 +23,7 @@ public class ProductionOrderDto : BaseDto
 
 public class ProductionOrderListDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public CustomerDto Customer { get; set; }
     public decimal TotalValue { get; set; }
@@ -90,6 +92,7 @@ public class AllocateProductQuantityRequest
 
 public class AllocateProductionOrderDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string FefoExceptionReason { get; set; }
 
     public DateTime? CostingConfirmedAt { get; set; }

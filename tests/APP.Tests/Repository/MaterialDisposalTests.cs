@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using System.Reflection;
 using API.Controllers;
 using APP.Repository;
@@ -102,6 +103,22 @@ public sealed class MaterialDisposalTests
         Assert.Empty(await db.InventoryLedgers.ToListAsync());
     }
 
+    [Fact]
+    public async Task With_no_approval_document_the_system_approves_and_the_stock_still_waits_for_disposal()
+    {
+        await using var db = Database();
+        var seed = await Seed(db, Raw);
+        db.ApprovalStages.RemoveRange(db.ApprovalStages);
+        await db.SaveChangesAsync();
+        var repo = new MaterialDisposalRepository(db);
+        var requested = await repo.Request(seed.Requester, Raw, new RequestMaterialDisposal(seed.Shelf.Id, 5, "After expiry"));
+        var disposal = await db.MaterialDisposals.SingleAsync(item => item.Id == requested.Value);
+        Assert.Equal((MaterialDisposalStatus.Approved, null), (disposal.Status, disposal.ReviewedById));
+        Assert.Null((await db.ApprovalActionLogs.SingleAsync()).UserId);
+        Assert.Equal(5, seed.Shelf.Quantity);
+        Assert.True((await repo.Decide(seed.Completer, Raw, requested.Value, MaterialDisposalStatus.Disposed, "Certificate B2")).IsSuccess);
+    }
+
     private static async Task VerifyLifecycle(ApplicationDbContext db, MaterialKind kind, bool concurrent = false)
     {
         var seed = await Seed(db, kind);
@@ -109,11 +126,11 @@ public sealed class MaterialDisposalTests
         var create = new RequestMaterialDisposal(seed.Shelf.Id, 5, "After expiry");
         var request = await repo.Request(seed.Requester, kind, create);
         Assert.True(request.IsSuccess, request.IsFailure ? request.Error.Description : null);
-        Assert.Empty(await repo.PendingApprovalCounts(seed.Requester));
-        Assert.Empty(await repo.PendingApprovalCounts(seed.Completer));
-        var pending = Assert.Single(await repo.PendingApprovalCounts(seed.Reviewer));
-        Assert.Equal(kind == Raw ? "RawMaterialDisposal" : "PackagingMaterialDisposal", pending.Key);
-        Assert.Equal(1, pending.Value);
+        Assert.Empty(await Waiting(db, seed.Requester));
+        Assert.Empty(await Waiting(db, seed.Completer));
+        var pending = Assert.Single(await Waiting(db, seed.Reviewer));
+        Assert.Equal(kind == Raw ? "RawMaterialDisposal" : "PackagingMaterialDisposal", pending.Type);
+        Assert.Equal(request.Value, pending.Id);
         Assert.Equal("MaterialDisposal.Exists", (await repo.Request(seed.Requester, kind, create)).Error.Code);
         Assert.Equal("MaterialDisposal.SelfReview", (await repo.Decide(seed.Requester, kind, request.Value, MaterialDisposalStatus.Approved, "I agree")).Error.Code);
         Assert.Equal("MaterialDisposal.Status", (await repo.Decide(seed.Completer, kind, request.Value, MaterialDisposalStatus.Disposed, "Certificate B2")).Error.Code);
@@ -158,6 +175,10 @@ public sealed class MaterialDisposalTests
         Assert.NotNull(row.DisposedAt);
     }
 
+    private static async Task<List<(string Type, Guid Id)>> Waiting(ApplicationDbContext db, Guid user) =>
+        (await DirectApprovals.Waiting(db, user, await db.UserRoles.Where(link => link.UserId == user).Select(link => link.RoleId).ToListAsync()))
+            .Select(item => (item.Type.Name, item.Document.Id)).ToList();
+
     private static ApplicationDbContext Database(bool postgres = false)
     {
         var builder = new DbContextOptionsBuilder<ApplicationDbContext>();
@@ -199,6 +220,7 @@ public sealed class MaterialDisposalTests
         var reviewer = await Person(db, department, "reviewer", MaterialDisposalRepository.ViewPermission(kind), approval, MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Rejected));
         var completer = await Person(db, department, "completer", MaterialDisposalRepository.DecisionPermission(kind, MaterialDisposalStatus.Disposed));
         var foreignRequester = await Person(db, foreign, "foreign", MaterialDisposalRepository.RequestPermission(kind));
+        await TestWorkflow.Set(db, DirectApprovalTypes.DisposalType(kind), reviewer);
         if (db.Database.IsRelational()) await db.Database.ExecuteSqlRawAsync("SET session_replication_role = DEFAULT");
         return new Seeded(shelf, requester, reviewer, completer, foreignRequester);
     }

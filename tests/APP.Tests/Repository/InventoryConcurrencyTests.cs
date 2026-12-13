@@ -18,13 +18,13 @@ public class InventoryConcurrencyTests
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         var id = Guid.NewGuid();
         await using var first = new ApplicationDbContext(options, new CurrentUser());
-        first.StockEntries.Add(new StockEntry { Id = id, Status = ApprovalStatus.Pending, Quantity = 5 }); await first.SaveChangesAsync();
+        first.StockEntries.Add(new StockEntry { Id = id, Status = ApprovalStatus.Pending, Quantity = 5, CreatedById = Guid.NewGuid(), Item = new Item { Name = "Gloves", Code = "GLV" } }); await first.SaveChangesAsync();
         await using var stale = new ApplicationDbContext(options, new CurrentUser());
         await stale.StockEntries.SingleAsync();
         (await first.StockEntries.SingleAsync()).Status = ApprovalStatus.Approved; await first.SaveChangesAsync();
         var repo = new InventoryProcurementRepository(stale, new MapperConfiguration(m => m.CreateMap<StockEntry, StockEntryDto>()).CreateMapper(), null, null);
-        var result = await repo.RejectItem(id);
-        Assert.False(result.IsSuccess); Assert.Equal("Inventory.Changed", result.Error.Code);
+        var result = await repo.RejectItem(id, Guid.NewGuid());
+        Assert.False(result.IsSuccess); Assert.Equal("Approval.Closed", result.Error.Code);
         await using var verify = new ApplicationDbContext(options, new CurrentUser());
         Assert.Equal(ApprovalStatus.Approved, (await verify.StockEntries.SingleAsync()).Status);
     }

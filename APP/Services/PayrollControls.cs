@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Payroll;
@@ -14,11 +15,8 @@ namespace APP.Services;
 public static class PayrollControls
 {
     /// <summary>A payroll needs at least one stage that somebody must approve; it is never approved automatically.</summary>
-    public static async Task<Error> MissingWorkflow(ApplicationDbContext context) =>
-        await context.Approvals.AnyAsync(a => a.ItemType == nameof(PayrollRun) && a.ApprovalStages.Any(s => s.Required))
-            ? null
-            : Error.Validation("PayrollRun.NoWorkflow",
-                "Payroll needs an approval workflow with at least one required stage. Set one up under approval settings, then submit again.");
+    public static Task<Error> MissingWorkflow(ApplicationDbContext context) =>
+        RequiredApprovals.Missing(context, nameof(PayrollRun), "PayrollRun.NoWorkflow");
 
     /// <summary>The company's payroll choices, or the defaults until somebody saves them.</summary>
     public static async Task<PayrollRules> Rules(ApplicationDbContext context) =>

@@ -43,43 +43,12 @@ internal static class ResponseApprovalRoundManager
         if (!stages.Any(item => item.Required))
             throw new InvalidOperationException("A response approval workflow requires at least one required stage.");
         var now = DateTime.UtcNow;
-        var rows = stages.Select(stage => new ResponseApproval
-        {
-            ResponseId = responseId,
-            ApprovalId = approval.Id,
-            ApprovalRound = round,
-            Required = stage.Required,
-            Order = stage.Order,
-            UserId = stage.UserId,
-            RoleId = stage.RoleId,
-            FormulaSubmissionSetId = submissionSetId,
-            CreatedAt = now,
-        }).ToList();
-
-        ActivateEligible(rows, now);
-
+        var rows = APP.Services.Approvals.ApprovalSteps.Start(stages, () => new ResponseApproval
+            { ResponseId = responseId, ApprovalId = approval.Id, ApprovalRound = round, FormulaSubmissionSetId = submissionSetId }, now);
         response.Approved = false;
         response.Rejected = false;
         await context.ResponseApprovals.AddRangeAsync(rows);
         await context.SaveChangesAsync();
         return true;
     }
-    internal static void ActivateEligible(IReadOnlyCollection<ResponseApproval> rows, DateTime now)
-    {
-        var nextRequired = rows.Where(row => row.Required && row.Status == ApprovalStatus.Pending)
-            .Min(row => (int?)row.Order);
-        if (!nextRequired.HasValue) return;
-
-        foreach (var row in rows)
-        {
-            if (row.Status == ApprovalStatus.Pending && (!row.Required || row.Order == nextRequired.Value))
-                row.ActivatedAt ??= now;
-        }
-    }
-
-    internal static ResponseApproval DecisionStage(
-        IReadOnlyCollection<ResponseApproval> rows, Guid userId, IReadOnlyCollection<Guid> roleIds) =>
-        rows.Where(row => row.Status == ApprovalStatus.Pending && row.ActivatedAt.HasValue
-                && (row.UserId == userId || (row.RoleId.HasValue && roleIds.Contains(row.RoleId.Value))))
-            .OrderByDescending(row => row.Required).ThenBy(row => row.Order).FirstOrDefault();
 }
