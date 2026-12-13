@@ -5,12 +5,9 @@ using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.EntityFrameworkCore;
 using APP.Extensions;
 using APP.Services.Email;
-using AutoMapper;
 using DOMAIN.Entities.Auth;
-using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
-using MassTransit;
 using Microsoft.AspNetCore.Http;
 using SHARED;
 using ForgotPasswordRequest = DOMAIN.Entities.Auth.ForgotPasswordRequest;
@@ -18,7 +15,7 @@ using ForgotPasswordRequest = DOMAIN.Entities.Auth.ForgotPasswordRequest;
 namespace APP.Repository;
 
 public class AuthRepository(IEmailService emailService, ApplicationDbContext context, UserManager<User> userManager, IJwtService jwtService,
-    IPublishEndpoint publishEndpoint, IMapper mapper, IHttpContextAccessor httpContextAccessor)
+    IHttpContextAccessor httpContextAccessor)
     : IAuthRepository
 {
     private static Error AccountDisabled =>
@@ -56,12 +53,6 @@ public class AuthRepository(IEmailService emailService, ApplicationDbContext con
 
         try
         {
-            await publishEndpoint.Publish(new NotificationDto
-            {
-                Id = Guid.NewGuid(),
-                Message = "test notification",
-                Recipients = mapper.Map<List<UserDto>>(await context.Users.Take(2).ToListAsync())
-            });
             return await jwtService.Authenticate(user, "web");
         }
         catch (Exception)

@@ -8,8 +8,10 @@ public partial class AlertRepository
 {
     public async Task<Result<List<NotificationDto>>> GetNotificationsForUser(Guid userId, bool unreadOnly)
     {
+        // A delayed alert is already stored, but it is not due until its sent time.
+        var now = DateTime.UtcNow;
         var query = context.Notifications
-            .Where(n => n.AlertType == AlertType.InApp && n.Recipients.Contains(userId))
+            .Where(n => n.AlertType == AlertType.InApp && n.Recipients.Contains(userId) && n.SentAt <= now)
             .AsQueryable();
 
         if (unreadOnly)

@@ -167,6 +167,38 @@ public sealed class HrFunctionTests
     }
 
     [Fact]
+    public async Task Contract_and_leaver_reminders_do_not_reach_another_production_department()
+    {
+        await using var w = new HrTestWorld();
+        w.Department.Type = DepartmentType.Production;
+        var other = new Department { Id = Guid.NewGuid(), Name = "Ointment", Type = DepartmentType.Production };
+        w.Db.Add(other);
+        await w.Db.SaveChangesAsync();
+        string[] keys = [PermissionKeys.CanCreateEmploymentContract, PermissionKeys.CanCompleteLeaver];
+        var own = await User(w, w.Department.Id, keys);
+        await User(w, other.Id, keys);
+        var hr = await User(w, null, keys);
+        var ama = await Person(w, "Ama");
+        await Contracts(w).Create(Contract(ama, ContractKind.FixedTerm, -300, 10));
+        w.Db.Add(new LeaverCase { Id = Guid.NewGuid(), EmployeeId = ama.Id, LastDay = Today.AddDays(-2), Status = LeaverStatus.Open });
+        await w.Db.SaveChangesAsync();
+
+        Assert.Equal(1, await Jobs(w).RemindLeavers(DateTime.UtcNow));
+        Assert.Equal(1, await Jobs(w).RemindContracts(DateTime.UtcNow));
+        await w.Db.SaveChangesAsync();
+        var alerts = await w.Db.Set<DOMAIN.Entities.Notifications.AlertDispatchRequest>().ToListAsync();
+        Assert.All(alerts, alert => Assert.Equal(new[] { own, hr }.Order(), alert.AssignedUserIds.Order()));
+
+        // The count for the whole company is only for people outside Production.
+        (await Person(w, "Kofi")).Type = EmployeeType.Casual;
+        await w.Db.SaveChangesAsync();
+        await Jobs(w).RemindContracts(Today.AddYears(2));
+        await w.Db.SaveChangesAsync();
+        var company = await w.Db.Set<DOMAIN.Entities.Notifications.AlertDispatchRequest>().SingleAsync(alert => alert.SourceKey.StartsWith("contract:unrecorded"));
+        Assert.Equal([hr], company.AssignedUserIds);
+    }
+
+    [Fact]
     public async Task Moves_are_written_to_the_history_with_the_names_of_the_time()
     {
         await using var w = new HrTestWorld();

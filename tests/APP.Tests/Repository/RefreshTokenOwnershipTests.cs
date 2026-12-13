@@ -47,7 +47,7 @@ public class RefreshTokenOwnershipTests
         await using var renewed = new ApplicationDbContext(options, new AnonymousUser());
         using var nextManager = Manager(renewed);
         var nextJwt = new JwtService(renewed, Configuration(), nextManager);
-        var repository = new AuthRepository(null!, renewed, nextManager, nextJwt, null!, null!, null!);
+        var repository = new AuthRepository(null!, renewed, nextManager, nextJwt, null!);
         var exchange = await repository.LoginWithRefreshToken(new LoginWithRefreshToken { RefreshToken = issuedToken });
         Assert.True(exchange.IsSuccess);
         Assert.Equal(ownerId, exchange.Value.UserId);
