@@ -108,9 +108,14 @@ public static class PermissionSubmodules
     public const string RndFormulations = "R&D Formulations";
     public const string RndFormulaBuilder = "R&D Formula Builder";
     public const string RndTrialBatches = "R&D Trial Batches";
+    public const string RndTestRequests = "R&D Test Requests";
     public const string RndAnalyticalMethods = "R&D Analytical Methods";
     public const string RndStabilityStudies = "R&D Stability Studies";
     public const string RndTechnologyTransfers = "R&D Technology Transfers";
+    public const string RndDocuments = "R&D Documents";
+    public const string RndMaterials = "R&D Trial Materials";
+    public const string RndDeviations = "R&D Deviations";
+    public const string RndProductionDrafts = "R&D Production Drafts";
 
     // Finished Goods Warehouse
     public const string CustomerManagement = "Customer Management";
@@ -1129,19 +1134,143 @@ public static class PermissionKeys
     public const string CanViewRndTrialBatches = "CanViewRndTrialBatches";
     public const string CanCreateRndTrialBatch = "CanCreateRndTrialBatch";
     public const string CanEditRndTrialBatch = "CanEditRndTrialBatch";
-    public const string CanIssueTrialRequisition = "CanIssueTrialRequisition";
+    /// <summary>Start a planned trial, which fixes its formula.</summary>
+    public const string CanStartRndTrial = "CanStartRndTrial";
+    /// <summary>Start, complete, add and skip the stages of a running trial.</summary>
+    public const string CanRecordRndTrialStage = "CanRecordRndTrialStage";
+    /// <summary>Put a trial on hold and resume it.</summary>
+    public const string CanHoldRndTrial = "CanHoldRndTrial";
+    /// <summary>Sign the end of a trial.</summary>
+    public const string CanEndRndTrial = "CanEndRndTrial";
+    /// <summary>Stop a trial early, with a signature.</summary>
+    public const string CanAbortRndTrial = "CanAbortRndTrial";
+    /// <summary>Sign the second-person review of a closed trial record.</summary>
+    public const string CanReviewRndTrialRecord = "CanReviewRndTrialRecord";
+    /// <summary>See the samples R&amp;D has sent to QC.</summary>
+    public const string CanViewRndTestRequests = "CanViewRndTestRequests";
+    /// <summary>Raise a test request (ATR) during a trial.</summary>
+    public const string CanRequestRndTest = "CanRequestRndTest";
+    /// <summary>Cancel a test request before testing begins.</summary>
+    public const string CanCancelRndTest = "CanCancelRndTest";
+    /// <summary>Record that the sample was taken.</summary>
+    public const string CanCollectRndTestSample = "CanCollectRndTestSample";
+    /// <summary>Receive the sample into QC and give it an AR number.</summary>
+    public const string CanReceiveRndTestSample = "CanReceiveRndTestSample";
+    /// <summary>Enter, correct and submit results.</summary>
+    public const string CanRecordRndTestResult = "CanRecordRndTestResult";
+    /// <summary>Release or reject a sample, or send it back to the analyst.</summary>
+    public const string CanDecideRndTestRequest = "CanDecideRndTestRequest";
     public const string CanViewRndAnalyticalMethods = "CanViewRndAnalyticalMethods";
     public const string CanCreateRndAnalyticalMethod = "CanCreateRndAnalyticalMethod";
     public const string CanEditRndAnalyticalMethod = "CanEditRndAnalyticalMethod";
     public const string CanTransferRndAnalyticalMethod = "CanTransferRndAnalyticalMethod";
     public const string CanViewRndStabilityStudies = "CanViewRndStabilityStudies";
     public const string CanCreateRndStabilityStudy = "CanCreateRndStabilityStudy";
-    public const string CanEditRndStabilityStudy = "CanEditRndStabilityStudy";
     public const string CanManageRndStabilityChambers = "CanManageRndStabilityChambers";
     public const string CanViewRndTechnologyTransfers = "CanViewRndTechnologyTransfers";
     public const string CanCreateRndTechnologyTransfer = "CanCreateRndTechnologyTransfer";
-    public const string CanEditRndTechnologyTransfer = "CanEditRndTechnologyTransfer";
-    public const string CanPromoteRndTechnologyTransfer = "CanPromoteRndTechnologyTransfer";
+    /// <summary>See product designs.</summary>
+    public const string CanViewRndProductDesigns = "CanViewRndProductDesigns";
+    /// <summary>Start product designs.</summary>
+    public const string CanCreateRndProductDesign = "CanCreateRndProductDesign";
+    /// <summary>Write, submit and version product designs.</summary>
+    public const string CanEditRndProductDesign = "CanEditRndProductDesign";
+    /// <summary>Sign the review of product designs.</summary>
+    public const string CanReviewRndProductDesign = "CanReviewRndProductDesign";
+    /// <summary>Sign the approval of product designs.</summary>
+    public const string CanApproveRndProductDesign = "CanApproveRndProductDesign";
+    /// <summary>See R&amp;D procedures.</summary>
+    public const string CanViewRndProcedures = "CanViewRndProcedures";
+    /// <summary>Start R&amp;D procedures.</summary>
+    public const string CanCreateRndProcedure = "CanCreateRndProcedure";
+    /// <summary>Write, submit and version R&amp;D procedures.</summary>
+    public const string CanEditRndProcedure = "CanEditRndProcedure";
+    /// <summary>Sign the review of R&amp;D procedures.</summary>
+    public const string CanReviewRndProcedure = "CanReviewRndProcedure";
+    /// <summary>Sign the approval of R&amp;D procedures.</summary>
+    public const string CanApproveRndProcedure = "CanApproveRndProcedure";
+    /// <summary>See stability protocols.</summary>
+    public const string CanViewRndStabilityProtocols = "CanViewRndStabilityProtocols";
+    /// <summary>Start stability protocols.</summary>
+    public const string CanCreateRndStabilityProtocol = "CanCreateRndStabilityProtocol";
+    /// <summary>Write, submit and version stability protocols.</summary>
+    public const string CanEditRndStabilityProtocol = "CanEditRndStabilityProtocol";
+    /// <summary>Sign the review of stability protocols.</summary>
+    public const string CanReviewRndStabilityProtocol = "CanReviewRndStabilityProtocol";
+    /// <summary>Sign the approval of stability protocols.</summary>
+    public const string CanApproveRndStabilityProtocol = "CanApproveRndStabilityProtocol";
+    /// <summary>See transfer protocols.</summary>
+    public const string CanViewRndTransferProtocols = "CanViewRndTransferProtocols";
+    /// <summary>Start transfer protocols.</summary>
+    public const string CanCreateRndTransferProtocol = "CanCreateRndTransferProtocol";
+    /// <summary>Write, submit and version transfer protocols.</summary>
+    public const string CanEditRndTransferProtocol = "CanEditRndTransferProtocol";
+    /// <summary>Sign the review of transfer protocols.</summary>
+    public const string CanReviewRndTransferProtocol = "CanReviewRndTransferProtocol";
+    /// <summary>Sign the approval of transfer protocols.</summary>
+    public const string CanApproveRndTransferProtocol = "CanApproveRndTransferProtocol";
+    /// <summary>See transfer reports.</summary>
+    public const string CanViewRndTransferReports = "CanViewRndTransferReports";
+    /// <summary>Start transfer reports.</summary>
+    public const string CanCreateRndTransferReport = "CanCreateRndTransferReport";
+    /// <summary>Write, submit and version transfer reports.</summary>
+    public const string CanEditRndTransferReport = "CanEditRndTransferReport";
+    /// <summary>Sign the review of transfer reports.</summary>
+    public const string CanReviewRndTransferReport = "CanReviewRndTransferReport";
+    /// <summary>Sign the approval of transfer reports.</summary>
+    public const string CanApproveRndTransferReport = "CanApproveRndTransferReport";
+    /// <summary>See development reports.</summary>
+    public const string CanViewRndDevelopmentReports = "CanViewRndDevelopmentReports";
+    /// <summary>Start development reports.</summary>
+    public const string CanCreateRndDevelopmentReport = "CanCreateRndDevelopmentReport";
+    /// <summary>Write, submit and version development reports.</summary>
+    public const string CanEditRndDevelopmentReport = "CanEditRndDevelopmentReport";
+    /// <summary>Sign the review of development reports.</summary>
+    public const string CanReviewRndDevelopmentReport = "CanReviewRndDevelopmentReport";
+    /// <summary>Sign the approval of development reports.</summary>
+    public const string CanApproveRndDevelopmentReport = "CanApproveRndDevelopmentReport";
+    /// <summary>Choose the product a project will update.</summary>
+    public const string CanLinkRndProjectProduct = "CanLinkRndProjectProduct";
+    /// <summary>See and print the compiled development record.</summary>
+    public const string CanViewRndDossier = "CanViewRndDossier";
+    /// <summary>Sign the second-person check of a trial stage.</summary>
+    public const string CanCheckRndTrialStage = "CanCheckRndTrialStage";
+    /// <summary>Raise stock requisitions for a trial, and withdraw them.</summary>
+    public const string CanRequestRndMaterial = "CanRequestRndMaterial";
+    /// <summary>Record weighings.</summary>
+    public const string CanWeighRndMaterial = "CanWeighRndMaterial";
+    /// <summary>Sign the second-person check of a weighing.</summary>
+    public const string CanCheckRndWeighing = "CanCheckRndWeighing";
+    /// <summary>Account for what was used, returned and lost.</summary>
+    public const string CanReconcileRndMaterial = "CanReconcileRndMaterial";
+    /// <summary>See R&amp;D deviations.</summary>
+    public const string CanViewRndDeviations = "CanViewRndDeviations";
+    /// <summary>Raise a deviation.</summary>
+    public const string CanRaiseRndDeviation = "CanRaiseRndDeviation";
+    /// <summary>Record the cause, effect and action.</summary>
+    public const string CanAssessRndDeviation = "CanAssessRndDeviation";
+    /// <summary>Sign the closure of a deviation.</summary>
+    public const string CanCloseRndDeviation = "CanCloseRndDeviation";
+    /// <summary>Record evidence that a method meets a requirement.</summary>
+    public const string CanRecordRndMethodResult = "CanRecordRndMethodResult";
+    /// <summary>Sign a method as validated.</summary>
+    public const string CanValidateRndAnalyticalMethod = "CanValidateRndAnalyticalMethod";
+    /// <summary>Record a stability sample as taken or missed.</summary>
+    public const string CanPullRndStabilitySample = "CanPullRndStabilitySample";
+    /// <summary>Sign the conclusion of a stability study.</summary>
+    public const string CanCloseRndStabilityStudy = "CanCloseRndStabilityStudy";
+    /// <summary>Start a transfer under its approved protocol.</summary>
+    public const string CanStartRndTechnologyTransfer = "CanStartRndTechnologyTransfer";
+    /// <summary>Sign a transfer as complete.</summary>
+    public const string CanCompleteRndTechnologyTransfer = "CanCompleteRndTechnologyTransfer";
+    /// <summary>Cancel a transfer.</summary>
+    public const string CanCancelRndTechnologyTransfer = "CanCancelRndTechnologyTransfer";
+    /// <summary>See the bills of materials and procedures R&amp;D handed over.</summary>
+    public const string CanViewRndProductionDrafts = "CanViewRndProductionDrafts";
+    /// <summary>Sign for Production, or refuse.</summary>
+    public const string CanApproveRndProductionDraft = "CanApproveRndProductionDraft";
+    /// <summary>Sign for Quality, which puts the draft into use, or refuse.</summary>
+    public const string CanReleaseRndProductionDraft = "CanReleaseRndProductionDraft";
 
     // Finished Goods Warehouse
     public const string CanViewCustomers = "CanViewCustomers";
@@ -6242,11 +6371,19 @@ public static class PermissionUtils
             PermissionSubmodules.RndTrialBatches,
             PermissionKeys.CanEditRndTrialBatch
         );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTrialBatches,
-            PermissionKeys.CanIssueTrialRequisition
-        );
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanStartRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanRecordRndTrialStage);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanHoldRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanEndRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanAbortRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanReviewRndTrialRecord);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanViewRndTestRequests);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanRequestRndTest);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanCancelRndTest);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanCollectRndTestSample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanReceiveRndTestSample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanRecordRndTestResult);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanDecideRndTestRequest);
         addPermission(
             PermissionModules.ResearchAndDevelopment,
             PermissionSubmodules.RndAnalyticalMethods,
@@ -6280,11 +6417,6 @@ public static class PermissionUtils
         addPermission(
             PermissionModules.ResearchAndDevelopment,
             PermissionSubmodules.RndStabilityStudies,
-            PermissionKeys.CanEditRndStabilityStudy
-        );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndStabilityStudies,
             PermissionKeys.CanManageRndStabilityChambers
         );
         addPermission(
@@ -6297,16 +6429,57 @@ public static class PermissionUtils
             PermissionSubmodules.RndTechnologyTransfers,
             PermissionKeys.CanCreateRndTechnologyTransfer
         );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTechnologyTransfers,
-            PermissionKeys.CanEditRndTechnologyTransfer
-        );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTechnologyTransfers,
-            PermissionKeys.CanPromoteRndTechnologyTransfer
-        );
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndProductDesigns);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndProcedures);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndStabilityProtocols);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndTransferProtocols);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndTransferReports);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndDevelopmentReports);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProjects, PermissionKeys.CanLinkRndProjectProduct);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProjects, PermissionKeys.CanViewRndDossier);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanCheckRndTrialStage);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanRequestRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanWeighRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanCheckRndWeighing);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanReconcileRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanViewRndDeviations);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanRaiseRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanAssessRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanCloseRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndAnalyticalMethods, PermissionKeys.CanRecordRndMethodResult);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndAnalyticalMethods, PermissionKeys.CanValidateRndAnalyticalMethod);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndStabilityStudies, PermissionKeys.CanPullRndStabilitySample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndStabilityStudies, PermissionKeys.CanCloseRndStabilityStudy);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanStartRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanCompleteRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanCancelRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanViewRndProductionDrafts);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanApproveRndProductionDraft);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanReleaseRndProductionDraft);
 
         addPermission(
             PermissionModules.Settings,

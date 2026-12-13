@@ -5,6 +5,7 @@ using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Products;
+using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Users;
 using SHARED;
 
@@ -19,11 +20,22 @@ public class RndProject : BaseEntity, IRequireApproval, IRejectable
     public Product Product { get; set; }
     [StringLength(1000)] public string Title { get; set; }
     [StringLength(4000)] public string Objective { get; set; }
-    public Guid DepartmentId { get; set; }
+    /// <summary>The R&amp;D department, at a site that has one. Materials follow the department chosen on each trial, not this.</summary>
+    public Guid? DepartmentId { get; set; }
     public Department Department { get; set; }
     public Guid RequestedById { get; set; }
     public User RequestedBy { get; set; }
     public RndProjectStatus Status { get; set; }
+    public RndProjectPurpose Purpose { get; set; }
+    /// <summary>The department that asked for the work.</summary>
+    public Guid? RequestingDepartmentId { get; set; }
+    public Department RequestingDepartment { get; set; }
+    /// <summary>The product as it was when development began: what a redevelopment is compared with. Never changed.</summary>
+    public string BaselineJson { get; set; }
+    public DateTime? BaselineAt { get; set; }
+    /// <summary>Where an on-hold project goes back to.</summary>
+    public RndProjectStatus? StatusBeforeHold { get; set; }
+    [StringLength(2000)] public string StatusReason { get; set; }
     public DateTime? TargetLaunchDate { get; set; }
     public Guid? QtppFormId { get; set; }
     public Form QtppForm { get; set; }
@@ -42,6 +54,22 @@ public enum RndProjectStatus
     Completed = 4,
     OnHold = 5,
     Cancelled = 6,
+}
+
+public enum RndProjectPurpose
+{
+    NewProduct = 0,
+    Redevelopment = 1,
+}
+
+public class RndProjectBaseline
+{
+    public string ProductCode { get; set; }
+    public string ProductName { get; set; }
+    public string GenericName { get; set; }
+    public string MasterFormulaNumber { get; set; }
+    public int? BillOfMaterialsVersion { get; set; }
+    public List<RndDraftBomLineDto> Lines { get; set; } = [];
 }
 
 public class RndProjectApprovals : ResponsibleApprovalStage
@@ -67,6 +95,17 @@ public class RndProjectDto : BaseDto
     public Guid? QtppFormId { get; set; }
     public Guid? AttachmentId { get; set; }
     public bool Approved { get; set; }
+    public RndProjectPurpose Purpose { get; set; }
+    public CollectionItemDto RequestingDepartment { get; set; }
+    public RndProjectBaseline Baseline { get; set; }
+    public DateTime? BaselineAt { get; set; }
+    public RndProjectStatus? StatusBeforeHold { get; set; }
+    public string StatusReason { get; set; }
+}
+
+public class LinkRndProjectProductRequest
+{
+    [Required] public Guid ProductId { get; set; }
 }
 
 public class CreateRndProjectRequest
@@ -77,6 +116,8 @@ public class CreateRndProjectRequest
     public DateTime? TargetLaunchDate { get; set; }
     public Guid? QtppFormId { get; set; }
     public Guid? AttachmentId { get; set; }
+    public RndProjectPurpose Purpose { get; set; }
+    public Guid? RequestingDepartmentId { get; set; }
 }
 
 public class UpdateRndProjectRequest
@@ -87,6 +128,8 @@ public class UpdateRndProjectRequest
     public DateTime? TargetLaunchDate { get; set; }
     public Guid? QtppFormId { get; set; }
     public Guid? AttachmentId { get; set; }
+    public RndProjectPurpose Purpose { get; set; }
+    public Guid? RequestingDepartmentId { get; set; }
 }
 
 public class UpdateRndProjectStatusRequest

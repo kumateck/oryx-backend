@@ -1,3 +1,4 @@
+using APP.Services.Rnd;
 using APP.Services.Approvals;
 using APP.Services;
 using APP.Services.Authorization;
@@ -21,7 +22,6 @@ using DOMAIN.Entities.PurchaseOrders;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndProjects;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
@@ -230,7 +230,9 @@ internal sealed class ApprovalDocument
                     ? new ApprovalDocument
                     {
                         Entity = project, Stages = project.Approvals, Name = $"R&D project {project.Code}", RaisedBy = [project.RequestedById],
-                        Approved = Then(() => (project.Approved, project.Status) = (true, RndProjectStatus.InDevelopment)),
+                        Refused = Unless(RndProjectApproval.CanDecide(project) ? null
+                            : Error.Conflict("RndProject.Status", "Only a project at intake or feasibility review can be decided.")),
+                        Approved = async () => { await RndProjectApproval.Apply(context, project); return null; },
                     }
                     : Error.NotFound("RndProject.NotFound", $"R&D project {id} was not found.");
             case nameof(RndFormulation):
@@ -240,25 +242,10 @@ internal sealed class ApprovalDocument
                         Entity = formulation, Stages = formulation.Approvals, Name = $"Formulation version {formulation.Version}",
                         Refused = Unless(formulation.Status != RndFormulationStatus.InReview
                             ? Error.Conflict("RndFormulation.Status", "Only a formulation in review can be decided.") : null),
-                        Approved = Then(() => (formulation.Approved, formulation.Status) = (true, RndFormulationStatus.Approved)),
+                        Approved = async () => { await RndFormulationApproval.Apply(context, formulation); return null; },
                         Rejected = Do(() => (formulation.Approved, formulation.Status) = (false, RndFormulationStatus.Draft)),
                     }
                     : Error.NotFound("RndFormulation.NotFound", "Formulation not found.");
-            case nameof(RndTechnologyTransfer):
-                return await context.RndTechnologyTransfers.Include(item => item.Approvals).SingleOrDefaultAsync(item => item.Id == id) is { } transfer
-                    ? new ApprovalDocument
-                    {
-                        Entity = transfer, Stages = transfer.Approvals, Name = "Technology transfer protocol",
-                        Refused = Unless(transfer.Status != RndTechnologyTransferStatus.ProtocolInReview
-                            ? Error.Conflict("RndTechnologyTransfer.Status", "Only a submitted protocol can be decided.") : null),
-                        Approved = Then(() =>
-                        {
-                            (transfer.Approved, transfer.Status) = (true, RndTechnologyTransferStatus.ProtocolApproved);
-                            (transfer.ProtocolApprovedAt, transfer.ProtocolApprovedById, transfer.ProtocolApprovalComments) = (DateTime.UtcNow, userId, comments);
-                        }),
-                        Rejected = Do(() => (transfer.Approved, transfer.Status) = (false, RndTechnologyTransferStatus.GapAnalysis)),
-                    }
-                    : Error.NotFound("RndTechnologyTransfer.NotFound", "Technology transfer not found.");
             case nameof(ShipmentDiscrepancy):
                 return await context.ShipmentDiscrepancies.Include(item => item.Approvals).SingleOrDefaultAsync(item => item.Id == id) is { } discrepancy
                     ? new ApprovalDocument
@@ -336,7 +323,13 @@ internal sealed class ApprovalDocument
                 (request.Approved, request.Status) = (true, RequestStatus.Pending);
                 foreach (var item in request.Items) item.Status = RequestStatus.Pending;
             }),
-            Rejected = Do(() => { if (stock) StockRequisitionRejection.Apply(request); }),
+            Rejected = async () =>
+            {
+                if (!stock) return;
+                StockRequisitionRejection.Apply(request);
+                if (request.RndTrialBatchId.HasValue)
+                    await RndStockRequisitions.Withdraw(context, request, DOMAIN.Entities.RndMaterials.RndMaterialLotStatus.Refused, comments, userId, DateTime.UtcNow);
+            },
             Recheck = async () => stock && decision == ApprovalStatus.Rejected
                 && !(await CurrentPermissionSet.Load(context, userId)).Contains(StockRequisitionRejection.Key(request.Items[0].Material.Kind))
                 ? Error.Forbidden("StockRequisition.Permission", "Your current permissions changed before recording the rejection.") : null,

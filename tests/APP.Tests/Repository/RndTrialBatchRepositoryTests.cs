@@ -3,7 +3,6 @@ using APP.Repository;
 using AutoMapper;
 using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndProjects;
-using DOMAIN.Entities.QualityRoutines;
 using DOMAIN.Entities.RndTrialBatches;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +38,9 @@ public class RndTrialBatchRepositoryTests
         return services.BuildServiceProvider().GetRequiredService<IMapper>();
     }
 
+    private static readonly Guid Kilogram = Guid.NewGuid();
+    private static readonly Guid Tablets = Guid.NewGuid();
+
     private static RndTrialBatchRepository CreateRepository(ApplicationDbContext context) =>
         new(context, CreateMapper());
 
@@ -51,7 +53,6 @@ public class RndTrialBatchRepositoryTests
             Id = Guid.NewGuid(),
             Code = "RND-2026-0001",
             Title = "Project A",
-            DepartmentId = Guid.NewGuid(),
             RequestedById = Guid.NewGuid(),
             Status = RndProjectStatus.InDevelopment,
             Approved = true,
@@ -61,7 +62,6 @@ public class RndTrialBatchRepositoryTests
             Id = Guid.NewGuid(),
             Code = "RND-2026-0002",
             Title = "Project B",
-            DepartmentId = Guid.NewGuid(),
             RequestedById = Guid.NewGuid(),
             Status = RndProjectStatus.InDevelopment,
             Approved = true,
@@ -73,7 +73,12 @@ public class RndTrialBatchRepositoryTests
             Version = 1,
             Status = RndFormulationStatus.Draft,
         };
-        context.AddRange(projectA, projectB, formulationA);
+        context.AddRange(projectA, projectB, formulationA, new DOMAIN.Entities.Base.UnitOfMeasure { Id = Kilogram, Name = "Kilogram", Symbol = "kg" },
+            new DOMAIN.Entities.Warehouses.Warehouse
+            {
+                Id = Guid.NewGuid(), Name = "Raw store", Type = DOMAIN.Entities.Warehouses.WarehouseType.RawMaterialStorage,
+                Department = new DOMAIN.Entities.Departments.Department { Id = Tablets, Name = "Tablets" },
+            });
         await context.SaveChangesAsync();
         return (projectA, formulationA, projectB);
     }
@@ -87,7 +92,7 @@ public class RndTrialBatchRepositoryTests
 
         var result = await repository.CreateTrialBatch(
             projectB.Id,
-            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1 },
+            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1, BatchSizeUoMId = Kilogram, DepartmentId = Tablets },
             Guid.NewGuid()
         );
 
@@ -104,7 +109,7 @@ public class RndTrialBatchRepositoryTests
 
         var result = await CreateRepository(context).CreateTrialBatch(
             project.Id,
-            new CreateRndTrialBatchRequest { RndFormulationId = formulation.Id, BatchSize = 1 },
+            new CreateRndTrialBatchRequest { RndFormulationId = formulation.Id, BatchSize = 1, BatchSizeUoMId = Kilogram, DepartmentId = Tablets },
             Guid.NewGuid()
         );
 
@@ -122,12 +127,12 @@ public class RndTrialBatchRepositoryTests
 
         var first = await repository.CreateTrialBatch(
             projectA.Id,
-            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1 },
+            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1, BatchSizeUoMId = Kilogram, DepartmentId = Tablets },
             Guid.NewGuid()
         );
         var second = await repository.CreateTrialBatch(
             projectA.Id,
-            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1 },
+            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1, BatchSizeUoMId = Kilogram, DepartmentId = Tablets },
             Guid.NewGuid()
         );
 
@@ -139,70 +144,5 @@ public class RndTrialBatchRepositoryTests
         Assert.Equal($"TRB-{year}-0001", firstBatch.BatchCode);
         Assert.Equal($"TRB-{year}-0002", secondBatch.BatchCode);
         Assert.Equal(RndTrialBatchStatus.Planned, firstBatch.Status);
-    }
-
-    [Fact]
-    public async Task Complete_waits_for_linked_routine_quality_work()
-    {
-        await using var context = CreateContext();
-        var (project, formulation, _) = await SeedTwoProjects(context);
-        var repository = CreateRepository(context);
-        var created = await repository.CreateTrialBatch(project.Id,
-            new CreateRndTrialBatchRequest
-            {
-                RndFormulationId = formulation.Id, BatchSize = 1
-            }, Guid.NewGuid());
-        var routine = new RoutineExecution
-        {
-            Id = Guid.NewGuid(), RoutineCode = "RUT/RND/TEST",
-            Type = RoutineType.Water, Origin = RoutineOrigin.Emergency,
-            RoutineDate = DateTime.UtcNow, RndTrialBatchId = created.Value,
-            Status = RoutineStatus.InProgress
-        };
-        context.RoutineExecutions.Add(routine);
-        await context.SaveChangesAsync();
-
-        var pending = await repository.UpdateStatus(created.Value,
-            new UpdateRndTrialBatchStatusRequest
-            {
-                Status = RndTrialBatchStatus.Completed
-            }, Guid.NewGuid());
-        Assert.True(pending.IsFailure);
-        Assert.Equal("RndTrialBatch.RoutineQualityPending", pending.Error.Code);
-
-        routine.Status = RoutineStatus.Approved;
-        await context.SaveChangesAsync();
-        var completed = await repository.UpdateStatus(created.Value,
-            new UpdateRndTrialBatchStatusRequest
-            {
-                Status = RndTrialBatchStatus.Completed
-            }, Guid.NewGuid());
-        Assert.True(completed.IsSuccess);
-    }
-
-    [Fact]
-    public async Task UpdateStatus_rejects_transition_once_completed()
-    {
-        await using var context = CreateContext();
-        var (projectA, formulationA, _) = await SeedTwoProjects(context);
-        var repository = CreateRepository(context);
-        var created = await repository.CreateTrialBatch(
-            projectA.Id,
-            new CreateRndTrialBatchRequest { RndFormulationId = formulationA.Id, BatchSize = 1 },
-            Guid.NewGuid()
-        );
-        await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndTrialBatchStatusRequest { Status = RndTrialBatchStatus.Completed },
-            Guid.NewGuid()
-        );
-
-        var result = await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndTrialBatchStatusRequest { Status = RndTrialBatchStatus.InProgress },
-            Guid.NewGuid()
-        );
-
-        Assert.True(result.IsFailure);
     }
 }

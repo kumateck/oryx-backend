@@ -53,4 +53,7 @@ public enum NotificationType
     ApprovalRejected = 30,
     ReviewRequested = 31,
     ReviewReturned = 32,
+    RndTestWaiting = 33,
+    RndDraftWaiting = 34,
+    RndWorkAnswered = 35,
 }

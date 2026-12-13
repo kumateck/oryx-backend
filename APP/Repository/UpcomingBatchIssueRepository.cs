@@ -59,7 +59,7 @@ public sealed class UpcomingBatchIssueRepository(ApplicationDbContext context)
                 StartedAt = (DateTime?)record.ProductionScheduleProduct.ProductionActivity.StartedAt ?? record.CreatedAt,
             }).ToListAsync();
         var ids = batches.Select(batch => batch.ProductionScheduleProductId).ToList();
-        var materials = await reservations.Where(hold => ids.Contains(hold.ProductionScheduleProductId))
+        var materials = await reservations.Where(hold => hold.ProductionScheduleProductId != null && ids.Contains(hold.ProductionScheduleProductId.Value))
             .Select(hold => new
             {
                 hold.ProductionScheduleProductId, hold.MaterialBatchId, hold.MaterialBatch.MaterialId, MaterialCode = hold.MaterialBatch.Material.Code,
