@@ -22,6 +22,8 @@ file class ExpiryCurrentUserService : ICurrentUserService
 
 public class ReportRepositoryExpiryRiskTests
 {
+    private const decimal HighPrecisionShelfQuantity = 666.66666666666666666666666667m;
+
     [Fact]
     public async Task Expiry_risk_excludes_unlimited_stock_and_uses_the_shelf_uom()
     {
@@ -53,7 +55,49 @@ public class ReportRepositoryExpiryRiskTests
         Assert.Equal(1, item.BatchCount);
     }
 
-    private static SeededExpiryData Seed(ApplicationDbContext context)
+    [RepairPostgresFact]
+    public async Task Expiry_risk_reads_exact_PostgreSQL_totals_with_more_than_29_digits()
+    {
+        await using var fixture = new IssuedMaterialRepairFixture();
+        await fixture.Seed(issueStock: false);
+        await using var db = fixture.Open();
+        var seeded = Seed(db, HighPrecisionShelfQuantity);
+        await db.SaveChangesAsync();
+        var repository = new ReportRepository(db, null!, null!, NullLogger<ReportRepository>.Instance);
+
+        var result = await repository.GetExpiryRiskIndex(new WarehouseKpiFilterDto(), seeded.DepartmentId);
+
+        Assert.True(result.IsSuccess);
+        var row = Assert.Single(result.Value);
+        Assert.Equal("1333.33333333333333333333333334", row.TotalQuantity);
+        Assert.Equal(1, row.BatchCount);
+        Assert.Equal("pcs", row.Uom);
+
+        var global = await repository.GetExpiryRiskIndex(new WarehouseKpiFilterDto());
+        Assert.True(global.IsSuccess);
+        Assert.Equal(row.TotalQuantity, Assert.Single(global.Value, item => item.Warehouse == row.Warehouse).TotalQuantity);
+    }
+
+    [RepairPostgresFact]
+    public async Task Reorder_alerts_read_high_precision_PostgreSQL_totals_without_losing_the_shortfall()
+    {
+        await using var fixture = new IssuedMaterialRepairFixture();
+        await fixture.Seed(issueStock: false);
+        await using var db = fixture.Open();
+        var seeded = Seed(db, HighPrecisionShelfQuantity);
+        await db.SaveChangesAsync();
+        var repository = new ReportRepository(db, null!, null!, NullLogger<ReportRepository>.Instance);
+
+        var result = await repository.GetReorderAlertCount(new WarehouseKpiFilterDto { DepartmentId = seeded.DepartmentId });
+
+        Assert.True(result.IsSuccess);
+        var row = Assert.Single(result.Value);
+        Assert.Equal("PM-1", row.MaterialCode);
+        Assert.Equal(1333.3333333333333333333333333m, row.CurrentStock);
+        Assert.Equal(2000m - row.CurrentStock, row.Shortfall);
+    }
+
+    private static SeededExpiryData Seed(ApplicationDbContext context, decimal? highPrecisionQuantity = null)
     {
         var department = new Department { Id = Guid.NewGuid(), Name = "Warehouse" };
         var warehouse = new Warehouse
@@ -100,9 +144,29 @@ public class ReportRepositoryExpiryRiskTests
         context.Materials.AddRange(finite, unlimited);
         context.MaterialBatches.AddRange(finiteBatch, waterBatch);
         context.ShelfMaterialBatches.AddRange(
-            ShelfBatch(shelf, finiteBatch, pieces, 25m),
+            ShelfBatch(shelf, finiteBatch, pieces, highPrecisionQuantity ?? 25m),
             ShelfBatch(shelf, waterBatch, milligram, decimal.MaxValue / 10m)
         );
+
+        if (highPrecisionQuantity is decimal quantity)
+        {
+            // The same lot is split across shelf rows. It is still counted once in the expiry bucket.
+            var secondShelf = new WarehouseLocationShelf
+            {
+                Id = Guid.NewGuid(),
+                Name = "S2",
+                Code = "S2",
+                WarehouseLocationRack = rack,
+            };
+            context.ShelfMaterialBatches.Add(ShelfBatch(secondShelf, finiteBatch, pieces, quantity));
+            context.MaterialDepartments.Add(new MaterialDepartment
+            {
+                Material = finite,
+                Department = department,
+                UoM = pieces,
+                ReOrderLevel = 2000m,
+            });
+        }
 
         return new SeededExpiryData(department.Id);
     }
