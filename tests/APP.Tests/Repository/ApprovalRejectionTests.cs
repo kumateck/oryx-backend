@@ -13,7 +13,6 @@ using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.Reviews;
 using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndProjects;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -248,12 +247,9 @@ public sealed class ApprovalRejectionTests
             case nameof(RndProject):
                 var project = new RndProject { Id = id, Code = "R1", RequestedById = Raiser, Approvals = Stages<RndProjectApprovals>() };
                 return (project, () => $"{project.Approved} {project.Status} {project.ApprovalRejectedAt.HasValue}");
-            case nameof(RndFormulation):
+            default:
                 var formulation = new RndFormulation { Id = id, Status = RndFormulationStatus.InReview, Approvals = Stages<RndFormulationApprovals>() };
                 return (formulation, () => $"{formulation.Approved} {formulation.Status}");
-            default:
-                var transfer = new RndTechnologyTransfer { Id = id, Status = RndTechnologyTransferStatus.ProtocolInReview, Approvals = Stages<RndTechnologyTransferApprovals>() };
-                return (transfer, () => $"{transfer.Approved} {transfer.Status} {transfer.ProtocolApprovedById == Approver}");
         }
     }
 
@@ -275,7 +271,6 @@ public sealed class ApprovalRejectionTests
     [InlineData(nameof(AllocateProductionOrder), "False False", "True False", "False True")]
     [InlineData(nameof(RndProject), "False Intake False", "True InDevelopment False", "False Intake True")]
     [InlineData(nameof(RndFormulation), "False InReview", "True Approved", "False Draft")]
-    [InlineData(nameof(RndTechnologyTransfer), "False ProtocolInReview False", "True ProtocolApproved True", "False GapAnalysis False")]
     public async Task A_moved_document_keeps_its_own_effects(string type, string waiting, string approved, string rejected)
     {
         foreach (var approve in new[] { true, false })

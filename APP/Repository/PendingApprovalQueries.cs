@@ -17,7 +17,6 @@ using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.RndFormulations;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
@@ -281,12 +280,6 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
             stage.ActivatedAt.HasValue && stage.Status == ApprovalStatus.Pending
             && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId));
 
-    internal IQueryable<RndTechnologyTransfer> RndTechnologyTransfers => departmentScope.NotOwn(departmentScope.Apply(context.RndTechnologyTransfers
-        .Where(item => item.Status == RndTechnologyTransferStatus.ProtocolInReview
-            && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId));
-
     internal IQueryable<StaffRequisition> StaffRequisitions => departmentScope.NotOwn(departmentScope.Apply(context.StaffRequisitions
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
@@ -330,7 +323,6 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         yield return StpRevisions.Select(item => new PendingApprovalKey(StpRevisionApprovalHandler.ModelType, item.Id));
         yield return RndProjects.Select(item => new PendingApprovalKey(nameof(RndProject), item.Id));
         yield return RndFormulations.Select(item => new PendingApprovalKey(nameof(RndFormulation), item.Id));
-        yield return RndTechnologyTransfers.Select(item => new PendingApprovalKey(nameof(RndTechnologyTransfer), item.Id));
         yield return StaffRequisitions.Select(item => new PendingApprovalKey(nameof(StaffRequisition), item.Id));
         yield return ProductionOrders.Select(item => new PendingApprovalKey(nameof(ProductionOrder), item.Id));
         yield return Payments.Select(item => new PendingApprovalKey(nameof(Payment), item.Id));

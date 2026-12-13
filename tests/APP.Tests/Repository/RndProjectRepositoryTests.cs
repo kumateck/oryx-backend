@@ -1,5 +1,7 @@
+using APP.Utils;
 using APP.Mapper;
 using APP.Repository;
+using APP.Tests.Rnd;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
@@ -102,17 +104,17 @@ public class RndProjectRepositoryTests
     }
 
     [Fact]
-    public async Task CreateProject_fails_when_department_not_seeded()
+    public async Task CreateProject_works_at_a_site_without_an_rnd_department()
     {
         await using var context = CreateContext();
-        var repository = CreateRepository(context);
 
-        var result = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "New capsule formulation" },
+        var result = await CreateRepository(context).CreateProject(
+            new CreateRndProjectRequest { Title = "New capsule formulation", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
 
-        Assert.True(result.IsFailure);
+        Assert.True(result.IsSuccess);
+        Assert.Null((await context.RndProjects.IgnoreQueryFilters().SingleAsync()).DepartmentId);
     }
 
     [Fact]
@@ -123,11 +125,11 @@ public class RndProjectRepositoryTests
         var repository = CreateRepository(context);
 
         var first = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project One" },
+            new CreateRndProjectRequest { Title = "Project One", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
         var second = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project Two" },
+            new CreateRndProjectRequest { Title = "Project Two", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
 
@@ -150,7 +152,7 @@ public class RndProjectRepositoryTests
         var repository = CreateRepository(context);
 
         var result = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project", ProductId = Guid.NewGuid() },
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet", ProductId = Guid.NewGuid() },
             Guid.NewGuid()
         );
 
@@ -165,7 +167,7 @@ public class RndProjectRepositoryTests
         var repository = CreateRepository(context);
 
         var result = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project" },
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
 
@@ -187,7 +189,7 @@ public class RndProjectRepositoryTests
         var repository = CreateRepository(context);
 
         var result = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project" },
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
 
@@ -213,7 +215,7 @@ public class RndProjectRepositoryTests
         var approvalRepository = CreateApprovalRepository(context);
 
         var created = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project" },
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet" },
             Guid.NewGuid()
         );
 
@@ -243,7 +245,7 @@ public class RndProjectRepositoryTests
         await context.SaveChangesAsync();
         var repository = CreateRepository(context);
         var created = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project" },
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet" },
             user.Id
         );
 
@@ -261,23 +263,18 @@ public class RndProjectRepositoryTests
         await using var context = CreateContext();
         await SeedDepartment(context);
         var repository = CreateRepository(context);
+        var actor = await RndTestPeople.Add(context, PermissionKeys.CanUpdateRndProjectStatus);
         var created = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Project" },
-            Guid.NewGuid()
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet" },
+            actor
         );
-        await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndProjectStatusRequest { Status = RndProjectStatus.Completed },
-            Guid.NewGuid()
-        );
+        Task<Result> Move(RndProjectStatus status, string comments, Guid by) =>
+            repository.UpdateStatus(created.Value, new UpdateRndProjectStatusRequest { Status = status, Comments = comments }, by);
 
-        var result = await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndProjectStatusRequest { Status = RndProjectStatus.OnHold },
-            Guid.NewGuid()
-        );
-
-        Assert.True(result.IsFailure);
+        Assert.Equal("RndProject.Reason", (await Move(RndProjectStatus.Completed, null!, actor)).Errors.Single().Code);
+        Assert.Equal("RndTrial.Permission", (await Move(RndProjectStatus.Completed, "No longer needed", Guid.NewGuid())).Errors.Single().Code);
+        Assert.True((await Move(RndProjectStatus.Completed, "No longer needed", actor)).IsSuccess);
+        Assert.Equal("RndProject.InvalidStatus", (await Move(RndProjectStatus.OnHold, "Wait", actor)).Errors.Single().Code);
     }
 
     [Fact]
@@ -289,21 +286,22 @@ public class RndProjectRepositoryTests
         var repository = CreateRepository(context);
 
         var capsule = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Capsule reformulation" },
+            new CreateRndProjectRequest { Title = "Capsule reformulation", Objective = "Make a better tablet" },
             user.Id
         );
         var syrup = await repository.CreateProject(
-            new CreateRndProjectRequest { Title = "Syrup stability study" },
+            new CreateRndProjectRequest { Title = "Syrup stability study", Objective = "Make a better tablet" },
             user.Id
         );
         Assert.True(capsule.IsSuccess);
         Assert.True(syrup.IsSuccess);
 
-        await repository.UpdateStatus(
+        var actor = await RndTestPeople.Add(context, PermissionKeys.CanUpdateRndProjectStatus);
+        Assert.True((await repository.UpdateStatus(
             capsule.Value,
-            new UpdateRndProjectStatusRequest { Status = RndProjectStatus.OnHold },
-            user.Id
-        );
+            new UpdateRndProjectStatusRequest { Status = RndProjectStatus.OnHold, Comments = "Waiting for the supplier" },
+            actor
+        )).IsSuccess);
 
         var bySearch = await repository.GetProjects(1, 10, "Capsule", null);
         Assert.True(bySearch.IsSuccess);

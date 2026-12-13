@@ -8,6 +8,7 @@ using APP.Services.Background;
 using APP.Services.Materials;
 using APP.Services.Email;
 using APP.Services.Pdf;
+using APP.Services.Rnd;
 using APP.Services.ProductionActivityStepEventPublisher;
 using APP.Utils;
 using AutoMapper;
@@ -206,33 +207,11 @@ public class RequisitionRepository(
                 await using var transaction = await ProductionMaterialTransaction.Begin(context);
                 try
                 {
-                    var beta = department.Division == Division.BetaLactam ? "B" : "N";
-                    var year = DateTime.UtcNow.ToString("yy");
-                    var searchPattern = $"{prefix}/{beta}/{year}/";
-
-                    // 1. Find the highest existing sequence number for this specific prefix/beta/year
-                    var lastCode = await context
-                        .Requisitions.IgnoreQueryFilters()
-                        .Where(c => c.Code.StartsWith(searchPattern))
-                        .OrderByDescending(c => c.Code)
-                        .Select(c => c.Code)
-                        .FirstOrDefaultAsync();
-
-                    int nextCount = 1;
-                    if (lastCode != null)
-                    {
-                        // Extract the digits after the last slash
-                        var lastPart = lastCode.Split('/').Last();
-                        if (int.TryParse(lastPart, out int lastNumber))
-                        {
-                            nextCount = lastNumber + 1;
-                        }
-                    }
-
+                    var code = await StockRequisitionCode.Next(context, prefix == "PM" ? MaterialKind.Package : MaterialKind.Raw, department.Division);
                     var requisition = mapper.Map<Requisition>(request);
 
                     // 2. Assign the unique code
-                    requisition.Code = $"{prefix}/{beta}/{year}/{nextCount:D3}";
+                    requisition.Code = code;
                     requisition.RequestedById = userId;
                     requisition.DepartmentId = department.Id;
                     requisition.Items = mapper.Map<List<RequisitionItem>>(items);
@@ -277,48 +256,8 @@ public class RequisitionRepository(
         }
         else if (request.RequisitionType == RequisitionType.Trial)
         {
-            if (!request.RndTrialBatchId.HasValue)
-                return Error.Validation(
-                    "Trial.Requisition",
-                    "RndTrialBatchId cannot be null when creating trial requisitions"
-                );
-
-            var trialBatchExists = await context.RndTrialBatches.AnyAsync(b =>
-                b.Id == request.RndTrialBatchId.Value
-            );
-            if (!trialBatchExists)
-                return Error.NotFound("Trial.Requisition", "Trial batch not found");
-
-            var year = DateTime.UtcNow.ToString("yy");
-            var searchPattern = $"TRQ/{year}/";
-            var lastCode = await context
-                .Requisitions.IgnoreQueryFilters()
-                .Where(c => c.Code.StartsWith(searchPattern))
-                .OrderByDescending(c => c.Code)
-                .Select(c => c.Code)
-                .FirstOrDefaultAsync();
-
-            var nextCount = 1;
-            if (lastCode != null)
-            {
-                var lastPart = lastCode.Split('/').Last();
-                if (int.TryParse(lastPart, out var lastNumber))
-                    nextCount = lastNumber + 1;
-            }
-
-            var requisition = mapper.Map<Requisition>(request);
-            requisition.Code = $"TRQ/{year}/{nextCount:D4}";
-            requisition.RequestedById = userId;
-            requisition.DepartmentId = department.Id;
-            requisition.Items = mapper.Map<List<RequisitionItem>>(request.Items);
-
-            await context.Requisitions.AddAsync(requisition);
-            await context.SaveChangesAsync();
-
-            await approvalRepository.CreateInitialApprovalsAsync(
-                "TrialRequisition",
-                requisition.Id
-            );
+            // A trial raises ordinary stock requisitions from its own page, where the material is also weighed and accounted for.
+            return Error.Validation("Trial.Requisition", "Ask for trial materials on the trial, under Materials.");
         }
         else
         {
@@ -347,53 +286,6 @@ public class RequisitionRepository(
             );
         }
         await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
-    public async Task<Result> IssueTrialRequisition(Guid requisitionId, Guid userId)
-    {
-        var requisition = await context
-            .Requisitions.AsSplitQuery()
-            .Include(r => r.Items)
-                .ThenInclude(i => i.Material)
-                    .ThenInclude(m => m.Batches)
-            .FirstOrDefaultAsync(r => r.Id == requisitionId);
-
-        if (requisition is null)
-            return Error.NotFound("Trial.Requisition", "Requisition not found");
-
-        if (requisition.RequisitionType != RequisitionType.Trial)
-            return Error.Validation("Trial.Requisition", "This is not a trial requisition");
-
-        var approvalGate = requisition.EnsureApprovedForProgression("Trial requisition");
-        if (approvalGate.IsFailure)
-            return approvalGate;
-
-        var labWarehouse = await context.Warehouses.FirstOrDefaultAsync(w =>
-            w.Name == "R&D Lab Warehouse"
-        );
-        if (labWarehouse is null)
-            return Error.NotFound("Trial.Requisition", "The R&D Lab warehouse has not been seeded");
-
-        foreach (var item in requisition.Items)
-        {
-            var consumeResult = await materialRepository.ConsumeMaterialAtLocation(
-                item.Material,
-                labWarehouse.Id,
-                item.Quantity,
-                userId
-            );
-            if (consumeResult.IsFailure)
-                return consumeResult;
-
-            item.QuantityReceived = item.Quantity;
-            item.Status = RequestStatus.Completed;
-        }
-
-        requisition.Status = RequestStatus.Completed;
-        context.Requisitions.Update(requisition);
-        await context.SaveChangesAsync();
-
         return Result.Success();
     }
 
@@ -441,6 +333,13 @@ public class RequisitionRepository(
         }
         await APP.Services.Production.IssuedMaterialRepairRead.Apply(context, result);
         await APP.Services.Production.StockRequisitionMaterialChoiceRead.Apply(context, result);
+        if (requisition.RndTrialBatchId.HasValue)
+        {
+            result.Signatories = await StockIssueSignatories(requisition);
+            await RndStockRequisitions.Describe(context, mapper, [result]);
+            await RndStockRequisitions.ShowLots(context, mapper, result);
+            return result;
+        }
         if (preparation != null)
         {
             result.WhitePlaceboPreparationId = preparation.Id;
@@ -561,6 +460,7 @@ public class RequisitionRepository(
                 "Requisition.Type",
                 "Only stock requisitions support alternative batch lookup."
             );
+        if (requisition.RndTrialBatchId.HasValue) return RndStockRequisitions.OnTrial;
 
         return await AlternativeBatches(requisition.Items.Select(item => (item.Material, item.Quantity)).ToList(),
             requisition.ProductionScheduleProductId, userId);
@@ -833,6 +733,7 @@ public class RequisitionRepository(
         if (item is null) return RequisitionErrors.NotFound(requisitionId);
         if (item.Requisition.RequisitionType != RequisitionType.Stock)
             return Error.Validation("Stock.IssuedQuantity", "Only stock requisitions are issued from the store.");
+        if (item.Requisition.RndTrialBatchId.HasValue) return RndStockRequisitions.OnTrial;
         if (item.Requisition.Status is RequestStatus.Completed or RequestStatus.Rejected || item.Status == RequestStatus.Completed)
             return Error.Conflict("Stock.AlreadyIssued", "This line has already been issued or the requisition was rejected.");
         var problem = PackagingIssueAdjustment.Problem(item, request.Quantity, request.Reason);
@@ -903,6 +804,15 @@ public class RequisitionRepository(
         );
         if (approvalGate.IsFailure)
             return approvalGate;
+
+        if (stockRequisition.RndTrialBatchId.HasValue)
+        {
+            var issued = await RndStockRequisitions.Issue(context, stockRequisition, userId);
+            if (issued.IsFailure) return issued.Errors;
+            await transaction.CommitAsync();
+            await RequestIssueCheck(issued.Value, stockRequisition.Id, userId);
+            return Result.Success();
+        }
 
         if (stockRequisition.ProductionScheduleProductId is null)
             return Error.Validation(
@@ -1352,19 +1262,7 @@ public class RequisitionRepository(
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            if (issueRecord is not null)
-            {
-                try
-                {
-                    await approvalRepository.CreateInitialApprovalsAsync(
-                        StockRequisitionIssueApprovalHandler.ModelType, issueRecord.Id, userId);
-                }
-                catch (Exception error)
-                {
-                    // The stock has left the store; a failed check request must not undo that.
-                    logger?.LogError(error, "Could not raise the issue check for requisition {RequisitionId}", stockRequisition.Id);
-                }
-            }
+            if (issueRecord is not null) await RequestIssueCheck(issueRecord, stockRequisition.Id, userId);
 
             if (completedStepId.HasValue)
             {
@@ -1402,6 +1300,19 @@ public class RequisitionRepository(
         {
             await transaction.RollbackAsync();
             throw;
+        }
+    }
+
+    private async Task RequestIssueCheck(StockRequisitionIssue issue, Guid requisitionId, Guid userId)
+    {
+        try
+        {
+            await approvalRepository.CreateInitialApprovalsAsync(StockRequisitionIssueApprovalHandler.ModelType, issue.Id, userId);
+        }
+        catch (Exception error)
+        {
+            // The stock has left the store; a failed check request must not undo that.
+            logger?.LogError(error, "Could not raise the issue check for requisition {RequisitionId}", requisitionId);
         }
     }
 
@@ -1693,7 +1604,7 @@ public class RequisitionRepository(
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.WhereSearch(searchQuery, r => r.Comments, r => r.Code);
+            query = query.WhereSearch(searchQuery, r => r.Comments, r => r.Code, r => r.RndTrialBatch.BatchCode);
         }
 
         if (productId.HasValue) query = query.Where(r => r.ProductionScheduleProduct.ProductId == productId);
@@ -1720,6 +1631,7 @@ public class RequisitionRepository(
             .Select(item => new { item.RequisitionId, item.Id }).ToDictionaryAsync(item => item.RequisitionId, item => item.Id);
         foreach (var row in rows)
             if (preparations.TryGetValue(row.Id, out var id)) row.WhitePlaceboPreparationId = id;
+        await RndStockRequisitions.Describe(context, mapper, rows);
         result.Data = rows;
         return result;
     }
@@ -1731,6 +1643,8 @@ public class RequisitionRepository(
         Guid userId
     )
     {
+        if (await context.Requisitions.AnyAsync(item => item.Id == requisitionId && item.RndTrialBatchId != null))
+            return RndStockRequisitions.OnTrial;
         if (await context.WhitePlaceboPreparations.AnyAsync(item => item.RequisitionId == requisitionId))
             return Error.Conflict("WhitePlacebo.ImmutableRequest", "A White Placebo ingredient request is fixed to its preparation and cannot be edited separately.");
         if (request.RequisitionType == RequisitionType.Purchase && await context.Materials.AnyAsync(material =>
@@ -1761,6 +1675,8 @@ public class RequisitionRepository(
     // Delete Stock Requisition (soft delete)
     public async Task<Result> DeleteRequisition(Guid requisitionId, Guid userId)
     {
+        if (await context.Requisitions.AnyAsync(item => item.Id == requisitionId && item.RndTrialBatchId != null))
+            return RndStockRequisitions.OnTrial;
         if (await context.WhitePlaceboPreparations.AnyAsync(item => item.RequisitionId == requisitionId))
             return Error.Conflict("WhitePlacebo.ImmutableRequest", "A White Placebo ingredient request is part of its preparation history and cannot be deleted separately.");
         var requisition = await context.Requisitions.FirstOrDefaultAsync(r =>

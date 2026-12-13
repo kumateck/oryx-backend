@@ -38,7 +38,6 @@ using DOMAIN.Entities.QcWorksheets;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.RndFormulations;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
@@ -616,6 +615,8 @@ public class ApprovalRepository(
                     .ThenInclude(po => po.Department)
                 .Include(r => r.ProductionScheduleProduct)
                     .ThenInclude(batch => batch.Product)
+                .Include(r => r.RndTrialBatch)
+                    .ThenInclude(trial => trial.RndProject)
                 .ToListAsync();
 
             foreach (var r in requisitions)
@@ -631,8 +632,8 @@ public class ApprovalRepository(
                             CreatedAt = r.CreatedAt,
                             Department = mapper.Map<DepartmentDto>(r.CreatedBy?.Department),
                             Code = r.Code,
-                            BatchNumber = r.ProductionScheduleProduct?.BatchNumber,
-                            ProductName = r.ProductionScheduleProduct?.Product?.Name,
+                            BatchNumber = r.ProductionScheduleProduct?.BatchNumber ?? r.RndTrialBatch?.BatchCode,
+                            ProductName = r.ProductionScheduleProduct?.Product?.Name ?? r.RndTrialBatch?.RndProject?.Title,
                             RequestedBy = mapper.Map<UserDto>(r.CreatedBy),
                             ApprovalLogs = GetApprovalLogs(r.Id),
                         }
@@ -1157,23 +1158,6 @@ public class ApprovalRepository(
             }));
         }
 
-        if (modelType is null or "RndTechnologyTransfer")
-        {
-            var rndTransfers = await pending.RndTechnologyTransfers.AsSplitQuery()
-                .Include(item => item.Approvals).ThenInclude(stage => stage.ApprovedBy)
-                .Include(item => item.RndProject).ThenInclude(project => project.Department)
-                .Include(item => item.RndProject).ThenInclude(project => project.RequestedBy)
-                .ToListAsync();
-            entitiesRequiringApproval.AddRange(rndTransfers.Select(item => new ApprovalEntity
-            {
-                ModelType = nameof(RndTechnologyTransfer), Id = item.Id,
-                Code = $"{item.RndProject.Code} · Transfer", CreatedAt = item.CreatedAt,
-                Department = mapper.Map<DepartmentDto>(item.RndProject.Department),
-                RequestedBy = mapper.Map<UserDto>(item.RndProject.RequestedBy),
-                ApprovalLogs = GetApprovalLogs(item.Id),
-            }));
-        }
-
         if (modelType is null or "StaffRequisition")
         {
             var staffRequisitions = await pending.StaffRequisitions
@@ -1284,7 +1268,6 @@ public class ApprovalRepository(
         await Collect(context.AllocateProductionOrderApprovals);
         await Collect(context.RndProjectApprovals);
         await Collect(context.RndFormulationApprovals.Where(stage => stage.ActivatedAt.HasValue));
-        await Collect(context.RndTechnologyTransferApprovals.Where(stage => stage.ActivatedAt.HasValue));
         await Collect(context.FinishedGoodsTransferNoteApprovals);
         await Collect(context.ProductionExtraPackingApprovals);
         await Collect(context.PaymentApprovals.Where(stage => stage.ActivatedAt.HasValue));
@@ -1774,23 +1757,6 @@ public class ApprovalRepository(
                     ApprovalLogs = GetApprovalLogs(modelId),
                 };
 
-            case nameof(RndTechnologyTransfer):
-                var rndTransfer = await context.RndTechnologyTransfers
-                    .Include(item => item.RndProject).ThenInclude(project => project.Department)
-                    .Include(item => item.RndProject).ThenInclude(project => project.RequestedBy)
-                    .FirstOrDefaultAsync(item => item.Id == modelId);
-                if (rndTransfer is null)
-                    return Error.NotFound("RndTechnologyTransfer.NotFound", "Technology transfer not found.");
-                return new ApprovalEntity
-                {
-                    ModelType = modelType, Id = modelId,
-                    Code = $"{rndTransfer.RndProject.Code} · Transfer",
-                    CreatedAt = rndTransfer.CreatedAt,
-                    Department = mapper.Map<DepartmentDto>(rndTransfer.RndProject.Department),
-                    RequestedBy = mapper.Map<UserDto>(rndTransfer.RndProject.RequestedBy),
-                    ApprovalLogs = GetApprovalLogs(modelId),
-                };
-
             case nameof(CustomerQuotation):
                 var quotation = await context.CustomerQuotations
                     .AsSplitQuery()
@@ -2083,10 +2049,6 @@ public class ApprovalRepository(
                 await StartRound(row => row.RndFormulationId == modelId, stages,
                     () => new RndFormulationApprovals { RndFormulationId = modelId, ApprovalId = approval.Id });
                 break;
-            case nameof(RndTechnologyTransfer):
-                await StartRound(row => row.RndTechnologyTransferId == modelId, stages,
-                    () => new RndTechnologyTransferApprovals { RndTechnologyTransferId = modelId, ApprovalId = approval.Id });
-                break;
             case QcWorksheetModelTypes.StandardTestProcedure:
             case QcWorksheetModelTypes.WorksheetTemplate:
             case QcWorksheetModelTypes.Specification:
@@ -2303,7 +2265,7 @@ public class ApprovalRepository(
         context.JobRequestApprovals.IgnoreQueryFilters(), context.StockAdjustmentApprovals.IgnoreQueryFilters(), context.ServiceMemoApprovals.IgnoreQueryFilters(),
         context.ProformaInvoiceApprovals.IgnoreQueryFilters(), context.ProductionOrderApprovals.IgnoreQueryFilters(), context.CustomerQuotationApprovals.IgnoreQueryFilters(),
         context.SupplierPricingAgreementApprovals.IgnoreQueryFilters(), context.AllocateProductionOrderApprovals.IgnoreQueryFilters(), context.RndProjectApprovals.IgnoreQueryFilters(),
-        context.RndFormulationApprovals.IgnoreQueryFilters(), context.RndTechnologyTransferApprovals.IgnoreQueryFilters(), context.FinishedGoodsTransferNoteApprovals.IgnoreQueryFilters(),
+        context.RndFormulationApprovals.IgnoreQueryFilters(), context.FinishedGoodsTransferNoteApprovals.IgnoreQueryFilters(),
         context.ProductionExtraPackingApprovals.IgnoreQueryFilters(), context.PaymentApprovals.IgnoreQueryFilters(), context.ResponseApprovals.IgnoreQueryFilters(),
         context.ApprovedVendorListApprovals, context.CostingPriceListApprovals, context.StpRevisionApprovals, context.DocumentApprovals,
     ];

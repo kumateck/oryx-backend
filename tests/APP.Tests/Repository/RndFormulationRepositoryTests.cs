@@ -1,3 +1,4 @@
+using DOMAIN.Entities.Base;
 using APP.Mapper;
 using APP.Repository;
 using AutoMapper;
@@ -53,11 +54,13 @@ public class RndFormulationRepositoryTests
             Status = RndProjectStatus.InDevelopment,
             Approved = true,
         };
-        var material = new Material { Id = Guid.NewGuid() };
-        context.AddRange(project, material);
+        var material = new Material { Id = Guid.NewGuid(), Name = "Lactose" };
+        context.AddRange(project, material, new UnitOfMeasure { Id = Kilogram, Name = "Kilogram", Symbol = "kg" });
         await context.SaveChangesAsync();
         return (project.Id, material.Id);
     }
+
+    private static readonly Guid Kilogram = Guid.NewGuid();
 
     private static CreateRndFormulationRequest BuildRequest(Guid materialId) =>
         new()
@@ -69,10 +72,12 @@ public class RndFormulationRepositoryTests
                     MaterialId = materialId,
                     Order = 1,
                     BaseQuantity = 10,
-                    PrescribedQuantity = 10,
                     Percentage = 50,
+                    BaseUoMId = Kilogram,
+                    Function = "Filler",
                 },
             ],
+            ChangeReason = "Better flow",
         };
 
     [Fact]
@@ -120,7 +125,7 @@ public class RndFormulationRepositoryTests
     }
 
     [Fact]
-    public async Task CreateNewVersion_increments_version_and_supersedes_predecessor()
+    public async Task CreateNewVersion_increments_version_and_keeps_predecessor_until_approval()
     {
         await using var context = CreateContext();
         var (projectId, materialId) = await SeedProjectAndMaterial(context);
@@ -132,7 +137,8 @@ public class RndFormulationRepositoryTests
         Assert.True(second.IsSuccess);
         var predecessor = await context.RndFormulations.SingleAsync(f => f.Id == first.Value);
         var newVersion = await context.RndFormulations.SingleAsync(f => f.Id == second.Value);
-        Assert.Equal(RndFormulationStatus.Superseded, predecessor.Status);
+        Assert.Equal(RndFormulationStatus.Draft, predecessor.Status);
+        Assert.Equal(predecessor.Id, newVersion.SupersedesId);
         Assert.Equal(2, newVersion.Version);
         Assert.Equal(RndFormulationStatus.Draft, newVersion.Status);
     }
@@ -165,19 +171,19 @@ public class RndFormulationRepositoryTests
     }
 
     [Fact]
-    public async Task UpdateStatus_allows_draft_to_in_review_to_approved()
+    public async Task A_complete_formula_goes_to_review_and_only_the_approval_can_approve_it()
     {
         await using var context = CreateContext();
         var (projectId, materialId) = await SeedProjectAndMaterial(context);
         var repository = CreateRepository(context);
-        var created = await repository.CreateFormulation(projectId, BuildRequest(materialId), Guid.NewGuid());
+        var unfinished = BuildRequest(materialId);
+        unfinished.Items[0].Function = null;
+        var created = await repository.CreateFormulation(projectId, unfinished, Guid.NewGuid());
 
-        var toReview = await repository.UpdateStatus(created.Value, RndFormulationStatus.InReview, Guid.NewGuid());
-        var toApproved = await repository.UpdateStatus(created.Value, RndFormulationStatus.Approved, Guid.NewGuid());
-
-        Assert.True(toReview.IsSuccess);
-        Assert.True(toApproved.IsSuccess);
-        var formulation = await context.RndFormulations.SingleAsync(f => f.Id == created.Value);
-        Assert.Equal(RndFormulationStatus.Approved, formulation.Status);
+        Assert.Equal("RndFormulation.Incomplete", (await repository.UpdateStatus(created.Value, RndFormulationStatus.InReview, Guid.NewGuid())).Error.Code);
+        Assert.True((await repository.UpdateFormulation(created.Value, BuildRequest(materialId), Guid.NewGuid())).IsSuccess);
+        Assert.True((await repository.UpdateStatus(created.Value, RndFormulationStatus.InReview, Guid.NewGuid())).IsSuccess);
+        Assert.Equal("RndFormulation.InvalidStatus", (await repository.UpdateStatus(created.Value, RndFormulationStatus.Approved, Guid.NewGuid())).Error.Code);
+        Assert.Equal(RndFormulationStatus.InReview, (await context.RndFormulations.SingleAsync()).Status);
     }
 }

@@ -52,7 +52,7 @@ public class RndAnalyticalMethodController(IRndAnalyticalMethodRepository reposi
     }
 
     /// <summary>
-    /// Moves an analytical method to the next status (Draft to UnderValidation to Validated).
+    /// Moves an analytical method to the other open status (Draft or UnderValidation).
     /// </summary>
     [HttpPut("{methodId:guid}/status")]
     [Authorize(PermissionKeys.CanEditRndAnalyticalMethod)]
@@ -116,5 +116,35 @@ public class RndAnalyticalMethodController(IRndAnalyticalMethodRepository reposi
     {
         var result = await repository.GetMethodsForProject(rndProjectId, page, pageSize);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Records evidence against one requirement of a method under validation.</summary>
+    [HttpPost("{methodId:guid}/requirements/{requirementId:guid}/results")]
+    [Authorize(PermissionKeys.CanRecordRndMethodResult)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecordRndMethodResult(Guid methodId, Guid requirementId, [FromBody] RecordRndMethodResultRequest request)
+    {
+        if (HttpContext.Items["Sub"] is not string userId) return TypedResults.Unauthorized();
+        var result = await repository.RecordResult(methodId, requirementId, request, Guid.Parse(userId));
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Signs the method as validated. Signed with the caller's password.</summary>
+    [HttpPost("{methodId:guid}/validate")]
+    [Authorize(PermissionKeys.CanValidateRndAnalyticalMethod)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ValidateRndAnalyticalMethod(Guid methodId, [FromBody] ValidateRndAnalyticalMethodRequest request)
+    {
+        if (HttpContext.Items["Sub"] is not string userId) return TypedResults.Unauthorized();
+        var result = await repository.Validate(methodId, request, Guid.Parse(userId));
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 }

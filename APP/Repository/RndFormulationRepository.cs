@@ -5,6 +5,7 @@ using AutoMapper;
 using DOMAIN.Entities.RndFormulations;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using SHARED;
 
 namespace APP.Repository;
@@ -29,6 +30,13 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         List<CreateRndFormulationItemRequest> requestItems
     )
     {
+        if (requestItems.Count == 0)
+            return Error.Validation("RndFormulation.Items", "Add at least one material to the formula.");
+        if (requestItems.Any(item => item.BaseQuantity < 0 || item.Percentage is < 0 or > 100 || item.OveragePercent < 0))
+            return Error.Validation("RndFormulation.Quantity", "Quantities cannot be negative, and a percentage cannot be above 100.");
+        if (requestItems.Any(item => item.OveragePercent > 0 && string.IsNullOrWhiteSpace(item.OverageReason)))
+            return Error.Validation("RndFormulation.Overage", "Say why each overage is needed.");
+
         var materialIds = requestItems.Select(i => i.MaterialId).ToList();
         var existingMaterialIds = await context
             .Materials.Where(m => materialIds.Contains(m.Id))
@@ -49,8 +57,10 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
                 IsSubstitutable = item.IsSubstitutable,
                 BaseQuantity = item.BaseQuantity,
                 BaseUoMId = item.BaseUoMId,
-                PrescribedQuantity = item.PrescribedQuantity,
                 Percentage = item.Percentage,
+                Function = item.Function,
+                OveragePercent = item.OveragePercent,
+                OverageReason = item.OverageReason,
                 Substitutes = item
                     .SubstituteMaterialIds.Select(substituteId => new RndFormulationItemSubstitute
                     {
@@ -76,15 +86,17 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         var approvalGate = project.EnsureApprovedForProgression("R&D project");
         if (approvalGate.IsFailure)
             return approvalGate.Error;
+        if (Closed(project) is { } closed) return closed;
 
         var itemsResult = await BuildItems(request.Items);
         if (itemsResult.IsFailure)
             return Result.Failure<Guid>(itemsResult.Errors);
 
+        await using var transaction = await Begin();
         var formulation = new RndFormulation
         {
             RndProjectId = rndProjectId,
-            Version = 1,
+            Version = await NextVersion(rndProjectId),
             Status = RndFormulationStatus.Draft,
             Approved = false,
             Items = itemsResult.Value,
@@ -93,6 +105,7 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
 
         await context.RndFormulations.AddAsync(formulation);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return formulation.Id;
     }
 
@@ -102,6 +115,9 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         Guid userId
     )
     {
+        if (string.IsNullOrWhiteSpace(request.ChangeReason))
+            return Error.Validation("RndFormulation.ChangeReason", "Say what changed and why.");
+
         var previous = await context.RndFormulations.FirstOrDefaultAsync(f => f.Id == previousFormulationId);
         if (previous is null)
             return Error.NotFound("RndFormulation.NotFound", "Formulation not found.");
@@ -113,32 +129,49 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         var approvalGate = project.EnsureApprovedForProgression("R&D project");
         if (approvalGate.IsFailure)
             return approvalGate.Error;
+        if (Closed(project) is { } closed) return closed;
 
         var itemsResult = await BuildItems(request.Items);
         if (itemsResult.IsFailure)
             return Result.Failure<Guid>(itemsResult.Errors);
 
+        await using var transaction = await Begin();
         var newVersion = new RndFormulation
         {
             RndProjectId = previous.RndProjectId,
-            Version = previous.Version + 1,
+            Version = await NextVersion(previous.RndProjectId),
+            SupersedesId = previous.Id,
+            ChangeReason = request.ChangeReason.Trim(),
             Status = RndFormulationStatus.Draft,
             Approved = false,
             Items = itemsResult.Value,
             CreatedById = userId,
         };
 
-        previous.Status = RndFormulationStatus.Superseded;
-        previous.LastUpdatedById = userId;
-        context.RndFormulations.Update(previous);
-
+        // The previous version stays usable until this one is approved; see RndFormulationApproval.
         await context.RndFormulations.AddAsync(newVersion);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return newVersion.Id;
+    }
+
+    private async Task<IDbContextTransaction> Begin() =>
+        context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+
+    /// <summary>Numbers run across the whole project, so "version 3" names one formula and no other.</summary>
+    private async Task<int> NextVersion(Guid projectId)
+    {
+        if (context.Database.IsRelational())
+            await context.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "RndProjects" WHERE "Id" = {projectId} FOR UPDATE""");
+        return (await context.RndFormulations.Where(f => f.RndProjectId == projectId).MaxAsync(f => (int?)f.Version) ?? 0) + 1;
     }
 
     public async Task<Result> UpdateFormulation(Guid id, CreateRndFormulationRequest request, Guid userId)
     {
+        await using var transaction = await Begin();
+        // Starting a trial locks the same row, so a formula cannot change while a trial is copying it.
+        if (transaction is not null)
+            await context.Database.ExecuteSqlInterpolatedAsync($"""SELECT 1 FROM "RndFormulations" WHERE "Id" = {id} FOR UPDATE""");
         var formulation = await context
             .RndFormulations.Include(f => f.Items)
                 .ThenInclude(i => i.Substitutes)
@@ -150,6 +183,12 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         if (statusCheck.IsFailure)
             return statusCheck.Error;
 
+        if (formulation.LockedAt.HasValue)
+            return Error.Conflict(
+                "RndFormulation.Locked",
+                "A trial has used this version, so it can no longer change. Create a new version."
+            );
+
         var itemsResult = await BuildItems(request.Items);
         if (itemsResult.IsFailure)
             return Result.Failure(itemsResult.Errors);
@@ -158,8 +197,8 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         formulation.Items = itemsResult.Value;
         formulation.LastUpdatedById = userId;
 
-        context.RndFormulations.Update(formulation);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return Result.Success();
     }
 
@@ -168,6 +207,8 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         var formulation = await context.RndFormulations.FirstOrDefaultAsync(f => f.Id == id);
         if (formulation is null)
             return Error.NotFound("RndFormulation.NotFound", "Formulation not found.");
+
+        if (status == RndFormulationStatus.InReview && await Incomplete(id) is { } incomplete) return incomplete;
 
         var validTransition = (formulation.Status, status) switch
         {
@@ -190,17 +231,35 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
         return Result.Success();
     }
 
+    /// <summary>A reviewer must be able to see what every material is for and how much of it is used.</summary>
+    private async Task<Error> Incomplete(Guid id)
+    {
+        var items = await context.RndFormulationItems.Where(item => item.RndFormulationId == id && item.DeletedAt == null)
+            .Select(item => new { item.Material.Name, item.Function, item.BaseQuantity, item.BaseUoMId, item.Percentage }).ToListAsync();
+        if (items.Count == 0) return Error.Conflict("RndFormulation.Empty", "The formula has no materials.");
+        var missing = items.Where(item => string.IsNullOrWhiteSpace(item.Function) || item.BaseQuantity <= 0 || item.BaseUoMId is null).Select(item => item.Name).ToList();
+        if (missing.Count == 0 && items.Sum(item => item.Percentage ?? 0) > 100.5m)
+            return Error.Conflict("RndFormulation.Percentages", "The percentages add up to more than 100.");
+        return missing.Count == 0 ? null
+            : Error.Conflict("RndFormulation.Incomplete", $"Give the function, quantity and unit of: {string.Join(", ", missing)}.");
+    }
+
+    /// <summary>A formula is written while the project is being developed or transferred.</summary>
+    private static Error Closed(DOMAIN.Entities.RndProjects.RndProject project) =>
+        project.Status is DOMAIN.Entities.RndProjects.RndProjectStatus.InDevelopment or DOMAIN.Entities.RndProjects.RndProjectStatus.TechnologyTransfer ? null
+            : Error.Conflict("RndFormulation.Project", "The project must be in development or transfer.");
+
     private IQueryable<RndFormulation> FormulationDetailQuery() =>
         context
-            .RndFormulations.AsSplitQuery()
-            .Include(f => f.Items)
+            .RndFormulations.IgnoreQueryFilters().AsSplitQuery()
+            .Include(f => f.Items.Where(i => i.DeletedAt == null))
                 .ThenInclude(i => i.Material)
             .Include(f => f.Items)
                 .ThenInclude(i => i.MaterialType)
             .Include(f => f.Items)
                 .ThenInclude(i => i.BaseUoM)
             .Include(f => f.Items)
-                .ThenInclude(i => i.Substitutes);
+                .ThenInclude(i => i.Substitutes.Where(s => s.DeletedAt == null));
 
     private RndFormulationDto MapFormulation(RndFormulation formulation)
     {
@@ -217,8 +276,10 @@ public class RndFormulationRepository(ApplicationDbContext context, IMapper mapp
                 IsSubstitutable = item.IsSubstitutable,
                 BaseQuantity = item.BaseQuantity,
                 BaseUoM = mapper.Map<CollectionItemDto>(item.BaseUoM),
-                PrescribedQuantity = item.PrescribedQuantity,
                 Percentage = item.Percentage,
+                Function = item.Function,
+                OveragePercent = item.OveragePercent,
+                OverageReason = item.OverageReason,
                 SubstituteMaterialIds = item.Substitutes.Select(s => s.SubstituteMaterialId).ToList(),
             })
             .ToList();

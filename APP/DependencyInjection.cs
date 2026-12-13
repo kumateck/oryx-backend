@@ -167,10 +167,15 @@ public static class DependencyInjection
         services.AddScoped<IRndProjectRepository, RndProjectRepository>();
         services.AddScoped<IRndFormulationRepository, RndFormulationRepository>();
         services.AddScoped<IRndTrialBatchRepository, RndTrialBatchRepository>();
+        services.AddScoped<IRndTrialService, APP.Services.Rnd.RndTrialService>();
+        services.AddScoped<IRndTestRequestService, APP.Services.Rnd.RndTestRequestService>();
+        services.AddScoped<IRndDocumentService, APP.Services.Rnd.RndDocumentService>();
+        services.AddScoped<IRndDossierService, APP.Services.Rnd.RndDossierService>();
+        services.AddScoped<IRndDeviationService, APP.Services.Rnd.RndDeviationService>();
+        services.AddScoped<IRndMaterialService, APP.Services.Rnd.RndMaterialService>();
+        services.AddScoped<IRndStabilityService, APP.Services.Rnd.RndStabilityService>();
+        services.AddScoped<IRndTransferService, APP.Services.Rnd.RndTransferService>();
         services.AddScoped<IRndAnalyticalMethodRepository, RndAnalyticalMethodRepository>();
-        services.AddScoped<IRndStabilityStudyRepository, RndStabilityStudyRepository>();
-        services.AddScoped<IRndTechnologyTransferRepository, RndTechnologyTransferRepository>();
-        services.AddScoped<IRndDevelopmentReportRepository, RndDevelopmentReportRepository>();
         services.AddScoped<IStaffRequisitionRepository, StaffRequisitionRepository>();
         services.AddScoped<IPayrollCalculationService, PayrollCalculationService>();
         services.AddScoped<IPayrollRepository, PayrollRepository>();

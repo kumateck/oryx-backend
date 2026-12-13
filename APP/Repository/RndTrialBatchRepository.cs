@@ -1,7 +1,9 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Rnd;
 using APP.Utils;
 using AutoMapper;
+using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndTrialBatches;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +26,8 @@ public class RndTrialBatchRepository(ApplicationDbContext context, IMapper mappe
         var approvalGate = project.EnsureApprovedForProgression("R&D project");
         if (approvalGate.IsFailure)
             return approvalGate.Error;
+        if (project.Status is not (DOMAIN.Entities.RndProjects.RndProjectStatus.InDevelopment or DOMAIN.Entities.RndProjects.RndProjectStatus.TechnologyTransfer))
+            return Error.Conflict("RndTrialBatch.Project", "The project must be in development or transfer.");
 
         var formulation = await context.RndFormulations.FirstOrDefaultAsync(f =>
             f.Id == request.RndFormulationId
@@ -40,64 +44,54 @@ public class RndTrialBatchRepository(ApplicationDbContext context, IMapper mappe
         if (request.ProtocolFormId.HasValue && !await context.Forms.AnyAsync(f => f.Id == request.ProtocolFormId))
             return Error.NotFound("RndTrialBatch.FormNotFound", "Protocol form not found.");
 
-        var year = DateTime.UtcNow.Year;
-        var sequence = await context.RndTrialBatches.CountAsync(b => b.CreatedAt.Year == year) + 1;
+        if (formulation.Status == RndFormulationStatus.Superseded)
+            return Error.Conflict("RndTrialBatch.FormulationSuperseded", "This formula version has been replaced. Choose the current version.");
 
+        if (request.BatchSize <= 0)
+            return Error.Validation("RndTrialBatch.BatchSize", "Enter a batch size greater than zero.");
+        if (request.BatchSizeUoMId is null || !await context.UnitOfMeasures.AnyAsync(unit => unit.Id == request.BatchSizeUoMId))
+            return Error.Validation("RndTrialBatch.BatchSizeUnit", "Choose the batch size unit.");
+
+        if (!Enum.IsDefined(request.Purpose) || !Enum.IsDefined(request.ScaleType))
+            return Error.Validation("RndTrialBatch.Purpose", "Choose the purpose and the scale.");
+        if (request.RndTechnologyTransferId is { } transferId)
+        {
+            var transfer = await context.RndTechnologyTransfers.FirstOrDefaultAsync(item => item.Id == transferId && item.RndProjectId == rndProjectId);
+            if (transfer is null) return Error.NotFound("RndTrialBatch.TransferNotFound", "Choose a transfer on this project.");
+            if (transfer.Status != DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferStatus.InProgress)
+                return Error.Conflict("RndTrialBatch.TransferStatus", "Transfer batches are made while the transfer is in progress.");
+            if (transfer.RndFormulationId != request.RndFormulationId)
+                return Error.Validation("RndTrialBatch.TransferFormula", "A transfer batch must use the formula being transferred.");
+            if (request.Purpose == RndTrialPurpose.Trial)
+                return Error.Validation("RndTrialBatch.TransferPurpose", "A transfer batch is a scale-up or validation batch.");
+        }
+
+        if (request.DepartmentId is not { } departmentId || (await RndTrialDepartments.List(context, rndProjectId)).All(item => item.Id != departmentId))
+            return RndTrialDepartments.Unknown;
+
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
         var trialBatch = mapper.Map<RndTrialBatch>(request);
         trialBatch.RndProjectId = rndProjectId;
-        trialBatch.BatchCode = $"TRB-{year}-{sequence:D4}";
+        trialBatch.BatchCode = await RndCodes.Next(context, "TRB", context.RndTrialBatches.Select(b => b.BatchCode));
         trialBatch.Status = RndTrialBatchStatus.Planned;
         trialBatch.CreatedById = userId;
 
         await context.RndTrialBatches.AddAsync(trialBatch);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return trialBatch.Id;
     }
 
-    public async Task<Result> UpdateStatus(Guid id, UpdateRndTrialBatchStatusRequest request, Guid userId)
-    {
-        var trialBatch = await context
-            .RndTrialBatches.Include(b => b.RndProject)
-            .FirstOrDefaultAsync(b => b.Id == id);
-        if (trialBatch is null)
-            return Error.NotFound("RndTrialBatch.NotFound", "Trial batch not found.");
-
-        var approvalGate = trialBatch.RndProject.EnsureApprovedForProgression("R&D project");
-        if (approvalGate.IsFailure)
-            return approvalGate.Error;
-
-        if (trialBatch.Status is RndTrialBatchStatus.Completed or RndTrialBatchStatus.Aborted)
-            return Error.Validation(
-                "RndTrialBatch.InvalidStatus",
-                $"This trial batch is already {trialBatch.Status} and cannot change status further."
-            );
-
-        if (request.Status == RndTrialBatchStatus.Completed)
-        {
-            var linkedRoutineStatuses = await context.RoutineExecutions
-                .Where(item => item.RndTrialBatchId == trialBatch.Id)
-                .Select(item => item.Status).ToListAsync();
-            if (linkedRoutineStatuses.Any(status =>
-                status != DOMAIN.Entities.QualityRoutines.RoutineStatus.Approved))
-                return Error.Conflict(
-                    "RndTrialBatch.RoutineQualityPending",
-                    "Every Water or Environmental routine linked to this R&D batch must be approved before completion."
-                );
-        }
-
-        trialBatch.Status = request.Status;
-        trialBatch.Observations = request.Observations;
-        trialBatch.LastUpdatedById = userId;
-
-        context.RndTrialBatches.Update(trialBatch);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
+    public async Task<Result<List<RndTrialDepartmentDto>>> GetDepartments(Guid rndProjectId) =>
+        await context.RndProjects.AnyAsync(item => item.Id == rndProjectId)
+            ? await RndTrialDepartments.List(context, rndProjectId)
+            : Error.NotFound("RndTrialBatch.ProjectNotFound", "R&D project not found.");
 
     private IQueryable<RndTrialBatch> TrialBatchDetailQuery() =>
         context
             .RndTrialBatches.AsSplitQuery()
             .Include(b => b.BatchSizeUoM)
+            .Include(b => b.Department)
             .Include(b => b.PerformedBy);
 
     public async Task<Result<RndTrialBatchDto>> GetTrialBatch(Guid id)

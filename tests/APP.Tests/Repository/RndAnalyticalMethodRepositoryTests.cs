@@ -1,3 +1,6 @@
+using SHARED;
+using APP.Utils;
+using APP.Tests.Rnd;
 using APP.Mapper;
 using APP.Repository;
 using AutoMapper;
@@ -40,7 +43,7 @@ public class RndAnalyticalMethodRepositoryTests
     }
 
     private static RndAnalyticalMethodRepository CreateRepository(ApplicationDbContext context) =>
-        new(context, CreateMapper());
+        new(context, CreateMapper(), new APP.Tests.Rnd.RndTestSignatures());
 
     private static async Task<(Guid projectId, Guid materialId)> SeedProjectAndMaterial(
         ApplicationDbContext context,
@@ -70,6 +73,9 @@ public class RndAnalyticalMethodRepositoryTests
             ProductId = productId,
             MethodName = "Assay by HPLC",
             Description = "Reverse-phase HPLC assay method.",
+            Purpose = "Release and stability assay",
+            Technique = "HPLC",
+            Requirements = [new RndMethodRequirementRequest { Name = "Accuracy", Criterion = "98 to 102%", Lower = 98, Upper = 102, Unit = "%" }],
         };
 
     [Fact]
@@ -156,11 +162,11 @@ public class RndAnalyticalMethodRepositoryTests
         var (projectId, materialId) = await SeedProjectAndMaterial(context);
         var repository = CreateRepository(context);
         var created = await repository.CreateMethod(projectId, BuildRequest(materialId, null), Guid.NewGuid());
-        await repository.UpdateStatus(
+        Assert.True((await repository.UpdateStatus(
             created.Value,
             new UpdateRndAnalyticalMethodStatusRequest { Status = RndAnalyticalMethodStatus.UnderValidation },
-            Guid.NewGuid()
-        );
+            await RndTestPeople.Add(context, PermissionKeys.CanEditRndAnalyticalMethod)
+        )).IsSuccess);
 
         var result = await repository.UpdateMethod(
             created.Value,
@@ -189,30 +195,37 @@ public class RndAnalyticalMethodRepositoryTests
     }
 
     [Fact]
-    public async Task UpdateStatus_allows_draft_to_under_validation_to_validated_and_stamps_validator()
+    public async Task A_method_is_validated_by_someone_who_did_not_record_its_results_once_every_requirement_is_met()
     {
         await using var context = CreateContext();
         var (projectId, materialId) = await SeedProjectAndMaterial(context);
         var repository = CreateRepository(context);
-        var created = await repository.CreateMethod(projectId, BuildRequest(materialId, null), Guid.NewGuid());
-        var validatorId = Guid.NewGuid();
+        string[] keys = [PermissionKeys.CanEditRndAnalyticalMethod, PermissionKeys.CanRecordRndMethodResult, PermissionKeys.CanValidateRndAnalyticalMethod];
+        var scientist = await RndTestPeople.Add(context, keys);
+        var validator = await RndTestPeople.Add(context, keys);
+        var method = (await repository.CreateMethod(projectId, BuildRequest(materialId, null), scientist)).Value;
+        var requirement = (await context.RndMethodRequirements.SingleAsync()).Id;
+        Task<Result<Guid>> Record(decimal value, string correction = null!) => repository.RecordResult(method, requirement,
+            new RecordRndMethodResultRequest { Value = value, RawDataReference = "NB-2 p.7", CorrectionReason = correction }, scientist);
+        Task<Result> Validate(Guid by, string password = "right") => repository.Validate(method, new ValidateRndAnalyticalMethodRequest { Password = password }, by);
 
-        var toUnderValidation = await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndAnalyticalMethodStatusRequest { Status = RndAnalyticalMethodStatus.UnderValidation },
-            Guid.NewGuid()
-        );
-        var toValidated = await repository.UpdateStatus(
-            created.Value,
-            new UpdateRndAnalyticalMethodStatusRequest { Status = RndAnalyticalMethodStatus.Validated },
-            validatorId
-        );
+        Assert.Equal("RndAnalyticalMethod.Status", (await Record(100)).Errors.Single().Code);
+        Assert.True((await repository.UpdateStatus(method, new UpdateRndAnalyticalMethodStatusRequest { Status = RndAnalyticalMethodStatus.UnderValidation }, scientist)).IsSuccess);
+        Assert.Equal("RndAnalyticalMethod.Open", (await Validate(validator)).Errors.Single().Code);
+        Assert.True((await Record(97)).IsSuccess);
+        Assert.Equal("RndAnalyticalMethod.Open", (await Validate(validator)).Errors.Single().Code);
+        Assert.Equal("RndAnalyticalMethod.Correction", (await Record(99)).Errors.Single().Code);
+        Assert.True((await Record(99, "The standard was prepared again.")).IsSuccess);
+        Assert.Equal("RndAnalyticalMethod.ValidateOwn", (await Validate(scientist)).Errors.Single().Code);
+        Assert.Equal("Test.Password", (await Validate(validator, "wrong")).Errors.Single().Code);
+        Assert.Equal("RndTrial.Permission", (await Validate(await RndTestPeople.Add(context))).Errors.Single().Code);
+        Assert.True((await Validate(validator)).IsSuccess);
 
-        Assert.True(toUnderValidation.IsSuccess);
-        Assert.True(toValidated.IsSuccess);
-        var method = await context.RndAnalyticalMethods.SingleAsync(m => m.Id == created.Value);
-        Assert.Equal(RndAnalyticalMethodStatus.Validated, method.Status);
-        Assert.Equal(validatorId, method.ValidatedById);
-        Assert.NotNull(method.ValidatedAt);
+        var saved = await context.RndAnalyticalMethods.SingleAsync(m => m.Id == method);
+        Assert.Equal(RndAnalyticalMethodStatus.Validated, saved.Status);
+        Assert.Equal(validator, saved.ValidatedById);
+        Assert.NotNull(saved.ValidatedAt);
+        Assert.Equal([97m, 99m], await context.RndMethodResults.OrderBy(item => item.EntryNumber).Select(item => item.Value!.Value).ToListAsync());
+        Assert.Single(context.RndSignatures);
     }
 }

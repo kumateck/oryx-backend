@@ -108,8 +108,8 @@ internal static class ProductionMaterialForecasts
 
         // Stock already reserved for, or issued to, a planned batch covers that batch first.
         var own = await context.MaterialBatchReservedQuantities.IgnoreQueryFilters().AsNoTracking()
-            .Where(item => batchIds.Contains(item.ProductionScheduleProductId) && item.ReleasedAt == null && item.ProductionUnstartRepairId == null)
-            .Select(item => new { BatchId = item.ProductionScheduleProductId, item.MaterialBatch.MaterialId, item.Quantity, Unit = item.UoM.Symbol })
+            .Where(item => item.ProductionScheduleProductId != null && batchIds.Contains(item.ProductionScheduleProductId.Value) && item.ReleasedAt == null && item.ProductionUnstartRepairId == null)
+            .Select(item => new { BatchId = item.ProductionScheduleProductId.Value, item.MaterialBatch.MaterialId, item.Quantity, Unit = item.UoM.Symbol })
             .ToListAsync(cancellationToken);
         foreach (var line in lines)
         {

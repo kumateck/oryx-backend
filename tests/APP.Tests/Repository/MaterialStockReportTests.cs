@@ -221,7 +221,7 @@ internal static class StockReportTestPositions
 {
     internal static void MarkIssued(QcWorksheetTestContext harness)
     {
-        foreach (var group in harness.Db.MaterialBatchReservedQuantities.Local.Where(item => item.ProductionScheduleProductId == Guid.Empty).GroupBy(item => item.MaterialBatchId))
+        foreach (var group in harness.Db.MaterialBatchReservedQuantities.Local.Where(item => item.ProductionScheduleProductId is null).GroupBy(item => item.MaterialBatchId))
         {
             var productionId = Guid.NewGuid();
             foreach (var item in group) item.ProductionScheduleProductId = productionId;

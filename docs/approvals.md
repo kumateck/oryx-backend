@@ -108,7 +108,7 @@ first, when it has one.
 | Performance review | General | Completed | Back to the manager |
 | Customer quotation | General | Accepted | Rejected |
 | Supplier pricing agreement | General | Active, and prices updated | Rejected |
-| R&D formulation, technology transfer | General | Approved | Back to draft, back to gap analysis |
+| R&D formulation | General | Approved | Back to draft |
 | Costing price list, approved vendor list, STP revision | Their own keys (STP by material kind) | Approved or in force | Rejected; a vendor list correction is dropped |
 | Shipment, stock discrepancy | Their own keys | Approved | Rejected |
 | Stock adjustment | General | Posted to stock | Closed |
@@ -207,7 +207,8 @@ transfers, batch swaps, store receipts, shift swaps, rosters and service invoice
 
 Deploy the backend before the desktop. Performance reviews already stuck by the second fault above are not repaired.
 
-The desktop has no pages for R&D projects and trial requisitions, so those two can be submitted again only through the API.
+The desktop has no page for trial requisitions, so those can be submitted again only through the API.
+Technology transfers are no longer approved here: they are signed on their own record ([research and development](research-and-development.md)).
 
 ## What is left
 

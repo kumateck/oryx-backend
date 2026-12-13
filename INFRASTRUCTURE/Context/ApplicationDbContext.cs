@@ -727,12 +727,27 @@ public partial class ApplicationDbContext(
     public DbSet<DOMAIN.Entities.RndFormulations.RndFormulationItem> RndFormulationItems { get; set; }
     public DbSet<DOMAIN.Entities.RndFormulations.RndFormulationItemSubstitute> RndFormulationItemSubstitutes { get; set; }
     public DbSet<DOMAIN.Entities.RndTrialBatches.RndTrialBatch> RndTrialBatches { get; set; }
+    public DbSet<DOMAIN.Entities.RndTrialBatches.RndTrialStage> RndTrialStages { get; set; }
+    public DbSet<DOMAIN.Entities.RndTrialBatches.RndTrialFormulaLine> RndTrialFormulaLines { get; set; }
+    public DbSet<DOMAIN.Entities.RndTrialBatches.RndEvent> RndEvents { get; set; }
+    public DbSet<DOMAIN.Entities.RndTrialBatches.RndSignature> RndSignatures { get; set; }
+    public DbSet<DOMAIN.Entities.RndTestRequests.RndTestRequest> RndTestRequests { get; set; }
+    public DbSet<DOMAIN.Entities.RndTestRequests.RndTestRequestTest> RndTestRequestTests { get; set; }
+    public DbSet<DOMAIN.Entities.RndTestRequests.RndTestResult> RndTestResults { get; set; }
     public DbSet<DOMAIN.Entities.RndAnalyticalMethods.RndAnalyticalMethod> RndAnalyticalMethods { get; set; }
     public DbSet<DOMAIN.Entities.RndStabilityStudies.RndStabilityChamber> RndStabilityChambers { get; set; }
     public DbSet<DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy> RndStabilityStudies { get; set; }
     public DbSet<DOMAIN.Entities.RndStabilityStudies.RndStabilityPullPoint> RndStabilityPullPoints { get; set; }
     public DbSet<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer> RndTechnologyTransfers { get; set; }
-    public DbSet<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferApprovals> RndTechnologyTransferApprovals { get; set; }
+    public DbSet<DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraft> RndProductionDrafts { get; set; }
+    public DbSet<DOMAIN.Entities.RndDocuments.RndDocument> RndDocuments { get; set; }
+    public DbSet<DOMAIN.Entities.RndDeviations.RndDeviation> RndDeviations { get; set; }
+    public DbSet<DOMAIN.Entities.RndMaterials.RndMaterialLot> RndMaterialLots { get; set; }
+    public DbSet<DOMAIN.Entities.RndMaterials.RndWeighing> RndWeighings { get; set; }
+    public DbSet<DOMAIN.Entities.RndMaterials.RndWeighingCheck> RndWeighingChecks { get; set; }
+    public DbSet<DOMAIN.Entities.RndTrialBatches.RndStageEntry> RndStageEntries { get; set; }
+    public DbSet<DOMAIN.Entities.RndAnalyticalMethods.RndMethodRequirement> RndMethodRequirements { get; set; }
+    public DbSet<DOMAIN.Entities.RndAnalyticalMethods.RndMethodResult> RndMethodResults { get; set; }
 
     #endregion
 
@@ -2691,6 +2706,17 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<DOMAIN.Entities.RndTrialBatches.RndTrialBatch>().HasOne(item => item.ProtocolForm)
             .WithMany().HasForeignKey(item => item.ProtocolFormId).OnDelete(DeleteBehavior.Restrict);
 
+        modelBuilder.Entity<DOMAIN.Entities.RndTrialBatches.RndTrialBatch>().HasOne(item => item.Department)
+            .WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DOMAIN.Entities.RndMaterials.RndMaterialLot>().HasOne(item => item.Requisition)
+            .WithMany().HasForeignKey(item => item.RequisitionId).OnDelete(DeleteBehavior.Restrict);
+        // Stock is held for a production batch or for a trial, never both and never neither.
+        modelBuilder.Entity<MaterialBatchReservedQuantity>().ToTable(table => table.HasCheckConstraint("CK_MaterialBatchReservedQuantities_HeldFor",
+            """("ProductionScheduleProductId" IS NULL) <> ("RndMaterialLotId" IS NULL)"""));
+        modelBuilder.Entity<MaterialBatchReservedQuantity>().HasOne(item => item.ProductionScheduleProduct)
+            .WithMany().HasForeignKey(item => item.ProductionScheduleProductId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<MaterialBatchReservedQuantity>().HasOne(item => item.RndMaterialLot)
+            .WithMany().HasForeignKey(item => item.RndMaterialLotId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Requisition>().HasOne(item => item.RndTrialBatch)
             .WithMany().HasForeignKey(item => item.RndTrialBatchId).OnDelete(DeleteBehavior.Restrict);
 
@@ -2704,26 +2730,6 @@ public partial class ApplicationDbContext(
             .WithMany().HasForeignKey(item => item.ValidatedById).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<DOMAIN.Entities.RndAnalyticalMethods.RndAnalyticalMethod>().HasOne(item => item.TransferredBy)
             .WithMany().HasForeignKey(item => item.TransferredById).OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder.Entity<DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy>().HasOne(item => item.RndTrialBatch)
-            .WithMany().HasForeignKey(item => item.RndTrialBatchId).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy>().HasOne(item => item.RndStabilityChamber)
-            .WithMany().HasForeignKey(item => item.RndStabilityChamberId).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy>().HasOne(item => item.ProtocolForm)
-            .WithMany().HasForeignKey(item => item.ProtocolFormId).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndStabilityStudies.RndStabilityPullPoint>().HasOne(item => item.PulledBy)
-            .WithMany().HasForeignKey(item => item.PulledById).OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder.Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer>().HasOne(item => item.RndFormulation)
-            .WithMany().HasForeignKey(item => item.RndFormulationId).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer>().HasOne(item => item.GapAnalysisForm)
-            .WithMany().HasForeignKey(item => item.GapAnalysisFormId).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer>().HasOne(item => item.CompletedBy)
-            .WithMany().HasForeignKey(item => item.CompletedById).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer>().HasOne(item => item.ProtocolApprovedBy)
-            .WithMany().HasForeignKey(item => item.ProtocolApprovedById).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer>().HasOne(item => item.ExecutionStartedBy)
-            .WithMany().HasForeignKey(item => item.ExecutionStartedById).OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Customer>().HasOne(item => item.TermsOfPayment)
             .WithMany().HasForeignKey(item => item.TermsOfPaymentId).OnDelete(DeleteBehavior.Restrict);
@@ -2922,18 +2928,6 @@ public partial class ApplicationDbContext(
             {
                 a.ApprovalId,
                 a.RndFormulationId,
-                a.Order,
-                a.UserId,
-                a.RoleId,
-            })
-            .IsUnique();
-
-        modelBuilder
-            .Entity<DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferApprovals>()
-            .HasIndex(a => new
-            {
-                a.ApprovalId,
-                a.RndTechnologyTransferId,
                 a.Order,
                 a.UserId,
                 a.RoleId,

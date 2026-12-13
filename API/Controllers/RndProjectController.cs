@@ -1,6 +1,7 @@
 using APP.Extensions;
 using APP.IRepository;
 using APP.Utils;
+using DOMAIN.Entities.RndDocuments;
 using DOMAIN.Entities.RndProjects;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/rnd/projects")]
 [Authorize]
-public class RndProjectController(IRndProjectRepository repository) : ControllerBase
+public class RndProjectController(IRndProjectRepository repository, IRndDossierService dossiers) : ControllerBase
 {
     /// <summary>
     /// Creates a new R&amp;D project intake record.
@@ -29,7 +30,7 @@ public class RndProjectController(IRndProjectRepository repository) : Controller
     }
 
     /// <summary>
-    /// Updates an R&amp;D project while it is still in Intake.
+    /// Updates an R&amp;D project while it is in Intake or FeasibilityReview.
     /// </summary>
     [HttpPut("{id:guid}")]
     [Authorize(PermissionKeys.CanEditRndProject)]
@@ -109,6 +110,32 @@ public class RndProjectController(IRndProjectRepository repository) : Controller
     )
     {
         var result = await repository.GetProjects(page, pageSize, searchQuery, status);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Links the project to the product its transfer will update.</summary>
+    [HttpPut("{id:guid}/product")]
+    [Authorize(PermissionKeys.CanLinkRndProjectProduct)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> LinkRndProjectProduct(Guid id, [FromBody] LinkRndProjectProductRequest request)
+    {
+        if (HttpContext.Items["Sub"] is not string userId) return TypedResults.Unauthorized();
+        var result = await repository.LinkProduct(id, request, Guid.Parse(userId));
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>The whole development record, laid out for CTD section 3.2.P.2, with what is still missing.</summary>
+    [HttpGet("{id:guid}/dossier")]
+    [Authorize(PermissionKeys.CanViewRndDossier)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(RndDossierDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetRndDossier(Guid id)
+    {
+        var result = await dossiers.Compile(id);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 }
