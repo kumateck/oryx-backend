@@ -1,5 +1,6 @@
 using APP.IRepository;
 using APP.Services.Leave;
+using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Approvals;
@@ -4599,7 +4600,8 @@ public partial class ReportRepository(
                 g.Key.WindowCode,
                 g.Key.UomSymbol,
                 BatchCount = g.Select(smb => smb.MaterialBatchId).Distinct().Count(),
-                TotalQuantity = g.Sum(smb => smb.Quantity)
+                // The DTO already carries text. Read the exact PostgreSQL sum without narrowing it to a decimal.
+                TotalQuantity = g.Sum(smb => smb.Quantity).ToString()
             })
             .ToListAsync();
 
@@ -4618,7 +4620,7 @@ public partial class ReportRepository(
                 Warehouse = g.WarehouseName,
                 ExpiryWindow = windowLabels.GetValueOrDefault(g.WindowCode, "Unknown"),
                 BatchCount = g.BatchCount,
-                TotalQuantity = g.TotalQuantity.ToString("0.############################"),
+                TotalQuantity = g.TotalQuantity,
                 Uom = g.UomSymbol
             })
             .OrderBy(d => d.Department)
@@ -4687,21 +4689,13 @@ public partial class ReportRepository(
         if (activeMdIds.Count == 0)
             return Result.Success(Enumerable.Empty<ReorderAlertCountDto>());
 
-        var shelfQuantities = await context
+        var quantityLookup = await context
             .ShelfMaterialBatches.IgnoreQueryFilters().AsNoTracking()
             .Where(smb =>
                 !smb.DeletedAt.HasValue
                 && filteredIds.Contains(smb.MaterialBatch.MaterialId)
             )
-            .GroupBy(smb => smb.MaterialBatch.MaterialId)
-            .Select(g => new
-            {
-                MaterialId = g.Key,
-                TotalQuantity = g.Sum(x => (decimal?)x.Quantity) ?? 0
-            })
-            .ToListAsync();
-
-        var quantityLookup = shelfQuantities.ToDictionary(q => q.MaterialId, q => q.TotalQuantity);
+            .ToTotalsByAsync(smb => smb.MaterialBatch.MaterialId, smb => smb.Quantity, context.Database.IsNpgsql());
         var materialLookup = materials.ToDictionary(m => m.Id);
 
         var result = activeMdIds
@@ -7866,7 +7860,7 @@ public partial class ReportRepository(
                 g.Key.WindowCode,
                 g.Key.UomSymbol,
                 BatchCount = g.Select(smb => smb.MaterialBatchId).Distinct().Count(),
-                TotalQuantity = g.Sum(smb => smb.Quantity)
+                TotalQuantity = g.Sum(smb => smb.Quantity).ToString()
             })
             .ToListAsync();
 
@@ -7884,7 +7878,7 @@ public partial class ReportRepository(
                 Warehouse = g.WarehouseName,
                 ExpiryWindow = windowLabels.GetValueOrDefault(g.WindowCode, "Unknown"),
                 BatchCount = g.BatchCount,
-                TotalQuantity = g.TotalQuantity.ToString("0.############################"),
+                TotalQuantity = g.TotalQuantity,
                 Uom = g.UomSymbol
             })
             .OrderBy(d => d.Warehouse)
