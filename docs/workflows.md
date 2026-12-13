@@ -557,16 +557,11 @@ Waybill creation uses its configured Waybill naming rule and shared logistics do
 
 ## Shipment arrival alerts (2026-10-25)
 
-Each successful shipment-arrival action stages durable notification intent for the affected departments and requisition creators. The shipment document code is included in the message, and its ID is persisted on the intent and notification, then included in the in-app API/realtime payload for exact detail navigation. The frontend displays every unread alert and does not mark one read when opening its shipment.
-
-
-## Shipment arrival alerts (2026-10-25)
-
-Each successful shipment-arrival action stages durable notification intent for the affected departments and requisition creators. The shipment document code is included in the alert message and the document ID is persisted with both the intent and notification. The API and realtime event carry that ID so the client can open the exact shipment detail page without parsing message text. Viewing details does not mark the notification read.
+Each successful shipment-arrival action stages one alert. It names the people who raised the requisitions, and the departments it serves are read from the shipment's orders when it is sent, so nobody is told twice. The shipment document code is included in the alert message and the document ID is persisted with both the intent and notification. The API and realtime event carry that ID so the client can open the exact shipment detail page without parsing message text. Viewing details does not mark the notification read.
 
 ### Alert context for assigned recipients
 
-Alert recipient resolution remains unchanged: configured users/roles and explicit business assignees receive the alert. When the event producer has a source record, it stages that record's type and ID plus any available code, name, status, and priority. Dispatch preserves these fields in both the durable user notification and realtime event. This lets the companion present record context and choose a record route without inferring identifiers from message text. Alerts without a source record remain readable and actionable through their category destination.
+Configured users/roles and explicit business assignees receive the alert. A configured person who sits in a Production department receives it only when it is about their own department; see [production department scoping](production-department-scoping.md). When the event producer has a source record, it stages that record's type and ID plus any available code, name, status, and priority. Dispatch preserves these fields in both the durable user notification and realtime event. This lets the companion present record context and choose a record route without inferring identifiers from message text. Alerts without a source record remain readable and actionable through their category destination.
 
 ## Material retest workflow (2026-10-25)
 

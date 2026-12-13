@@ -2805,52 +2805,21 @@ public class ProcurementRepository(
         context.ShipmentDocuments.Update(shipmentDocument);
         await context.SaveChangesAsync();
 
-        var purchaseOrdersIds = shipmentDocument
-            .ShipmentInvoice.Items.Select(s => s.PurchaseOrderId)
-            .Distinct()
-            .ToList();
-        var purchaseOrders = await context
-            .PurchaseOrders.AsSplitQuery()
-            .Where(p => purchaseOrdersIds.Contains(p.Id))
-            .Include(purchaseOrder => purchaseOrder.SourceRequisition)
-                .ThenInclude(sourceRequisition => sourceRequisition.Items)
+        var orderIds = shipmentDocument.ShipmentInvoice.Items.Select(item => item.PurchaseOrderId).Distinct().ToList();
+        var requisitionIds = context.PurchaseOrders.Where(order => orderIds.Contains(order.Id))
+            .SelectMany(order => order.SourceRequisition.Items).Select(item => item.RequisitionId);
+        var requesters = await context.Users
+            .Where(user => context.Requisitions.Any(requisition => requisition.CreatedById == user.Id && requisitionIds.Contains(requisition.Id)))
             .ToListAsync();
-        var sourceRequisitions = purchaseOrders.Select(p => p.SourceRequisition);
-        List<Guid> departmentIds = [];
-        List<User> creators = [];
-        foreach (var sourceRequisition in sourceRequisitions)
-        {
-            var requisitionIds = sourceRequisition.Items.Select(i => i.RequisitionId).ToList();
-            var requisition = await context
-                .Requisitions.AsSplitQuery()
-                .Include(r => r.CreatedBy)
-                .Where(r => requisitionIds.Contains(r.Id))
-                .ToListAsync();
-            creators.AddRange(requisition.Select(r => r.CreatedBy));
-            departmentIds.AddRange(requisition.Select(r => r.DepartmentId));
-        }
 
-        departmentIds = departmentIds.Distinct().ToList();
-        creators = creators.Distinct().ToList();
-        foreach (var departmentId in departmentIds)
-        {
-            backgroundWorkerService.EnqueueNotification(
-                $"Shipment {shipmentDocument.Code} for Invoice {shipmentDocument.ShipmentInvoice.Code} has arrived.",
-                NotificationType.ShipmentArrived,
-                departmentId,
-                shipmentDocumentId: shipmentDocument.Id,
-                relatedEntityType: nameof(ShipmentDocument), relatedEntityId: shipmentDocument.Id,
-                relatedEntityCode: shipmentDocument.Code, relatedEntityStatus: shipmentDocument.Status.ToString()
-            );
-        }
-
+        // One alert for the shipment. The departments it serves are read from its orders when the alert is sent.
         backgroundWorkerService.EnqueueNotification(
             $"Shipment {shipmentDocument.Code} for Invoice {shipmentDocument.ShipmentInvoice.Code} has arrived.",
             NotificationType.ShipmentArrived,
-            null,
-            creators,
-            shipmentDocument.Id,
-            nameof(ShipmentDocument), shipmentDocument.Id, shipmentDocument.Code, relatedEntityStatus: shipmentDocument.Status.ToString()
+            users: requesters,
+            shipmentDocumentId: shipmentDocument.Id,
+            relatedEntityType: nameof(ShipmentDocument), relatedEntityId: shipmentDocument.Id,
+            relatedEntityCode: shipmentDocument.Code, relatedEntityStatus: shipmentDocument.Status.ToString()
         );
 
         await approvalRepository.CreateInitialApprovalsAsync(

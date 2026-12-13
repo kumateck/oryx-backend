@@ -340,6 +340,7 @@ public sealed partial class ShiftRosterTests
         public static readonly IMapper Mapper = HrTestWorld.Mapper;
         private readonly IBackgroundWorkerService _background = DispatchProxy.Create<IBackgroundWorkerService, Mailbox>();
 
+        public IBackgroundWorkerService Background => _background;
         public required ApplicationDbContext Db { get; init; }
         public required Actor Actor { get; init; }
 

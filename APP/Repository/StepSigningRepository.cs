@@ -1,6 +1,7 @@
 using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Services.Background;
+using APP.Services.NotificationService;
 using APP.Services.Production;
 using APP.Services.Shifts;
 using APP.Utils;
@@ -98,9 +99,9 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
         await context.SaveChangesAsync();
 
         var batch = step.ProductionActivity.ProductionScheduleProduct;
-        var approvers = PermissionHolders.Query(context, [PermissionKeys.CanApproveStepException]).Where(user => user.Id != userId);
-        var near = await approvers.Where(user => user.DepartmentId == batch.Product.DepartmentId).ToListAsync();
-        Tell(asked, near.Count > 0 ? near : await approvers.ToListAsync(),
+        var mayTell = await new AlertDepartments(context).MayTell();
+        var approvers = await PermissionHolders.Query(context, [PermissionKeys.CanApproveStepException]).Where(user => user.Id != userId).ToListAsync();
+        Tell(asked, approvers.Where(user => mayTell(user, batch.Product.DepartmentId)).ToList(),
             $"Someone needs an exception to sign {step.Operation?.Name} on batch {batch.BatchNumber}. It is waiting for your decision.");
         return asked.Id;
     }

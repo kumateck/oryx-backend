@@ -193,7 +193,7 @@ public sealed class EmployeeDataProtectionTests
         blocked.IsDisabled = true;
         db.AddRange(Session(blocked.Id, "blocked"), Session(active.Id, "expired", DateTime.UtcNow.AddDays(-1)));
         await db.SaveChangesAsync();
-        var auth = new AuthRepository(null!, db, null!, null!, null!, null!, null!);
+        var auth = new AuthRepository(null!, db, null!, null!, null!);
 
         Assert.Equal("Login.Disabled", (await auth.LoginWithRefreshToken(new() { RefreshToken = "blocked" })).Error.Code);
         Assert.Equal("Token.Expired", (await auth.LoginWithRefreshToken(new() { RefreshToken = "expired" })).Error.Code);

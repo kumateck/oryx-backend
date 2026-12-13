@@ -58,4 +58,59 @@ public class NotificationStateTests
         Assert.Null(intent.CompletedAt); Assert.NotNull(intent.LastErrorCode); Assert.Equal(1, intent.Attempts);
         Assert.Empty(context.Notifications);
     }
+    [Theory]
+    [InlineData("InvalidOperationException")] // How these were marked before this version.
+    [InlineData(AlertRequestDispatcher.NoRule)]
+    [InlineData(AlertRequestDispatcher.NoRecipients)]
+    public async Task An_old_alert_nobody_was_set_up_to_receive_is_closed_and_never_sent(string code)
+    {
+        await using var context = Context(); var now = DateTime.UtcNow;
+        context.Set<AlertDispatchRequest>().Add(new AlertDispatchRequest { Message = "Old", Type = NotificationType.TicketCreated, Attempts = 9, LastErrorCode = code, CreatedAt = now.AddDays(-3), NextAttemptAt = now.AddMinutes(-1) });
+        // Adding the rule now must not send three days of old alerts.
+        context.Alerts.Add(new Alert { Title = "Tickets", NotificationType = NotificationType.TicketCreated, AlertTypes = [AlertType.InApp] });
+        await context.SaveChangesAsync();
+        var dispatcher = new AlertRequestDispatcher(context, null!, NullLogger<AlertRequestDispatcher>.Instance);
+        Assert.True(await dispatcher.DispatchOne(now, CancellationToken.None));
+        Assert.NotNull(Assert.Single(context.Set<AlertDispatchRequest>()).CompletedAt);
+        Assert.Empty(context.Notifications);
+        Assert.False(await dispatcher.DispatchOne(now, CancellationToken.None));
+    }
+    [Fact]
+    public async Task An_old_alert_held_up_by_an_outage_is_still_sent()
+    {
+        await using var context = Context(); var now = DateTime.UtcNow;
+        var user = new DOMAIN.Entities.Users.User { Id = Guid.NewGuid(), UserName = "ada", FirstName = "Ada", LastName = "Mensah" };
+        context.Users.Add(user);
+        // No rule exists: the person it names is told anyway.
+        context.Set<AlertDispatchRequest>().Add(new AlertDispatchRequest { Message = "Ticket assigned", Type = NotificationType.TicketAssigned, AssignedUserIds = [user.Id], Attempts = 2, LastErrorCode = "NpgsqlException", CreatedAt = now.AddDays(-3), NextAttemptAt = now.AddMinutes(-1) });
+        await context.SaveChangesAsync();
+        var alerts = new AlertRepository(context, null!, null!, new NotificationService(context));
+        Assert.True(await new AlertRequestDispatcher(context, alerts, NullLogger<AlertRequestDispatcher>.Instance).DispatchOne(now, CancellationToken.None));
+        Assert.Equal([user.Id], Assert.Single(context.Notifications).Recipients);
+        Assert.Null(Assert.Single(context.Set<AlertDispatchRequest>()).LastErrorCode);
+    }
+    [Fact]
+    public async Task A_delayed_alert_is_neither_listed_nor_sent_before_it_is_due()
+    {
+        await using var context = Context(); var user = Guid.NewGuid(); var due = DateTime.UtcNow.AddHours(2);
+        await new NotificationService(context).SendNotification(new NotificationDto { Message = "Later", SentAt = due, Recipients = [new DOMAIN.Entities.Users.UserDto { Id = user }] }, [AlertType.InApp]);
+        Assert.Empty((await new AlertRepository(context, null!, null!, null!).GetNotificationsForUser(user, true)).Value);
+        Assert.Equal(due, Assert.Single(context.Notifications).SentAt);
+        Assert.Equal(due, Assert.Single(context.Set<NotificationDelivery>()).NextAttemptAt);
+    }
+    [Fact]
+    public async Task A_rule_a_person_creates_can_be_edited_and_removed()
+    {
+        await using var context = Context();
+        var mapper = new AutoMapper.MapperConfiguration(config => config.CreateMap<CreateAlertRequest, Alert>()
+            .ForMember(item => item.Roles, option => option.Ignore()).ForMember(item => item.Users, option => option.Ignore())).CreateMapper();
+        var repository = new AlertRepository(context, mapper, null!, null!);
+        var request = new CreateAlertRequest { Title = "Tickets", NotificationType = NotificationType.TicketCreated, AlertTypes = [AlertType.InApp] };
+        var id = (await repository.CreateAlert(request)).Value;
+        request.Title = "New tickets";
+        Assert.True((await repository.UpdateAlert(request, Guid.NewGuid(), id)).IsSuccess);
+        Assert.Equal("New tickets", Assert.Single(context.Alerts).Title);
+        Assert.True((await repository.DeleteAlert(id, Guid.NewGuid())).IsSuccess);
+        Assert.Empty(context.Alerts);
+    }
 }
