@@ -110,7 +110,26 @@ public class ServiceWorkflowIntegrityTests
         Assert.Equal("ProformaInvoice.InvalidItem", (await repository.RespondServiceProformaInvoice(Respond(line.Id, null, 0))).Error.Code);
         Assert.Equal(ServiceProformaInvoiceStatus.Requested, (await c.ServiceProformaInvoices.SingleAsync()).Status);
         Assert.True((await repository.RespondServiceProformaInvoice(Respond(line.Id, 4, 3))).IsSuccess);
-        Assert.Equal(12, (await c.ServiceProformaInvoices.Include(p => p.Items).SingleAsync()).Items.Single().TotalPrice);
+        var answered = await c.ServiceProformaInvoices.Include(p => p.Items).SingleAsync();
+        Assert.Equal(12, answered.Items.Single().TotalPrice);
+        // Settings has no approval document for it, so the system approves the response.
+        Assert.Equal(ServiceProformaInvoiceStatus.Approved, answered.Status);
+        Assert.Null((await c.ApprovalActionLogs.SingleAsync()).UserId);
+    }
+
+    [Fact]
+    public async Task AProformaResponseWaitsForTheApproverInSettings()
+    {
+        await using var c = Context();
+        var order = new JobOrder { Id = Guid.NewGuid(), Code = "JO-3", Description = "Repair", IssuedBySignature = "", IssuedById = Actor, JobRequestId = Guid.NewGuid(), Status = JobOrderStatus.ProformaInvoiceRequested };
+        var proforma = new ServiceProformaInvoice { Id = Guid.NewGuid(), JobOrderId = order.Id, ServiceQuotationId = Guid.NewGuid(), ServiceProviderId = Guid.NewGuid(), InvoiceNumber = "", Notes = "", ResponseNotes = "",
+            CurrencyId = Guid.NewGuid(), RequestedById = Actor };
+        c.AddRange(order, proforma); await c.SaveChangesAsync();
+        await TestWorkflow.Set(c, nameof(ServiceProformaInvoice), Guid.NewGuid());
+        var repository = new ServiceProformaInvoiceRepository(c, null!, null!, null!, null!);
+        Assert.True((await repository.RespondServiceProformaInvoice(new() { ServiceProformaInvoiceId = proforma.Id, InvoiceNumber = "PI-1", ResponseDate = DateTime.UtcNow })).IsSuccess);
+        Assert.Equal(ServiceProformaInvoiceStatus.ResponseReceived, (await c.ServiceProformaInvoices.SingleAsync()).Status);
+        Assert.Empty(c.ApprovalActionLogs);
     }
 
     [Fact]

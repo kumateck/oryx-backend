@@ -1,3 +1,5 @@
+using DOMAIN.Entities.Base;
+using APP.Services.Approvals;
 using APP.Services.QcWorksheets;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.QcWorksheets;
@@ -56,22 +58,11 @@ internal static class QcApprovalHandler
             round = latestRound + 1;
         }
 
-        await context.QcApprovals.AddRangeAsync(stages.Select(stage => new QcApproval
+        // ReauthConfirmedAt stays empty: nobody has re-authenticated yet. It is stamped when they sign.
+        context.QcApprovals.AddRange(ApprovalSteps.Start(stages, () => new QcApproval
         {
-            Id = Guid.NewGuid(),
-            EntityType = entityType,
-            EntityId = entityId,
-            ApprovalId = approval.Id,
-            ApprovalRound = round,
-            Required = stage.Required,
-            Order = stage.Order,
-            UserId = stage.UserId,
-            RoleId = stage.RoleId,
-            Status = ApprovalStatus.Pending,
-            ActivatedAt = stage.Order == 1 ? DateTime.UtcNow : null,
-            // Left null on purpose: nobody has re-authenticated yet. Stamped at approve time.
-            ReauthConfirmedAt = null
-        }));
+            Id = Guid.NewGuid(), EntityType = entityType, EntityId = entityId, ApprovalId = approval.Id, ApprovalRound = round,
+        }, DateTime.UtcNow));
 
         await context.SaveChangesAsync();
     }
@@ -180,62 +171,47 @@ internal static class QcApprovalHandler
         var currentRound = stages.Max(item => item.ApprovalRound);
         var roundStages = stages.Where(item => item.ApprovalRound == currentRound).ToList();
 
-        var stage = GetAssignedStage(roundStages, userId, roleIds);
+        var raisedBy = await RaisedByAsync(context, entityType, entityId);
+        if (ApprovalDecision.OwnWork(raisedBy, userId) is { } own) return own;
+        var stage = ApprovalSteps.Current(roundStages, userId, roleIds);
         if (stage is null)
             return Error.Forbidden(
                 "QcApproval.Unauthorized",
                 "You are not authorized to approve this document at this time.");
 
-        stage.Status = outcome;
-        stage.ApprovalTime = DateTime.UtcNow;
-        stage.ApprovedById = userId;
-        stage.Comments = comments;
+        var completes = ApprovalSteps.Decide(roundStages, stage, outcome, userId, comments, DateTime.UtcNow);
         stage.ReauthConfirmedAt = reauth.ConfirmedAt;
 
         if (outcome == ApprovalStatus.Approved)
         {
-            ActivateNextOrder(roundStages);
-
-            var allRequiredApproved = roundStages
-                .Where(item => item.Required)
-                .All(item => item.Status == ApprovalStatus.Approved);
-
-            if (allRequiredApproved)
-                await MarkEntityApprovedAsync(context, entityType, entityId);
+            if (completes) await MarkEntityApprovedAsync(context, entityType, entityId);
         }
         else
         {
             // A rejection sends the document back to Draft: a reviewer must not be left
             // evaluating a record that still claims to be under review.
             await MarkEntityRejectedAsync(context, entityType, entityId);
+            ApprovalDecision.TellRequester(context, modelType, entityId, "QC document", raisedBy, userId, comments);
         }
 
         await context.SaveChangesAsync();
         return Result.Success();
     }
 
-    private static QcApproval GetAssignedStage(
-        IEnumerable<QcApproval> stages,
-        Guid userId,
-        IReadOnlyCollection<Guid> roleIds)
+    /// <summary>Who prepared the document, so they do not also sign for it.</summary>
+    private static async Task<Guid?[]> RaisedByAsync(ApplicationDbContext context, string entityType, Guid id)
     {
-        return stages
-            .Where(item => item.Status == ApprovalStatus.Pending && item.ActivatedAt.HasValue)
-            .OrderByDescending(item => item.Required)
-            .ThenBy(item => item.Order)
-            .FirstOrDefault(item => item.UserId == userId
-                || (item.RoleId.HasValue && roleIds.Contains(item.RoleId.Value)));
-    }
-
-    private static void ActivateNextOrder(IEnumerable<QcApproval> stages)
-    {
-        var pending = stages.Where(item => item.Status == ApprovalStatus.Pending).ToList();
-        if (pending.Count == 0)
-            return;
-
-        var nextOrder = pending.Min(item => item.Order);
-        foreach (var stage in pending.Where(item => item.Order == nextOrder && item.ActivatedAt is null))
-            stage.ActivatedAt = DateTime.UtcNow;
+        IQueryable<BaseEntity> documents = entityType switch
+        {
+            QcApprovalEntityTypes.StandardTestProcedure => context.QcStandardTestProcedures,
+            QcApprovalEntityTypes.WorksheetTemplate => context.QcWorksheetTemplates,
+            QcApprovalEntityTypes.Specification => context.QcSpecifications,
+            QcApprovalEntityTypes.WorksheetInstance => context.QcWorksheetInstances,
+            QcApprovalEntityTypes.OosCase => context.QcOosCases,
+            QcApprovalEntityTypes.MaterialRetest => context.MaterialRetestRequests,
+            _ => throw new NotSupportedException($"'{entityType}' is not a QC approval type."),
+        };
+        return [await documents.Where(item => item.Id == id).Select(item => item.CreatedById).SingleOrDefaultAsync()];
     }
 
     private static async Task MarkEntityApprovedAsync(

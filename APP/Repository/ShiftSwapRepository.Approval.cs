@@ -1,8 +1,12 @@
+using DOMAIN.Entities.Approvals;
+using APP.Services.Approvals;
 using APP.Services.Shifts;
 using APP.Utils;
 using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftSwaps;
+using DOMAIN.Entities.ShiftAssignments;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using SHARED;
 
 namespace APP.Repository;
@@ -33,15 +37,28 @@ public partial class ShiftSwapRepository
         if (shifts.IsFailure) return shifts.Error;
         var (shift, back) = shifts.Value;
         if (await Problem(shift, back, swap.ColleagueId, forStaff: false) is { } problem) return problem;
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.ShiftSwap, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Approved, comment);
+        if (decided.IsFailure) return decided.Error;
+        if (!decided.Value)
+        {
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Result.Success();
+        }
 
+        Decide(swap, ShiftSwapStatus.Approved, comment);
+        await Exchange(transaction, swap, shift, back);
+        return Result.Success();
+    }
+
+    private async Task Exchange(IDbContextTransaction transaction, ShiftSwapRequest swap, ShiftAssignment shift, ShiftAssignment back)
+    {
         shift.EmployeeId = swap.ColleagueId;
         if (back is not null) back.EmployeeId = swap.RequesterId;
-        Decide(swap, ShiftSwapStatus.Approved, comment);
         RosterHistory.Record(context, swap.ShiftSchedule, RosterEventKind.Swapped, $"Swap agreed by both: {swap.Reason}");
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
         Tell(swap, await UsersOf(swap.RequesterId, swap.ColleagueId), $"The swap between {NameOf(swap.Requester)} and {NameOf(swap.Colleague)} on {ShiftRules.Day(swap.ScheduleDate)} was approved.");
-        return Result.Success();
     }
 
     public async Task<Result> RejectSwap(Guid id, string comment)
@@ -53,6 +70,8 @@ public partial class ShiftSwapRepository
         if (opened.IsFailure) return opened.Error;
         var swap = opened.Value;
         if (swap.Status != ShiftSwapStatus.AwaitingApproval) return Undecidable(swap);
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.ShiftSwap, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Rejected, comment);
+        if (decided.IsFailure) return decided.Error;
         Decide(swap, ShiftSwapStatus.Rejected, comment);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();

@@ -72,8 +72,10 @@ public class CreateProductionExtraPacking
     public decimal Quantity { get; set; }
 }
 
-public class ProductionExtraPacking : BaseEntity, IRequireApproval
+public class ProductionExtraPacking : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     public Guid ProductionScheduleProductId { get; set; }
     public ProductionScheduleProduct ProductionScheduleProduct { get; set; }
     public Guid MaterialId { get; set; }
@@ -108,6 +110,7 @@ public enum ProductionExtraPackingStatus
 
 public class ProductionExtraPackingDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public ProductionScheduleProductDto ProductionScheduleProduct { get; set; }
     public MaterialDto Material { get; set; }
     public UnitOfMeasureDto UoM { get; set; }

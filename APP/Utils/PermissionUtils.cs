@@ -1425,6 +1425,7 @@ public static class PermissionKeys
     public const string CanSendServicesProformaRequest = "CanSendServicesProformaRequest";
     public const string CanViewServicesProformaResponses = "CanViewServicesProformaResponses";
     public const string CanSendServicesProformaResponse = "CanSendServicesProformaResponse";
+    public const string CanApproveServiceProformaInvoice = "CanApproveServiceProformaInvoice";
     public const string CanViewMemoForTrustedVendors = "CanViewMemoForTrustedVendors";
     public const string CanCreateMemoForTrustedVendor = "CanCreateMemoForTrustedVendor";
     public const string CanViewOpenMarketMemo = "CanViewOpenMarketMemo";
@@ -4453,6 +4454,11 @@ public static class PermissionUtils
             PermissionModules.ServiceAndStoreProcurement,
             PermissionSubmodules.ServiceProformaResponses,
             PermissionKeys.CanSendServicesProformaResponse
+        );
+        addPermission(
+            PermissionModules.ServiceAndStoreProcurement,
+            PermissionSubmodules.ServiceProformaResponses,
+            PermissionKeys.CanApproveServiceProformaInvoice
         );
         addPermission(
             PermissionModules.ServiceAndStoreProcurement,

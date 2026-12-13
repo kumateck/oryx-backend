@@ -135,7 +135,7 @@ public class ApprovalAutomaticPolicyTests
             [Guid.NewGuid()],
             "Approved for dispatch");
 
-        Assert.True(result.IsSuccess);
+        Assert.True(result.IsSuccess, result.IsSuccess ? "" : result.Error.ToString());
         Assert.True(allocation.Approved);
         Assert.Equal(ApprovalStatus.Approved, pending.Status);
         Assert.Equal(approverId, pending.ApprovedById);

@@ -10,6 +10,7 @@ using AutoMapper;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Materials;
+using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.PurchaseOrders;
@@ -209,6 +210,55 @@ public class DocumentReviewTests
         // The preparer may confirm their own record, so work is not stuck when no reviewer is free.
         Assert.True((await Service().Confirm(PR, id, Say(), preparer)).IsSuccess);
         Assert.Equal(preparer, (await Review(id)).ReviewedById);
+    }
+
+    [Fact]
+    public async Task Production_people_review_only_their_own_departments_records_and_what_they_prepared()
+    {
+        string[] keys = [PermissionKeys.CanReviewRawMaterialPurchaseRequisition, PermissionKeys.CanReturnRawMaterialPurchaseRequisition];
+        var (preparer, own, other, quality) = (await Person("Preparer", keys), await Person("Own", keys), await Person("Other", keys), await Person("Quality", keys));
+        await Configure(ReviewDocumentTypes.PurchaseRequisition, own, other, quality);
+        var id = await Requisition(preparer);
+        var record = await db.Departments.SingleAsync(item => item.Name == "Production");
+        record.Type = DepartmentType.Production;
+        var (elsewhere, office) = (new Department { Id = Guid.NewGuid(), Name = "Syrups", Type = DepartmentType.Production }, new Department { Id = Guid.NewGuid(), Name = "Quality", Type = DepartmentType.NonProduction });
+        db.AddRange(elsewhere, office);
+        foreach (var (user, department) in new[] { (preparer, elsewhere.Id), (own, record.Id), (other, elsewhere.Id), (quality, office.Id) })
+            (await db.Users.SingleAsync(item => item.Id == user)).DepartmentId = department;
+        await db.SaveChangesAsync();
+        await Approvals().CreateInitialApprovalsAsync(PR, id, preparer);
+
+        Assert.Equal("DocumentReview.Department", (await Service().Confirm(PR, id, Say(), other)).Errors[0].Code);
+        Assert.Equal("DocumentReview.Department", (await Service().Return(PR, id, Say("Fix"), other)).Errors[0].Code);
+        var target = await ReviewDocumentTypes.LoadAsync(db, PR, id);
+        async Task<bool> May(Guid person) => (await DocumentReviewGate.EligibilityAsync(db, target, person, [.. keys])).Confirm;
+        Assert.Equal((true, true, true, false), (await May(preparer), await May(own), await May(quality), await May(other)));
+        Assert.True((await Service().Confirm(PR, id, Say(), own)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Reviewers_are_told_when_a_record_waits_and_the_preparer_when_it_comes_back()
+    {
+        string[] keys = [PermissionKeys.CanReviewRawMaterialPurchaseRequisition, PermissionKeys.CanReturnRawMaterialPurchaseRequisition];
+        var preparer = await Person("Preparer", [.. keys, PermissionKeys.CanEditRawMaterialPurchaseRequisition]);
+        var id = await Requisition(preparer);
+        var view = (await ReviewDocumentTypes.LoadAsync(db, PR, id)).ViewKeys;
+        var (reviewer, unnamed, blind) = (await Person("Reviewer", [.. keys, .. view]), await Person("Unnamed", [.. keys, .. view]), await Person("Blind", PermissionKeys.CanReturnRawMaterialPurchaseRequisition));
+        await Configure(ReviewDocumentTypes.PurchaseRequisition, reviewer, blind, preparer);
+        async Task<List<AlertDispatchRequest>> Sent(NotificationType type) => await db.Set<AlertDispatchRequest>().Where(item => item.Type == type).ToListAsync();
+
+        await Approvals().CreateInitialApprovalsAsync(PR, id, preparer);
+        var asked = Assert.Single(await Sent(NotificationType.ReviewRequested));
+        Assert.Equal([reviewer], asked.AssignedUserIds);
+        Assert.DoesNotContain(unnamed, asked.AssignedUserIds);
+
+        Assert.True((await Service().Return(PR, id, Say("Quantity should be 12"), reviewer)).IsSuccess);
+        var returned = Assert.Single(await Sent(NotificationType.ReviewReturned));
+        Assert.Equal([preparer], returned.AssignedUserIds);
+        Assert.Contains("Quantity should be 12", returned.Message);
+
+        Assert.True((await Service().Resubmit(PR, id, Say(), preparer)).IsSuccess);
+        Assert.Equal(2, (await Sent(NotificationType.ReviewRequested)).Count);
     }
 
     [Fact]

@@ -413,6 +413,7 @@ public partial class ApplicationDbContext(
     public DbSet<BillingSheet> BillingSheets { get; set; }
     public DbSet<BillingSheetCharge> BillingSheetCharges { get; set; }
     public DbSet<BillingSheetApproval> BillingSheetApprovals { get; set; }
+    public DbSet<DOMAIN.Entities.Approvals.DocumentApproval> DocumentApprovals { get; set; }
 
     #endregion
 

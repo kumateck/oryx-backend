@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Forms;
 using INFRASTRUCTURE.Context;
@@ -32,10 +33,10 @@ internal static class ResponseApprovalSubmission
         if ((response.MaterialBatchId.HasValue || response.BatchManufacturingRecordId.HasValue)
             && stages.Count == 0)
             return Error.Conflict("Response.QaApprovalRequired",
-                "Material and product test responses require an assigned QA Response approval document.");
+                RequiredApprovals.Message(await ResponseApprovalRoute.RouteAsync(context, responseId)));
         if (stages.Count > 0 && !stages.Any(item => item.Required))
             return Error.Conflict("Response.RequiredApproval",
-                "Mark at least one stage of the Response approval workflow as required.");
+                RequiredApprovals.Message(await ResponseApprovalRoute.RouteAsync(context, responseId)));
         if (stages.Any(item => item.UserId.HasValue == item.RoleId.HasValue))
             return Error.Validation("Response.ApprovalAssignment",
                 "Every response approval stage must be assigned to a user or role.");

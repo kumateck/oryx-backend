@@ -50,4 +50,7 @@ public enum NotificationType
     ShiftHandover = 27,
     EmploymentContract = 28,
     Leaver = 29,
+    ApprovalRejected = 30,
+    ReviewRequested = 31,
+    ReviewReturned = 32,
 }

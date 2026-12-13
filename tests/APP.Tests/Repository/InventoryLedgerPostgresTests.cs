@@ -71,11 +71,11 @@ public partial class InventoryLedgerPostgresTests
         Assert.Equal(10m, initial.Value);
 
         var receiving = new InventoryProcurementRepository(context, null!, null!, null!);
-        Assert.True((await receiving.ApproveItem(entry.Id)).IsSuccess);
+        Assert.True((await receiving.ApproveItem(entry.Id, actor.Id)).IsSuccess);
         context.ChangeTracker.Clear();
         Assert.Equal(ApprovalStatus.Approved, (await context.StockEntries.SingleAsync(row => row.Id == entry.Id)).Status);
         Assert.Equal(15, (await context.Items.SingleAsync(row => row.Id == item.Id)).AvailableQuantity);
-        Assert.False((await receiving.ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await receiving.ApproveItem(entry.Id, actor.Id)).IsSuccess);
 
         var issuing = new ItemStockRequisitionRepository(context);
         var issued = await issuing.IssueStock(requisition.Id, new IssueStockAgainstRequisitionRequest {

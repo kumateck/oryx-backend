@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using System.Data;
 using APP.IRepository;
 using AutoMapper;
@@ -79,20 +80,8 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
             Approved = isAutoApproved,
             Approvals = isAutoApproved
                 ? []
-                : configuredStages
-                    .Select(stage => new PaymentApproval
-                    {
-                        Id = Guid.NewGuid(),
-                        ApprovalId = approval!.Id,
-                        Required = stage.Required,
-                        Order = stage.Order,
-                        UserId = stage.UserId,
-                        RoleId = stage.RoleId,
-                        ActivatedAt = stage.Order == configuredStages.Min(x => x.Order)
-                            ? DateTime.UtcNow
-                            : null,
-                    })
-                    .ToList(),
+                : ApprovalSteps.Start(configuredStages,
+                    () => new PaymentApproval { Id = Guid.NewGuid(), ApprovalId = approval!.Id }, DateTime.UtcNow),
         };
 
         await context.Payments.AddAsync(payment);
@@ -149,13 +138,10 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         if (payment.RecordedById == userId)
             return Error.Validation("Payment.MakerChecker", "The recorder cannot approve or reject their own payment.");
 
-        var current = payment.Approvals
-            .Where(stage => stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)
-            .OrderBy(stage => stage.Order)
-            .FirstOrDefault();
-        if (current is null)
+        if (!payment.Approvals.Any(stage => stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue))
             return Error.Validation("Payment.ApprovalStage", "No active payment approval stage was found.");
-        if (current.UserId != userId && (!current.RoleId.HasValue || !roleIds.Contains(current.RoleId.Value)))
+        var current = ApprovalSteps.Current(payment.Approvals, userId, roleIds);
+        if (current is null)
             return Error.Validation("Payment.Approver", "The current user is not assigned to this approval stage.");
 
         if (request.Status == ApprovalStatus.Approved)
@@ -169,10 +155,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
                 return Error.Validation("Payment.Overpayment", "Outstanding balance changed; approving this payment would overpay the payable.");
         }
 
-        current.Status = request.Status;
-        current.ApprovalTime = DateTime.UtcNow;
-        current.ApprovedById = userId;
-        current.Comments = request.Comments;
+        var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, DateTime.UtcNow);
 
         await context.ApprovalActionLogs.AddAsync(new ApprovalActionLog
         {
@@ -185,33 +168,21 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         if (request.Status == ApprovalStatus.Rejected)
         {
             payment.Status = PaymentStatus.Rejected;
+            ApprovalDecision.TellRequester(context, nameof(Payment), payment.Id, "Payment", [payment.RecordedById], userId, request.Comments);
         }
-        else
+        else if (completes)
         {
-            var next = payment.Approvals
-                .Where(stage => stage.Status == ApprovalStatus.Pending && stage.Order > current.Order)
-                .OrderBy(stage => stage.Order)
-                .FirstOrDefault();
-            if (next is null)
+            payment.Approved = true;
+            payment.Status = PaymentStatus.Approved;
+            if (payment.BillingSheetChargeId.HasValue)
             {
-                payment.Approved = true;
-                payment.Status = PaymentStatus.Approved;
-                if (payment.BillingSheetChargeId.HasValue)
+                var charge = await context.BillingSheetCharges.FindAsync(payment.BillingSheetChargeId.Value);
+                if (charge is not null)
                 {
-                    var charge = await context.BillingSheetCharges.FindAsync(
-                        payment.BillingSheetChargeId.Value
-                    );
-                    if (charge is not null)
-                    {
-                        charge.Paid = true;
-                        charge.LastUpdatedById = userId;
-                        charge.LastUpdatedOn = DateTime.UtcNow;
-                    }
+                    charge.Paid = true;
+                    charge.LastUpdatedById = userId;
+                    charge.LastUpdatedOn = DateTime.UtcNow;
                 }
-            }
-            else
-            {
-                next.ActivatedAt = DateTime.UtcNow;
             }
         }
 

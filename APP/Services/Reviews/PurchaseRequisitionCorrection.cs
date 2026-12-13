@@ -10,7 +10,7 @@ using SHARED;
 namespace APP.Services.Reviews;
 
 /// <summary>
-/// Corrects a purchase requisition while it is in review, before its approvals start. Its reviewer or its
+/// Corrects a purchase requisition while it is in review, or after its approval was rejected. Its reviewer or its
 /// preparer may correct it; every correction is recorded on the review.
 /// </summary>
 public static class PurchaseRequisitionCorrection
@@ -22,8 +22,8 @@ public static class PurchaseRequisitionCorrection
         if (requisition is null) return Error.NotFound("Requisition.NotFound", "The requisition was not found.");
         if (requisition.RequisitionType != RequisitionType.Purchase)
             return Error.Validation("Requisition.NotPurchase", "Only a purchase requisition can be corrected here.");
-        if (!await DocumentReviewGate.IsOpenAsync(context, ReviewDocumentTypes.PurchaseRequisition, requisitionId, cancellationToken))
-            return Error.Conflict("Requisition.NotInReview", "A purchase requisition can be corrected only while it is in review.");
+        if (requisition.ApprovalRejectedAt is null && !await DocumentReviewGate.IsOpenAsync(context, ReviewDocumentTypes.PurchaseRequisition, requisitionId, cancellationToken))
+            return Error.Conflict("Requisition.NotInReview", "A purchase requisition can be corrected only while it is in review or after it was rejected.");
         if (await context.WhitePlaceboPreparations.AnyAsync(item => item.RequisitionId == requisitionId, cancellationToken))
             return Error.Conflict("WhitePlacebo.ImmutableRequest", "A White Placebo ingredient request is fixed to its preparation and cannot be edited separately.");
 

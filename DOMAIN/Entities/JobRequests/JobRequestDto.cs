@@ -10,6 +10,7 @@ namespace DOMAIN.Entities.JobRequests;
 
 public class JobRequestDto : WithAttachment
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public DepartmentListDto Department { get; set; }
     public SiteDto Site { get; set; }
@@ -41,6 +42,7 @@ public class JobRequestDto : WithAttachment
 
 public class JobRequestReducedDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public SiteDto Site { get; set; }
     public EquipmentDto Equipment { get; set; }

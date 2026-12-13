@@ -31,14 +31,14 @@ public class InventoryReceivingTests
     public async Task ApprovalRetainsOriginalReceiptAndPostsOneReconciledCredit()
     {
         await using var c = Context(); var entry = await Seed(c);
-        Assert.True((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.True((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         c.ChangeTracker.Clear();
         var saved = await c.StockEntries.Include(e => e.Item).SingleAsync();
         Assert.Equal(5m, saved.Quantity); Assert.Equal(15, saved.Item.AvailableQuantity);
         Assert.Equal(ApprovalStatus.Approved, saved.Status);
         var posting = await c.ItemTransactionLogs.SingleAsync(t => t.TransactionType == TransactionType.Purchased);
         Assert.Equal(5m, posting.Credit); Assert.Equal(15m, posting.TotalBalance);
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(2, await c.ItemTransactionLogs.CountAsync());
     }
     [Theory]
@@ -46,7 +46,7 @@ public class InventoryReceivingTests
     public async Task InvalidReceiptQuantityCannotPostStock(decimal quantity)
     {
         await using var c = Context(); var entry = await Seed(c); entry.Quantity = quantity; await c.SaveChangesAsync();
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(10, entry.Item.AvailableQuantity); Assert.Equal(ApprovalStatus.Pending, entry.Status);
         Assert.Single(await c.ItemTransactionLogs.ToListAsync());
     }
@@ -55,15 +55,15 @@ public class InventoryReceivingTests
     public async Task TerminalEntriesCannotBeApprovedOrRejectedAgain(ApprovalStatus state)
     {
         await using var c = Context(); var entry = await Seed(c); entry.Status = state; await c.SaveChangesAsync();
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
-        Assert.False((await Repository(c).RejectItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
+        Assert.False((await Repository(c).RejectItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(state, entry.Status); Assert.Equal(10, entry.Item.AvailableQuantity);
     }
     [Fact]
     public async Task RejectionDoesNotChangeTheStockOrLedger()
     {
         await using var c = Context(); var entry = await Seed(c);
-        Assert.True((await Repository(c).RejectItem(entry.Id)).IsSuccess);
+        Assert.True((await Repository(c).RejectItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(ApprovalStatus.Rejected, entry.Status); Assert.Equal(10, entry.Item.AvailableQuantity);
         Assert.Single(await c.ItemTransactionLogs.ToListAsync());
     }
@@ -71,7 +71,7 @@ public class InventoryReceivingTests
     public async Task UnreconciledLegacyBalanceCannotBeSilentlyReplaced()
     {
         await using var c = Context(); var entry = await Seed(c); entry.Item.AvailableQuantity = 11; await c.SaveChangesAsync();
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(11, entry.Item.AvailableQuantity); Assert.Equal(ApprovalStatus.Pending, entry.Status);
     }
     [Fact]
@@ -79,14 +79,14 @@ public class InventoryReceivingTests
     {
         await using var c = Context(); var entry = await Seed(c);
         c.Items.Add(new Item { Id = Guid.NewGuid(), Name = "Other item", Code = "GLV", Store = Store.ReagentStore }); await c.SaveChangesAsync();
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(10, entry.Item.AvailableQuantity);
     }
     [Fact]
     public async Task WholeNumberOverflowCannotPostOrTruncateStock()
     {
         await using var c = Context(); var entry = await Seed(c, int.MaxValue);
-        Assert.False((await Repository(c).ApproveItem(entry.Id)).IsSuccess);
+        Assert.False((await Repository(c).ApproveItem(entry.Id, Guid.NewGuid())).IsSuccess);
         Assert.Equal(int.MaxValue, entry.Item.AvailableQuantity);
     }
     private sealed class CurrentUser : ICurrentUserService

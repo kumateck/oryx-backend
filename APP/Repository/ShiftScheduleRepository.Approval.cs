@@ -1,3 +1,5 @@
+using DOMAIN.Entities.Approvals;
+using APP.Services.Approvals;
 using APP.Services.Shifts;
 using APP.Utils;
 using DOMAIN.Entities.Notifications;
@@ -42,14 +44,14 @@ public partial class ShiftScheduleRepository
             }).ToListAsync();
         return new ShiftRosterStateDto
         {
-            Status = schedule.RosterStatus, Version = schedule.RosterVersion, ApprovalRequired = rules.ApprovalRequired, Swaps = rules.Swaps,
+            Status = schedule.RosterStatus, Version = schedule.RosterVersion, ApprovalRequired = rules.ApprovalRequired && await DirectApprovals.Configured(context, DirectApprovalTypes.Roster), Swaps = rules.Swaps,
             PublishBy = ShiftRoster.Utc(schedule.StartDate).AddDays(-rules.NoticeDays),
             ApprovalBlock = schedule.RosterStatus == RosterStatus.Submitted && await Planned(id, planner.UserId) ? PreparedIt.Description : null,
             Conflicts = conflicts, HolidaysRostered = holidays, History = history, Gaps = await Gaps(schedule), StopShortRosters = rules.StopShortRosters,
         };
     }
 
-    /// <summary>Sends the draft for approval, or publishes it when the rules do not ask for a second person.</summary>
+    /// <summary>Sends the draft for approval, or publishes it when the rules do not ask for a second person or Settings has no roster workflow.</summary>
     public async Task<Result> SubmitRoster(Guid id, RosterDecisionRequest request)
     {
         if (TooLong(request?.Reason) is { } tooLong) return tooLong;
@@ -60,7 +62,8 @@ public partial class ShiftScheduleRepository
         if (schedule.RosterStatus != RosterStatus.Draft) return Error.Conflict("ShiftRoster.NotDraft", "This roster was already submitted.");
         if (await Unready(schedule) is { } unready) return unready;
 
-        if ((await RosterHistory.Rules(context)).ApprovalRequired)
+        if ((await RosterHistory.Rules(context)).ApprovalRequired
+            && !await DirectApprovals.Automatic(context, DirectApprovalTypes.Roster, id, currentUser.UserId))
         {
             schedule.RosterStatus = RosterStatus.Submitted;
             RosterHistory.Record(context, schedule, RosterEventKind.Submitted, request?.Reason);
@@ -82,6 +85,7 @@ public partial class ShiftScheduleRepository
         if (opened.IsFailure) return opened.Error;
         if (opened.Value.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
         opened.Value.RosterStatus = RosterStatus.Draft;
+        await DirectApprovals.Restart(context, DirectApprovalTypes.Roster, id);
         RosterHistory.Record(context, opened.Value, RosterEventKind.Withdrawn);
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -98,6 +102,14 @@ public partial class ShiftScheduleRepository
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
         if (await Planned(id, currentUser.UserId)) return PreparedIt;
         if (await Unready(schedule) is { } unready) return unready;
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.Roster, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Approved, request?.Reason);
+        if (decided.IsFailure) return decided.Error;
+        if (!decided.Value)
+        {
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Result.Success();
+        }
 
         await Publish(transaction, schedule, request?.Reason);
         return Result.Success();
@@ -113,6 +125,8 @@ public partial class ShiftScheduleRepository
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
         var submitters = await context.ShiftRosterEvents.Where(item => item.ShiftScheduleId == id && item.Kind == RosterEventKind.Submitted)
             .OrderByDescending(item => item.CreatedAt).Select(item => item.CreatedBy).Take(1).ToListAsync();
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.Roster, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Rejected, request.Reason);
+        if (decided.IsFailure) return decided.Error;
         schedule.RosterStatus = RosterStatus.Draft;
         RosterHistory.Record(context, schedule, RosterEventKind.Returned, request.Reason);
         await context.SaveChangesAsync();

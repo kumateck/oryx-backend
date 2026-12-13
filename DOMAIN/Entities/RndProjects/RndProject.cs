@@ -10,8 +10,10 @@ using SHARED;
 
 namespace DOMAIN.Entities.RndProjects;
 
-public class RndProject : BaseEntity, IRequireApproval
+public class RndProject : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(100)] public string Code { get; set; }
     public Guid? ProductId { get; set; }
     public Product Product { get; set; }
@@ -53,6 +55,7 @@ public class RndProjectApprovals : ResponsibleApprovalStage
 
 public class RndProjectDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public CollectionItemDto Product { get; set; }
     public string Title { get; set; }

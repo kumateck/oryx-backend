@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Production;
 using APP.Extensions;
@@ -3116,6 +3118,9 @@ public partial class ProductionScheduleRepository(
         }
 
         await context.StockTransfers.AddAsync(stockTransfer);
+        foreach (var source in stockTransfer.Sources)
+            if (await DirectApprovals.Automatic(context, DirectApprovalTypes.Transfer, source.Id, userId))
+                (source.Status, source.ApprovedAt) = (StockTransferStatus.Approved, DateTime.UtcNow);
         await context.SaveChangesAsync();
         return Result.Success(stockTransfer.Id);
     }
@@ -3361,6 +3366,25 @@ public partial class ProductionScheduleRepository(
             return Error.Forbidden("StockTransfer.Permission", "You do not have permission to make this transfer decision.");
         if (await TransferIssueRecords(source).AnyAsync())
             return StockTransferIssueRecorded();
+
+        // Refusing a transfer that was already approved is the store saying it cannot fill it, not a decision in the workflow.
+        if (source.Status == StockTransferStatus.InProgress)
+        {
+            var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.Transfer, id, userId,
+                rejecting ? ApprovalStatus.Rejected : ApprovalStatus.Approved, reason);
+            if (decided.IsFailure) return decided.Error;
+            if (!decided.Value)
+            {
+                await context.SaveChangesAsync();
+                return Result.Success();
+            }
+        }
+        else
+        {
+            var transfer = await context.StockTransfers.Where(row => row.Id == source.StockTransferId)
+                .Select(row => new { row.Code, row.CreatedById }).FirstAsync();
+            ApprovalDecision.TellRequester(context, DirectApprovalTypes.Transfer, id, $"Stock transfer {transfer.Code}", [transfer.CreatedById], userId, reason);
+        }
 
         if (decision == StockTransferStatus.Approved)
         {

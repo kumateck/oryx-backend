@@ -22,8 +22,10 @@ public class CreateProformaInvoiceProduct
     public decimal Quantity { get; set; }
 }
 
-public class ProformaInvoice : BaseEntity, IRequireApproval
+public class ProformaInvoice : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     public Guid? IssuedInvoiceId { get; set; }
     public string IssuedInvoiceCode { get; set; }
     public DateTime? InvoiceIssuedAt { get; set; }
@@ -74,6 +76,7 @@ public class ProformaInvoiceProduct : BaseEntity
 
 public class ProformaInvoiceDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public List<AttachmentDto> Attachments { get; set; } = [];
     public bool Approved { get; set; }
 

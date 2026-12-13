@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.IRepository;
 using APP.Services.Employees;
 using APP.Utils;
@@ -114,6 +115,7 @@ public class StaffCaseRepository(ApplicationDbContext context, ICurrentUserServi
         var item = await Find(id);
         if (item is null) return NotFound;
         if (!Undecided(item)) return Moved;
+        if (await OtherDepartment(item)) return DirectApprovals.OtherDepartment;
         var grievance = request.Outcome is StaffCaseOutcome.GrievanceUpheld or StaffCaseOutcome.GrievancePartlyUpheld or StaffCaseOutcome.GrievanceNotUpheld;
         if (!Enum.IsDefined(request.Outcome) || grievance != (item.Kind == StaffCaseKind.Grievance)) return Error.Validation("StaffCase.Outcome", "Choose an outcome for this kind of case.");
         if (Text(request.Reason, "StaffCase.Reason", "Write the reason for the decision") is { } problem) return problem;
@@ -148,6 +150,7 @@ public class StaffCaseRepository(ApplicationDbContext context, ICurrentUserServi
         if (item is null) return NotFound;
         if (item.Status != StaffCaseStatus.Appealed) return Moved;
         if (item.DecidedById == currentUser.UserId) return Error.Forbidden("StaffCase.SameDecider", "You made the decision, so someone else must answer the appeal.");
+        if (await OtherDepartment(item)) return DirectApprovals.OtherDepartment;
         if (!Enum.IsDefined(request.Outcome)) return Error.Validation("StaffCase.AppealOutcome", "Choose whether the decision stands.");
         if (Text(request.Answer, "StaffCase.Answer", "Write the answer to the appeal") is { } problem) return problem;
 
@@ -177,6 +180,10 @@ public class StaffCaseRepository(ApplicationDbContext context, ICurrentUserServi
         var me = currentUser.UserId;
         return context.StaffCases.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (item.Employee.UserId == null || item.Employee.UserId != me));
     }
+
+    /// <summary>Whether the production department rule of the shared approvals keeps this person from deciding the case.</summary>
+    private async Task<bool> OtherDepartment(StaffCase item) =>
+        !(await ApprovalDepartmentScope.For(context, currentUser.UserId.GetValueOrDefault())).Covers(item.Employee?.DepartmentId);
 
     private Task<StaffCase> Find(Guid id) => Visible().Include(item => item.Employee).FirstOrDefaultAsync(item => item.Id == id);
 

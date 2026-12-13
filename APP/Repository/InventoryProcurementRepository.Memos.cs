@@ -138,13 +138,16 @@ public partial class InventoryProcurementRepository
         memoItem.PurchasedAt = purchasedAt ?? DateTime.UtcNow;
         memoItem.LastUpdatedById = userId;
         // Each paid memo item is its own receipt, so two lines of the same item are both received.
-        context.StockEntries.Add(new StockEntry
+        var receipt = new StockEntry
         {
             Id = Guid.NewGuid(), ItemId = memoItem.ItemId, MemoId = memoItem.MemoId, Quantity = memoItem.Quantity, CreatedById = userId
-        });
+        };
+        context.StockEntries.Add(receipt);
         if (await context.MemoItems.Where(mi => mi.MemoId == memoItem.MemoId && mi.Id != memoItemId).AllAsync(mi => mi.PurchasedAt.HasValue))
             memoItem.Memo.Paid = true;
-        return await APP.Services.Inventory.InventoryCommit.Save(context);
+        var saved = await APP.Services.Inventory.InventoryCommit.Save(context);
+        if (saved.IsSuccess) await ReceiveAutomatically([receipt.Id], userId);
+        return saved;
     }
 
     private async Task ApplyThreshold(Memo memo)

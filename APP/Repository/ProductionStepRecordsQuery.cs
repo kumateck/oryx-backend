@@ -152,7 +152,7 @@ internal static class ProductionStepRecordsQuery
                 TotalQuantity = item.TotalQuantity, QuantityReceived = item.QuantityReceived,
                 QuantityPerPack = item.QuantityPerPack, Loose = item.Loose,
                 AllocatedQuantity = item.AllocatedQuantity, RemainingQuantity = (item.IsApproved && item.QuantityReceived > 0 ? item.QuantityReceived : item.TotalQuantity) - item.AllocatedQuantity,
-                Approved = item.Approved, IsApproved = item.IsApproved, IsPartial = item.IsPartial,
+                ApprovalRejectedAt = item.ApprovalRejectedAt, Approved = item.Approved, IsApproved = item.IsApproved, IsPartial = item.IsPartial,
                 IsFulfilled = item.IsFulfilled, QarNumber = item.QarNumber, Notes = item.Notes
             }).ToListAsync(token);
         result.BatchScopedRecordIds.AddRange(result.Transfers.Where(item => item.ProductionActivityStep == null).Select(item => item.Id));
@@ -168,7 +168,7 @@ internal static class ProductionStepRecordsQuery
             {
                 Id = item.Id, Material = new CollectionItemDto { Id = item.MaterialId, Name = item.Material.Name, Code = item.Material.Code },
                 Unit = item.UoM == null ? null : new CollectionItemDto { Id = item.UoM.Id, Name = item.UoM.Symbol },
-                Quantity = item.Quantity, Status = (int)item.Status, Approved = item.Approved,
+                Quantity = item.Quantity, Status = (int)item.Status, Approved = item.Approved, ApprovalRejectedAt = item.ApprovalRejectedAt,
                 CreatedAt = item.CreatedAt, CreatedBy = item.CreatedBy == null ? null : new CollectionItemDto
                     { Id = item.CreatedBy.Id, Name = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName },
                 IssuedAt = item.IssuedAt, IssuedBy = item.IssuedBy == null ? null : new CollectionItemDto

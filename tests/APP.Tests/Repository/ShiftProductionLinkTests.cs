@@ -246,6 +246,7 @@ public sealed partial class ShiftRosterTests
         var ama = await w.Login(w.Ama);
         var step = await Step(w);
         await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), w.Planner);
         var request = new RequestStepExceptionRequest { ProductionActivityStepId = step.Id, Action = StepSigningAction.Start, Reason = "Called in" };
 
         w.Actor.UserId = ama;
@@ -274,6 +275,7 @@ public sealed partial class ShiftRosterTests
         var ama = await w.Login(w.Ama);
         var step = await Step(w);
         await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), w.Planner);
         w.Actor.UserId = ama;
         var id = (await Signing(w).RequestException(new RequestStepExceptionRequest { ProductionActivityStepId = step.Id, Reason = "Called in" })).Value;
         w.Actor.UserId = w.Planner;

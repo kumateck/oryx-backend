@@ -94,7 +94,7 @@ public sealed class ProductAssayReportingService(ApplicationDbContext db)
                 FormulaSubmissionSetId = stage.FormulaSubmissionSetId, CreatedAt = now,
                 Comments = reviewNote
             }).ToList();
-            APP.Repository.ResponseApprovalRoundManager.ActivateEligible(stages, now);
+            APP.Services.Approvals.ApprovalSteps.Activate(stages, now);
             response.LastUpdatedById = actorId;
             db.ResponseApprovals.AddRange(stages);
         }

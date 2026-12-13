@@ -155,11 +155,8 @@ public sealed class ApprovalDelegationService(ApplicationDbContext context) : IA
             foreach (var key in await approvals.GetPendingApprovalKeys(delegator.UserId, delegator.RoleIds, viewerId: userId))
                 if (CanBeDelegated(key.ModelType)) keys.Add(key);
         }
-        var counts = keys.GroupBy(key => key.ModelType)
+        return keys.GroupBy(key => key.ModelType)
             .ToDictionary(group => group.Key, group => group.Count());
-        foreach (var (type, count) in await new MaterialDisposalRepository(context).PendingApprovalCounts(userId))
-            counts.Add(type, count);
-        return counts;
     }
 
     public async Task<string> NameOf(Guid userId) =>

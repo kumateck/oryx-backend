@@ -1,3 +1,4 @@
+using DOMAIN.Entities.Approvals;
 using APP.Repository;
 using APP.Services.Materials;
 using DOMAIN.Entities.Procurement.Suppliers;
@@ -24,8 +25,8 @@ public class SupplierPurchaseUnitSyncTests
         var read = await SupplierPurchaseUnitReadModel.Apply(context, data.SupplierId,
             [new() { Material = new() { Id = data.MaterialId }, PurchaseUnit = "kg" }]);
         Assert.Equal("g", read[0].PendingPurchaseUnit);
-        Assert.True((await SupplierPricingAgreementApprovalHandler.ApproveAsync(context, proposal.Id,
-            data.Checker, [], "Reviewed conversion")).IsSuccess);
+        Assert.True((await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), proposal.Id,
+            data.Checker, [], "Reviewed conversion", ApprovalStatus.Approved)).IsSuccess);
         Assert.Equal("g", (await context.SupplierManufacturers.SingleAsync()).PurchaseUnit);
         Assert.Equal(data.UnitId, (await context.SupplierManufacturers.SingleAsync()).UoMId);
         Assert.Equal(20m, current.AgreedPrice);
@@ -43,8 +44,8 @@ public class SupplierPurchaseUnitSyncTests
         Assert.True(result.IsSuccess);
         var proposal = context.SupplierPricingAgreements.Single(row => row.Status == SupplierPricingAgreementStatus.Pending);
         Assert.Equal(0.03m, proposal.AgreedPrice);
-        Assert.True((await SupplierPricingAgreementApprovalHandler.RejectAsync(context, proposal.Id,
-            data.Checker, [], "Not accepted")).IsSuccess);
+        Assert.True((await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), proposal.Id,
+            data.Checker, [], "Not accepted", ApprovalStatus.Rejected)).IsSuccess);
         Assert.Equal("kg", context.SupplierManufacturers.Single().PurchaseUnit);
         Assert.Null(current.EffectiveTo);
     }

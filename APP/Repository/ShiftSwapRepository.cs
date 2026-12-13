@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using System.Linq.Expressions;
 using APP.Extensions;
 using APP.IRepository;
@@ -145,6 +146,12 @@ public partial class ShiftSwapRepository(ApplicationDbContext context, IBackgrou
 
         swap.Status = ShiftSwapStatus.AwaitingApproval;
         swap.AnsweredAt = DateTime.UtcNow;
+        if (await DirectApprovals.Automatic(context, DirectApprovalTypes.ShiftSwap, id, currentUser.UserId))
+        {
+            (swap.Status, swap.DecidedAt, swap.DecisionComment) = (ShiftSwapStatus.Approved, DateTime.UtcNow, DirectApprovals.SystemReason);
+            await Exchange(transaction, swap, shifts.Value.Shift, shifts.Value.Back);
+            return Result.Success();
+        }
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
         var approvers = (await ShiftPlanner.Holders(context, PermissionKeys.CanApproveShiftSwap, swap.ShiftSchedule.DepartmentId))
