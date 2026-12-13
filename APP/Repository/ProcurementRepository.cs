@@ -840,6 +840,7 @@ public class ProcurementRepository(
             rev.RevisionDate = DateTime.UtcNow;
         }
         existingOrder.RevisionNumber = latestRevisionNumber;
+        if (existingOrder.Status == PurchaseOrderStatus.Revised) existingOrder.ApprovalRejectedAt = null;
         context.PurchaseOrders.Update(existingOrder);
         existingOrder.RevisedPurchaseOrders.AddRange(mappedRevisions);
         await context.SaveChangesAsync();
@@ -902,6 +903,7 @@ public class ProcurementRepository(
         mapper.Map(request, existingOrder);
         existingOrder.LastUpdatedById = userId;
         existingOrder.Status = PurchaseOrderStatus.PendingCheck;
+        existingOrder.ApprovalRejectedAt = null;
 
         context.PurchaseOrders.Update(existingOrder);
         await context.SaveChangesAsync();
@@ -1442,8 +1444,8 @@ public class ProcurementRepository(
             return Error.NotFound("BillingSheet.NotFound", "Billing sheet not found");
         }
 
-        // While its review is open it may be corrected; once it waits for approval it may not.
-        if (!existingBillingSheet.Approved && existingBillingSheet.Status != BillingSheetStatus.Paid
+        // While its review is open, or after a rejection, it may be corrected; while it waits for approval it may not.
+        if (!existingBillingSheet.Approved && existingBillingSheet.ApprovalRejectedAt is null && existingBillingSheet.Status != BillingSheetStatus.Paid
             && !await APP.Services.Reviews.DocumentReviewGate.IsOpenAsync(context, nameof(BillingSheet), billingSheetId))
         {
             return Error.Validation("BillingSheet.Pending", "Billing sheet is pending approval");

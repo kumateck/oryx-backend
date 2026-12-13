@@ -34,7 +34,7 @@ public partial class InventoryProcurementController
     public async Task<IResult> ApproveItem([FromRoute] Guid id)
     {
         if (!await CanDecideStock(id, InventoryStockOperation.ApproveReceipt)) return TypedResults.Forbid();
-        var result = await repository.ApproveItem(id);
+        var result = await repository.ApproveItem(id, StockActor()!.Value);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
@@ -45,7 +45,7 @@ public partial class InventoryProcurementController
     public async Task<IResult> RejectItem([FromRoute] Guid id)
     {
         if (!await CanDecideStock(id, InventoryStockOperation.RejectReceipt)) return TypedResults.Forbid();
-        var result = await repository.RejectItem(id);
+        var result = await repository.RejectItem(id, StockActor()!.Value);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 

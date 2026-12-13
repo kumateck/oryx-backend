@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.IRepository;
 using APP.Services.Materials;
 using APP.Utils;
@@ -276,7 +278,7 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
         if (request.ArNumber != null) line.ArNumber = request.ArNumber.Trim();
 
         await Check(migration.Value);
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
         await transaction.CommitAsync();
         return Result.Success();
     }
@@ -297,7 +299,7 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
                 line.Excluded = request.Excluded.Value;
         }
         await Check(migration.Value);
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
         await transaction.CommitAsync();
         return Result.Success();
     }
@@ -314,9 +316,17 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
         migration.Value.MassUnit = mass;
         migration.Value.VolumeUnit = volume;
         await Check(migration.Value);
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
         await transaction.CommitAsync();
         return Result.Success();
+    }
+
+    /// <summary>Saves the sheet. Signatures given for other figures no longer count.</summary>
+    private async Task SaveChecked(Guid id)
+    {
+        if (context.ChangeTracker.HasChanges())
+            await DirectApprovals.Restart(context, DirectApprovalTypes.OpeningBalances, id);
+        await context.SaveChangesAsync();
     }
 
     public async Task<Result> Recheck(Guid id)
@@ -327,7 +337,7 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
         if (migration.IsFailure)
             return migration.Error;
         await Check(migration.Value);
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
         await transaction.CommitAsync();
         return Result.Success();
     }
@@ -452,7 +462,16 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
             return Error.Validation("StockMigration.Empty", "No row has stock to load.");
 
         // Persist the approval-time recheck inside this transaction before capturing its totals.
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.OpeningBalances, id, userId, ApprovalStatus.Approved);
+        if (decided.IsFailure)
+            return decided.Error;
+        if (!decided.Value)
+        {
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Result.Success();
+        }
 
         var materialIds = toLoad.Select(l => l.ResolvedMaterialId!.Value).Distinct().ToList();
         var materials = await context.Materials.Where(m => materialIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id);

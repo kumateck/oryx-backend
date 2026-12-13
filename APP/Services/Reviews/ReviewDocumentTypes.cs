@@ -11,7 +11,7 @@ namespace APP.Services.Reviews;
 
 /// <summary>
 /// A record as the review step sees it, with the keys for each task chosen from its stored kind. Every
-/// key in a list is required.
+/// key in a list is required. Its department is the one the approval queue uses for the same record.
 /// </summary>
 public sealed record ReviewTarget(
     string ModelType,
@@ -25,7 +25,8 @@ public sealed record ReviewTarget(
     IReadOnlyList<string> ResubmitKeys,
     bool AlwaysReviewed,
     int? Variant = null,
-    Guid? ParentId = null);
+    Guid? ParentId = null,
+    Guid? DepartmentId = null);
 
 /// <summary>
 /// The document types that have a review step. A type is listed only once its corrections during review
@@ -138,7 +139,7 @@ public static class ReviewDocumentTypes
             case PurchaseOrder:
             {
                 var order = await context.PurchaseOrders.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Code, item.CreatedById, item.Supplier.Type }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.Code, item.CreatedById, item.Supplier.Type, DepartmentId = item.DepartmentId ?? item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
                 if (order is null) return null;
                 var foreign = order.Type == SupplierType.Foreign;
                 return new ReviewTarget(PurchaseOrder, PurchaseOrder, id, order.Code, order.CreatedById,
@@ -146,12 +147,12 @@ public static class ReviewDocumentTypes
                     [foreign ? PermissionKeys.CanCheckForeignPurchaseOrder : PermissionKeys.CanCheckLocalPurchaseOrder],
                     [foreign ? PermissionKeys.CanReturnForeignPurchaseOrderCheck : PermissionKeys.CanReturnLocalPurchaseOrderCheck],
                     [foreign ? PermissionKeys.CanCreateForeignPurchaseOrder : PermissionKeys.CanCreateLocalPurchaseOrder],
-                    AlwaysReviewed: true, Variant: (int)order.Type);
+                    AlwaysReviewed: true, Variant: (int)order.Type, DepartmentId: order.DepartmentId);
             }
             case PurchaseRequisition or RawStockRequisition or PackageStockRequisition:
             {
                 var requisition = await context.Requisitions.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Code, item.RequestedById, item.CreatedById, item.RequisitionType }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.Code, item.RequestedById, item.CreatedById, item.RequisitionType, item.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
                 if (requisition is null) return null;
                 var kinds = await context.RequisitionItems.AsNoTracking()
                     .Where(item => item.RequisitionId == id && item.DeletedAt == null)
@@ -166,7 +167,7 @@ public static class ReviewDocumentTypes
                         Keys(kinds, PermissionKeys.CanReviewRawMaterialPurchaseRequisition, PermissionKeys.CanReviewPackageMaterialPurchaseRequisition),
                         Keys(kinds, PermissionKeys.CanReturnRawMaterialPurchaseRequisition, PermissionKeys.CanReturnPackageMaterialPurchaseRequisition),
                         Keys(kinds, PermissionKeys.CanEditRawMaterialPurchaseRequisition, PermissionKeys.CanEditPackageMaterialPurchaseRequisition),
-                        AlwaysReviewed: false);
+                        AlwaysReviewed: false, DepartmentId: requisition.DepartmentId);
                 }
                 if (requisition.RequisitionType != RequisitionType.Stock || kinds.Count != 1) return null;
                 var raw = kinds[0] == MaterialKind.Raw;
@@ -177,12 +178,12 @@ public static class ReviewDocumentTypes
                     [raw ? PermissionKeys.CanReturnRawMaterialStockRequisition : PermissionKeys.CanReturnPackageMaterialStockRequisition],
                     // A stock requisition is corrected through its batch (Repair) and sent back by production.
                     [PermissionKeys.CanUpdateProductionStep],
-                    AlwaysReviewed: false);
+                    AlwaysReviewed: false, DepartmentId: requisition.DepartmentId);
             }
             case FormulaRevision:
             {
                 var revision = await context.FormulaRevisions.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Revision, item.CreatedById, item.FormulaDefinitionId }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.Revision, item.CreatedById, item.FormulaDefinitionId, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
                 if (revision is null) return null;
                 var question = await context.QuestionFormulaDefinitions.AsNoTracking()
                     .Where(item => item.FormulaDefinitionId == revision.FormulaDefinitionId)
@@ -191,12 +192,12 @@ public static class ReviewDocumentTypes
                 return new ReviewTarget(FormulaRevision, FormulaRevision, id, $"{question.Label} · revision {revision.Revision}", revision.CreatedById,
                     [PermissionKeys.CanViewReviewFormulaRevision], [PermissionKeys.CanReviewFormulaRevision], [PermissionKeys.CanReturnFormulaRevision],
                     // A returned revision is corrected as a draft and submitted for review again from its question.
-                    [PermissionKeys.CanEditQuestions], AlwaysReviewed: true, ParentId: question.QuestionId);
+                    [PermissionKeys.CanEditQuestions], AlwaysReviewed: true, ParentId: question.QuestionId, DepartmentId: revision.DepartmentId);
             }
             case StockIssue:
             {
                 var issue = await context.StockRequisitionIssues.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.RequisitionId, item.Requisition.Code, item.IssuedById }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.RequisitionId, item.Requisition.Code, item.IssuedById, item.Requisition.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
                 if (issue is null) return null;
                 var kinds = await context.RequisitionItems.AsNoTracking()
                     .Where(item => item.RequisitionId == issue.RequisitionId && item.DeletedAt == null)
@@ -209,31 +210,32 @@ public static class ReviewDocumentTypes
                     [raw ? PermissionKeys.CanReturnRawMaterialIssue : PermissionKeys.CanReturnPackagingMaterialIssue],
                     // A returned issue is corrected through the issued-material repair, then sent back for check.
                     [raw ? PermissionKeys.CanRepairIssuedBom : PermissionKeys.CanRepairIssuedPackaging],
-                    AlwaysReviewed: true, Variant: raw ? 0 : 1, ParentId: issue.RequisitionId);
+                    AlwaysReviewed: true, Variant: raw ? 0 : 1, ParentId: issue.RequisitionId, DepartmentId: issue.DepartmentId);
             }
             case StpRevision:
             {
                 // A draft is not in review; only a submitted revision has a review target.
                 var revision = await context.StpRevisions.AsNoTracking()
                     .Where(item => item.Id == id && item.Status != DOMAIN.Entities.StpRevisions.StpRevisionStatus.Draft)
-                    .Select(item => new { item.Kind, item.StpNumber, item.RevisionNumber, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.Kind, item.StpNumber, item.RevisionNumber, item.CreatedById, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
                 if (revision is null) return null;
                 string Key(APP.Services.Authorization.StpRevisionTask task) => APP.Services.Authorization.StpRevisionPermissions.Key(task, revision.Kind);
                 return new ReviewTarget(StpRevision, StpRevision, id, $"STP {revision.StpNumber} · revision {revision.RevisionNumber}", revision.CreatedById,
                     [Key(APP.Services.Authorization.StpRevisionTask.View)], [Key(APP.Services.Authorization.StpRevisionTask.Review)],
                     [Key(APP.Services.Authorization.StpRevisionTask.Return)], [Key(APP.Services.Authorization.StpRevisionTask.Edit)],
-                    AlwaysReviewed: true, Variant: (int)revision.Kind);
+                    AlwaysReviewed: true, Variant: (int)revision.Kind, DepartmentId: revision.DepartmentId);
             }
             default:
                 if (!Simple.TryGetValue(modelType, out var keys)) return null;
                 var record = await SimpleRecordAsync(context, modelType, id, cancellationToken);
                 return record is null ? null : new ReviewTarget(modelType, modelType, id, record.Value.Code, record.Value.PreparedById,
-                    [keys.View], [keys.Confirm], [keys.Return], [keys.Edit], AlwaysReviewed: AlwaysReviewedType(modelType));
+                    [keys.View], [keys.Confirm], [keys.Return], [keys.Edit], AlwaysReviewed: AlwaysReviewedType(modelType),
+                    DepartmentId: record.Value.DepartmentId);
         }
     }
 
-    /// <summary>A record's display number (or, without one, what names it) and who prepared it.</summary>
-    private static async Task<(string Code, Guid? PreparedById)?> SimpleRecordAsync(ApplicationDbContext context, string modelType, Guid id,
+    /// <summary>A record's display number (or, without one, what names it), who prepared it and whose department it belongs to.</summary>
+    private static async Task<(string Code, Guid? PreparedById, Guid? DepartmentId)?> SimpleRecordAsync(ApplicationDbContext context, string modelType, Guid id,
         CancellationToken cancellationToken)
     {
         switch (modelType)
@@ -241,53 +243,53 @@ public static class ReviewDocumentTypes
             case BillingSheet:
             {
                 var row = await context.BillingSheets.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Code, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : (row.Code, row.CreatedById);
+                    .Select(item => new { item.Code, item.CreatedById, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : (row.Code, row.CreatedById, row.DepartmentId);
             }
             case StaffRequisition:
             {
                 var row = await context.StaffRequisitions.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { Name = item.Designation.Name, item.StaffRequired, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"{row.StaffRequired} × {row.Name}", row.CreatedById);
+                    .Select(item => new { Name = item.Designation.Name, item.StaffRequired, item.CreatedById, item.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : ($"{row.StaffRequired} × {row.Name}", row.CreatedById, row.DepartmentId);
             }
             case OvertimeRequest:
             {
                 var row = await context.OvertimeRequests.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Code, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : (row.Code, row.CreatedById);
+                    .Select(item => new { item.Code, item.CreatedById, item.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : (row.Code, row.CreatedById, row.DepartmentId);
             }
             case LeaveRequest:
             {
                 var row = await context.LeaveRequests.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Employee.FirstName, item.Employee.LastName, item.StartDate, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"{row.FirstName} {row.LastName} · {row.StartDate:d MMM yyyy}".Trim(), row.CreatedById);
+                    .Select(item => new { item.Employee.FirstName, item.Employee.LastName, item.StartDate, item.CreatedById, item.Employee.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : ($"{row.FirstName} {row.LastName} · {row.StartDate:d MMM yyyy}".Trim(), row.CreatedById, row.DepartmentId);
             }
             case JobRequest:
             {
                 var row = await context.JobRequests.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.Code, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : (row.Code, row.CreatedById);
+                    .Select(item => new { item.Code, item.CreatedById, item.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : (row.Code, row.CreatedById, row.DepartmentId);
             }
             case PackingList:
             {
                 var row = await context.AllocateProductionOrders.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.ProductionOrder.Code, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"Packing list · {row.Code}", row.CreatedById);
+                    .Select(item => new { item.ProductionOrder.Code, item.CreatedById, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : ($"Packing list · {row.Code}", row.CreatedById, row.DepartmentId);
             }
             case CostingPriceList:
             {
                 var row = await context.CostingPriceLists.AsNoTracking().Where(item => item.Id == id && item.Status != DOMAIN.Entities.Costing.CostingPriceListStatus.Draft)
-                    .Select(item => new { item.DocumentNumber, item.RevisionNumber, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"Price list {row.DocumentNumber} · revision {row.RevisionNumber}", row.CreatedById);
+                    .Select(item => new { item.DocumentNumber, item.RevisionNumber, item.CreatedById, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
+                return row is null ? null : ($"Price list {row.DocumentNumber} · revision {row.RevisionNumber}", row.CreatedById, row.DepartmentId);
             }
             case ApprovedVendorList:
             {
                 var row = await context.ApprovedVendorLists.AsNoTracking().Where(item => item.Id == id)
-                    .Select(item => new { item.RevisionNumber, item.CreatedById, item.PendingCorrectionAnnexureNumber }).FirstOrDefaultAsync(cancellationToken);
+                    .Select(item => new { item.RevisionNumber, item.CreatedById, item.CreatedBy.DepartmentId, item.PendingCorrectionAnnexureNumber }).FirstOrDefaultAsync(cancellationToken);
                 if (row is null) return null;
                 var correctionReview = row.PendingCorrectionAnnexureNumber != null
                     ? await DocumentReviewGate.LatestAsync(context, modelType, id, cancellationToken) : null;
-                return ($"Approved vendor list · revision {row.RevisionNumber}", correctionReview?.PreparedById ?? row.CreatedById);
+                return ($"Approved vendor list · revision {row.RevisionNumber}", correctionReview?.PreparedById ?? row.CreatedById, row.DepartmentId);
             }
             default:
                 return null;

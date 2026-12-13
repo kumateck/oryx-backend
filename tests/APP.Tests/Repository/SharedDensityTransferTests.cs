@@ -299,5 +299,15 @@ public sealed class SharedDensityTransferTests
             Sources = [new() { FromDepartmentId = f.Department.Id, Quantity = 3_000 }],
         }, requester.Id);
         Assert.True(allowed.IsSuccess, allowed.IsFailure ? allowed.Error.Description : null);
+        // With no approval document the system approves the request, and the store can issue it. With one, it waits.
+        Assert.Equal(StockTransferStatus.Approved, (await db.StockTransferSources.SingleAsync(item => item.StockTransferId == allowed.Value)).Status);
+        await TestWorkflow.Set(db, nameof(StockTransferSource), f.Actor.Id);
+        var held = await f.Repository.CreateStockTransfer(new DOMAIN.Entities.ProductionSchedules.StockTransfers.Request.CreateStockTransferRequest
+        {
+            Code = "ST-4", MaterialId = f.Lot.MaterialId, UoMId = litre.Id, RequiredQuantity = 100,
+            Sources = [new() { FromDepartmentId = f.Department.Id, Quantity = 100 }],
+        }, requester.Id);
+        Assert.True(held.IsSuccess, held.IsFailure ? held.Error.Description : null);
+        Assert.Equal(StockTransferStatus.InProgress, (await db.StockTransferSources.SingleAsync(item => item.StockTransferId == held.Value)).Status);
     }
 }

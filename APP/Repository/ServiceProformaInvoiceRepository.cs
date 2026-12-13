@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.Services.Documents;
 using APP.IRepository;
 using APP.Services.Email;
@@ -169,6 +171,8 @@ public class ServiceProformaInvoiceRepository(
 
         // Update job order status
         proformaInvoice.JobOrder.Status = JobOrderStatus.ProformaInvoiceReceived;
+        if (await DirectApprovals.Automatic(context, DirectApprovalTypes.ServiceInvoice, proformaInvoice.Id, null))
+            proformaInvoice.Status = ServiceProformaInvoiceStatus.Approved;
         context.ServiceProformaInvoices.Update(proformaInvoice);
         context.JobOrders.Update(proformaInvoice.JobOrder);
 
@@ -196,12 +200,10 @@ public class ServiceProformaInvoiceRepository(
         if (approvedBy is null) return Error.Validation("User.Invalid",
             "User Invalid");
 
-        proformaInvoice.Status = ServiceProformaInvoiceStatus.Approved;
-        context.ServiceProformaInvoices.Update(proformaInvoice);
-
-        await context.SaveChangesAsync();
-
-        return Result.Success();
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.ServiceInvoice, proformaInvoice.Id, request.ApprovedById, ApprovalStatus.Approved, request.ApprovalComments);
+        if (decided.IsFailure) return decided.Error;
+        if (decided.Value) proformaInvoice.Status = ServiceProformaInvoiceStatus.Approved;
+        return await DirectApprovals.Save(context);
     }
 
     public async Task<Result<Paginateable<IEnumerable<ServiceProformaInvoiceDto>>>> GetServiceProformaInvoices(int page, 

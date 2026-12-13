@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Products.Production;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +53,11 @@ public sealed partial class IssuedBmrRepository
             PreviousManufacturingDate = record.ManufacturingDate, PreviousExpiryDate = record.ExpiryDate,
             ManufacturingDate = request.ManufacturingDate, ExpiryDate = request.ExpiryDate };
         context.IssuedBmrRevisions.Add(revision);
+        if (await DirectApprovals.Automatic(context, DirectApprovalTypes.BmrChange, revision.Id, actor))
+        {
+            await Apply(record, record.BatchNumber, revision.ManufacturingDate, revision.ExpiryDate, actor, revision.Reason, revision.Id);
+            (revision.Status, revision.ReviewedAt, revision.ReviewReason) = (IssuedBmrRevisionStatus.Approved, revision.RequestedAt, DirectApprovals.SystemReason);
+        }
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
         return revision.Id;
@@ -72,6 +79,15 @@ public sealed partial class IssuedBmrRepository
         if (request.Approve && (record.ManufacturingDate != revision.PreviousManufacturingDate || record.ExpiryDate != revision.PreviousExpiryDate)) return Stale();
         var current = await Access(actor, PermissionKeys.CanApproveIssuedBmrRevision);
         if (current.IsFailure || current.Value != access.Value) return Error.Forbidden("IssuedBmr.Permission", "Your access changed before saving.");
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.BmrChange, revisionId, actor,
+            request.Approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected, request.Reason);
+        if (decided.IsFailure) return decided.Error;
+        if (!decided.Value)
+        {
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Result.Success();
+        }
         if (request.Approve)
             await Apply(record, record.BatchNumber, revision.ManufacturingDate, revision.ExpiryDate, actor, revision.Reason, revision.Id);
         revision.Status = request.Approve ? IssuedBmrRevisionStatus.Approved : IssuedBmrRevisionStatus.Rejected;

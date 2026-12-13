@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Services.Background;
@@ -96,6 +98,12 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
 
         var asked = StepSigningCheck.New(step.Id, request.Action, userId, problems, request.Reason, StepExceptionStatus.Waiting);
         context.StepExceptions.Add(asked);
+        if (await DirectApprovals.Automatic(context, DirectApprovalTypes.StepExceptions, asked.Id, userId))
+        {
+            (asked.Status, asked.DecidedAt, asked.Comment) = (StepExceptionStatus.Approved, now, DirectApprovals.SystemReason);
+            await context.SaveChangesAsync();
+            return asked.Id;
+        }
         await context.SaveChangesAsync();
 
         var batch = step.ProductionActivity.ProductionScheduleProduct;
@@ -119,13 +127,17 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
         if (asked is null) return Error.NotFound("StepException.NotFound", "The request was not found.");
         if (asked.UserId == currentUser.UserId) return Error.Forbidden("StepException.Own", "You asked for this exception, so someone else must decide.");
         if (asked.Status != StepExceptionStatus.Waiting) return Error.Conflict("StepException.Decided", "This request was already decided.");
+        var approval = await DirectApprovals.Decide(context, DirectApprovalTypes.StepExceptions, id, currentUser.UserId.GetValueOrDefault(),
+            decision == StepExceptionStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected, comment);
+        if (approval.IsFailure) return approval.Error;
+        if (!approval.Value) return await DirectApprovals.Save(context);
 
         asked.Status = decision;
         asked.DecidedById = currentUser.UserId;
         asked.DecidedAt = DateTime.UtcNow;
         asked.Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
         try { await context.SaveChangesAsync(); }
-        catch (DbUpdateConcurrencyException) { return Error.Conflict("StepException.Decided", "This request was already decided."); }
+        catch (Exception error) when (ApprovalDecision.IsConflict(error)) { return Error.Conflict("StepException.Decided", "This request was already decided."); }
         var step = asked.ProductionActivityStep.Operation?.Name;
         Tell(asked, [asked.User], decision == StepExceptionStatus.Approved
             ? $"Your exception for {step} was approved. You can sign it once within the next 24 hours."

@@ -38,6 +38,7 @@ public sealed partial class ShiftRosterTests
         await using var w = await World.Create();
         var staff = await w.Login(w.Ama);
         var approver = await w.User(w.Department.Id, PermissionKeys.CanApproveShiftRoster);
+        await TestWorkflow.Set(w.Db, nameof(ShiftSchedule), approver);
         var schedule = await w.Schedule(ScheduleFrequency.Week, w.Morning);
         Assert.Equal("ShiftRoster.Empty", (await w.Repo.SubmitRoster(schedule, NoComment)).Error.Code);
         Assert.True((await w.Assign(schedule, w.Morning, w.Ama)).IsSuccess);
@@ -60,10 +61,25 @@ public sealed partial class ShiftRosterTests
     }
 
     [Fact]
+    public async Task With_no_approval_document_the_system_publishes_the_roster()
+    {
+        await using var w = await World.Create();
+        var staff = await w.Login(w.Ama);
+        var schedule = await w.Schedule(ScheduleFrequency.Week, w.Morning);
+        Assert.True((await w.Assign(schedule, w.Morning, w.Ama)).IsSuccess);
+        Assert.False((await w.Repo.GetRoster(schedule)).Value.ApprovalRequired);
+        Assert.True((await w.Repo.SubmitRoster(schedule, NoComment)).IsSuccess);
+        Assert.Equal(RosterStatus.Published, (await w.Repo.GetRoster(schedule)).Value.Status);
+        Assert.Equal([staff], w.Sent[^1].To);
+        Assert.Null((await w.Db.ApprovalActionLogs.SingleAsync()).UserId);
+    }
+
+    [Fact]
     public async Task A_returned_roster_goes_back_with_its_reason_and_can_be_sent_again()
     {
         await using var w = await World.Create();
         var approver = await w.User(w.Department.Id, PermissionKeys.CanApproveShiftRoster);
+        await TestWorkflow.Set(w.Db, nameof(ShiftSchedule), approver);
         var schedule = await w.Schedule(ScheduleFrequency.Week, w.Morning);
         await w.Assign(schedule, w.Morning, w.Ama);
         await w.Repo.SubmitRoster(schedule, NoComment);

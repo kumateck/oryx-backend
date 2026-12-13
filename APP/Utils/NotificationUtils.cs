@@ -19,6 +19,9 @@ public class NotificationUtils
             NotificationType.ShiftHandover,
             NotificationType.EmploymentContract,
             NotificationType.Leaver,
+            NotificationType.ApprovalRejected,
+            NotificationType.ReviewRequested,
+            NotificationType.ReviewReturned,
             NotificationType.AuditLogEvent,
             NotificationType.BmrBprRequested,
             NotificationType.BmrBprApproved

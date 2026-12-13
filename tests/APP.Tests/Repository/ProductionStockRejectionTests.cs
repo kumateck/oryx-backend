@@ -52,7 +52,7 @@ public sealed class ProductionStockRejectionTests
         using var f = new ScheduleStockFixture(); await f.Seed(); var db = f.Harness.Db;
         f.Lot.Material.Kind = kind;
         var req = new Requisition { Id = Guid.NewGuid(), Code = kind == MaterialKind.Raw ? "RM/TEST/1" : "PM/TEST/1", RequisitionType = RequisitionType.Stock,
-            ProductionScheduleProductId = f.Batch.Id, DepartmentId = f.Department.Id, RequestedById = f.Actor.Id,
+            ProductionScheduleProductId = f.Batch.Id, DepartmentId = f.Department.Id, RequestedById = Guid.NewGuid(),
             Items = [new RequisitionItem { Id = Guid.NewGuid(), MaterialId = f.Lot.MaterialId, Material = f.Lot.Material, Quantity = 20 }],
             Approvals = [new RequisitionApproval { Id = Guid.NewGuid(), Required = true, UserId = f.Actor.Id, ActivatedAt = DateTime.UtcNow }] };
         var reservation = new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatchId = f.Lot.Id, Quantity = 20,

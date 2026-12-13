@@ -510,6 +510,77 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("ApprovalStages");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Approvals.DocumentApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ApprovalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ModelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ModelType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StageStartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalId");
+
+                    b.HasIndex("ApprovedById");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ModelType", "ModelId", "Round", "Order")
+                        .IsUnique();
+
+                    b.ToTable("DocumentApprovals");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorList", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10427,6 +10498,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -11905,6 +11979,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<decimal>("AllocatedQuantity")
                         .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -17085,6 +17162,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -17266,6 +17346,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -17736,6 +17819,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -20074,6 +20160,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("AllocateProductionOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -20319,6 +20408,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -20516,6 +20608,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("AmountInFigures")
                         .HasMaxLength(1000000)
                         .HasColumnType("character varying(1000000)");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -24584,6 +24679,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -25760,6 +25858,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -27734,6 +27835,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -31742,6 +31846,38 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("UserId");
 
                     b.Navigation("Approval");
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Approvals.DocumentApproval", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Approvals.Approval", "Approval")
+                        .WithMany()
+                        .HasForeignKey("ApprovalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Roles.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Approval");
+
+                    b.Navigation("ApprovedBy");
 
                     b.Navigation("Role");
 

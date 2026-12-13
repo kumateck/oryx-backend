@@ -1,0 +1,211 @@
+using APP.Repository;
+using APP.Services.Authorization;
+using DOMAIN.Entities.Approvals;
+using INFRASTRUCTURE.Context;
+using Microsoft.EntityFrameworkCore;
+using SHARED;
+
+namespace APP.Services.Approvals;
+
+/// <summary>
+/// The shared part of every approval that is decided on the document's own page: who may decide, the stages when a workflow is set
+/// up, the log, the message to the requester, and the place in My Pending Approvals. With no workflow in Settings the system
+/// approves the document when it is submitted. The document's own repository still checks and makes the change.
+/// </summary>
+internal static class DirectApprovals
+{
+    internal static bool Handles(string modelType) => DirectApprovalTypes.All.Any(type => type.Name == modelType);
+
+    private static DirectType Type(string name) => DirectApprovalTypes.All.Single(type => type.Name == name);
+
+    /// <summary>What a document approved by the system shows in place of an approver's comment.</summary>
+    internal const string SystemReason = "Approved by the system, because no approval document is set up for this in Settings.";
+
+    /// <summary>Whether Settings has a workflow with stages for this type.</summary>
+    internal static async Task<bool> Configured(ApplicationDbContext context, string modelType) =>
+        await Workflow(context, modelType) is not null;
+
+    /// <summary>
+    /// Call this when a document is submitted. True when no workflow is set up, so the system approves it: the caller makes the
+    /// change now, and this log row, which names no person, is saved with it. False when it waits for the people in the workflow.
+    /// </summary>
+    internal static async Task<bool> Automatic(ApplicationDbContext context, string modelType, Guid id, Guid? submittedBy)
+    {
+        if (await Configured(context, modelType)) return false;
+        context.ApprovalActionLogs.Add(new ApprovalActionLog
+        {
+            ModelId = id, Status = ApprovalStatus.Approved, CreatedAt = DateTime.UtcNow,
+            Comments = $"SystemAutoApproved: No {modelType} workflow configured; TriggeredBy={submittedBy?.ToString() ?? "unknown"}.",
+        });
+        return true;
+    }
+
+    /// <summary>
+    /// Records one decision, for the caller to save together with its own change. The caller has checked the permission and that
+    /// the document can be decided.
+    /// </summary>
+    /// <returns>True when the caller should now change the document. False when it still waits for another stage, so only this is saved.</returns>
+    internal static async Task<Result<bool>> Decide(ApplicationDbContext context, string modelType, Guid id, Guid actorId, ApprovalStatus decision, string comments = null)
+    {
+        var type = Type(modelType);
+        if (type.HandedInByApproving && await Automatic(context, modelType, id, actorId)) return true;
+        comments = string.IsNullOrWhiteSpace(comments) ? null : comments.Trim();
+        if (comments?.Length > 1000) return Error.Validation("Approval.Comments", "Keep the comment to 1,000 characters or fewer.");
+        var document = await type.Waiting(context, id).AsNoTracking().FirstOrDefaultAsync();
+        if (document is null) return Error.Conflict("Approval.Closed", "This is no longer waiting for a decision. Reload it.");
+        if (ApprovalDecision.OwnWork(document.RaisedBy, actorId) is { } own) return own;
+        if (!(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
+
+        var now = DateTime.UtcNow;
+        var apply = true;
+        var deciderId = actorId;
+        if (type.Staged)
+        {
+            var workflow = await Workflow(context, modelType);
+            var rows = await context.DocumentApprovals.Where(row => row.ModelType == modelType && row.ModelId == id).ToListAsync();
+            if (Round(modelType, id, rows, workflow, now) is { } round)
+            {
+                var (stage, delegator) = await StageOf(context, document, round, actorId, now);
+                if (stage is null) return NotTheirTurn;
+                if (delegator is not null)
+                {
+                    deciderId = delegator.UserId;
+                    var name = await new ApprovalDelegationService(context).NameOf(actorId);
+                    comments = ApprovalDelegationService.OnBehalfComment(name, delegator, comments);
+                    if (comments.Length > 1000) comments = comments[..1000];
+                }
+                apply = ApprovalSteps.Decide(round, stage, decision, deciderId, comments, now) || decision == ApprovalStatus.Rejected;
+                if (!rows.Contains(round[0])) context.DocumentApprovals.AddRange(round);
+            }
+        }
+        context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = id, UserId = deciderId, Status = decision, Comments = comments, CreatedAt = now });
+        if (decision == ApprovalStatus.Rejected && type.TellsRequester)
+            ApprovalDecision.TellRequester(context, modelType, id, $"{type.Label} {document.Code}", document.RaisedBy, actorId, comments);
+        return apply;
+    }
+
+    /// <summary>Drops the signatures given so far, because what they were given for has changed. The log keeps them.</summary>
+    internal static async Task Restart(ApplicationDbContext context, string modelType, Guid id)
+    {
+        var rows = await context.DocumentApprovals.Where(row => row.ModelType == modelType && row.ModelId == id).ToListAsync();
+        if (Open(rows) is { } open) context.DocumentApprovals.RemoveRange(open);
+    }
+
+    /// <summary>Saves a signature that did not finish the approval.</summary>
+    internal static async Task<Result> Save(ApplicationDbContext context)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+            return Result.Success();
+        }
+        catch (Exception error) when (ApprovalDecision.IsConflict(error))
+        {
+            context.ChangeTracker.Clear();
+            return Changed;
+        }
+    }
+
+    internal static readonly Error Changed = Error.Conflict("Approval.Changed", "Someone else changed this while you were deciding. Reload it and try again.");
+
+    /// <summary>
+    /// What waits for this person. With <paramref name="viewerId"/>, what that person may decide for them: only documents with
+    /// stages, because a permission is not delegated.
+    /// </summary>
+    internal static async Task<List<(DirectType Type, DirectDocument Document)>> Waiting(ApplicationDbContext context, Guid userId,
+        IReadOnlyCollection<Guid> roleIds, Guid? viewerId = null, string only = null)
+    {
+        var actorId = viewerId ?? userId;
+        var delegated = actorId != userId;
+        var keys = await CurrentPermissionSet.Load(context, actorId);
+        var scope = await ApprovalDepartmentScope.For(context, userId, viewerId);
+        var now = DateTime.UtcNow;
+        var found = new List<(DirectType, DirectDocument)>();
+        foreach (var type in DirectApprovalTypes.All)
+        {
+            if (only is not null && type.Name != only || delegated && !type.Staged) continue;
+            bool Holds(int variant) => type.Approve(variant).All(keys.Contains) || type.Reject(variant).All(keys.Contains);
+            if (!type.Variants.Any(Holds)) continue;
+            var reach = type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
+            var documents = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
+                && scope.Covers(document.DepartmentId) && reach(document)
+                && ApprovalDecision.OwnWork(document.RaisedBy, userId, actorId) is null).ToList();
+            if (documents.Count == 0) continue;
+            if (type.Staged)
+            {
+                var workflow = await Workflow(context, type.Name);
+                var ids = documents.Select(document => document.Id).ToList();
+                var rows = (await context.DocumentApprovals.AsNoTracking().Where(row => row.ModelType == type.Name && ids.Contains(row.ModelId)).ToListAsync())
+                    .ToLookup(row => row.ModelId);
+                documents = documents.Where(document => Round(type.Name, document.Id, [.. rows[document.Id]], workflow, now) is { } round
+                    ? ApprovalSteps.Current(round, userId, roleIds) is not null : !delegated).ToList();
+            }
+            found.AddRange(documents.Select(document => (type, document)));
+        }
+        return found;
+    }
+
+    /// <summary>The people and roles whose stage is open now, over every document waiting here.</summary>
+    internal static async Task<List<ResponsibleApprovalStage>> OpenStages(ApplicationDbContext context)
+    {
+        var now = DateTime.UtcNow;
+        var open = new List<ResponsibleApprovalStage>();
+        foreach (var type in DirectApprovalTypes.All.Where(type => type.Staged))
+        {
+            if (await Workflow(context, type.Name) is not { } workflow) continue;
+            var ids = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Select(document => document.Id).ToList();
+            var rows = (await context.DocumentApprovals.AsNoTracking().Where(row => row.ModelType == type.Name && ids.Contains(row.ModelId)).ToListAsync())
+                .ToLookup(row => row.ModelId);
+            open.AddRange(ids.SelectMany(id => Round(type.Name, id, [.. rows[id]], workflow, now))
+                .Where(stage => stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue));
+        }
+        return open;
+    }
+
+    private static async Task<(Guid Id, List<ApprovalStage> Stages)?> Workflow(ApplicationDbContext context, string modelType)
+    {
+        var id = await context.Approvals.Where(item => item.ItemType == modelType).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
+        if (id is not { } approvalId) return null;
+        var stages = await context.ApprovalStages.AsNoTracking().Where(stage => stage.ApprovalId == approvalId).OrderBy(stage => stage.Order).ToListAsync();
+        return stages.Count == 0 ? null : (approvalId, stages);
+    }
+
+    /// <summary>
+    /// The round still open, or a new one from the workflow. Null when there is neither: a document submitted while there was a
+    /// workflow that has since been removed, or before this type had any. Then anyone with the permission decides.
+    /// </summary>
+    private static List<DocumentApproval> Round(string modelType, Guid id, List<DocumentApproval> rows, (Guid Id, List<ApprovalStage> Stages)? workflow, DateTime now)
+    {
+        if (Open(rows) is { } open) return open;
+        if (workflow is not { } flow) return null;
+        var number = rows.Count == 0 ? 1 : rows.Max(row => row.Round) + 1;
+        return ApprovalSteps.Start(flow.Stages, () => new DocumentApproval { ModelType = modelType, ModelId = id, Round = number, ApprovalId = flow.Id }, now);
+    }
+
+    private static List<DocumentApproval> Open(List<DocumentApproval> rows)
+    {
+        if (rows.Count == 0) return null;
+        var latest = rows.Max(row => row.Round);
+        var round = rows.Where(row => row.Round == latest).ToList();
+        return ApprovalSteps.Waiting(round) ? round : null;
+    }
+
+    /// <summary>This person's own stage, or the stage of somebody who delegated to them.</summary>
+    private static async Task<(DocumentApproval Stage, ActingIdentity Delegator)> StageOf(ApplicationDbContext context, DirectDocument document,
+        List<DocumentApproval> round, Guid actorId, DateTime now)
+    {
+        var roles = await context.UserRoles.Where(link => link.UserId == actorId).Select(link => link.RoleId).ToListAsync();
+        if (ApprovalSteps.Current(round, actorId, roles) is { } own) return (own, null);
+        foreach (var delegator in await new ApprovalDelegationService(context).ActiveDelegators(actorId, now))
+            if (ApprovalSteps.Current(round, delegator.UserId, delegator.RoleIds) is { } theirs
+                && ApprovalDecision.OwnWork(document.RaisedBy, delegator.UserId) is null
+                && (await ApprovalDepartmentScope.For(context, delegator.UserId, actorId)).Covers(document.DepartmentId))
+                return (theirs, delegator);
+        return (null, null);
+    }
+
+    internal static readonly Error OtherDepartment =
+        Error.Forbidden("Approval.Department", "This belongs to another department, so it is not yours to decide.");
+    private static readonly Error NotTheirTurn =
+        Error.Forbidden("Approval.Unauthorized", "This is waiting for another approver in its workflow.");
+}

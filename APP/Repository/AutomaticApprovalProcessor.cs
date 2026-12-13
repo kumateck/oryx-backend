@@ -166,7 +166,7 @@ internal static class AutomaticApprovalProcessor
                 var agreement = await context.SupplierPricingAgreements
                     .SingleOrDefaultAsync(item => item.Id == modelId);
                 EnsureFound(agreement, modelType, modelId);
-                var activation = await SupplierPricingAgreementApprovalHandler
+                var activation = await SupplierPricingActivation
                     .ActivateAsync(context, agreement, null);
                 if (!activation.IsSuccess)
                     throw new InvalidOperationException(activation.Errors.First().Description);

@@ -165,7 +165,7 @@ public class ServiceProformaInvoiceController(IServiceProformaInvoiceRepository 
     /// <response code="400">Invalid request data or proforma invoice not responded to</response>
     [HttpPost("approve")]
     [Authorize(ServiceKeys.ViewPurchaseOrders)]
-    [Authorize(ServiceKeys.CreatePurchaseOrder)]
+    [Authorize(ServiceKeys.ApproveProformaInvoice)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> ApproveServiceProformaInvoice([FromBody] ApproveServiceProformaInvoiceRequest request)

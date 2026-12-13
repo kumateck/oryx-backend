@@ -61,9 +61,8 @@ public static class QcWorksheetErrors
     public static Error NoApprovalWorkflowConfigured(string modelType) =>
         Error.Validation(
             "QcWorksheet.NoApprovalWorkflowConfigured",
-            $"No approval workflow is configured for '{modelType}'. A QC document cannot be "
-            + "submitted for review until an administrator defines its approval stages, because "
-            + "QC documents may never be automatically approved without a signed approval.");
+            $"No approval document is set up for '{modelType}'. Set one up in Settings, Approvals, then try again. "
+            + "QC documents are never approved by the system, because each needs a signed approval.");
 
     public static Error ReauthenticationFailed =>
         Error.Forbidden(

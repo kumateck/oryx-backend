@@ -76,7 +76,7 @@ public partial class StockMigrationRepository
         await context.SaveChangesAsync();
         await Check(migration);
         if (await MaterialLinkAccess(migration, kind, actor) is { } beforeRecheck) return beforeRecheck;
-        await context.SaveChangesAsync();
+        await SaveChecked(id);
         await transaction.CommitAsync();
         return result;
     }

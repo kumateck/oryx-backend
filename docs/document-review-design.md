@@ -56,6 +56,8 @@ approved each record.
   available. (Approval segregation rules are unchanged.)
 - Corrections: the reviewer may correct the record directly, or return it to the preparer with a
   comment; the preparer corrects it and sends it back for review.
+- People in a Production department review only their own department's records, and what they prepared. Reviewers are alerted when a
+  record waits for them, and the preparer when it is returned (2026-12-13).
 - Reviewers find their work on a **Pending reviews** page next to Pending approvals. Each item opens
   the document's own page, which shows a Review panel.
 - The purchase order's own check is this review from phase 1: checking an order is confirming its

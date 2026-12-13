@@ -9,8 +9,10 @@ using DOMAIN.Entities.PurchaseOrders;
 
 namespace DOMAIN.Entities.Shipments;
 
-public class ShipmentDocument : BaseEntity, IRequireApproval
+public class ShipmentDocument : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(255)] public string Code { get; set; }
     public List<ShipmentDiscrepancy> Discrepancies { get; set; } = [];
     public Guid? ShipmentInvoiceId { get; set; }

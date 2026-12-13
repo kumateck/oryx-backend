@@ -55,6 +55,8 @@ public class ApprovalEntity
 {
     public int? ContentRevision { get; set; }
     public Guid Id { get; set; }
+    /// <summary>The record whose page shows this one, when it has no page of its own.</summary>
+    public Guid? ParentId { get; set; }
     public Guid? SupplierId { get; set; }
     public string Code { get; set; }
     public string ModelType { get; set; }
@@ -75,6 +77,21 @@ public class ApprovalEntity
     public UserDto RequestedBy { get; set; }
     /// <summary>Set when the caller sees this only because its approver delegated to them: whose approval it is.</summary>
     public CollectionItemDto OnBehalfOf { get; set; }
+}
+
+/// <summary>Why a document is marked rejected. Everything is empty when it is not.</summary>
+public class ApprovalRejectionDto
+{
+    public DateTime? RejectedAt { get; set; }
+    public string RejectedBy { get; set; }
+    public string Reason { get; set; }
+    /// <summary>Whether the caller may send it for approval again.</summary>
+    public bool CanResubmit { get; set; }
+}
+
+public class ResubmitForApprovalRequest
+{
+    [StringLength(900)] public string Comments { get; set; }
 }
 
 public class ApprovalRequestBody

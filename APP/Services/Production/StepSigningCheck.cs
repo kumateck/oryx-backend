@@ -130,7 +130,7 @@ public static class StepSigningCheck
     /// <summary>An exception for being off shift does not also excuse missing training.</summary>
     public static bool Covers(StepException item, SigningProblems problems) => (item.OffShift || !problems.OffShift) && (item.Untrained || !problems.Untrained);
 
-    private static string NameOf(StepException item) => item.DecidedBy is null ? "a supervisor" : $"{item.DecidedBy.FirstName} {item.DecidedBy.LastName}";
+    private static string NameOf(StepException item) => item.DecidedById is null ? "the system" : item.DecidedBy is null ? "a supervisor" : $"{item.DecidedBy.FirstName} {item.DecidedBy.LastName}";
 
     private static void Log(ApplicationDbContext context, ProductionActivityStep step, Guid userId, string message, DateTime now) =>
         context.Set<ProductionActivityLog>().Add(new ProductionActivityLog

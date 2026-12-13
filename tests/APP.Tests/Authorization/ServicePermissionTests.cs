@@ -21,7 +21,7 @@ public sealed class ServicePermissionTests
     [InlineData(typeof(ServiceMemoController), "MarkServiceMemoAsPaid", ServiceKeys.CreatePurchaseOrder + "," + ServiceKeys.ViewMemo)]
     [InlineData(typeof(ServiceProviderController), "DeleteServiceProvider", "CanDeleteContractors,CanViewContractors")]
     [InlineData(typeof(ServiceController), "UpdateService", "CanEditService,CanViewServices")]
-    [InlineData(typeof(ServiceProformaInvoiceController), "ApproveServiceProformaInvoice", ServiceKeys.CreatePurchaseOrder + "," + ServiceKeys.ViewPurchaseOrders)]
+    [InlineData(typeof(ServiceProformaInvoiceController), "ApproveServiceProformaInvoice", ServiceKeys.ApproveProformaInvoice + "," + ServiceKeys.ViewPurchaseOrders)]
     [InlineData(typeof(JobExecutionController), "ApproveJobExecution", ServiceKeys.ViewJobRequests)]
     [InlineData(typeof(JobRequestController), "UpdateJobRequestStatus", ServiceKeys.ViewJobRequests)]
     [InlineData(typeof(WorkOrderController), "DeleteWorkOrder", PermissionKeys.CanDeleteWorkOrder)]

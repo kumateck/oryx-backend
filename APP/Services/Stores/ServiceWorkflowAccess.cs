@@ -13,6 +13,7 @@ public static class ServiceKeys
         ViewPricing = "CanViewServicesPricingSelection", ApplyPricing = "CanApplyChangesForServicesPricingSelection",
         ViewProformaRequests = "CanViewServicesProformaRequests", SendProformaRequest = "CanSendServicesProformaRequest",
         ViewProformaResponses = "CanViewServicesProformaResponses", SendProformaResponse = "CanSendServicesProformaResponse",
+        ApproveProformaInvoice = "CanApproveServiceProformaInvoice",
         ViewMemo = "CanViewServicesMemo", CreateMemo = "CanCreateServicesMemo",
         ViewPurchaseOrders = "CanViewServicesPurchaseOrders", CreatePurchaseOrder = "CanCreateServicesPurchaseOrder";
 }

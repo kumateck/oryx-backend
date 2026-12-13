@@ -5069,6 +5069,13 @@
   },
   {
     "module": "Service and Store Procurement",
+    "submodule": "Proforma Responses",
+    "key": "CanApproveServiceProformaInvoice",
+    "name": "Can Approve Service Proforma Invoice",
+    "description": "Allows the user to  approve service proforma invoice."
+  },
+  {
+    "module": "Service and Store Procurement",
     "submodule": "Memos",
     "key": "CanViewMemoForTrustedVendors",
     "name": "Can View Memo For Trusted Vendors",

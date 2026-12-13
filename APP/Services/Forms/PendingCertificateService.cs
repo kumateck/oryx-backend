@@ -123,7 +123,7 @@ public sealed class PendingCertificateService(
                 Required = stage.Required, Order = stage.Order, UserId = stage.UserId, RoleId = stage.RoleId,
                 FormulaSubmissionSetId = stage.FormulaSubmissionSetId, CreatedAt = now
             }).ToList();
-            ResponseApprovalRoundManager.ActivateEligible(newRound, now);
+            APP.Services.Approvals.ApprovalSteps.Activate(newRound, now);
             db.ResponseApprovals.AddRange(newRound);
             Record(response, actor, null, reason, previous, Snapshot(response, answers));
             if (!await Allowed(actor, key)) return Denied();

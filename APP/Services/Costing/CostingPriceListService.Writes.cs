@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using System.Data;
 using APP.Services.Authorization;
 using APP.Services.Reviews;
@@ -241,8 +242,7 @@ public sealed partial class CostingPriceListService
         if (list is null) return Missing;
         if (list.Version != request.Version) return Conflict;
         if (list.Status != CostingPriceListStatus.Draft) return Error.Conflict("CostingPriceList.Status", "Only a draft can be submitted.");
-        if (!await context.Approvals.AnyAsync(item => item.ItemType == ModelType && item.ApprovalStages.Any(stage => stage.Required)))
-            return Error.Validation("CostingPriceList.Workflow", "Configure at least one required price-list approval stage before submitting.");
+        if (await RequiredApprovals.Missing(context, ModelType, "CostingPriceList.Workflow") is { } missing) return missing;
         if (!list.CorrectionOfId.HasValue && list.EffectiveFrom.Date < Now.Date)
             return Error.Validation("CostingPriceList.EffectiveDate", "Update the effective date before submitting.");
         if (!await context.CostingPriceListLines.AnyAsync(line => line.CostingPriceListId == id && line.Price > 0))
