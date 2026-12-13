@@ -8227,9 +8227,93 @@
   {
     "module": "Research & Development",
     "submodule": "R&D Trial Batches",
-    "key": "CanIssueTrialRequisition",
-    "name": "Can Issue Trial Requisition",
-    "description": "Allows the user to  issue trial requisition."
+    "key": "CanStartRndTrial",
+    "name": "Can Start Rnd Trial",
+    "description": "Allows the user to  start rnd trial."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanRecordRndTrialStage",
+    "name": "Can Record Rnd Trial Stage",
+    "description": "Allows the user to  record rnd trial stage."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanHoldRndTrial",
+    "name": "Can Hold Rnd Trial",
+    "description": "Allows the user to  hold rnd trial."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanEndRndTrial",
+    "name": "Can End Rnd Trial",
+    "description": "Allows the user to  end rnd trial."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanAbortRndTrial",
+    "name": "Can Abort Rnd Trial",
+    "description": "Allows the user to  abort rnd trial."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanReviewRndTrialRecord",
+    "name": "Can Review Rnd Trial Record",
+    "description": "Allows the user to  review rnd trial record."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanViewRndTestRequests",
+    "name": "Can View Rnd Test Requests",
+    "description": "Allows the user to  view rnd test requests."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanRequestRndTest",
+    "name": "Can Request Rnd Test",
+    "description": "Allows the user to  request rnd test."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanCancelRndTest",
+    "name": "Can Cancel Rnd Test",
+    "description": "Allows the user to  cancel rnd test."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanCollectRndTestSample",
+    "name": "Can Collect Rnd Test Sample",
+    "description": "Allows the user to  collect rnd test sample."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanReceiveRndTestSample",
+    "name": "Can Receive Rnd Test Sample",
+    "description": "Allows the user to  receive rnd test sample."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanRecordRndTestResult",
+    "name": "Can Record Rnd Test Result",
+    "description": "Allows the user to  record rnd test result."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Test Requests",
+    "key": "CanDecideRndTestRequest",
+    "name": "Can Decide Rnd Test Request",
+    "description": "Allows the user to  decide rnd test request."
   },
   {
     "module": "Research & Development",
@@ -8276,13 +8360,6 @@
   {
     "module": "Research & Development",
     "submodule": "R&D Stability Studies",
-    "key": "CanEditRndStabilityStudy",
-    "name": "Can Edit Rnd Stability Study",
-    "description": "Allows the user to  edit rnd stability study."
-  },
-  {
-    "module": "Research & Development",
-    "submodule": "R&D Stability Studies",
     "key": "CanManageRndStabilityChambers",
     "name": "Can Manage Rnd Stability Chambers",
     "description": "Allows the user to  manage rnd stability chambers."
@@ -8303,17 +8380,360 @@
   },
   {
     "module": "Research & Development",
-    "submodule": "R&D Technology Transfers",
-    "key": "CanEditRndTechnologyTransfer",
-    "name": "Can Edit Rnd Technology Transfer",
-    "description": "Allows the user to  edit rnd technology transfer."
+    "submodule": "R&D Documents",
+    "key": "CanViewRndProductDesigns",
+    "name": "Can View Rnd Product Designs",
+    "description": "Allows the user to  view rnd product designs."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndProductDesign",
+    "name": "Can Create Rnd Product Design",
+    "description": "Allows the user to  create rnd product design."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndProductDesign",
+    "name": "Can Edit Rnd Product Design",
+    "description": "Allows the user to  edit rnd product design."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndProductDesign",
+    "name": "Can Review Rnd Product Design",
+    "description": "Allows the user to  review rnd product design."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndProductDesign",
+    "name": "Can Approve Rnd Product Design",
+    "description": "Allows the user to  approve rnd product design."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanViewRndProcedures",
+    "name": "Can View Rnd Procedures",
+    "description": "Allows the user to  view rnd procedures."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndProcedure",
+    "name": "Can Create Rnd Procedure",
+    "description": "Allows the user to  create rnd procedure."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndProcedure",
+    "name": "Can Edit Rnd Procedure",
+    "description": "Allows the user to  edit rnd procedure."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndProcedure",
+    "name": "Can Review Rnd Procedure",
+    "description": "Allows the user to  review rnd procedure."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndProcedure",
+    "name": "Can Approve Rnd Procedure",
+    "description": "Allows the user to  approve rnd procedure."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanViewRndStabilityProtocols",
+    "name": "Can View Rnd Stability Protocols",
+    "description": "Allows the user to  view rnd stability protocols."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndStabilityProtocol",
+    "name": "Can Create Rnd Stability Protocol",
+    "description": "Allows the user to  create rnd stability protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndStabilityProtocol",
+    "name": "Can Edit Rnd Stability Protocol",
+    "description": "Allows the user to  edit rnd stability protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndStabilityProtocol",
+    "name": "Can Review Rnd Stability Protocol",
+    "description": "Allows the user to  review rnd stability protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndStabilityProtocol",
+    "name": "Can Approve Rnd Stability Protocol",
+    "description": "Allows the user to  approve rnd stability protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanViewRndTransferProtocols",
+    "name": "Can View Rnd Transfer Protocols",
+    "description": "Allows the user to  view rnd transfer protocols."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndTransferProtocol",
+    "name": "Can Create Rnd Transfer Protocol",
+    "description": "Allows the user to  create rnd transfer protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndTransferProtocol",
+    "name": "Can Edit Rnd Transfer Protocol",
+    "description": "Allows the user to  edit rnd transfer protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndTransferProtocol",
+    "name": "Can Review Rnd Transfer Protocol",
+    "description": "Allows the user to  review rnd transfer protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndTransferProtocol",
+    "name": "Can Approve Rnd Transfer Protocol",
+    "description": "Allows the user to  approve rnd transfer protocol."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanViewRndTransferReports",
+    "name": "Can View Rnd Transfer Reports",
+    "description": "Allows the user to  view rnd transfer reports."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndTransferReport",
+    "name": "Can Create Rnd Transfer Report",
+    "description": "Allows the user to  create rnd transfer report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndTransferReport",
+    "name": "Can Edit Rnd Transfer Report",
+    "description": "Allows the user to  edit rnd transfer report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndTransferReport",
+    "name": "Can Review Rnd Transfer Report",
+    "description": "Allows the user to  review rnd transfer report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndTransferReport",
+    "name": "Can Approve Rnd Transfer Report",
+    "description": "Allows the user to  approve rnd transfer report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanViewRndDevelopmentReports",
+    "name": "Can View Rnd Development Reports",
+    "description": "Allows the user to  view rnd development reports."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanCreateRndDevelopmentReport",
+    "name": "Can Create Rnd Development Report",
+    "description": "Allows the user to  create rnd development report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanEditRndDevelopmentReport",
+    "name": "Can Edit Rnd Development Report",
+    "description": "Allows the user to  edit rnd development report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanReviewRndDevelopmentReport",
+    "name": "Can Review Rnd Development Report",
+    "description": "Allows the user to  review rnd development report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Documents",
+    "key": "CanApproveRndDevelopmentReport",
+    "name": "Can Approve Rnd Development Report",
+    "description": "Allows the user to  approve rnd development report."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Projects",
+    "key": "CanLinkRndProjectProduct",
+    "name": "Can Link Rnd Project Product",
+    "description": "Allows the user to  link rnd project product."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Projects",
+    "key": "CanViewRndDossier",
+    "name": "Can View Rnd Dossier",
+    "description": "Allows the user to  view rnd dossier."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Batches",
+    "key": "CanCheckRndTrialStage",
+    "name": "Can Check Rnd Trial Stage",
+    "description": "Allows the user to  check rnd trial stage."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Materials",
+    "key": "CanRequestRndMaterial",
+    "name": "Can Request Rnd Material",
+    "description": "Allows the user to  request rnd material."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Materials",
+    "key": "CanWeighRndMaterial",
+    "name": "Can Weigh Rnd Material",
+    "description": "Allows the user to  weigh rnd material."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Materials",
+    "key": "CanCheckRndWeighing",
+    "name": "Can Check Rnd Weighing",
+    "description": "Allows the user to  check rnd weighing."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Trial Materials",
+    "key": "CanReconcileRndMaterial",
+    "name": "Can Reconcile Rnd Material",
+    "description": "Allows the user to  reconcile rnd material."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Deviations",
+    "key": "CanViewRndDeviations",
+    "name": "Can View Rnd Deviations",
+    "description": "Allows the user to  view rnd deviations."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Deviations",
+    "key": "CanRaiseRndDeviation",
+    "name": "Can Raise Rnd Deviation",
+    "description": "Allows the user to  raise rnd deviation."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Deviations",
+    "key": "CanAssessRndDeviation",
+    "name": "Can Assess Rnd Deviation",
+    "description": "Allows the user to  assess rnd deviation."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Deviations",
+    "key": "CanCloseRndDeviation",
+    "name": "Can Close Rnd Deviation",
+    "description": "Allows the user to  close rnd deviation."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Analytical Methods",
+    "key": "CanRecordRndMethodResult",
+    "name": "Can Record Rnd Method Result",
+    "description": "Allows the user to  record rnd method result."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Analytical Methods",
+    "key": "CanValidateRndAnalyticalMethod",
+    "name": "Can Validate Rnd Analytical Method",
+    "description": "Allows the user to  validate rnd analytical method."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Stability Studies",
+    "key": "CanPullRndStabilitySample",
+    "name": "Can Pull Rnd Stability Sample",
+    "description": "Allows the user to  pull rnd stability sample."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Stability Studies",
+    "key": "CanCloseRndStabilityStudy",
+    "name": "Can Close Rnd Stability Study",
+    "description": "Allows the user to  close rnd stability study."
   },
   {
     "module": "Research & Development",
     "submodule": "R&D Technology Transfers",
-    "key": "CanPromoteRndTechnologyTransfer",
-    "name": "Can Promote Rnd Technology Transfer",
-    "description": "Allows the user to  promote rnd technology transfer."
+    "key": "CanStartRndTechnologyTransfer",
+    "name": "Can Start Rnd Technology Transfer",
+    "description": "Allows the user to  start rnd technology transfer."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Technology Transfers",
+    "key": "CanCompleteRndTechnologyTransfer",
+    "name": "Can Complete Rnd Technology Transfer",
+    "description": "Allows the user to  complete rnd technology transfer."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Technology Transfers",
+    "key": "CanCancelRndTechnologyTransfer",
+    "name": "Can Cancel Rnd Technology Transfer",
+    "description": "Allows the user to  cancel rnd technology transfer."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Production Drafts",
+    "key": "CanViewRndProductionDrafts",
+    "name": "Can View Rnd Production Drafts",
+    "description": "Allows the user to  view rnd production drafts."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Production Drafts",
+    "key": "CanApproveRndProductionDraft",
+    "name": "Can Approve Rnd Production Draft",
+    "description": "Allows the user to  approve rnd production draft."
+  },
+  {
+    "module": "Research & Development",
+    "submodule": "R&D Production Drafts",
+    "key": "CanReleaseRndProductionDraft",
+    "name": "Can Release Rnd Production Draft",
+    "description": "Allows the user to  release rnd production draft."
   },
   {
     "module": "Settings",

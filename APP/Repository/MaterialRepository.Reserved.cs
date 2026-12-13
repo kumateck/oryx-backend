@@ -30,11 +30,11 @@ public partial class MaterialRepository
                 RackName = row.WarehouseLocationShelf == null ? null : row.WarehouseLocationShelf.WarehouseLocationRack.Name,
                 ShelfName = row.WarehouseLocationShelf == null ? null : row.WarehouseLocationShelf.Name ?? row.WarehouseLocationShelf.Code,
                 MaterialName = row.MaterialBatch.Material.Name, MaterialCode = row.MaterialBatch.Material.Code,
-                ProductName = row.ProductionScheduleProduct.Product.Name, ProductCode = row.ProductionScheduleProduct.Product.Code,
+                ProductName = row.ProductionScheduleProductId != null ? row.ProductionScheduleProduct.Product.Name : row.RndMaterialLot.RndTrialBatch.RndProject.Title, ProductCode = row.ProductionScheduleProduct.Product.Code,
                 ReservedQuantity = row.Quantity, UomSymbol = row.UoM.Symbol,
                 WarehouseName = row.Warehouse.Name, DepartmentName = row.Warehouse.Department.Name,
                 DateTime = row.CreatedAt, Schedule = row.ProductionScheduleProduct.ProductionSchedule.Code,
-                ProductBatchNumber = context.BatchManufacturingRecords.Where(record => record.ProductionScheduleProductId == row.ProductionScheduleProductId)
+                ProductBatchNumber = row.ProductionScheduleProductId == null ? row.RndMaterialLot.RndTrialBatch.BatchCode : context.BatchManufacturingRecords.Where(record => record.ProductionScheduleProductId == row.ProductionScheduleProductId)
                     .Select(record => record.BatchNumber).FirstOrDefault() ?? row.ProductionScheduleProduct.BatchNumber,
                 ArNumber = context.MaterialSamplings.Where(sample => sample.MaterialBatchId == row.MaterialBatchId)
                     .OrderByDescending(sample => sample.CreatedAt).Select(sample => sample.ArNumber).FirstOrDefault(),

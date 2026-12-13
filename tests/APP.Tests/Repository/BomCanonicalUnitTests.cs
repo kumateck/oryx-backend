@@ -119,25 +119,25 @@ public partial class BomMaterialUnitTests
     }
 
     [Fact]
-    public async Task A_technology_transfer_keeps_its_own_permission_and_must_target_its_stored_product()
+    public async Task A_draft_from_rnd_keeps_its_own_permission_and_must_target_its_stored_product()
     {
         await using var db = Context();
         var (product, material, piece, _) = await Seed(db);
-        var transfer = new DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer { Id = Guid.NewGuid(),
-            RndProject = new DOMAIN.Entities.RndProjects.RndProject { ProductId = product.Id },
-            Status = DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferStatus.ExecutionInProgress };
-        db.RndTechnologyTransfers.Add(transfer);
+        var draft = new DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraft { Id = Guid.NewGuid(), ProductId = product.Id, ContentJson = "{}", ContentHash = "x",
+            Kind = DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraftKind.BillOfMaterials,
+            Status = DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraftStatus.WaitingForQuality };
+        db.RndProductionDrafts.Add(draft);
         await db.SaveChangesAsync();
         var repository = new BoMRepository(db, Mapper(db));
         CreateBillOfMaterialRequest Request() => new() { ProductId = product.Id, Items = [new() {
             MaterialId = material.Id, BaseUoMId = piece.Id, BaseQuantity = 2, PrescribedQuantity = 10 }] };
-        Assert.Equal("Bom.Permission", (await repository.CreateBillOfMaterial(Request(), ActorId, technologyTransferId: transfer.Id)).Error.Code);
+        Assert.Equal("Bom.Permission", (await repository.CreateBillOfMaterial(Request(), ActorId, productionDraftId: draft.Id)).Error.Code);
         db.RoleClaims.RemoveRange(await db.RoleClaims.ToListAsync());
         var role = await db.Roles.SingleAsync();
-        db.RoleClaims.Add(new() { Id = 510, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = PermissionKeys.CanPromoteRndTechnologyTransfer });
-        db.PermissionTypes.Add(new() { Id = Guid.NewGuid(), RoleClaimId = 510, Key = PermissionKeys.CanPromoteRndTechnologyTransfer, Type = "Access" });
+        db.RoleClaims.Add(new() { Id = 510, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = PermissionKeys.CanReleaseRndProductionDraft });
+        db.PermissionTypes.Add(new() { Id = Guid.NewGuid(), RoleClaimId = 510, Key = PermissionKeys.CanReleaseRndProductionDraft, Type = "Access" });
         await db.SaveChangesAsync();
-        Assert.Equal("Bom.Permission", (await repository.CreateBillOfMaterial(Request(), ActorId, technologyTransferId: Guid.NewGuid())).Error.Code);
-        Assert.True((await repository.CreateBillOfMaterial(Request(), ActorId, technologyTransferId: transfer.Id)).IsSuccess);
+        Assert.Equal("Bom.Permission", (await repository.CreateBillOfMaterial(Request(), ActorId, productionDraftId: Guid.NewGuid())).Error.Code);
+        Assert.True((await repository.CreateBillOfMaterial(Request(), ActorId, productionDraftId: draft.Id)).IsSuccess);
     }
 }

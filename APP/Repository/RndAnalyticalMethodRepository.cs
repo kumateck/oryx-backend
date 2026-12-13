@@ -1,5 +1,6 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.QcWorksheets;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.RndAnalyticalMethods;
@@ -11,7 +12,7 @@ using SHARED;
 
 namespace APP.Repository;
 
-public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper mapper)
+public partial class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper mapper, IQcSignatureService signatures)
     : IRndAnalyticalMethodRepository
 {
     private static Result<RndAnalyticalMethod> ValidateStatus(
@@ -43,7 +44,7 @@ public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper
         if (materialId.HasValue && !await context.Materials.AnyAsync(m => m.Id == materialId.Value))
             return Error.NotFound("RndAnalyticalMethod.MaterialNotFound", "Material not found.");
 
-        if (productId.HasValue && !await context.Products.AnyAsync(p => p.Id == productId.Value))
+        if (productId.HasValue && !await context.Products.IgnoreQueryFilters().AnyAsync(p => p.Id == productId.Value))
             return Error.NotFound("RndAnalyticalMethod.ProductNotFound", "Product not found.");
         var deletedProduct = await DeletedProductGuard.Refuse(context, productId);
         if (deletedProduct is not null) return deletedProduct;
@@ -78,6 +79,7 @@ public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper
         );
         if (validation.IsFailure)
             return Result.Failure<Guid>(validation.Errors);
+        if (RequirementProblem(request) is { } problem) return problem;
 
         var method = new RndAnalyticalMethod
         {
@@ -86,6 +88,9 @@ public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper
             ProductId = request.ProductId,
             MethodName = request.MethodName,
             Description = request.Description,
+            Purpose = request.Purpose,
+            Technique = request.Technique,
+            Requirements = Requirements(request),
             ValidationProtocolFormId = request.ValidationProtocolFormId,
             Status = RndAnalyticalMethodStatus.Draft,
             CreatedById = userId,
@@ -113,49 +118,23 @@ public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper
         );
         if (validation.IsFailure)
             return validation;
+        if (RequirementProblem(request) is { } problem) return problem;
 
         method.MaterialId = request.MaterialId;
         method.ProductId = request.ProductId;
         method.MethodName = request.MethodName;
         method.Description = request.Description;
+        (method.Purpose, method.Technique) = (request.Purpose, request.Technique);
+        // Earlier requirements keep the results recorded against them, so they are hidden and never removed.
+        foreach (var old in await context.RndMethodRequirements.Where(item => item.RndAnalyticalMethodId == id).ToListAsync()) old.DeletedAt = DateTime.UtcNow;
+        foreach (var requirement in Requirements(request))
+        {
+            requirement.RndAnalyticalMethodId = id;
+            context.RndMethodRequirements.Add(requirement);
+        }
         method.ValidationProtocolFormId = request.ValidationProtocolFormId;
         method.LastUpdatedById = userId;
 
-        context.RndAnalyticalMethods.Update(method);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
-    public async Task<Result> UpdateStatus(Guid id, UpdateRndAnalyticalMethodStatusRequest request, Guid userId)
-    {
-        var method = await context.RndAnalyticalMethods.FirstOrDefaultAsync(m => m.Id == id);
-        if (method is null)
-            return Error.NotFound("RndAnalyticalMethod.NotFound", "Analytical method not found.");
-
-        var validTransition = (method.Status, request.Status) switch
-        {
-            (RndAnalyticalMethodStatus.Draft, RndAnalyticalMethodStatus.UnderValidation) => true,
-            (RndAnalyticalMethodStatus.UnderValidation, RndAnalyticalMethodStatus.Validated) => true,
-            (RndAnalyticalMethodStatus.UnderValidation, RndAnalyticalMethodStatus.Draft) => true,
-            _ => false,
-        };
-
-        if (!validTransition)
-            return Error.Validation(
-                "RndAnalyticalMethod.InvalidStatus",
-                $"Cannot move an analytical method from {method.Status} to {request.Status}."
-            );
-
-        method.Status = request.Status;
-        method.LastUpdatedById = userId;
-
-        if (request.Status == RndAnalyticalMethodStatus.Validated)
-        {
-            method.ValidatedAt = DateTime.UtcNow;
-            method.ValidatedById = userId;
-        }
-
-        context.RndAnalyticalMethods.Update(method);
         await context.SaveChangesAsync();
         return Result.Success();
     }
@@ -227,10 +206,11 @@ public class RndAnalyticalMethodRepository(ApplicationDbContext context, IMapper
 
     private IQueryable<RndAnalyticalMethod> MethodDetailQuery() =>
         context
-            .RndAnalyticalMethods.AsSplitQuery()
+            .RndAnalyticalMethods.IgnoreQueryFilters().AsSplitQuery()
             .Include(m => m.Material)
             .Include(m => m.Product)
             .Include(m => m.ValidatedBy)
+            .Include(m => m.Requirements.Where(r => r.DeletedAt == null)).ThenInclude(r => r.Results)
             .Include(m => m.TransferredBy);
 
     public async Task<Result<RndAnalyticalMethodDto>> GetMethod(Guid id)

@@ -17,15 +17,15 @@ internal static class StockRequisitionRejection
         if ((reason ?? "").Trim().Length is < 1 or > 1000)
             return Error.Validation("StockRequisition.Reason", "Record a rejection reason of 1–1000 characters.");
         var kinds = request.Items.Select(item => item.Material.Kind).Distinct().ToList();
-        if (request.RequisitionType != RequisitionType.Stock || !request.ProductionScheduleProductId.HasValue || kinds.Count != 1)
-            return Error.Conflict("StockRequisition.Kind", "The production stock requisition must contain one material kind.");
+        if (request.RequisitionType != RequisitionType.Stock || !request.ProductionScheduleProductId.HasValue && !request.RndTrialBatchId.HasValue || kinds.Count != 1)
+            return Error.Conflict("StockRequisition.Kind", "The stock requisition must contain one material kind.");
         if (!(await CurrentPermissionSet.Load(db, actor)).Contains(Key(kinds[0])))
             return Error.Forbidden("StockRequisition.Permission", "You cannot reject this material kind's stock requisition.");
         if (request.Status is RequestStatus.Completed or RequestStatus.Rejected || request.Items.Any(item => item.QuantityReceived > 0)
             || await db.StockRequisitionIssues.IgnoreQueryFilters().AnyAsync(issue => issue.RequisitionId == request.Id)
             || await db.BinCardInformation.IgnoreQueryFilters().AnyAsync(entry => entry.RequisitionId == request.Id))
             return Error.Conflict("StockRequisition.AlreadyIssued", "Issued stock cannot be rejected back to an unrequested state. Use its issue correction or material return workflow.");
-        if (await db.ProductionExtraPackings.AnyAsync(extra => extra.ProductionScheduleProductId == request.ProductionScheduleProductId && extra.Material.Kind == kinds[0]))
+        if (request.ProductionScheduleProductId.HasValue && await db.ProductionExtraPackings.AnyAsync(extra => extra.ProductionScheduleProductId == request.ProductionScheduleProductId && extra.Material.Kind == kinds[0]))
             return Error.Conflict("StockRequisition.ExtraMaterial", "An extra-material request depends on this requisition. Reconcile it before rejecting the main request.");
         return Result.Success();
     }

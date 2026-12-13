@@ -79,8 +79,6 @@ using DOMAIN.Entities.Requisitions.Request;
 using DOMAIN.Entities.RndAnalyticalMethods;
 using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndProjects;
-using DOMAIN.Entities.RndStabilityStudies;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.RndTrialBatches;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Routes;
@@ -1411,7 +1409,8 @@ public class OryxMapper : Profile
 
         CreateMap<CreateRndProjectRequest, RndProject>();
         CreateMap<UpdateRndProjectRequest, RndProject>();
-        CreateMap<RndProject, RndProjectDto>();
+        CreateMap<RndProject, RndProjectDto>()
+            .ForMember(dest => dest.Baseline, opt => opt.MapFrom(src => APP.Services.Rnd.RndJson.Read<RndProjectBaseline>(src.BaselineJson)));
 
         CreateMap<RndFormulation, RndFormulationDto>()
             .ForMember(dest => dest.Items, opt => opt.Ignore());
@@ -1419,11 +1418,13 @@ public class OryxMapper : Profile
         CreateMap<CreateRndTrialBatchRequest, RndTrialBatch>();
         CreateMap<RndTrialBatch, RndTrialBatchDto>();
 
-        CreateMap<RndAnalyticalMethod, RndAnalyticalMethodDto>();
+        CreateMap<RndAnalyticalMethod, RndAnalyticalMethodDto>()
+            .ForMember(dest => dest.Requirements, opt => opt.MapFrom(src => src.Requirements.OrderBy(item => item.Number)));
+        CreateMap<RndMethodRequirement, RndMethodRequirementDto>()
+            .ForMember(dest => dest.Results, opt => opt.MapFrom(src => src.Results.OrderBy(item => item.EntryNumber)));
+        CreateMap<RndMethodResult, RndMethodResultDto>();
 
-        CreateMap<RndStabilityChamber, RndStabilityChamberDto>();
-
-        CreateMap<RndTechnologyTransfer, RndTechnologyTransferDto>();
+        CreateMap<DOMAIN.Entities.RndStabilityStudies.RndStabilityChamber, DOMAIN.Entities.RndStabilityStudies.RndStabilityChamberDto>();
 
         #endregion
 

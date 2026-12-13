@@ -1,5 +1,6 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Rnd;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.RndProjects;
@@ -9,7 +10,7 @@ using SHARED;
 
 namespace APP.Repository;
 
-public class RndProjectRepository(
+public partial class RndProjectRepository(
     ApplicationDbContext context,
     IMapper mapper,
     IApprovalRepository approvalRepository
@@ -28,7 +29,7 @@ public class RndProjectRepository(
 
     private async Task<Result> ValidateReferences(Guid? productId, Guid? qtppFormId, Guid? attachmentId)
     {
-        if (productId.HasValue && !await context.Products.AnyAsync(p => p.Id == productId.Value))
+        if (productId.HasValue && !await context.Products.IgnoreQueryFilters().AnyAsync(p => p.Id == productId.Value))
             return Error.NotFound("RndProject.ProductNotFound", "Product not found.");
         var deletedProduct = await DeletedProductGuard.Refuse(context, productId);
         if (deletedProduct is not null) return deletedProduct;
@@ -42,25 +43,31 @@ public class RndProjectRepository(
         return Result.Success();
     }
 
+    private async Task<Error> ValidateDetails(string title, string objective, RndProjectPurpose purpose, Guid? productId, Guid? requestingDepartmentId)
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(objective))
+            return Error.Validation("RndProject.Details", "Give the project a title and an objective.");
+        if (purpose == RndProjectPurpose.Redevelopment && productId is null)
+            return Error.Validation("RndProject.Product", "Choose the product being redeveloped.");
+        return requestingDepartmentId is { } id && !await context.Departments.AnyAsync(d => d.Id == id)
+            ? Error.NotFound("RndProject.RequestingDepartment", "The requesting department was not found.") : null;
+    }
+
     public async Task<Result<Guid>> CreateProject(CreateRndProjectRequest request, Guid userId)
     {
         var validation = await ValidateReferences(request.ProductId, request.QtppFormId, request.AttachmentId);
         if (validation.IsFailure)
             return Result.Failure<Guid>(validation.Errors);
+        var details = await ValidateDetails(request.Title, request.Objective, request.Purpose, request.ProductId, request.RequestingDepartmentId);
+        if (details is not null) return details;
 
+        // Many sites have no R&D department. Each trial names the department whose store supplies it.
         var department = await context.Departments.FirstOrDefaultAsync(d => d.Type == DepartmentType.RnD);
-        if (department is null)
-            return Error.NotFound(
-                "RndProject.DepartmentNotFound",
-                "No department of type R&D has been seeded."
-            );
 
-        var year = DateTime.UtcNow.Year;
-        var sequence = await context.RndProjects.CountAsync(p => p.CreatedAt.Year == year) + 1;
-
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
         var project = mapper.Map<RndProject>(request);
-        project.Code = $"RND-{year}-{sequence:D4}";
-        project.DepartmentId = department.Id;
+        project.Code = await RndCodes.Next(context, "RND", context.RndProjects.IgnoreQueryFilters().Select(p => p.Code));
+        project.DepartmentId = department?.Id;
         project.RequestedById = userId;
         project.Status = RndProjectStatus.Intake;
         project.Approved = false;
@@ -68,6 +75,7 @@ public class RndProjectRepository(
 
         await context.RndProjects.AddAsync(project);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
 
         await approvalRepository.CreateInitialApprovalsAsync(nameof(RndProject), project.Id);
 
@@ -80,44 +88,24 @@ public class RndProjectRepository(
         if (project is null)
             return Error.NotFound("RndProject.NotFound", "R&D project not found.");
 
-        var statusCheck = ValidateStatus(project, RndProjectStatus.Intake);
+        var statusCheck = ValidateStatus(project, RndProjectStatus.Intake, RndProjectStatus.FeasibilityReview);
         if (statusCheck.IsFailure)
             return statusCheck.Error;
 
         var validation = await ValidateReferences(request.ProductId, request.QtppFormId, request.AttachmentId);
         if (validation.IsFailure)
             return validation;
+        var details = await ValidateDetails(request.Title, request.Objective, request.Purpose, request.ProductId, request.RequestingDepartmentId);
+        if (details is not null) return details;
 
+        project.Purpose = request.Purpose;
+        project.RequestingDepartmentId = request.RequestingDepartmentId;
         project.ProductId = request.ProductId;
         project.Title = request.Title;
         project.Objective = request.Objective;
         project.TargetLaunchDate = request.TargetLaunchDate;
         project.QtppFormId = request.QtppFormId;
         project.AttachmentId = request.AttachmentId;
-        project.LastUpdatedById = userId;
-
-        context.RndProjects.Update(project);
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
-
-    public async Task<Result> UpdateStatus(Guid id, UpdateRndProjectStatusRequest request, Guid userId)
-    {
-        var project = await context.RndProjects.FirstOrDefaultAsync(p => p.Id == id);
-        if (project is null)
-            return Error.NotFound("RndProject.NotFound", "R&D project not found.");
-
-        var approvalGate = project.EnsureApprovedForProgression("R&D project");
-        if (approvalGate.IsFailure)
-            return approvalGate.Error;
-
-        if (project.Status is RndProjectStatus.Completed or RndProjectStatus.Cancelled)
-            return Error.Validation(
-                "RndProject.InvalidStatus",
-                $"This project is already {project.Status} and cannot change status further."
-            );
-
-        project.Status = request.Status;
         project.LastUpdatedById = userId;
 
         context.RndProjects.Update(project);
@@ -145,10 +133,11 @@ public class RndProjectRepository(
 
     private IQueryable<RndProject> ProjectDetailQuery() =>
         context
-            .RndProjects.AsSplitQuery()
+            .RndProjects.IgnoreQueryFilters().AsSplitQuery()
             .Where(p => !p.DeletedAt.HasValue)
             .Include(p => p.Product)
             .Include(p => p.Department)
+            .Include(p => p.RequestingDepartment)
             .Include(p => p.RequestedBy);
 
     public async Task<Result<RndProjectDto>> GetProject(Guid id)

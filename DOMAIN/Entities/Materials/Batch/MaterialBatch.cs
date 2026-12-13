@@ -315,8 +315,12 @@ public class MaterialBatchReservedQuantity : BaseEntity
     public Warehouse Warehouse { get; set; }
     public Guid? WarehouseLocationShelfId { get; set; }
     public WarehouseLocationShelf WarehouseLocationShelf { get; set; }
-    public Guid ProductionScheduleProductId { get; set; }
+    /// <summary>The production batch the stock is held for. Empty when it is held for an R&amp;D trial.</summary>
+    public Guid? ProductionScheduleProductId { get; set; }
     public ProductionScheduleProduct ProductionScheduleProduct { get; set; }
+    /// <summary>The R&amp;D trial lot the stock is held for. Released when the store issues it, or when the request is refused.</summary>
+    public Guid? RndMaterialLotId { get; set; }
+    public DOMAIN.Entities.RndMaterials.RndMaterialLot RndMaterialLot { get; set; }
     public Guid UoMId { get; set; }
     public UnitOfMeasure UoM { get; set; }
     public decimal Quantity { get; set; }

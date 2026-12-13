@@ -15,12 +15,14 @@ namespace APP.Repository;
 public class BoMRepository(ApplicationDbContext context, IMapper mapper) : IBoMRepository
 {
     public async Task<Result<Guid>> CreateBillOfMaterial(CreateBillOfMaterialRequest request, Guid userId, ProductContext productContext = ProductContext.Production,
-        Guid? technologyTransferId = null)
+        Guid? productionDraftId = null)
     {
         if (context.Database.IsRelational() && context.Database.CurrentTransaction is null)
-            return await ProductionMaterialTransaction.Run(context, () => CreateBillOfMaterial(request, userId, productContext, technologyTransferId));
+            return await ProductionMaterialTransaction.Run(context, () => CreateBillOfMaterial(request, userId, productContext, productionDraftId));
 
-        var product = await context.Products
+        // Quality releases a draft from R&D for any department's product, so the person's own department does not limit it.
+        var products = productionDraftId.HasValue ? context.Products.IgnoreQueryFilters() : context.Products;
+        var product = await products
             .AsSplitQuery()
             .Include(product => product.BillOfMaterials)
             .FirstOrDefaultAsync(p => p.Id == request.ProductId);
@@ -56,15 +58,15 @@ public class BoMRepository(ApplicationDbContext context, IMapper mapper) : IBoMR
         async Task<Result> AuthorizeWrite()
         {
             var grants = await CurrentPermissionSet.Load(context, userId);
-            // Promotion is an existing separate task whose authorized side effect is creating the product BOM.
-            // Only its stored transfer may select that task; the HTTP BOM action never supplies a transfer ID.
-            if (technologyTransferId.HasValue)
+            // Releasing a draft from R&D is a task of its own. Only the stored draft can select it; the HTTP action never
+            // supplies a draft id.
+            if (productionDraftId.HasValue)
             {
-                var validTransfer = await context.RndTechnologyTransfers.AnyAsync(transfer => transfer.Id == technologyTransferId
-                    && transfer.RndProject.ProductId == request.ProductId
-                    && transfer.Status == DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferStatus.ExecutionInProgress);
-                return validTransfer && grants.Contains(PermissionKeys.CanPromoteRndTechnologyTransfer) ? Result.Success()
-                    : Error.Forbidden("Bom.Permission", "Your current permissions or transfer state do not allow this BOM promotion.");
+                var ready = await context.RndProductionDrafts.AnyAsync(draft => draft.Id == productionDraftId && draft.ProductId == request.ProductId
+                    && draft.Kind == DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraftKind.BillOfMaterials
+                    && draft.Status == DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraftStatus.WaitingForQuality);
+                return ready && grants.Contains(PermissionKeys.CanReleaseRndProductionDraft) ? Result.Success()
+                    : Error.Forbidden("Bom.Permission", "Your current permissions or the draft's state do not allow this release.");
             }
             var required = verbs.Select(verb => ProductPermissions.Key(productContext, ProductSection.Bom, verb)).ToList();
             return required.All(key => key is not null && grants.Contains(key)) ? Result.Success()
@@ -73,21 +75,8 @@ public class BoMRepository(ApplicationDbContext context, IMapper mapper) : IBoMR
         var access = await AuthorizeWrite();
         if (access.IsFailure) return access.Error;
 
-        if (product.BillOfMaterials.Count != 0)
-        {
-            await context.Database.ExecuteSqlRawAsync(
-                "DELETE FROM \"ProductBillOfMaterials\" WHERE \"ProductId\" = {0}", request.ProductId);
-
-            var bomIds = product.BillOfMaterials.Select(p => p.BillOfMaterialId).ToList();
-
-            if (bomIds.Count != 0)
-            {
-                access = await AuthorizeWrite();
-                if (access.IsFailure) return access.Error;
-                await context.Database.ExecuteSqlRawAsync(
-                    "DELETE FROM \"BillOfMaterials\" WHERE \"Id\" = ANY({0})", bomIds.ToArray());
-            }
-        }
+        // Earlier versions are kept, so a batch made last year can still be traced to the bill of materials it used.
+        foreach (var earlier in product.BillOfMaterials.Where(item => item.IsActive)) earlier.IsActive = false;
 
         var billOfMaterial = mapper.Map<BillOfMaterial>(request);
         billOfMaterial.CreatedById = userId;
