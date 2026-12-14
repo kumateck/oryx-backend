@@ -223,6 +223,10 @@ public class RndTrialRequisitionTests(RndTrialDatabase lab)
         }
         finally { await lab.Sql($"UPDATE \"RndProjects\" SET \"ProductId\" = NULL WHERE \"Id\" = '{lab.Project}'"); }
 
+        await lab.Sql($"UPDATE \"Departments\" SET \"Type\" = {(int)DepartmentType.NonProduction} WHERE \"Id\" = '{lab.OtherDepartment}'");
+        try { Refused("RndTrialBatch.Department", await Create(lab.OtherDepartment)); }
+        finally { await lab.Sql($"UPDATE \"Departments\" SET \"Type\" = {(int)DepartmentType.Production} WHERE \"Id\" = '{lab.OtherDepartment}'"); }
+
         var trial = await lab.Started(Scale, "Blending");
         Task<Result> Change(Guid department, string reason = null!, Guid? by = null) =>
             lab.Trial(service => service.ChangeDepartment(trial, new ChangeRndTrialDepartmentRequest { DepartmentId = department, Reason = reason }, by ?? lab.Scientist));

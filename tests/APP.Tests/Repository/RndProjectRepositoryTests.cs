@@ -5,6 +5,7 @@ using APP.Tests.Rnd;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Products;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -142,6 +143,45 @@ public class RndProjectRepositoryTests
         var year = DateTime.UtcNow.Year;
         Assert.Equal($"RND-{year}-0001", firstProject.Code);
         Assert.Equal($"RND-{year}-0002", secondProject.Code);
+    }
+
+    [Fact]
+    public async Task A_new_product_has_no_product_yet_and_a_redevelopment_must_name_one()
+    {
+        await using var context = CreateContext();
+        var product = new Product { Id = Guid.NewGuid(), Code = "FG-1", Name = "Tablet" };
+        context.Products.Add(product);
+        context.Approvals.Add(ConfiguredApproval(Guid.NewGuid()));
+        await context.SaveChangesAsync();
+        Task<Result<Guid>> Create(RndProjectPurpose purpose, Guid? productId) => CreateRepository(context).CreateProject(
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet", Purpose = purpose, ProductId = productId }, Guid.NewGuid());
+
+        Assert.Equal("RndProject.Product", (await Create(RndProjectPurpose.NewProduct, product.Id)).Errors[0].Code);
+        Assert.Equal("RndProject.Product", (await Create(RndProjectPurpose.Redevelopment, null)).Errors[0].Code);
+        var started = await Create(RndProjectPurpose.NewProduct, null);
+        Assert.True(started.IsSuccess);
+        Assert.True((await Create(RndProjectPurpose.Redevelopment, product.Id)).IsSuccess);
+        var changed = await CreateRepository(context).UpdateProject(started.Value,
+            new UpdateRndProjectRequest { Title = "Project", Objective = "Make a better tablet", ProductId = product.Id }, Guid.NewGuid());
+        Assert.Equal("RndProject.Product", changed.Errors[0].Code);
+    }
+
+    [Theory]
+    [InlineData(DepartmentType.Production, true)]
+    [InlineData(DepartmentType.NonProduction, false)]
+    [InlineData(DepartmentType.RnD, false)]
+    public async Task Only_a_production_department_can_request_a_project(DepartmentType type, bool accepted)
+    {
+        await using var context = CreateContext();
+        var department = new Department { Id = Guid.NewGuid(), Code = "D", Name = "Department", Type = type };
+        context.Departments.Add(department);
+        await context.SaveChangesAsync();
+
+        var result = await CreateRepository(context).CreateProject(
+            new CreateRndProjectRequest { Title = "Project", Objective = "Make a better tablet", RequestingDepartmentId = department.Id }, Guid.NewGuid());
+
+        Assert.Equal(accepted, result.IsSuccess);
+        if (!accepted) Assert.Equal("RndProject.RequestingDepartment", result.Errors[0].Code);
     }
 
     [Fact]

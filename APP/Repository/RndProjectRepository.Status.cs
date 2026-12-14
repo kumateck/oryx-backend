@@ -67,10 +67,12 @@ public partial class RndProjectRepository
         if (!await Approved(RndDocumentKind.ProductDesign)) missing.Add("an approved product design");
         if (!await context.RndFormulations.AnyAsync(item => item.RndProjectId == id && item.Status == RndFormulationStatus.Approved)) missing.Add("an approved formula");
         if (!await Approved(RndDocumentKind.Procedure)) missing.Add("an approved procedure");
-        if (!await context.RndTrialBatches.AnyAsync(item => item.RndProjectId == id && item.Status == RndTrialBatchStatus.Ended && item.RecordReviewedAt != null
-            && item.Outcome == RndTrialOutcome.MetObjective && !item.DevelopmentUseOnly)) missing.Add("a reviewed trial that met its objective");
+        if (!await HasSuccessfulTrial(id)) missing.Add("a reviewed trial that met its objective");
         return missing.Count == 0 ? null : Error.Conflict("RndProject.NotReady", $"Before transfer the project needs {string.Join(", ", missing)}.");
     }
+
+    private Task<bool> HasSuccessfulTrial(Guid id) => context.RndTrialBatches.AnyAsync(item => item.RndProjectId == id && item.Status == RndTrialBatchStatus.Ended
+        && item.RecordReviewedAt != null && item.Outcome == RndTrialOutcome.MetObjective && !item.DevelopmentUseOnly);
 
     private async Task<Error> OpenWork(Guid id)
     {
@@ -89,6 +91,8 @@ public partial class RndProjectRepository
             if (project.Status is RndProjectStatus.Completed or RndProjectStatus.Cancelled) return Error.Conflict("RndProject.Closed", "The project is closed.");
             if (project.Purpose == RndProjectPurpose.Redevelopment && project.BaselineAt is not null)
                 return Error.Conflict("RndProject.Baseline", "This project redevelops the product fixed when development began. Open a new project for another product.");
+            if (project.Purpose == RndProjectPurpose.NewProduct && !await HasSuccessfulTrial(id))
+                return Error.Conflict("RndProject.NotProven", "The results decide whether this becomes a product. Link it after a trial has met its objective and its record has been reviewed.");
             if (await context.RndTechnologyTransfers.AnyAsync(item => item.RndProjectId == id && item.Status == RndTechnologyTransferStatus.Completed))
                 return Error.Conflict("RndProject.Transferred", "A completed transfer already points to the present product.");
             var product = await context.Products.IgnoreQueryFilters().Where(item => item.Id == request.ProductId).Select(item => new { item.Name, item.Code }).SingleOrDefaultAsync();
