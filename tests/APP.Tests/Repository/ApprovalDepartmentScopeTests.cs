@@ -2,7 +2,12 @@ using APP.Repository;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.ProductionOrders;
+using DOMAIN.Entities.ProductionSchedules;
+using DOMAIN.Entities.Products;
+using DOMAIN.Entities.Products.Production;
+using DOMAIN.Entities.PurchaseOrders;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using DOMAIN.Entities.StockAdjustments;
@@ -16,11 +21,12 @@ using Xunit;
 
 namespace APP.Tests.Repository;
 
-/// <summary>An approver in Production can only reach their department's work.</summary>
+/// <summary>An approver in Production can only reach their department's work, and finished goods of their division.</summary>
 public class ApprovalDepartmentScopeTests
 {
-    private readonly Department beta = new() { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production };
-    private readonly Department syrup = new() { Id = Guid.NewGuid(), Name = "Syrup", Type = DepartmentType.Production };
+    private readonly Department beta = new() { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production, Division = Division.BetaLactam };
+    private readonly Department syrup = new() { Id = Guid.NewGuid(), Name = "Syrup", Type = DepartmentType.Production, Division = Division.NonBetaLactam };
+    private readonly Department tablet = new() { Id = Guid.NewGuid(), Name = "Tablet", Type = DepartmentType.Production, Division = Division.NonBetaLactam };
     private readonly Department sales = new() { Id = Guid.NewGuid(), Name = "Sales", Type = DepartmentType.NonProduction };
     private readonly Role manager = new() { Id = Guid.NewGuid(), Name = "General Manager Production", Type = DepartmentType.Production };
     private readonly Role procurement = new() { Id = Guid.NewGuid(), Name = "Procurement Manager", Type = DepartmentType.NonProduction };
@@ -41,7 +47,7 @@ public class ApprovalDepartmentScopeTests
         var openRoleInOther = Order(syrupAuthor, role: procurement.Id);
         var fromSales = Order(salesAuthor, role: manager.Id);
         var unowned = Order(noDepartment, role: manager.Id);
-        db.ProductionOrders.AddRange(own, otherDepartment, namedInOther, openRoleInOther, fromSales, unowned);
+        db.BillingSheets.AddRange(own, otherDepartment, namedInOther, openRoleInOther, fromSales, unowned);
         await Save(db, (own, betaAuthor), (otherDepartment, syrupAuthor), (namedInOther, syrupAuthor),
             (openRoleInOther, syrupAuthor), (fromSales, salesAuthor), (unowned, noDepartment));
 
@@ -54,7 +60,7 @@ public class ApprovalDepartmentScopeTests
         Assert.DoesNotContain(fromSales.Id, ids);
         Assert.DoesNotContain(unowned.Id, ids);
         Assert.DoesNotContain(otherDepartment.Id, ids);
-        Assert.Equal(1, (await Repository(db).GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, [manager.Id, procurement.Id]))[nameof(ProductionOrder)]);
+        Assert.Equal(1, (await Repository(db).GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, [manager.Id, procurement.Id]))[nameof(BillingSheet)]);
     }
 
     [Fact]
@@ -65,7 +71,7 @@ public class ApprovalDepartmentScopeTests
         var syrupAuthor = User(syrup);
         db.AddRange(syrup, sales, manager, head, syrupAuthor);
         var order = Order(syrupAuthor, role: manager.Id);
-        db.ProductionOrders.Add(order);
+        db.BillingSheets.Add(order);
         await Save(db, (order, syrupAuthor));
 
         var keys = await Repository(db).GetPendingApprovalKeys(head.Id, [manager.Id]);
@@ -148,10 +154,11 @@ public class ApprovalDepartmentScopeTests
         var queries = new PendingApprovalQueries(db, user, [Guid.NewGuid()], scope).Keys().ToList();
         Assert.Equal(28, queries.Count);
         foreach (var query in queries) Assert.Contains("EXISTS", query.ToQueryString());
+        foreach (var query in FinishedGoodsDivision.Queries(db, Division.NonBetaLactam)) Assert.Contains("EXISTS", query.ToQueryString());
     }
 
     /// <summary>Saving stamps the signed-in user as author, so the real authors are set afterwards.</summary>
-    private static async Task Save(ApplicationDbContext db, params (ProductionOrder order, User author)[] authors)
+    private static async Task Save(ApplicationDbContext db, params (DOMAIN.Entities.Base.BaseEntity order, User author)[] authors)
     {
         await db.SaveChangesAsync();
         foreach (var (order, author) in authors) order.CreatedById = author.Id;
@@ -164,13 +171,129 @@ public class ApprovalDepartmentScopeTests
         Id = Guid.NewGuid(), UserName = Guid.NewGuid().ToString(), DepartmentId = department?.Id, Department = department,
     };
 
-    private static ProductionOrder Order(User author, Guid? role = null, Guid? user = null) => new()
+    /// <summary>A billing sheet belongs to its author's department.</summary>
+    private static BillingSheet Order(User author, Guid? role = null, Guid? user = null) => new()
     {
-        Id = Guid.NewGuid(), Code = "SCOPE", CustomerId = Guid.NewGuid(), CreatedById = author.Id,
-        Approvals = [new ProductionOrderApprovals {
+        Id = Guid.NewGuid(), Code = "SCOPE", InvoiceId = Guid.NewGuid(), CreatedById = author.Id,
+        Approvals = [new BillingSheetApproval {
             Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = role, UserId = user,
             ActivatedAt = DateTime.UtcNow, Status = ApprovalStatus.Pending,
         }],
+    };
+
+    [Fact]
+    public async Task Finished_goods_follow_the_division_instead_of_the_department()
+    {
+        await using var db = Context();
+        var syrupReviewer = User(syrup);
+        var betaReviewer = User(beta);
+        var salesReviewer = User(sales);
+        var author = User(sales);
+        var betaProduct = Product(Division.BetaLactam, beta);
+        var tabletProduct = Product(Division.NonBetaLactam, tablet);
+        db.AddRange(beta, syrup, tablet, sales, manager, syrupReviewer, betaReviewer, salesReviewer, author, betaProduct, tabletProduct);
+        var tabletNote = Note(tabletProduct);
+        var betaNote = Note(betaProduct);
+        var mixedOrder = CustomerOrder(betaProduct, tabletProduct);
+        var betaOrder = CustomerOrder(betaProduct);
+        db.AddRange(tabletNote, betaNote, mixedOrder, betaOrder);
+        await Save(db, (tabletNote, author), (betaNote, author), (mixedOrder, author), (betaOrder, author));
+        var repo = Repository(db);
+
+        async Task<HashSet<Guid>> Seen(User reviewer) =>
+            (await repo.GetPendingApprovalKeys(reviewer.Id, [manager.Id])).Select(key => key.Id).ToHashSet();
+
+        // Non-Beta: a syrup approver handles the tablet department's finished goods.
+        Assert.Equal(new HashSet<Guid> { tabletNote.Id, mixedOrder.Id }, await Seen(syrupReviewer));
+        // Beta sees only Beta; an order with both divisions reaches both.
+        Assert.Equal(new HashSet<Guid> { betaNote.Id, mixedOrder.Id, betaOrder.Id }, await Seen(betaReviewer));
+        // Outside production, an approver sees every division.
+        Assert.Equal(new HashSet<Guid> { tabletNote.Id, betaNote.Id, mixedOrder.Id, betaOrder.Id }, await Seen(salesReviewer));
+        var records = await repo.GetEntitiesRequiringApproval(syrupReviewer.Id, [manager.Id], nameof(FinishedGoodsTransferNote));
+        Assert.Equal(tabletNote.Id, Assert.Single(records).Id);
+    }
+
+    [Fact]
+    public async Task A_delegation_reaches_finished_goods_only_inside_one_division()
+    {
+        await using var db = Context();
+        var syrupViewer = User(syrup);
+        var tabletDelegate = User(tablet);
+        var betaViewer = User(beta);
+        var author = User(sales);
+        var product = Product(Division.NonBetaLactam, tablet);
+        db.AddRange(beta, syrup, tablet, sales, syrupViewer, tabletDelegate, betaViewer, author, product);
+        var note = Note(product, user: tabletDelegate.Id);
+        var sheet = Order(User(tablet), user: tabletDelegate.Id);
+        db.AddRange(note, sheet);
+        await Save(db, (note, author));
+        var repo = Repository(db);
+
+        var keys = await repo.GetPendingApprovalKeys(tabletDelegate.Id, [], viewerId: syrupViewer.Id);
+        Assert.Equal(note.Id, Assert.Single(keys).Id);
+        Assert.Empty(await repo.GetPendingApprovalKeys(tabletDelegate.Id, [], viewerId: betaViewer.Id));
+    }
+
+    [Fact]
+    public async Task Finished_goods_stock_adjustments_follow_the_division_of_every_counted_note()
+    {
+        await using var db = Context();
+        var reviewer = User(syrup);
+        var author = User(tablet);
+        var tabletProduct = Product(Division.NonBetaLactam, tablet);
+        var betaProduct = Product(Division.BetaLactam, beta);
+        db.AddRange(beta, syrup, tablet, reviewer, author, tabletProduct, betaProduct);
+        var local = FinishedGoodsCount(reviewer, author, Note(tabletProduct));
+        var mixed = FinishedGoodsCount(reviewer, author, Note(tabletProduct), Note(betaProduct));
+        db.AddRange(local, mixed);
+        await db.SaveChangesAsync();
+        local.CreatedById = mixed.CreatedById = author.Id;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var keys = await Repository(db).GetPendingApprovalKeys(reviewer.Id, []);
+        Assert.Equal(local.Id, Assert.Single(keys, key => key.ModelType == nameof(StockAdjustment)).Id);
+    }
+
+    private static Product Product(Division division, Department department) => new()
+    {
+        Id = Guid.NewGuid(), Name = division.ToString(), Code = Guid.NewGuid().ToString(), Division = division, DepartmentId = department.Id,
+    };
+
+    private FinishedGoodsTransferNote Note(Product product, Guid? user = null) => new()
+    {
+        Id = Guid.NewGuid(), TransferNoteNumber = "FGTN",
+        BatchManufacturingRecord = new BatchManufacturingRecord
+        {
+            Id = Guid.NewGuid(), BatchNumber = "B1",
+            ProductionScheduleProduct = new ProductionScheduleProduct
+            {
+                Id = Guid.NewGuid(), ProductId = product.Id,
+                ProductionSchedule = new ProductionSchedule { Id = Guid.NewGuid(), Code = "PS" },
+            },
+        },
+        Approvals = [new FinishedGoodsTransferNoteApproval {
+            Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = user is null ? manager.Id : null, UserId = user,
+            ActivatedAt = DateTime.UtcNow, Status = ApprovalStatus.Pending,
+        }],
+    };
+
+    private ProductionOrder CustomerOrder(params Product[] products) => new()
+    {
+        Id = Guid.NewGuid(), Code = "ORDER", CustomerId = Guid.NewGuid(),
+        Products = products.Select(product => new ProductionOrderProducts { ProductId = product.Id, TotalOrderQuantity = 1 }).ToList(),
+        Approvals = [new ProductionOrderApprovals {
+            Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = manager.Id,
+            ActivatedAt = DateTime.UtcNow, Status = ApprovalStatus.Pending,
+        }],
+    };
+
+    private static StockAdjustment FinishedGoodsCount(User reviewer, User author, params FinishedGoodsTransferNote[] notes) => new()
+    {
+        Id = Guid.NewGuid(), AdjustmentNumber = "FG-COUNT", TargetType = StockAdjustmentTarget.Product, CreatedBy = author,
+        DepartmentId = author.DepartmentId,
+        Lines = notes.Select(note => new StockAdjustmentLine { ReasonCode = "Count", FinishedGoodsTransferNote = note }).ToList(),
+        Approvals = [new() { UserId = reviewer.Id, ActivatedAt = DateTime.UtcNow }],
     };
 
     private static ApplicationDbContext Context() => new(
