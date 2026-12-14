@@ -9,6 +9,18 @@ My Pending Approvals uses the approver's current department type. A Production u
 only sees approvals for their own department, including named and delegated
 assignments. Users outside Production see their assigned approvals across departments.
 
+Finished goods are approved by **division**, not by department (2026-12-14). Beta work goes to the
+Beta department, and non-Beta work to every non-Beta production department together. A Production
+user sees finished goods transfer notes, finished goods stock adjustments, allocations, proforma
+invoices, customer quotations and customer orders whose products are of their department's
+division, whichever department made or holds them. An order or invoice with products of both
+divisions reaches both. A finished goods stock adjustment needs every counted note in the division.
+A delegation reaches finished goods only when both people are in the same division. Users outside
+Production still see these across divisions. The division comes from `Product.Division` and the
+approver's `Department.Division` (`FinishedGoodsDivision`); it is read in a separate query, because
+the product and warehouse filters hide other departments from Production users and
+`IgnoreQueryFilters` inside the queue query would turn off that query's other filters too.
+
 | Area | Where | Change |
 | --- | --- | --- |
 | My Pending Approvals, counts and queue-based decisions | `ApprovalDepartmentScope`, `PendingApprovalQueries` | Use the record's department. For material stock adjustments, every counted shelf must be in the approver's department. If a record has no owning department field, use its employee or author where applicable. A delegation must satisfy both people's department scopes. |
