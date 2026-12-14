@@ -49,8 +49,11 @@ public partial class RndProjectRepository(
             return Error.Validation("RndProject.Details", "Give the project a title and an objective.");
         if (purpose == RndProjectPurpose.Redevelopment && productId is null)
             return Error.Validation("RndProject.Product", "Choose the product being redeveloped.");
-        return requestingDepartmentId is { } id && !await context.Departments.AnyAsync(d => d.Id == id)
-            ? Error.NotFound("RndProject.RequestingDepartment", "The requesting department was not found.") : null;
+        // Whether a new idea becomes a product is decided by its results, so it is linked to one later (LinkProduct).
+        if (purpose == RndProjectPurpose.NewProduct && productId is not null)
+            return Error.Validation("RndProject.Product", "A new product has no product yet. Link it after a trial has met its objective, or choose redevelopment.");
+        return requestingDepartmentId is { } id && !await context.Departments.AnyAsync(d => d.Id == id && d.Type == DepartmentType.Production)
+            ? Error.Validation("RndProject.RequestingDepartment", "Choose a production department.") : null;
     }
 
     public async Task<Result<Guid>> CreateProject(CreateRndProjectRequest request, Guid userId)

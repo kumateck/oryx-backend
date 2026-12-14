@@ -59,7 +59,9 @@ public class RndTransferTests(RndTrialDatabase lab) : IClassFixture<RndTrialData
     public async Task Development_becomes_a_released_bill_of_materials_with_every_gate_in_between()
     {
         var earlier = await EarlierBillOfMaterials();
-        Ok(await lab.Projects(projects => projects.LinkProduct(lab.Project, new LinkRndProjectProductRequest { ProductId = lab.Product }, lab.Scientist)));
+        Task<Result> Link() => lab.Projects(projects => projects.LinkProduct(lab.Project, new LinkRndProjectProductRequest { ProductId = lab.Product }, lab.Scientist));
+        // The results decide whether a new idea becomes a product.
+        Refused("RndProject.NotProven", await Link());
         var formula = await lab.Formula();
 
         // Development must have produced its evidence first.
@@ -73,6 +75,7 @@ public class RndTransferTests(RndTrialDatabase lab) : IClassFixture<RndTrialData
         await lab.UseMaterial(pilot);
         Refused("RndProject.NotReady", await Move(RndProjectStatus.TechnologyTransfer));
         await GoodBatch(pilot);
+        Ok(await Link());
         Refused("Rnd.Project", await Open(formula, procedure));
         Ok(await Move(RndProjectStatus.TechnologyTransfer));
 

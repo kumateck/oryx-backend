@@ -5,8 +5,10 @@ may use. Change it in the same pull request as any R&D rule. Desktop screens: `o
 
 ## The path
 
-1. **Project.** Purpose (new product or redevelopment), objective, requesting department. Intake, then feasibility. Its approval
-   moves it into development. A redevelopment keeps a copy of the product's bill of materials as its baseline.
+1. **Project.** Purpose, objective, requesting production department. Intake, then feasibility. Its approval moves it into development.
+   The purpose says what R&D sets out to do; the results decide whether it succeeds. A **redevelopment** names its product from the start and keeps a
+   copy of that product's bill of materials as its baseline. A **new product** has no product yet: it can be linked to one only after a trial has met
+   its objective and its record has been reviewed, and must be linked before its transfer is completed.
 2. **Product design.** Target profile, critical quality attributes, risks and control strategy, in one controlled document.
 3. **Formula versions.** A change to an approved formula is a new version with a reason. One version is approved at a time.
 4. **Procedure.** The stages, limits, calculations, checks and tests that make one formula version.
@@ -39,7 +41,7 @@ on. That repeats as often as needed until R&D signs the trial as ended. It can a
 
 ## Materials
 
-R&D has no department of its own and no store. **Each trial names a department** that has a store, normally the one that makes the product, and
+R&D has no department of its own and no store. **Each trial names a production department** that has a store, normally the one that makes the product, and
 that department's warehouse supplies it. The department can change while no requisition is waiting; once the trial has started it needs a reason.
 
 The server no longer creates a `Research & Development` department and `R&D Lab Warehouse` at start-up. Where an earlier release created them they
