@@ -17,7 +17,6 @@ using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.RndFormulations;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
@@ -38,28 +37,28 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
     internal static async Task<PendingApprovalQueries> For(ApplicationDbContext context, Guid userId, List<Guid> roleIds, Guid? viewerId = null) =>
         new(context, userId, roleIds, await ApprovalDepartmentScope.For(context, userId, viewerId));
 
-    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.Apply(context.StockDiscrepancies
+    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.NotOwn(departmentScope.Apply(context.StockDiscrepancies
         .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
             stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
             (stage.UserId == userId ||
                 (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId);
+        x => x.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId));
 
-    internal IQueryable<StockRequisitionIssue> StockRequisitionIssues => departmentScope.Apply(context.StockRequisitionIssues
+    internal IQueryable<StockRequisitionIssue> StockRequisitionIssues => departmentScope.NotOwn(departmentScope.Apply(context.StockRequisitionIssues
         .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
             stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
             (stage.UserId == userId ||
                 (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.Requisition.DepartmentId);
+        x => x.Requisition.DepartmentId));
 
-    internal IQueryable<ShipmentDiscrepancy> ShipmentDiscrepancies => departmentScope.Apply(context.ShipmentDiscrepancies
+    internal IQueryable<ShipmentDiscrepancy> ShipmentDiscrepancies => departmentScope.NotOwn(departmentScope.Apply(context.ShipmentDiscrepancies
         .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
             stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
             (stage.UserId == userId ||
                 (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<PurchaseOrder> PurchaseOrders => departmentScope.Apply(context.PurchaseOrders
+    internal IQueryable<PurchaseOrder> PurchaseOrders => departmentScope.NotOwn(departmentScope.Apply(context.PurchaseOrders
         .Where(po =>
             po.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -67,9 +66,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.DepartmentId ?? x.CreatedBy.DepartmentId);
+        x => x.DepartmentId ?? x.CreatedBy.DepartmentId));
 
-    internal IQueryable<Requisition> Requisitions => departmentScope.Apply(context.Requisitions
+    internal IQueryable<Requisition> Requisitions => departmentScope.NotOwn(departmentScope.Apply(context.Requisitions
         .Where(r => r.RequisitionType != RequisitionType.Stock || APP.Services.Production.StockRequisitionState.Active(context).Any(active => active.Id == r.Id))
         .Where(po =>
             po.Approvals.Any(a =>
@@ -78,9 +77,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.DepartmentId);
+        x => x.DepartmentId));
 
-    internal IQueryable<BillingSheet> BillingSheets => departmentScope.Apply(context.BillingSheets
+    internal IQueryable<BillingSheet> BillingSheets => departmentScope.NotOwn(departmentScope.Apply(context.BillingSheets
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -88,9 +87,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<OvertimeRequest> OvertimeRequests => departmentScope.Apply(context.OvertimeRequests
+    internal IQueryable<OvertimeRequest> OvertimeRequests => departmentScope.NotOwn(departmentScope.Apply(context.OvertimeRequests
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -98,9 +97,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.DepartmentId);
+        x => x.DepartmentId));
 
-    internal IQueryable<LeaveRequest> LeaveRequests => departmentScope.Apply(context.LeaveRequests
+    internal IQueryable<LeaveRequest> LeaveRequests => departmentScope.NotOwn(departmentScope.Apply(context.LeaveRequests
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -108,11 +107,11 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.Employee.DepartmentId);
+        x => x.Employee.DepartmentId));
 
     internal IQueryable<PayrollRun> PayrollRuns => departmentScope.Apply(context.PayrollRuns
         .Where(bs =>
-            bs.Approvals.Any(a =>
+            bs.Status == PayrollRunStatus.PendingApproval && bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
                 && a.Status == ApprovalStatus.Pending
                 && a.ActivatedAt.HasValue
@@ -120,7 +119,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         ),
         x => x.CreatedBy.DepartmentId);
 
-    internal IQueryable<PerformanceReview> PerformanceReviews => departmentScope.Apply(context.PerformanceReviews
+    internal IQueryable<PerformanceReview> PerformanceReviews => departmentScope.NotOwn(departmentScope.Apply(context.PerformanceReviews
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -128,9 +127,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.Employee.DepartmentId);
+        x => x.Employee.DepartmentId));
 
-    internal IQueryable<Response> Responses => departmentScope.Apply(context.Responses
+    internal IQueryable<Response> Responses => departmentScope.NotOwn(departmentScope.Apply(context.Responses
         .Where(bs =>
             !bs.Approved && !bs.Rejected && bs.CoaReturnKind == null && bs.Approvals.Any(a =>
                 a.ApprovalRound == bs.Approvals.Max(item => item.ApprovalRound)
@@ -140,9 +139,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<ProformaInvoice> ProformaInvoices => departmentScope.Apply(context.ProformaInvoices
+    internal IQueryable<ProformaInvoice> ProformaInvoices => departmentScope.NotOwn(departmentScope.Apply(context.ProformaInvoices
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -150,9 +149,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<ShipmentDocument> ShipmentDocuments => departmentScope.Apply(context.ShipmentDocuments
+    internal IQueryable<ShipmentDocument> ShipmentDocuments => departmentScope.NotOwn(departmentScope.Apply(context.ShipmentDocuments
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -160,9 +159,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<JobRequest> JobRequests => departmentScope.Apply(context.JobRequests
+    internal IQueryable<JobRequest> JobRequests => departmentScope.NotOwn(departmentScope.Apply(context.JobRequests
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -170,9 +169,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.DepartmentId);
+        x => x.DepartmentId));
 
-    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.Apply(context.ProductionExtraPackings
+    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.NotOwn(departmentScope.Apply(context.ProductionExtraPackings
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -180,9 +179,9 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.ProductionScheduleProduct.ProductionSchedule.DepartmentId);
+        x => x.ProductionScheduleProduct.ProductionSchedule.DepartmentId));
 
-    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.Apply(context.FinishedGoodsTransferNotes
+    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.NotOwn(departmentScope.Apply(context.FinishedGoodsTransferNotes
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -190,13 +189,13 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.FromWarehouse.DepartmentId ?? x.CreatedBy.DepartmentId);
+        x => x.FromWarehouse.DepartmentId ?? x.CreatedBy.DepartmentId));
 
     internal IQueryable<StockAdjustment> StockAdjustments
     {
         get
         {
-            var pending = context.StockAdjustments
+            var pending = departmentScope.NotOwn(context.StockAdjustments)
                 .Where(bs =>
             !bs.Approved && !bs.Approvals.Any(stage => stage.Status == ApprovalStatus.Rejected)
             && bs.Approvals.Any(a =>
@@ -222,82 +221,76 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         }
     }
 
-    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.Apply(context.AllocateProductionOrders
+    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.NotOwn(departmentScope.Apply(context.AllocateProductionOrders
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId
                 || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
             && stage.Status == ApprovalStatus.Pending
             && stage.ActivatedAt.HasValue)),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<CustomerQuotation> CustomerQuotations => departmentScope.Apply(context.CustomerQuotations
+    internal IQueryable<CustomerQuotation> CustomerQuotations => departmentScope.NotOwn(departmentScope.Apply(context.CustomerQuotations
         .Where(item => item.Status == CustomerQuotationStatus.Sent
             && item.Approvals.Any(stage =>
                 stage.ActivatedAt.HasValue
                 && stage.Status == ApprovalStatus.Pending
                 && (stage.UserId == userId
                     || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<SupplierPricingAgreement> SupplierPricingAgreements => departmentScope.Apply(context.SupplierPricingAgreements
+    internal IQueryable<SupplierPricingAgreement> SupplierPricingAgreements => departmentScope.NotOwn(departmentScope.Apply(context.SupplierPricingAgreements
         .Where(item => item.Status == SupplierPricingAgreementStatus.Pending
             && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
                 && stage.Status == ApprovalStatus.Pending
                 && (stage.UserId == userId
                     || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<DOMAIN.Entities.Costing.CostingPriceList> CostingPriceLists => departmentScope.Apply(context.CostingPriceLists.Where(list =>
+    internal IQueryable<DOMAIN.Entities.Costing.CostingPriceList> CostingPriceLists => departmentScope.NotOwn(departmentScope.Apply(context.CostingPriceLists.Where(list =>
         list.Status == DOMAIN.Entities.Costing.CostingPriceListStatus.Pending && list.Approvals.Any(stage => stage.ActivatedAt.HasValue
-            && stage.Status == ApprovalStatus.Pending && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), list => list.CreatedBy.DepartmentId);
+            && stage.Status == ApprovalStatus.Pending && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), list => list.CreatedBy.DepartmentId));
 
-    internal IQueryable<DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorList> ApprovedVendorLists => departmentScope.Apply(context.ApprovedVendorLists
+    internal IQueryable<DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorList> ApprovedVendorLists => departmentScope.NotOwn(departmentScope.Apply(context.ApprovedVendorLists
         .Where(item => item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Pending
             && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
                 && stage.Status == ApprovalStatus.Pending
                 && (stage.UserId == userId
                     || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<DOMAIN.Entities.StpRevisions.StpRevision> StpRevisions => departmentScope.Apply(context.StpRevisions
+    internal IQueryable<DOMAIN.Entities.StpRevisions.StpRevision> StpRevisions => departmentScope.NotOwn(departmentScope.Apply(context.StpRevisions
         .Where(item => item.Status == DOMAIN.Entities.StpRevisions.StpRevisionStatus.Pending
             && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
                 && stage.Status == ApprovalStatus.Pending
                 && (stage.UserId == userId
                     || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
-    internal IQueryable<RndProject> RndProjects => departmentScope.Apply(context.RndProjects
+    internal IQueryable<RndProject> RndProjects => departmentScope.NotOwn(departmentScope.Apply(context.RndProjects
         .Where(item =>
             item.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
                 && a.Status == ApprovalStatus.Pending
                 && a.ActivatedAt.HasValue
             )
-        ), item => item.DepartmentId);
+        ), item => item.DepartmentId));
 
-    internal IQueryable<RndFormulation> RndFormulations => departmentScope.Apply(context.RndFormulations
+    internal IQueryable<RndFormulation> RndFormulations => departmentScope.NotOwn(departmentScope.Apply(context.RndFormulations
         .Where(item => item.Status == RndFormulationStatus.InReview && item.Approvals.Any(stage =>
             stage.ActivatedAt.HasValue && stage.Status == ApprovalStatus.Pending
-            && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId);
+            && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId));
 
-    internal IQueryable<RndTechnologyTransfer> RndTechnologyTransfers => departmentScope.Apply(context.RndTechnologyTransfers
-        .Where(item => item.Status == RndTechnologyTransferStatus.ProtocolInReview
-            && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId);
-
-    internal IQueryable<StaffRequisition> StaffRequisitions => departmentScope.Apply(context.StaffRequisitions
+    internal IQueryable<StaffRequisition> StaffRequisitions => departmentScope.NotOwn(departmentScope.Apply(context.StaffRequisitions
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
             && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
-        x => x.DepartmentId);
+        x => x.DepartmentId));
 
-    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.Apply(context.ProductionOrders
+    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.NotOwn(departmentScope.Apply(context.ProductionOrders
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
             && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
-        x => x.CreatedBy.DepartmentId);
+        x => x.CreatedBy.DepartmentId));
 
     internal IQueryable<Payment> Payments => departmentScope.Apply(PaymentApprovalQueue.Query(context, userId, roleIds),
         x => x.RecordedBy.DepartmentId);
@@ -330,7 +323,6 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         yield return StpRevisions.Select(item => new PendingApprovalKey(StpRevisionApprovalHandler.ModelType, item.Id));
         yield return RndProjects.Select(item => new PendingApprovalKey(nameof(RndProject), item.Id));
         yield return RndFormulations.Select(item => new PendingApprovalKey(nameof(RndFormulation), item.Id));
-        yield return RndTechnologyTransfers.Select(item => new PendingApprovalKey(nameof(RndTechnologyTransfer), item.Id));
         yield return StaffRequisitions.Select(item => new PendingApprovalKey(nameof(StaffRequisition), item.Id));
         yield return ProductionOrders.Select(item => new PendingApprovalKey(nameof(ProductionOrder), item.Id));
         yield return Payments.Select(item => new PendingApprovalKey(nameof(Payment), item.Id));

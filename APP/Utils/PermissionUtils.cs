@@ -108,9 +108,14 @@ public static class PermissionSubmodules
     public const string RndFormulations = "R&D Formulations";
     public const string RndFormulaBuilder = "R&D Formula Builder";
     public const string RndTrialBatches = "R&D Trial Batches";
+    public const string RndTestRequests = "R&D Test Requests";
     public const string RndAnalyticalMethods = "R&D Analytical Methods";
     public const string RndStabilityStudies = "R&D Stability Studies";
     public const string RndTechnologyTransfers = "R&D Technology Transfers";
+    public const string RndDocuments = "R&D Documents";
+    public const string RndMaterials = "R&D Trial Materials";
+    public const string RndDeviations = "R&D Deviations";
+    public const string RndProductionDrafts = "R&D Production Drafts";
 
     // Finished Goods Warehouse
     public const string CustomerManagement = "Customer Management";
@@ -154,6 +159,8 @@ public static class PermissionSubmodules
     public const string StaffRequisition = "Staff Requisition";
     public const string LeaveManagement = "Leave Management";
     public const string LeaveTypeConfiguration = "Leave Type Configuration";
+    public const string LeaveBalances = "Leave Balances";
+    public const string MyLeave = "My Leave";
     public const string AttendanceReportUpload = "Attendance Report Upload";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
@@ -211,6 +218,18 @@ public static class PermissionSubmodules
     public const string ShiftsSchedule = "Shifts Schedule";
     public const string ShiftCategory = "Shift Category";
     public const string WorkingHoursPolicy = "Working Hours Policy";
+    public const string ShiftCrews = "Shift Crews";
+    public const string ShiftPatterns = "Shift Patterns";
+    public const string ShiftRosters = "Shift Rosters";
+    public const string MyShifts = "My Shifts";
+    public const string StaffTraining = "Staff Training";
+    public const string EmploymentContracts = "Employment Contracts";
+    public const string Leavers = "Leavers";
+    public const string Recruitment = "Recruitment";
+    public const string StaffCases = "Discipline and Grievance";
+    public const string StaffingNeeds = "Staffing Needs";
+    public const string ShiftHandovers = "Shift Handovers";
+    public const string StepSigning = "Batch Step Signing";
 
     // Reports
     public const string Reports = "Reports";
@@ -271,6 +290,9 @@ public static class ReportPermissions
         PermissionKeys.CanViewLeaveOverviewReport,
         PermissionKeys.CanViewDailyAttendanceReport,
         PermissionKeys.CanViewDepartmentAttendanceReport,
+        PermissionKeys.CanViewAttendanceExceptionsReport,
+        PermissionKeys.CanViewAttendanceHoursReport,
+        PermissionKeys.CanViewAttendanceTrendReport,
     ];
 }
 
@@ -1112,19 +1134,143 @@ public static class PermissionKeys
     public const string CanViewRndTrialBatches = "CanViewRndTrialBatches";
     public const string CanCreateRndTrialBatch = "CanCreateRndTrialBatch";
     public const string CanEditRndTrialBatch = "CanEditRndTrialBatch";
-    public const string CanIssueTrialRequisition = "CanIssueTrialRequisition";
+    /// <summary>Start a planned trial, which fixes its formula.</summary>
+    public const string CanStartRndTrial = "CanStartRndTrial";
+    /// <summary>Start, complete, add and skip the stages of a running trial.</summary>
+    public const string CanRecordRndTrialStage = "CanRecordRndTrialStage";
+    /// <summary>Put a trial on hold and resume it.</summary>
+    public const string CanHoldRndTrial = "CanHoldRndTrial";
+    /// <summary>Sign the end of a trial.</summary>
+    public const string CanEndRndTrial = "CanEndRndTrial";
+    /// <summary>Stop a trial early, with a signature.</summary>
+    public const string CanAbortRndTrial = "CanAbortRndTrial";
+    /// <summary>Sign the second-person review of a closed trial record.</summary>
+    public const string CanReviewRndTrialRecord = "CanReviewRndTrialRecord";
+    /// <summary>See the samples R&amp;D has sent to QC.</summary>
+    public const string CanViewRndTestRequests = "CanViewRndTestRequests";
+    /// <summary>Raise a test request (ATR) during a trial.</summary>
+    public const string CanRequestRndTest = "CanRequestRndTest";
+    /// <summary>Cancel a test request before testing begins.</summary>
+    public const string CanCancelRndTest = "CanCancelRndTest";
+    /// <summary>Record that the sample was taken.</summary>
+    public const string CanCollectRndTestSample = "CanCollectRndTestSample";
+    /// <summary>Receive the sample into QC and give it an AR number.</summary>
+    public const string CanReceiveRndTestSample = "CanReceiveRndTestSample";
+    /// <summary>Enter, correct and submit results.</summary>
+    public const string CanRecordRndTestResult = "CanRecordRndTestResult";
+    /// <summary>Release or reject a sample, or send it back to the analyst.</summary>
+    public const string CanDecideRndTestRequest = "CanDecideRndTestRequest";
     public const string CanViewRndAnalyticalMethods = "CanViewRndAnalyticalMethods";
     public const string CanCreateRndAnalyticalMethod = "CanCreateRndAnalyticalMethod";
     public const string CanEditRndAnalyticalMethod = "CanEditRndAnalyticalMethod";
     public const string CanTransferRndAnalyticalMethod = "CanTransferRndAnalyticalMethod";
     public const string CanViewRndStabilityStudies = "CanViewRndStabilityStudies";
     public const string CanCreateRndStabilityStudy = "CanCreateRndStabilityStudy";
-    public const string CanEditRndStabilityStudy = "CanEditRndStabilityStudy";
     public const string CanManageRndStabilityChambers = "CanManageRndStabilityChambers";
     public const string CanViewRndTechnologyTransfers = "CanViewRndTechnologyTransfers";
     public const string CanCreateRndTechnologyTransfer = "CanCreateRndTechnologyTransfer";
-    public const string CanEditRndTechnologyTransfer = "CanEditRndTechnologyTransfer";
-    public const string CanPromoteRndTechnologyTransfer = "CanPromoteRndTechnologyTransfer";
+    /// <summary>See product designs.</summary>
+    public const string CanViewRndProductDesigns = "CanViewRndProductDesigns";
+    /// <summary>Start product designs.</summary>
+    public const string CanCreateRndProductDesign = "CanCreateRndProductDesign";
+    /// <summary>Write, submit and version product designs.</summary>
+    public const string CanEditRndProductDesign = "CanEditRndProductDesign";
+    /// <summary>Sign the review of product designs.</summary>
+    public const string CanReviewRndProductDesign = "CanReviewRndProductDesign";
+    /// <summary>Sign the approval of product designs.</summary>
+    public const string CanApproveRndProductDesign = "CanApproveRndProductDesign";
+    /// <summary>See R&amp;D procedures.</summary>
+    public const string CanViewRndProcedures = "CanViewRndProcedures";
+    /// <summary>Start R&amp;D procedures.</summary>
+    public const string CanCreateRndProcedure = "CanCreateRndProcedure";
+    /// <summary>Write, submit and version R&amp;D procedures.</summary>
+    public const string CanEditRndProcedure = "CanEditRndProcedure";
+    /// <summary>Sign the review of R&amp;D procedures.</summary>
+    public const string CanReviewRndProcedure = "CanReviewRndProcedure";
+    /// <summary>Sign the approval of R&amp;D procedures.</summary>
+    public const string CanApproveRndProcedure = "CanApproveRndProcedure";
+    /// <summary>See stability protocols.</summary>
+    public const string CanViewRndStabilityProtocols = "CanViewRndStabilityProtocols";
+    /// <summary>Start stability protocols.</summary>
+    public const string CanCreateRndStabilityProtocol = "CanCreateRndStabilityProtocol";
+    /// <summary>Write, submit and version stability protocols.</summary>
+    public const string CanEditRndStabilityProtocol = "CanEditRndStabilityProtocol";
+    /// <summary>Sign the review of stability protocols.</summary>
+    public const string CanReviewRndStabilityProtocol = "CanReviewRndStabilityProtocol";
+    /// <summary>Sign the approval of stability protocols.</summary>
+    public const string CanApproveRndStabilityProtocol = "CanApproveRndStabilityProtocol";
+    /// <summary>See transfer protocols.</summary>
+    public const string CanViewRndTransferProtocols = "CanViewRndTransferProtocols";
+    /// <summary>Start transfer protocols.</summary>
+    public const string CanCreateRndTransferProtocol = "CanCreateRndTransferProtocol";
+    /// <summary>Write, submit and version transfer protocols.</summary>
+    public const string CanEditRndTransferProtocol = "CanEditRndTransferProtocol";
+    /// <summary>Sign the review of transfer protocols.</summary>
+    public const string CanReviewRndTransferProtocol = "CanReviewRndTransferProtocol";
+    /// <summary>Sign the approval of transfer protocols.</summary>
+    public const string CanApproveRndTransferProtocol = "CanApproveRndTransferProtocol";
+    /// <summary>See transfer reports.</summary>
+    public const string CanViewRndTransferReports = "CanViewRndTransferReports";
+    /// <summary>Start transfer reports.</summary>
+    public const string CanCreateRndTransferReport = "CanCreateRndTransferReport";
+    /// <summary>Write, submit and version transfer reports.</summary>
+    public const string CanEditRndTransferReport = "CanEditRndTransferReport";
+    /// <summary>Sign the review of transfer reports.</summary>
+    public const string CanReviewRndTransferReport = "CanReviewRndTransferReport";
+    /// <summary>Sign the approval of transfer reports.</summary>
+    public const string CanApproveRndTransferReport = "CanApproveRndTransferReport";
+    /// <summary>See development reports.</summary>
+    public const string CanViewRndDevelopmentReports = "CanViewRndDevelopmentReports";
+    /// <summary>Start development reports.</summary>
+    public const string CanCreateRndDevelopmentReport = "CanCreateRndDevelopmentReport";
+    /// <summary>Write, submit and version development reports.</summary>
+    public const string CanEditRndDevelopmentReport = "CanEditRndDevelopmentReport";
+    /// <summary>Sign the review of development reports.</summary>
+    public const string CanReviewRndDevelopmentReport = "CanReviewRndDevelopmentReport";
+    /// <summary>Sign the approval of development reports.</summary>
+    public const string CanApproveRndDevelopmentReport = "CanApproveRndDevelopmentReport";
+    /// <summary>Choose the product a project will update.</summary>
+    public const string CanLinkRndProjectProduct = "CanLinkRndProjectProduct";
+    /// <summary>See and print the compiled development record.</summary>
+    public const string CanViewRndDossier = "CanViewRndDossier";
+    /// <summary>Sign the second-person check of a trial stage.</summary>
+    public const string CanCheckRndTrialStage = "CanCheckRndTrialStage";
+    /// <summary>Raise stock requisitions for a trial, and withdraw them.</summary>
+    public const string CanRequestRndMaterial = "CanRequestRndMaterial";
+    /// <summary>Record weighings.</summary>
+    public const string CanWeighRndMaterial = "CanWeighRndMaterial";
+    /// <summary>Sign the second-person check of a weighing.</summary>
+    public const string CanCheckRndWeighing = "CanCheckRndWeighing";
+    /// <summary>Account for what was used, returned and lost.</summary>
+    public const string CanReconcileRndMaterial = "CanReconcileRndMaterial";
+    /// <summary>See R&amp;D deviations.</summary>
+    public const string CanViewRndDeviations = "CanViewRndDeviations";
+    /// <summary>Raise a deviation.</summary>
+    public const string CanRaiseRndDeviation = "CanRaiseRndDeviation";
+    /// <summary>Record the cause, effect and action.</summary>
+    public const string CanAssessRndDeviation = "CanAssessRndDeviation";
+    /// <summary>Sign the closure of a deviation.</summary>
+    public const string CanCloseRndDeviation = "CanCloseRndDeviation";
+    /// <summary>Record evidence that a method meets a requirement.</summary>
+    public const string CanRecordRndMethodResult = "CanRecordRndMethodResult";
+    /// <summary>Sign a method as validated.</summary>
+    public const string CanValidateRndAnalyticalMethod = "CanValidateRndAnalyticalMethod";
+    /// <summary>Record a stability sample as taken or missed.</summary>
+    public const string CanPullRndStabilitySample = "CanPullRndStabilitySample";
+    /// <summary>Sign the conclusion of a stability study.</summary>
+    public const string CanCloseRndStabilityStudy = "CanCloseRndStabilityStudy";
+    /// <summary>Start a transfer under its approved protocol.</summary>
+    public const string CanStartRndTechnologyTransfer = "CanStartRndTechnologyTransfer";
+    /// <summary>Sign a transfer as complete.</summary>
+    public const string CanCompleteRndTechnologyTransfer = "CanCompleteRndTechnologyTransfer";
+    /// <summary>Cancel a transfer.</summary>
+    public const string CanCancelRndTechnologyTransfer = "CanCancelRndTechnologyTransfer";
+    /// <summary>See the bills of materials and procedures R&amp;D handed over.</summary>
+    public const string CanViewRndProductionDrafts = "CanViewRndProductionDrafts";
+    /// <summary>Sign for Production, or refuse.</summary>
+    public const string CanApproveRndProductionDraft = "CanApproveRndProductionDraft";
+    /// <summary>Sign for Quality, which puts the draft into use, or refuse.</summary>
+    public const string CanReleaseRndProductionDraft = "CanReleaseRndProductionDraft";
 
     // Finished Goods Warehouse
     public const string CanViewCustomers = "CanViewCustomers";
@@ -1408,6 +1554,7 @@ public static class PermissionKeys
     public const string CanSendServicesProformaRequest = "CanSendServicesProformaRequest";
     public const string CanViewServicesProformaResponses = "CanViewServicesProformaResponses";
     public const string CanSendServicesProformaResponse = "CanSendServicesProformaResponse";
+    public const string CanApproveServiceProformaInvoice = "CanApproveServiceProformaInvoice";
     public const string CanViewMemoForTrustedVendors = "CanViewMemoForTrustedVendors";
     public const string CanCreateMemoForTrustedVendor = "CanCreateMemoForTrustedVendor";
     public const string CanViewOpenMarketMemo = "CanViewOpenMarketMemo";
@@ -1451,6 +1598,8 @@ public static class PermissionKeys
     public const string CanUpdateEmployeeInfo = "CanUpdateEmployeeInfo";
     public const string CanUpdateEmployeeEmail = "CanUpdateEmployeeEmail";
     public const string CanViewEmployeeDetails = "CanViewEmployeeDetails";
+    /// <summary>See an employee's bank, SSNIT and Ghana Card numbers, birth date, address, marital status, religion and family.</summary>
+    public const string CanViewEmployeePrivateDetails = "CanViewEmployeePrivateDetails";
     public const string CanViewDepartmentEmployee = "CanViewDepartmentEmployee";
     public const string CanExportDepartmentEmployee = "CanExportDepartmentEmployee";
     public const string CanViewDesignation = "CanViewDesignation";
@@ -1473,6 +1622,13 @@ public static class PermissionKeys
     public const string CanCreateLeaveEntitlement = "CanCreateLeaveEntitlement";
     public const string CanEditLeaveEntitlement = "CanEditLeaveEntitlement";
     public const string CanDeleteLeaveEntitlement = "CanDeleteLeaveEntitlement";
+    public const string CanViewLeaveBalances = "CanViewLeaveBalances";
+    public const string CanAdjustLeaveBalance = "CanAdjustLeaveBalance";
+    public const string CanSetOpeningLeaveBalances = "CanSetOpeningLeaveBalances";
+    public const string CanViewLeaveRules = "CanViewLeaveRules";
+    public const string CanManageLeaveRules = "CanManageLeaveRules";
+    public const string CanViewOwnLeave = "CanViewOwnLeave";
+    public const string CanRequestOwnLeave = "CanRequestOwnLeave";
     /// <summary>Delete a leave request record (not cancel or recall).</summary>
     public const string CanDeleteLeaveRequest = "CanDeleteLeaveRequest";
     /// <summary>Delete an employee record.</summary>
@@ -1498,6 +1654,14 @@ public static class PermissionKeys
     public const string CanViewOwnPayslip = "CanViewOwnPayslip";
     public const string CanExportBankAdvice = "CanExportBankAdvice";
     public const string CanExportPayrollRegister = "CanExportPayrollRegister";
+    /// <summary>Exports the monthly PAYE schedule for GRA.</summary>
+    public const string CanExportPayeReturn = "CanExportPayeReturn";
+    /// <summary>Exports the yearly PAYE schedule for GRA.</summary>
+    public const string CanExportAnnualPayeReturn = "CanExportAnnualPayeReturn";
+    /// <summary>Exports the monthly SSNIT contributions.</summary>
+    public const string CanExportSsnitReturn = "CanExportSsnitReturn";
+    /// <summary>Exports the monthly Tier 2 and Tier 3 contributions.</summary>
+    public const string CanExportTier2Return = "CanExportTier2Return";
     public const string CanViewPerformanceCycles = "CanViewPerformanceCycles";
     public const string CanManagePerformanceCycles = "CanManagePerformanceCycles";
     public const string CanViewOwnGoals = "CanViewOwnGoals";
@@ -1507,6 +1671,8 @@ public static class PermissionKeys
     public const string CanDeleteGoal = "CanDeleteGoal";
     public const string CanViewPerformanceReviews = "CanViewPerformanceReviews";
     public const string CanSubmitSelfAssessment = "CanSubmitSelfAssessment";
+    /// <summary>Records a self-assessment for another employee, with or without an account.</summary>
+    public const string CanRecordSelfAssessment = "CanRecordSelfAssessment";
     public const string CanSubmitManagerReview = "CanSubmitManagerReview";
     public const string CanApprovePerformanceReview = "CanApprovePerformanceReview";
 
@@ -1794,6 +1960,69 @@ public static class PermissionKeys
     public const string CanDeleteShiftCategory = "CanDeleteShiftCategory";
     public const string CanViewWorkingHoursPolicy = "CanViewWorkingHoursPolicy";
     public const string CanManageWorkingHoursPolicy = "CanManageWorkingHoursPolicy";
+    public const string CanViewShiftCrews = "CanViewShiftCrews";
+    public const string CanCreateShiftCrew = "CanCreateShiftCrew";
+    public const string CanEditShiftCrew = "CanEditShiftCrew";
+    public const string CanDeleteShiftCrew = "CanDeleteShiftCrew";
+    public const string CanViewShiftPatterns = "CanViewShiftPatterns";
+    public const string CanCreateShiftPattern = "CanCreateShiftPattern";
+    public const string CanEditShiftPattern = "CanEditShiftPattern";
+    public const string CanDeleteShiftPattern = "CanDeleteShiftPattern";
+    public const string CanSubmitShiftRoster = "CanSubmitShiftRoster";
+    public const string CanApproveShiftRoster = "CanApproveShiftRoster";
+    public const string CanChangePublishedShiftRoster = "CanChangePublishedShiftRoster";
+    public const string CanPlanAllDepartmentShifts = "CanPlanAllDepartmentShifts";
+    public const string CanViewShiftRosterRules = "CanViewShiftRosterRules";
+    public const string CanManageShiftRosterRules = "CanManageShiftRosterRules";
+    public const string CanViewShiftSwapRequests = "CanViewShiftSwapRequests";
+    public const string CanApproveShiftSwap = "CanApproveShiftSwap";
+    public const string CanViewOwnShifts = "CanViewOwnShifts";
+    public const string CanRequestShiftSwap = "CanRequestShiftSwap";
+    public const string CanViewSkills = "CanViewSkills";
+    public const string CanCreateSkill = "CanCreateSkill";
+    public const string CanEditSkill = "CanEditSkill";
+    public const string CanDeleteSkill = "CanDeleteSkill";
+    public const string CanViewTrainingRecords = "CanViewTrainingRecords";
+    public const string CanCreateTrainingRecord = "CanCreateTrainingRecord";
+    public const string CanWithdrawTrainingRecord = "CanWithdrawTrainingRecord";
+    public const string CanViewStaffingNeeds = "CanViewStaffingNeeds";
+    public const string CanCreateStaffingNeed = "CanCreateStaffingNeed";
+    public const string CanEditStaffingNeed = "CanEditStaffingNeed";
+    public const string CanDeleteStaffingNeed = "CanDeleteStaffingNeed";
+    public const string CanViewShiftHandovers = "CanViewShiftHandovers";
+    public const string CanWriteShiftHandover = "CanWriteShiftHandover";
+    public const string CanReceiveShiftHandover = "CanReceiveShiftHandover";
+    public const string CanViewStepSigningRules = "CanViewStepSigningRules";
+    public const string CanManageStepSigningRules = "CanManageStepSigningRules";
+    public const string CanViewStepExceptions = "CanViewStepExceptions";
+    public const string CanApproveStepException = "CanApproveStepException";
+    public const string CanViewEmploymentContracts = "CanViewEmploymentContracts";
+    public const string CanCreateEmploymentContract = "CanCreateEmploymentContract";
+    public const string CanEditEmploymentContract = "CanEditEmploymentContract";
+    public const string CanConfirmProbation = "CanConfirmProbation";
+    public const string CanViewEmploymentRules = "CanViewEmploymentRules";
+    public const string CanManageEmploymentRules = "CanManageEmploymentRules";
+    public const string CanViewLeavers = "CanViewLeavers";
+    public const string CanCreateLeaver = "CanCreateLeaver";
+    public const string CanEditLeaver = "CanEditLeaver";
+    public const string CanClearLeaverItem = "CanClearLeaverItem";
+    public const string CanCompleteLeaver = "CanCompleteLeaver";
+    public const string CanViewLeaverChecklist = "CanViewLeaverChecklist";
+    public const string CanManageLeaverChecklist = "CanManageLeaverChecklist";
+    public const string CanViewVacancies = "CanViewVacancies";
+    public const string CanCreateVacancy = "CanCreateVacancy";
+    public const string CanEditVacancy = "CanEditVacancy";
+    public const string CanViewCandidates = "CanViewCandidates";
+    public const string CanCreateCandidate = "CanCreateCandidate";
+    public const string CanEditCandidate = "CanEditCandidate";
+    public const string CanRecordInterview = "CanRecordInterview";
+    public const string CanMakeJobOffer = "CanMakeJobOffer";
+    public const string CanHireCandidate = "CanHireCandidate";
+    public const string CanDeleteCandidate = "CanDeleteCandidate";
+    public const string CanViewStaffCases = "CanViewStaffCases";
+    public const string CanCreateStaffCase = "CanCreateStaffCase";
+    public const string CanEditStaffCase = "CanEditStaffCase";
+    public const string CanDecideStaffCase = "CanDecideStaffCase";
 
     // Reports
     public const string CanViewHumanResourcesReport = "CanViewHumanResourcesReport";
@@ -1893,6 +2122,12 @@ public static class PermissionKeys
     public const string CanViewDailyAttendanceReport = "CanViewDailyAttendanceReport";
     /// <summary>Run and print the department attendance report.</summary>
     public const string CanViewDepartmentAttendanceReport = "CanViewDepartmentAttendanceReport";
+    /// <summary>Run and print the report on lateness, absence, missing punches and work outside the shift.</summary>
+    public const string CanViewAttendanceExceptionsReport = "CanViewAttendanceExceptionsReport";
+    /// <summary>Run and print the report on planned and worked hours.</summary>
+    public const string CanViewAttendanceHoursReport = "CanViewAttendanceHoursReport";
+    /// <summary>Run and print the report on attendance trend by department.</summary>
+    public const string CanViewAttendanceTrendReport = "CanViewAttendanceTrendReport";
 
     // IT Support Tickets
     public const string CanCreateTicket = "CanCreateTicket";
@@ -4351,6 +4586,11 @@ public static class PermissionUtils
         );
         addPermission(
             PermissionModules.ServiceAndStoreProcurement,
+            PermissionSubmodules.ServiceProformaResponses,
+            PermissionKeys.CanApproveServiceProformaInvoice
+        );
+        addPermission(
+            PermissionModules.ServiceAndStoreProcurement,
             PermissionSubmodules.Memos,
             PermissionKeys.CanViewMemoForTrustedVendors
         );
@@ -4553,6 +4793,11 @@ public static class PermissionUtils
         );
         addPermission(
             PermissionModules.HumanResources,
+            PermissionSubmodules.EmployeeManagement,
+            PermissionKeys.CanViewEmployeePrivateDetails
+        );
+        addPermission(
+            PermissionModules.HumanResources,
             PermissionSubmodules.DepartmentEmployeeExport,
             PermissionKeys.CanViewDepartmentEmployee
         );
@@ -4666,6 +4911,13 @@ public static class PermissionUtils
             PermissionSubmodules.LeaveTypeConfiguration,
             PermissionKeys.CanDeleteLeaveEntitlement
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanViewLeaveBalances);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanAdjustLeaveBalance);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanSetOpeningLeaveBalances);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanViewLeaveRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.LeaveBalances, PermissionKeys.CanManageLeaveRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLeave, PermissionKeys.CanViewOwnLeave);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLeave, PermissionKeys.CanRequestOwnLeave);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.AttendanceReportUpload,
@@ -4773,6 +5025,26 @@ public static class PermissionUtils
         );
         addPermission(
             PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportPayeReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportAnnualPayeReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportSsnitReturn
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PayrollManagement,
+            PermissionKeys.CanExportTier2Return
+        );
+        addPermission(
+            PermissionModules.HumanResources,
             PermissionSubmodules.PerformanceCycleManagement,
             PermissionKeys.CanViewPerformanceCycles
         );
@@ -4815,6 +5087,11 @@ public static class PermissionUtils
             PermissionModules.HumanResources,
             PermissionSubmodules.PerformanceReviewManagement,
             PermissionKeys.CanSubmitSelfAssessment
+        );
+        addPermission(
+            PermissionModules.HumanResources,
+            PermissionSubmodules.PerformanceReviewManagement,
+            PermissionKeys.CanRecordSelfAssessment
         );
         addPermission(
             PermissionModules.HumanResources,
@@ -5821,6 +6098,101 @@ public static class PermissionUtils
             PermissionSubmodules.WorkingHoursPolicy,
             PermissionKeys.CanManageWorkingHoursPolicy
         );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanViewShiftCrews
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanCreateShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanEditShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftCrews,
+            PermissionKeys.CanDeleteShiftCrew
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanViewShiftPatterns
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanCreateShiftPattern
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanEditShiftPattern
+        );
+        addPermission(
+            PermissionModules.OrganizationalStructure,
+            PermissionSubmodules.ShiftPatterns,
+            PermissionKeys.CanDeleteShiftPattern
+        );
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanSubmitShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanApproveShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanChangePublishedShiftRoster);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanPlanAllDepartmentShifts);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanViewShiftRosterRules);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanManageShiftRosterRules);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanViewShiftSwapRequests);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.ShiftRosters, PermissionKeys.CanApproveShiftSwap);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.MyShifts, PermissionKeys.CanViewOwnShifts);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.MyShifts, PermissionKeys.CanRequestShiftSwap);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanViewSkills);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanCreateSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanEditSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanDeleteSkill);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanViewTrainingRecords);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanCreateTrainingRecord);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffTraining, PermissionKeys.CanWithdrawTrainingRecord);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanViewStaffingNeeds);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanCreateStaffingNeed);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanEditStaffingNeed);
+        addPermission(PermissionModules.OrganizationalStructure, PermissionSubmodules.StaffingNeeds, PermissionKeys.CanDeleteStaffingNeed);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanViewShiftHandovers);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanWriteShiftHandover);
+        addPermission(PermissionModules.Production, PermissionSubmodules.ShiftHandovers, PermissionKeys.CanReceiveShiftHandover);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanViewStepSigningRules);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanManageStepSigningRules);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanViewStepExceptions);
+        addPermission(PermissionModules.Production, PermissionSubmodules.StepSigning, PermissionKeys.CanApproveStepException);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanViewEmploymentContracts);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanCreateEmploymentContract);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanEditEmploymentContract);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanConfirmProbation);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanViewEmploymentRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmploymentContracts, PermissionKeys.CanManageEmploymentRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanViewLeavers);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanCreateLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanEditLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanClearLeaverItem);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanCompleteLeaver);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanViewLeaverChecklist);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Leavers, PermissionKeys.CanManageLeaverChecklist);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanViewVacancies);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanCreateVacancy);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanEditVacancy);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanViewCandidates);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanCreateCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanEditCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanRecordInterview);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanMakeJobOffer);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanHireCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.Recruitment, PermissionKeys.CanDeleteCandidate);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanViewStaffCases);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanCreateStaffCase);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanEditStaffCase);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffCases, PermissionKeys.CanDecideStaffCase);
 
         // Reports
         addPermission(
@@ -5902,6 +6274,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewLeaveOverviewReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewDailyAttendanceReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewDepartmentAttendanceReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceExceptionsReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceHoursReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceTrendReport);
 
         // Audit
         addPermission(
@@ -5996,11 +6371,19 @@ public static class PermissionUtils
             PermissionSubmodules.RndTrialBatches,
             PermissionKeys.CanEditRndTrialBatch
         );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTrialBatches,
-            PermissionKeys.CanIssueTrialRequisition
-        );
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanStartRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanRecordRndTrialStage);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanHoldRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanEndRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanAbortRndTrial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanReviewRndTrialRecord);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanViewRndTestRequests);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanRequestRndTest);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanCancelRndTest);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanCollectRndTestSample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanReceiveRndTestSample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanRecordRndTestResult);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTestRequests, PermissionKeys.CanDecideRndTestRequest);
         addPermission(
             PermissionModules.ResearchAndDevelopment,
             PermissionSubmodules.RndAnalyticalMethods,
@@ -6034,11 +6417,6 @@ public static class PermissionUtils
         addPermission(
             PermissionModules.ResearchAndDevelopment,
             PermissionSubmodules.RndStabilityStudies,
-            PermissionKeys.CanEditRndStabilityStudy
-        );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndStabilityStudies,
             PermissionKeys.CanManageRndStabilityChambers
         );
         addPermission(
@@ -6051,16 +6429,57 @@ public static class PermissionUtils
             PermissionSubmodules.RndTechnologyTransfers,
             PermissionKeys.CanCreateRndTechnologyTransfer
         );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTechnologyTransfers,
-            PermissionKeys.CanEditRndTechnologyTransfer
-        );
-        addPermission(
-            PermissionModules.ResearchAndDevelopment,
-            PermissionSubmodules.RndTechnologyTransfers,
-            PermissionKeys.CanPromoteRndTechnologyTransfer
-        );
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndProductDesigns);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndProductDesign);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndProcedures);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndProcedure);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndStabilityProtocols);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndStabilityProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndTransferProtocols);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndTransferProtocol);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndTransferReports);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndTransferReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanViewRndDevelopmentReports);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanCreateRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanEditRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanReviewRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDocuments, PermissionKeys.CanApproveRndDevelopmentReport);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProjects, PermissionKeys.CanLinkRndProjectProduct);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProjects, PermissionKeys.CanViewRndDossier);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTrialBatches, PermissionKeys.CanCheckRndTrialStage);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanRequestRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanWeighRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanCheckRndWeighing);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndMaterials, PermissionKeys.CanReconcileRndMaterial);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanViewRndDeviations);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanRaiseRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanAssessRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndDeviations, PermissionKeys.CanCloseRndDeviation);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndAnalyticalMethods, PermissionKeys.CanRecordRndMethodResult);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndAnalyticalMethods, PermissionKeys.CanValidateRndAnalyticalMethod);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndStabilityStudies, PermissionKeys.CanPullRndStabilitySample);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndStabilityStudies, PermissionKeys.CanCloseRndStabilityStudy);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanStartRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanCompleteRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndTechnologyTransfers, PermissionKeys.CanCancelRndTechnologyTransfer);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanViewRndProductionDrafts);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanApproveRndProductionDraft);
+        addPermission(PermissionModules.ResearchAndDevelopment, PermissionSubmodules.RndProductionDrafts, PermissionKeys.CanReleaseRndProductionDraft);
 
         addPermission(
             PermissionModules.Settings,

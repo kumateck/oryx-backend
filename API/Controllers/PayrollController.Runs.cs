@@ -36,7 +36,27 @@ public partial class PayrollController
     }
 
     /// <summary>
-    /// Generates payslips for all active employees and submits the run for approval.
+    /// Lists the salaries, additions, deductions and tax reliefs this run is the first to use, and who entered them.
+    /// </summary>
+    [HttpGet("runs/{id:guid}/pay-changes")]
+    [Authorize(PermissionKeys.CanViewCompensation)]
+    public async Task<IResult> GetPayrollRunPayChanges([FromRoute] Guid id)
+    {
+        var result = await repository.GetPayrollRunPayChanges(id);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Lists what to look at before submitting or approving: final pay, months that no longer match, and missing numbers.</summary>
+    [HttpGet("runs/{id:guid}/checks")]
+    [Authorize(PermissionKeys.CanViewPayslip)]
+    public async Task<IResult> GetPayrollRunChecks([FromRoute] Guid id)
+    {
+        var result = await repository.GetPayrollRunChecks(id);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Generates payslips for everyone employed in the period and submits the run for approval.
     /// </summary>
     [HttpPost("runs/{id:guid}/submit")]
     [Authorize(PermissionKeys.CanCreatePayrollRun)]

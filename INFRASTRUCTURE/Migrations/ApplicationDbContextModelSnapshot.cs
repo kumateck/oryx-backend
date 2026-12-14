@@ -510,6 +510,77 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("ApprovalStages");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Approvals.DocumentApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ActivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ApprovalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ModelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ModelType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StageStartTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalId");
+
+                    b.HasIndex("ApprovedById");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ModelType", "ModelId", "Round", "Order")
+                        .IsUnique();
+
+                    b.ToTable("DocumentApprovals");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorList", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2910,8 +2981,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int?>("ActiveStatus")
                         .HasColumnType("integer");
 
-                    b.Property<int>("AnnualLeaveDays")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("AnnualLeaveDays")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)");
 
                     b.Property<string>("Avatar")
                         .HasMaxLength(1000)
@@ -2983,9 +3055,6 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<Guid?>("OvertimeRequestId")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -3044,8 +3113,6 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
-
-                    b.HasIndex("OvertimeRequestId");
 
                     b.HasIndex("ReportingManagerId");
 
@@ -3119,6 +3186,186 @@ namespace INFRASTRUCTURE.Migrations
                         .IsUnique();
 
                     b.ToTable("EmployeeInvitations");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.EmploymentContract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedOn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConfirmedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConfirmedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ProbationEndDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmedById");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasFilter("\"ClosedOn\" IS NULL AND \"DeletedAt\" IS NULL");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("EmployeeId", "StartDate");
+
+                    b.ToTable("EmploymentContracts");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.EmploymentRules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FixedTermMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NoticeDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProbationMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReminderDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TemporaryLimitMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TemporaryMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("EmploymentRules");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.JobHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("From")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("To")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("What")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("EmployeeId", "Date");
+
+                    b.ToTable("JobHistory");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ErrorLogs.ErrorLog", b =>
@@ -10251,6 +10498,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -10857,6 +11107,154 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("ServiceQuotations");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Days")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LeaveRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("LeaveRequestId");
+
+                    b.HasIndex("EmployeeId", "Key")
+                        .IsUnique()
+                        .HasFilter("\"Key\" IS NOT NULL");
+
+                    b.HasIndex("EmployeeId", "Year");
+
+                    b.ToTable("LeaveEntries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveGradeRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CarryOverDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CarryOverMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DaysPerYear")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("LeaveRulesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeaveRulesId", "Level")
+                        .IsUnique();
+
+                    b.ToTable("LeaveGradeRules");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveRules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CarryOverDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CarryOverMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Grant")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MinimumDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("YearStartMonth")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("LeaveRules");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.LeaveEntitlements.LeaveEntitlement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -11103,6 +11501,174 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.ToTable("LeaveTypes");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FinalPayNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("LastDay")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("LeaveDaysToPay")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("LeaveLeft")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("NoticeDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 0 AND \"DeletedAt\" IS NULL");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("LeaverCases");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverChecklistItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("LeaverChecklist");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClearedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClearedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LeaverCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClearedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("LeaverCaseId");
+
+                    b.ToTable("LeaverItems");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.MaterialARD.MaterialAnalyticalRawData", b =>
@@ -11413,6 +11979,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<decimal>("AllocatedQuantity")
                         .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -12020,7 +12589,7 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("MaterialBatchId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ProductionScheduleProductId")
+                    b.Property<Guid?>("ProductionScheduleProductId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ProductionUnstartRepairId")
@@ -12031,6 +12600,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<DateTime?>("ReleasedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RndMaterialLotId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("UoMId")
                         .HasColumnType("uuid");
@@ -12056,13 +12628,18 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("ProductionScheduleProductId");
 
+                    b.HasIndex("RndMaterialLotId");
+
                     b.HasIndex("UoMId");
 
                     b.HasIndex("WarehouseId");
 
                     b.HasIndex("WarehouseLocationShelfId");
 
-                    b.ToTable("MaterialBatchReservedQuantities");
+                    b.ToTable("MaterialBatchReservedQuantities", t =>
+                        {
+                            t.HasCheckConstraint("CK_MaterialBatchReservedQuantities_HeldFor", "(\"ProductionScheduleProductId\" IS NULL) <> (\"RndMaterialLotId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Materials.Batch.MaterialDisposal", b =>
@@ -14608,6 +15185,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("PayGradeId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("SsnitExempt")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("TaxStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Tier3Rate")
+                        .HasColumnType("numeric");
+
                     b.Property<bool>("Tier3VoluntaryEnrolled")
                         .HasColumnType("boolean");
 
@@ -14683,6 +15269,65 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.ToTable("EmployeeTaxReliefs");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.OvertimeRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("HolidayRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("JuniorStaff")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("MonthlyHours")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("RestDayRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool>("SeniorManagement")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("SeniorStaff")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("WorkingDayRate")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("OvertimeRates");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Payroll.PayGrade", b =>
@@ -14904,6 +15549,71 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("PayrollDeductions");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.PayrollRules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BonusLimitPercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("BonusTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("CasualTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("NonResidentBonusTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("NonResidentTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeExcessTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeIncomeLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeLimitPercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeTaxRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("PartMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("PayrollRules");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Payroll.PayrollRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -15021,6 +15731,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal>("BasicSalary")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("Bonus")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("BonusAtSpecialRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("BonusTax")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -15042,8 +15761,23 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("MonthlySalary")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("NetPay")
                         .HasColumnType("numeric");
+
+                    b.Property<decimal>("OtherTaxablePay")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeAtSpecialRate")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("OvertimeTax")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("PaidDays")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("PayeTax")
                         .HasColumnType("numeric");
@@ -15051,16 +15785,28 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("PayrollRunId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("PensionablePay")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("PeriodDays")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("SsnitEmployeeContribution")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("SsnitEmployerContribution")
                         .HasColumnType("numeric");
 
+                    b.Property<int>("TaxStatus")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("TaxableIncome")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("Tier2Contribution")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Tier3Contribution")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("TotalAdditions")
@@ -15074,6 +15820,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<decimal>("TotalReliefs")
                         .HasColumnType("numeric");
+
+                    b.Property<int>("UnpaidLeaveDays")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -15121,6 +15870,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("OvertimeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PayrollAdditionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PayrollDeductionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PayslipId")
                         .HasColumnType("uuid");
 
@@ -15137,6 +15895,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("OvertimeRequestId");
+
+                    b.HasIndex("PayrollAdditionId");
+
+                    b.HasIndex("PayrollDeductionId");
 
                     b.HasIndex("PayslipId");
 
@@ -15415,6 +16179,9 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<Guid?>("SelfAssessmentRecordedById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("SelfAssessmentSubmittedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -15437,6 +16204,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.HasIndex("ReviewerId");
+
+                    b.HasIndex("SelfAssessmentRecordedById");
 
                     b.ToTable("PerformanceReviews");
                 });
@@ -16401,6 +17170,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -16582,6 +17354,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -17052,6 +17827,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -19390,6 +20168,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("AllocateProductionOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -19635,6 +20416,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -19832,6 +20616,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("AmountInFigures")
                         .HasMaxLength(1000000)
                         .HasColumnType("character varying(1000000)");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -23682,11 +24469,226 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("RecoverableItemReports");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Candidate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTime?>("InterviewAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InterviewPlace")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("InvitedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OfferNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("OfferSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("OfferStartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("OfferType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("OfferedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Stage")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("VacancyId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("VacancyId");
+
+                    b.ToTable("Candidates");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.InterviewNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("InterviewNotes");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Vacancy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CloseReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ClosingDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("DesignationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Positions")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StaffRequisitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("DesignationId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("StaffRequisitionId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("Vacancies");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Requisitions.Requisition", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -24575,11 +25577,19 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("ProductId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<Guid>("RndProjectId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Technique")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
                     b.Property<DateTime?>("TransferredAt")
                         .HasColumnType("timestamp with time zone");
@@ -24625,6 +25635,362 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("RndAnalyticalMethods");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndMethodRequirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Criterion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Lower")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RndAnalyticalMethodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Upper")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RndAnalyticalMethodId");
+
+                    b.ToTable("RndMethodRequirements");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndMethodResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("EntryNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RawDataReference")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RecordedByName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RndMethodRequirementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Value")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("RndMethodRequirementId", "EntryNumber")
+                        .IsUnique();
+
+                    b.ToTable("RndMethodResults");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndDeviations.RndDeviation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AssessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AssessedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClosureNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("CorrectiveAction")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Impact")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("LimitsToDevelopment")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("RaisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RaisedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndStabilityStudyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTechnologyTransferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialStageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RootCause")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int?>("Severity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssessedById");
+
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RaisedById");
+
+                    b.HasIndex("RndProjectId");
+
+                    b.HasIndex("RndStabilityStudyId");
+
+                    b.HasIndex("RndTechnologyTransferId");
+
+                    b.HasIndex("RndTrialBatchId");
+
+                    b.HasIndex("RndTrialStageId");
+
+                    b.ToTable("RndDeviations");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndDocuments.RndDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChangeReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ContentJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndFormulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTechnologyTransferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubmittedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SupersedesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedById");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("RndFormulationId");
+
+                    b.HasIndex("RndTechnologyTransferId");
+
+                    b.HasIndex("SubmittedById");
+
+                    b.HasIndex("SupersedesId");
+
+                    b.HasIndex("Code", "Version")
+                        .IsUnique();
+
+                    b.HasIndex("RndProjectId", "Kind");
+
+                    b.HasIndex(new[] { "Code" }, "IX_RndDocuments_OneOpen")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN (0, 1, 2) AND \"LockedAt\" IS NULL AND \"DeletedAt\" IS NULL");
+
+                    b.ToTable("RndDocuments");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.RndFormulations.RndFormulation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -24633,6 +25999,10 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ChangeReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -24649,11 +26019,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("RndProjectId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("SupersedesId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -24669,7 +26045,10 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("LastUpdatedById");
 
-                    b.HasIndex("RndProjectId");
+                    b.HasIndex("SupersedesId");
+
+                    b.HasIndex("RndProjectId", "Version")
+                        .IsUnique();
 
                     b.ToTable("RndFormulations");
                 });
@@ -24761,6 +26140,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Function")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
                     b.Property<string>("Grade")
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
@@ -24783,10 +26166,14 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
-                    b.Property<decimal?>("Percentage")
+                    b.Property<decimal?>("OveragePercent")
                         .HasColumnType("numeric");
 
-                    b.Property<decimal>("PrescribedQuantity")
+                    b.Property<string>("OverageReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("Percentage")
                         .HasColumnType("numeric");
 
                     b.Property<Guid>("RndFormulationId")
@@ -24859,17 +26246,249 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("RndFormulationItemSubstitutes");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndMaterialLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("DestroyedQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IssuedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LotNumber")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<Guid>("MaterialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MaterialCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MaterialName")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("ReconciledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReconciledById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReconciliationNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("RefusalReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequisitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ReturnedQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SourceShelfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UoMId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UsableUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Variance")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("IssuedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("MaterialBatchId");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("ReconciledById");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("RequisitionId");
+
+                    b.HasIndex("RndTrialBatchId");
+
+                    b.HasIndex("SourceShelfId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UoMId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.ToTable("RndMaterialLots");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndWeighing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Balance")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime?>("CalibrationValidUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("CorrectsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Gross")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Net")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("RndMaterialLotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Tare")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("WeighedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WeighedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WeighedByName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectsId");
+
+                    b.HasIndex("RndMaterialLotId");
+
+                    b.HasIndex("WeighedById");
+
+                    b.ToTable("RndWeighings");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndWeighingCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CheckedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CheckedByName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RndWeighingId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckedById");
+
+                    b.HasIndex("RndWeighingId")
+                        .IsUnique();
+
+                    b.ToTable("RndWeighingChecks");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.RndProjects.RndProject", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
                     b.Property<Guid?>("AttachmentId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("BaselineAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("BaselineJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("Code")
                         .HasMaxLength(100)
@@ -24884,7 +26503,7 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("DepartmentId")
+                    b.Property<Guid?>("DepartmentId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("LastDeletedById")
@@ -24900,14 +26519,27 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("ProductId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Purpose")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("QtppFormId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("RequestedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RequestingDepartmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("StatusBeforeHold")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTime?>("TargetLaunchDate")
                         .HasColumnType("timestamp with time zone");
@@ -24923,6 +26555,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("AttachmentId");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("DepartmentId");
@@ -24936,6 +26571,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("QtppFormId");
 
                     b.HasIndex("RequestedById");
+
+                    b.HasIndex("RequestingDepartmentId");
 
                     b.ToTable("RndProjects");
                 });
@@ -25067,6 +26704,10 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ConditionKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -25085,21 +26726,24 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("MissedReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<DateTime?>("PulledAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("PulledById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ResultsSummary")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
+                    b.Property<Guid>("RndStabilityChamberId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("RndStabilityStudyId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("RndTestRequestId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("TimePointMonths")
                         .HasColumnType("integer");
@@ -25107,9 +26751,14 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("WindowDays")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("DueDate");
 
                     b.HasIndex("LastDeletedById");
 
@@ -25117,7 +26766,12 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("PulledById");
 
-                    b.HasIndex("RndStabilityStudyId");
+                    b.HasIndex("RndStabilityChamberId");
+
+                    b.HasIndex("RndTestRequestId");
+
+                    b.HasIndex("RndStabilityStudyId", "ConditionKey", "TimePointMonths")
+                        .IsUnique();
 
                     b.ToTable("RndStabilityPullPoints");
                 });
@@ -25127,6 +26781,23 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal?>("ConcludedShelfLifeMonths")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Conclusion")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -25143,13 +26814,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("ProtocolFormId")
+                    b.Property<Guid>("ProtocolId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("RndProjectId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RndStabilityChamberId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("RndTrialBatchId")
@@ -25166,21 +26834,116 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClosedById");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
 
-                    b.HasIndex("ProtocolFormId");
+                    b.HasIndex("ProtocolId");
 
                     b.HasIndex("RndProjectId");
-
-                    b.HasIndex("RndStabilityChamberId");
 
                     b.HasIndex("RndTrialBatchId");
 
                     b.ToTable("RndStabilityStudies");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BillOfMaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ContentJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ProductionApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ProductionApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("QualityApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("QualityApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RejectedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndTechnologyTransferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BillOfMaterialId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductionApprovedById");
+
+                    b.HasIndex("QualityApprovedById");
+
+                    b.HasIndex("RejectedById");
+
+                    b.HasIndex("RndTechnologyTransferId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("RndProductionDrafts");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", b =>
@@ -25189,11 +26952,13 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("Approved")
-                        .HasColumnType("boolean");
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
-                    b.Property<Guid?>("BillOfMaterialId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
@@ -25216,23 +26981,13 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("ExecutionStartedById")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("GapAnalysisFormId")
-                        .HasColumnType("uuid");
-
                     b.Property<Guid?>("LastDeletedById")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ProtocolApprovalComments")
-                        .HasMaxLength(4000)
-                        .HasColumnType("character varying(4000)");
-
-                    b.Property<DateTime?>("ProtocolApprovedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ProtocolApprovedById")
+                    b.Property<Guid>("ProcedureId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("RndFormulationId")
@@ -25249,19 +27004,20 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.HasIndex("CompletedById");
 
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("ExecutionStartedById");
 
-                    b.HasIndex("GapAnalysisFormId");
-
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
 
-                    b.HasIndex("ProtocolApprovedById");
+                    b.HasIndex("ProcedureId");
 
                     b.HasIndex("RndFormulationId");
 
@@ -25270,82 +27026,145 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("RndTechnologyTransfers");
                 });
 
-            modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferApprovals", b =>
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("ActivatedAt")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<string>("ArNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
-                    b.Property<Guid>("ApprovalId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
-                    b.Property<DateTime?>("ApprovalTime")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ApprovedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Comments")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                    b.Property<int?>("ContainersSampled")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Order")
-                        .HasColumnType("integer");
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
 
-                    b.Property<bool>("Required")
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("HoldsTrial")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("RndTechnologyTransferId")
+                    b.Property<Guid?>("LastDeletedById")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("RoleId")
+                    b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime?>("StageStartTime")
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("ReceivedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReceivedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RequestedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndStabilityStudyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialStageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("SampleQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("SampleType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SampleUoMId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("SampledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SampledById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SamplingNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<Guid?>("UserId")
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubmittedById")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ApprovedById");
-
-                    b.HasIndex("RndTechnologyTransferId");
-
-                    b.HasIndex("RoleId");
-
-                    b.HasIndex("UserId");
-
-                    b.HasIndex("ApprovalId", "RndTechnologyTransferId", "Order", "UserId", "RoleId")
+                    b.HasIndex("ArNumber")
                         .IsUnique();
 
-                    b.ToTable("RndTechnologyTransferApprovals");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ReceivedById");
+
+                    b.HasIndex("RequestedById");
+
+                    b.HasIndex("RndStabilityStudyId");
+
+                    b.HasIndex("RndTrialBatchId");
+
+                    b.HasIndex("RndTrialStageId");
+
+                    b.HasIndex("SampleUoMId");
+
+                    b.HasIndex("SampledById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubmittedById");
+
+                    b.ToTable("RndTestRequests");
                 });
 
-            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", b =>
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequestTest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("BatchCode")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<decimal>("BatchSize")
-                        .HasColumnType("numeric");
-
-                    b.Property<Guid?>("BatchSizeUoMId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
@@ -25363,6 +27182,372 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("LimitType")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("LowerLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Requirement")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("RndAnalyticalMethodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndTestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("UpperLimit")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RndAnalyticalMethodId");
+
+                    b.HasIndex("RndTestRequestId");
+
+                    b.ToTable("RndTestRequestTests");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AnalysedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("CorrectsResultId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EntryNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Instrument")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool?>("Passed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RawDataReference")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RecordedByName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RndTestRequestTestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Value")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectsResultId");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("RndTestRequestTestId", "EntryNumber")
+                        .IsUnique();
+
+                    b.ToTable("RndTestResults");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("RndProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialStageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Subject")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("RndProjectId");
+
+                    b.HasIndex("RndTestRequestId");
+
+                    b.HasIndex("RndTrialStageId");
+
+                    b.HasIndex("RndTrialBatchId", "OccurredAt");
+
+                    b.HasIndex("Subject", "SubjectId");
+
+                    b.ToTable("RndEvents");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndSignature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Meaning")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RndProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SignedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SignedContent")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SignerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Subject")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RndProjectId");
+
+                    b.HasIndex("RndTestRequestId");
+
+                    b.HasIndex("RndTrialBatchId");
+
+                    b.HasIndex("SignedById");
+
+                    b.HasIndex("Subject", "SubjectId");
+
+                    b.ToTable("RndSignatures");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndStageEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("CorrectsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecordedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RecordedByName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RndTrialStageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Value")
+                        .HasColumnType("numeric");
+
+                    b.Property<bool?>("WithinLimits")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrectsId");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("RndTrialStageId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("RndStageEntries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AbortReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("ActualYield")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BatchCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("BatchSize")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid?>("BatchSizeUoMId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Conclusion")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DevelopmentUseOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("DevelopmentUseReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EndedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("FormulaVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("HoldReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("ManufacturingDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -25370,10 +27555,36 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("PerformedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ProcedureId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ProductDisposition")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductDispositionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<Guid?>("ProtocolFormId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Purpose")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RecordReviewComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("RecordReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RecordReviewedById")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("RndFormulationId")
@@ -25382,8 +27593,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("RndProjectId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RndTechnologyTransferId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("ScaleType")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("StartedById")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -25393,9 +27613,16 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BatchCode")
+                        .IsUnique();
+
                     b.HasIndex("BatchSizeUoMId");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("EndedById");
 
                     b.HasIndex("LastDeletedById");
 
@@ -25403,13 +27630,184 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("PerformedById");
 
+                    b.HasIndex("ProcedureId");
+
                     b.HasIndex("ProtocolFormId");
+
+                    b.HasIndex("RecordReviewedById");
 
                     b.HasIndex("RndFormulationId");
 
                     b.HasIndex("RndProjectId");
 
+                    b.HasIndex("RndTechnologyTransferId");
+
+                    b.HasIndex("StartedById");
+
                     b.ToTable("RndTrialBatches");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialFormulaLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BaseQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Function")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Grade")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("MaterialCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MaterialName")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("MaterialType")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("OveragePercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("OverageReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<decimal?>("Percentage")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("PrescribedQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("PrescribedUnit")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("RndTrialBatchId");
+
+                    b.ToTable("RndTrialFormulaLines");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AddedReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DefinitionJson")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("FinishedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<bool>("NeedsRelease")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RepeatsStageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RndTrialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SkipReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("StartedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("FinishedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RepeatsStageId");
+
+                    b.HasIndex("StartedById");
+
+                    b.HasIndex(new[] { "RndTrialBatchId" }, "IX_RndTrialStages_OneRunning")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1 AND \"DeletedAt\" IS NULL");
+
+                    b.ToTable("RndTrialStages");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Roles.Role", b =>
@@ -25956,6 +28354,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AveragingWeeks")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -26003,6 +28404,396 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("WorkingHoursPolicies");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.ShiftCrews.ShiftCrew", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("ShiftCrews");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftCrews.ShiftCrewMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShiftCrewId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique();
+
+                    b.HasIndex("ShiftCrewId");
+
+                    b.ToTable("ShiftCrewMembers");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftHandovers.ShiftHandover", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Equipment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("HandedOverAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("HandedOverById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("IncomingShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OutgoingShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Problems")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReceivedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReceivedComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Safety")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("ShiftCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WorkDone")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("HandedOverById");
+
+                    b.HasIndex("IncomingShiftTypeId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("OutgoingShiftTypeId");
+
+                    b.HasIndex("ReceivedById");
+
+                    b.HasIndex("ShiftCategoryId");
+
+                    b.HasIndex("DepartmentId", "ShiftCategoryId", "Date", "OutgoingShiftTypeId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("ShiftHandovers");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftHandovers.ShiftHandoverBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ProductionActivityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShiftHandoverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StepName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductionActivityId");
+
+                    b.HasIndex("ShiftHandoverId");
+
+                    b.ToTable("ShiftHandoverBatches");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftPatterns.ShiftPattern", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("ShiftPatterns");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftPatterns.ShiftPatternDay", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShiftPatternId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftPatternId");
+
+                    b.HasIndex("ShiftTypeId");
+
+                    b.ToTable("ShiftPatternDays");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Added")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ScheduleDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ShiftRosterEventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("ShiftRosterEventId");
+
+                    b.HasIndex("ShiftTypeId");
+
+                    b.ToTable("ShiftRosterChanges");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ShiftScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ShiftsAdded")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ShiftsRemoved")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ShiftScheduleId");
+
+                    b.ToTable("ShiftRosterEvents");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterRules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ApprovalRequired")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NoticeDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("StopShortRosters")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Swaps")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("ShiftRosterRules");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.ShiftSchedules.ShiftSchedule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -26033,6 +28824,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("RosterStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RosterVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ScheduleName")
                         .HasColumnType("text");
 
@@ -26056,6 +28853,102 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.ToTable("ShiftSchedules");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftSwaps.ShiftSwapRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ColleagueId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionComment")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReturnAssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReturnDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReturnShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ScheduleDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ShiftAssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShiftScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColleagueId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RequesterId");
+
+                    b.HasIndex("ReturnShiftTypeId");
+
+                    b.HasIndex("ShiftAssignmentId");
+
+                    b.HasIndex("ShiftScheduleId");
+
+                    b.HasIndex("ShiftTypeId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("ShiftSwapRequests");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ShiftTypes.ShiftType", b =>
@@ -26088,11 +28981,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("RotationType")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("RunsOnHolidays")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ShiftName")
                         .HasColumnType("text");
 
                     b.Property<TimeOnly>("StartTime")
                         .HasColumnType("time without time zone");
+
+                    b.Property<int>("UnpaidBreakMinutes")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -26337,6 +29236,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalRejectedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
@@ -26714,6 +29616,161 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("Sites");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.StaffCases.StaffCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AppealAnswer")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("AppealDecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AppealDecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AppealOutcome")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AppealReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("AppealedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("HappenedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HearingAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HearingPlace")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("OutcomeEndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("OutcomeFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OutcomeReason")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("OutcomeUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppealDecidedById");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("EmployeeId", "OutcomeUntil");
+
+                    b.ToTable("StaffCases");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffCases.StaffCaseNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StaffCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("StaffCaseId");
+
+                    b.ToTable("StaffCaseNotes");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.StaffRequisitions.StaffRequisition", b =>
                 {
                     b.Property<Guid>("Id")
@@ -26848,6 +29905,352 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("StaffRequisitionApprovals");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.Skill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsSupervisory")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ValidMonths")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("Skills");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.SkillOperation", b =>
+                {
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SkillId", "OperationId");
+
+                    b.HasIndex("OperationId");
+
+                    b.ToTable("SkillOperation");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.TrainingRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CompletedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ExpiresOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Trainer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WithdrawnById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WithdrawnReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("ExpiresOn");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("SkillId");
+
+                    b.HasIndex("EmployeeId", "SkillId");
+
+                    b.ToTable("TrainingRecords");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffingNeeds.StaffingNeed", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MinimumPeople")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumSupervisors")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ShiftCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShiftTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ShiftCategoryId");
+
+                    b.HasIndex("ShiftTypeId");
+
+                    b.HasIndex("DepartmentId", "ShiftCategoryId", "ShiftTypeId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("DepartmentId", "ShiftCategoryId", "ShiftTypeId"), false);
+
+                    b.ToTable("StaffingNeeds");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffingNeeds.StaffingNeedSkill", b =>
+                {
+                    b.Property<Guid>("StaffingNeedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MinimumPeople")
+                        .HasColumnType("integer");
+
+                    b.HasKey("StaffingNeedId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("StaffingNeedSkill");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StepSigning.StepException", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("OffShift")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Problems")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ProductionActivityStepId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Status")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Untrained")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("ProductionActivityStepId", "UserId");
+
+                    b.ToTable("StepExceptions");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StepSigning.StepSigningRules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CheckShift")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CheckTraining")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GraceMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("StopFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("StepSigningRules");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.StockAdjustments.StockAdjustment", b =>
@@ -29523,6 +32926,21 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("usertokens", (string)null);
                 });
 
+            modelBuilder.Entity("OvertimeRequestEmployees", b =>
+                {
+                    b.Property<Guid>("EmployeesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OvertimeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("EmployeesId", "OvertimeRequestId");
+
+                    b.HasIndex("OvertimeRequestId");
+
+                    b.ToTable("OvertimeRequestEmployees");
+                });
+
             modelBuilder.Entity("ServiceServiceProvider", b =>
                 {
                     b.Property<Guid>("ServiceProvidersId")
@@ -29829,6 +33247,38 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("UserId");
 
                     b.Navigation("Approval");
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Approvals.DocumentApproval", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Approvals.Approval", "Approval")
+                        .WithMany()
+                        .HasForeignKey("ApprovalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Roles.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Approval");
+
+                    b.Navigation("ApprovedBy");
 
                     b.Navigation("Role");
 
@@ -31077,10 +34527,6 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
-                    b.HasOne("DOMAIN.Entities.OvertimeRequests.OvertimeRequest", null)
-                        .WithMany("Employees")
-                        .HasForeignKey("OvertimeRequestId");
-
                     b.HasOne("DOMAIN.Entities.Users.User", "ReportingManager")
                         .WithMany()
                         .HasForeignKey("ReportingManagerId");
@@ -31402,6 +34848,92 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("LastUpdatedById");
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.EmploymentContract", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ConfirmedBy")
+                        .WithMany()
+                        .HasForeignKey("ConfirmedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("ConfirmedBy");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.EmploymentRules", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.EmploymentContracts.JobHistoryEntry", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Employee");
 
                     b.Navigation("LastDeletedBy");
 
@@ -35393,6 +38925,72 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("ServiceProvider");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveEntry", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.LeaveRequests.LeaveRequest", "LeaveRequest")
+                        .WithMany()
+                        .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("LeaveRequest");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveGradeRule", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.LeaveBalances.LeaveRules", null)
+                        .WithMany("Grades")
+                        .HasForeignKey("LeaveRulesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveRules", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.LeaveEntitlements.LeaveEntitlement", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -35505,6 +39103,95 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverCase", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverChecklistItem", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverItem", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ClearedBy")
+                        .WithMany()
+                        .HasForeignKey("ClearedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Leavers.LeaverCase", "LeaverCase")
+                        .WithMany("Items")
+                        .HasForeignKey("LeaverCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClearedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("LeaverCase");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.MaterialARD.MaterialAnalyticalRawData", b =>
@@ -36101,8 +39788,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.ProductionSchedules.ProductionScheduleProduct", "ProductionScheduleProduct")
                         .WithMany()
                         .HasForeignKey("ProductionScheduleProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("DOMAIN.Entities.RndMaterials.RndMaterialLot", "RndMaterialLot")
+                        .WithMany()
+                        .HasForeignKey("RndMaterialLotId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DOMAIN.Entities.Base.UnitOfMeasure", "UoM")
                         .WithMany()
@@ -36129,6 +39820,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("MaterialBatch");
 
                     b.Navigation("ProductionScheduleProduct");
+
+                    b.Navigation("RndMaterialLot");
 
                     b.Navigation("UoM");
 
@@ -37426,6 +41119,27 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.OvertimeRate", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Payroll.PayGrade", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -37520,6 +41234,27 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("CreatedBy");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.PayrollRules", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
 
                     b.Navigation("LastDeletedBy");
 
@@ -37635,6 +41370,10 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.OvertimeRequests.OvertimeRequest", "OvertimeRequest")
+                        .WithMany()
+                        .HasForeignKey("OvertimeRequestId");
+
                     b.HasOne("DOMAIN.Entities.Payroll.Payslip", "Payslip")
                         .WithMany("LineItems")
                         .HasForeignKey("PayslipId")
@@ -37646,6 +41385,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("OvertimeRequest");
 
                     b.Navigation("Payslip");
                 });
@@ -37796,6 +41537,10 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("ReviewerId");
 
+                    b.HasOne("DOMAIN.Entities.Users.User", "SelfAssessmentRecordedBy")
+                        .WithMany()
+                        .HasForeignKey("SelfAssessmentRecordedById");
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("Cycle");
@@ -37807,6 +41552,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
 
                     b.Navigation("Reviewer");
+
+                    b.Navigation("SelfAssessmentRecordedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Performance.PerformanceReviewApproval", b =>
@@ -42669,6 +46416,109 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Candidate", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Recruitment.Vacancy", "Vacancy")
+                        .WithMany("Candidates")
+                        .HasForeignKey("VacancyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Vacancy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.InterviewNote", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Recruitment.Candidate", "Candidate")
+                        .WithMany("Notes")
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("Candidate");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Vacancy", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Designations.Designation", "Designation")
+                        .WithMany()
+                        .HasForeignKey("DesignationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.StaffRequisitions.StaffRequisition", "StaffRequisition")
+                        .WithMany()
+                        .HasForeignKey("StaffRequisitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("Designation");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("StaffRequisition");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Requisitions.Requisition", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -43262,6 +47112,212 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("ValidationProtocolForm");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndMethodRequirement", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.RndAnalyticalMethods.RndAnalyticalMethod", "RndAnalyticalMethod")
+                        .WithMany("Requirements")
+                        .HasForeignKey("RndAnalyticalMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("RndAnalyticalMethod");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndMethodResult", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndAnalyticalMethods.RndMethodRequirement", "RndMethodRequirement")
+                        .WithMany("Results")
+                        .HasForeignKey("RndMethodRequirementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("RndMethodRequirement");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndDeviations.RndDeviation", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "AssessedBy")
+                        .WithMany()
+                        .HasForeignKey("AssessedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RaisedBy")
+                        .WithMany()
+                        .HasForeignKey("RaisedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
+                        .WithMany()
+                        .HasForeignKey("RndProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy", "RndStabilityStudy")
+                        .WithMany()
+                        .HasForeignKey("RndStabilityStudyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", "RndTechnologyTransfer")
+                        .WithMany()
+                        .HasForeignKey("RndTechnologyTransferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany()
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialStage", "RndTrialStage")
+                        .WithMany()
+                        .HasForeignKey("RndTrialStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AssessedBy");
+
+                    b.Navigation("ClosedBy");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("RaisedBy");
+
+                    b.Navigation("RndProject");
+
+                    b.Navigation("RndStabilityStudy");
+
+                    b.Navigation("RndTechnologyTransfer");
+
+                    b.Navigation("RndTrialBatch");
+
+                    b.Navigation("RndTrialStage");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndDocuments.RndDocument", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndFormulations.RndFormulation", "RndFormulation")
+                        .WithMany()
+                        .HasForeignKey("RndFormulationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
+                        .WithMany()
+                        .HasForeignKey("RndProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", "RndTechnologyTransfer")
+                        .WithMany()
+                        .HasForeignKey("RndTechnologyTransferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndDocuments.RndDocument", "Supersedes")
+                        .WithMany()
+                        .HasForeignKey("SupersedesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ApprovedBy");
+
+                    b.Navigation("Author");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("RndFormulation");
+
+                    b.Navigation("RndProject");
+
+                    b.Navigation("RndTechnologyTransfer");
+
+                    b.Navigation("SubmittedBy");
+
+                    b.Navigation("Supersedes");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.RndFormulations.RndFormulation", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -43282,6 +47338,11 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.RndFormulations.RndFormulation", "Supersedes")
+                        .WithMany()
+                        .HasForeignKey("SupersedesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("LastDeletedBy");
@@ -43289,6 +47350,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
 
                     b.Navigation("RndProject");
+
+                    b.Navigation("Supersedes");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndFormulations.RndFormulationApprovals", b =>
@@ -43416,6 +47479,150 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("SubstituteMaterial");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndMaterialLot", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "IssuedBy")
+                        .WithMany()
+                        .HasForeignKey("IssuedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
+                        .WithMany()
+                        .HasForeignKey("MaterialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Materials.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ReconciledBy")
+                        .WithMany()
+                        .HasForeignKey("ReconciledById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Requisitions.Requisition", "Requisition")
+                        .WithMany()
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany()
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Warehouses.ShelfMaterialBatch", "SourceShelf")
+                        .WithMany()
+                        .HasForeignKey("SourceShelfId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Base.UnitOfMeasure", "UoM")
+                        .WithMany()
+                        .HasForeignKey("UoMId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Warehouses.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("IssuedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Material");
+
+                    b.Navigation("MaterialBatch");
+
+                    b.Navigation("ReconciledBy");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("Requisition");
+
+                    b.Navigation("RndTrialBatch");
+
+                    b.Navigation("SourceShelf");
+
+                    b.Navigation("UoM");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndWeighing", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.RndMaterials.RndWeighing", "Corrects")
+                        .WithMany()
+                        .HasForeignKey("CorrectsId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndMaterials.RndMaterialLot", "RndMaterialLot")
+                        .WithMany("Weighings")
+                        .HasForeignKey("RndMaterialLotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "WeighedBy")
+                        .WithMany()
+                        .HasForeignKey("WeighedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Corrects");
+
+                    b.Navigation("RndMaterialLot");
+
+                    b.Navigation("WeighedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndWeighingCheck", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CheckedBy")
+                        .WithMany()
+                        .HasForeignKey("CheckedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndMaterials.RndWeighing", "RndWeighing")
+                        .WithOne("Check")
+                        .HasForeignKey("DOMAIN.Entities.RndMaterials.RndWeighingCheck", "RndWeighingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CheckedBy");
+
+                    b.Navigation("RndWeighing");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.RndProjects.RndProject", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Attachments.Attachment", "Attachment")
@@ -43430,8 +47637,7 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
                         .WithMany()
                         .HasForeignKey("DepartmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
                         .WithMany()
@@ -43457,6 +47663,11 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "RequestingDepartment")
+                        .WithMany()
+                        .HasForeignKey("RequestingDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Attachment");
 
                     b.Navigation("CreatedBy");
@@ -43472,6 +47683,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("QtppForm");
 
                     b.Navigation("RequestedBy");
+
+                    b.Navigation("RequestingDepartment");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndProjects.RndProjectApprovals", b =>
@@ -43551,11 +47764,22 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("PulledById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.RndStabilityStudies.RndStabilityChamber", "RndStabilityChamber")
+                        .WithMany()
+                        .HasForeignKey("RndStabilityChamberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy", "RndStabilityStudy")
                         .WithMany("PullPoints")
                         .HasForeignKey("RndStabilityStudyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestRequest", "RndTestRequest")
+                        .WithMany()
+                        .HasForeignKey("RndTestRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("CreatedBy");
 
@@ -43565,11 +47789,20 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("PulledBy");
 
+                    b.Navigation("RndStabilityChamber");
+
                     b.Navigation("RndStabilityStudy");
+
+                    b.Navigation("RndTestRequest");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ClosedBy")
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById");
@@ -43582,20 +47815,15 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
-                    b.HasOne("DOMAIN.Entities.Forms.Form", "ProtocolForm")
+                    b.HasOne("DOMAIN.Entities.RndDocuments.RndDocument", "Protocol")
                         .WithMany()
-                        .HasForeignKey("ProtocolFormId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("ProtocolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
                         .WithMany()
                         .HasForeignKey("RndProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("DOMAIN.Entities.RndStabilityStudies.RndStabilityChamber", "RndStabilityChamber")
-                        .WithMany()
-                        .HasForeignKey("RndStabilityChamberId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -43605,19 +47833,84 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("ClosedBy");
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
 
-                    b.Navigation("ProtocolForm");
+                    b.Navigation("Protocol");
 
                     b.Navigation("RndProject");
 
-                    b.Navigation("RndStabilityChamber");
-
                     b.Navigation("RndTrialBatch");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndProductionDraft", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.BillOfMaterials.BillOfMaterial", "BillOfMaterial")
+                        .WithMany()
+                        .HasForeignKey("BillOfMaterialId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Products.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ProductionApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ProductionApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "QualityApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("QualityApprovedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RejectedBy")
+                        .WithMany()
+                        .HasForeignKey("RejectedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", "RndTechnologyTransfer")
+                        .WithMany("Drafts")
+                        .HasForeignKey("RndTechnologyTransferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("BillOfMaterial");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductionApprovedBy");
+
+                    b.Navigation("QualityApprovedBy");
+
+                    b.Navigation("RejectedBy");
+
+                    b.Navigation("RndTechnologyTransfer");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", b =>
@@ -43636,11 +47929,6 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("ExecutionStartedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("DOMAIN.Entities.Forms.Form", "GapAnalysisForm")
-                        .WithMany()
-                        .HasForeignKey("GapAnalysisFormId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
                         .WithMany()
                         .HasForeignKey("LastDeletedById");
@@ -43649,10 +47937,11 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
-                    b.HasOne("DOMAIN.Entities.Users.User", "ProtocolApprovedBy")
+                    b.HasOne("DOMAIN.Entities.RndDocuments.RndDocument", "Procedure")
                         .WithMany()
-                        .HasForeignKey("ProtocolApprovedById")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .HasForeignKey("ProcedureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("DOMAIN.Entities.RndFormulations.RndFormulation", "RndFormulation")
                         .WithMany()
@@ -43663,7 +47952,7 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
                         .WithMany()
                         .HasForeignKey("RndProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CompletedBy");
@@ -43672,54 +47961,258 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("ExecutionStartedBy");
 
-                    b.Navigation("GapAnalysisForm");
-
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
 
-                    b.Navigation("ProtocolApprovedBy");
+                    b.Navigation("Procedure");
 
                     b.Navigation("RndFormulation");
 
                     b.Navigation("RndProject");
                 });
 
-            modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransferApprovals", b =>
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequest", b =>
                 {
-                    b.HasOne("DOMAIN.Entities.Approvals.Approval", "Approval")
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
-                        .HasForeignKey("ApprovalId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ReceivedBy")
+                        .WithMany()
+                        .HasForeignKey("ReceivedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("DOMAIN.Entities.Users.User", "ApprovedBy")
+                    b.HasOne("DOMAIN.Entities.RndStabilityStudies.RndStabilityStudy", "RndStabilityStudy")
                         .WithMany()
-                        .HasForeignKey("ApprovedById");
+                        .HasForeignKey("RndStabilityStudyId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", "RndTechnologyTransfer")
-                        .WithMany("Approvals")
-                        .HasForeignKey("RndTechnologyTransferId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany()
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("DOMAIN.Entities.Roles.Role", "Role")
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialStage", "RndTrialStage")
                         .WithMany()
-                        .HasForeignKey("RoleId");
+                        .HasForeignKey("RndTrialStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("DOMAIN.Entities.Users.User", "User")
+                    b.HasOne("DOMAIN.Entities.Base.UnitOfMeasure", "SampleUoM")
                         .WithMany()
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("SampleUoMId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("Approval");
+                    b.HasOne("DOMAIN.Entities.Users.User", "SampledBy")
+                        .WithMany()
+                        .HasForeignKey("SampledById")
+                        .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("ApprovedBy");
+                    b.HasOne("DOMAIN.Entities.Users.User", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedById")
+                        .OnDelete(DeleteBehavior.Restrict);
 
-                    b.Navigation("RndTechnologyTransfer");
+                    b.Navigation("CreatedBy");
 
-                    b.Navigation("Role");
+                    b.Navigation("DecidedBy");
 
-                    b.Navigation("User");
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ReceivedBy");
+
+                    b.Navigation("RequestedBy");
+
+                    b.Navigation("RndStabilityStudy");
+
+                    b.Navigation("RndTrialBatch");
+
+                    b.Navigation("RndTrialStage");
+
+                    b.Navigation("SampleUoM");
+
+                    b.Navigation("SampledBy");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequestTest", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.RndAnalyticalMethods.RndAnalyticalMethod", "RndAnalyticalMethod")
+                        .WithMany()
+                        .HasForeignKey("RndAnalyticalMethodId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestRequest", "RndTestRequest")
+                        .WithMany("Tests")
+                        .HasForeignKey("RndTestRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("RndAnalyticalMethod");
+
+                    b.Navigation("RndTestRequest");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestResult", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestResult", "CorrectsResult")
+                        .WithMany()
+                        .HasForeignKey("CorrectsResultId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestRequestTest", "RndTestRequestTest")
+                        .WithMany("Results")
+                        .HasForeignKey("RndTestRequestTestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CorrectsResult");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("RndTestRequestTest");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndEvent", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
+                        .WithMany()
+                        .HasForeignKey("RndProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RndTestRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany()
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialStage", null)
+                        .WithMany()
+                        .HasForeignKey("RndTrialStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("RndProject");
+
+                    b.Navigation("RndTrialBatch");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndSignature", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.RndProjects.RndProject", "RndProject")
+                        .WithMany()
+                        .HasForeignKey("RndProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTestRequests.RndTestRequest", "RndTestRequest")
+                        .WithMany()
+                        .HasForeignKey("RndTestRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany()
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "SignedBy")
+                        .WithMany()
+                        .HasForeignKey("SignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RndProject");
+
+                    b.Navigation("RndTestRequest");
+
+                    b.Navigation("RndTrialBatch");
+
+                    b.Navigation("SignedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndStageEntry", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndStageEntry", "Corrects")
+                        .WithMany()
+                        .HasForeignKey("CorrectsId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialStage", "RndTrialStage")
+                        .WithMany("Entries")
+                        .HasForeignKey("RndTrialStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Corrects");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("RndTrialStage");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", b =>
@@ -43732,6 +48225,16 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "EndedBy")
+                        .WithMany()
+                        .HasForeignKey("EndedById")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
                         .WithMany()
@@ -43746,9 +48249,19 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("PerformedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.RndDocuments.RndDocument", "Procedure")
+                        .WithMany()
+                        .HasForeignKey("ProcedureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Forms.Form", "ProtocolForm")
                         .WithMany()
                         .HasForeignKey("ProtocolFormId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "RecordReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordReviewedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DOMAIN.Entities.RndFormulations.RndFormulation", "RndFormulation")
@@ -43763,9 +48276,23 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", "RndTechnologyTransfer")
+                        .WithMany()
+                        .HasForeignKey("RndTechnologyTransferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "StartedBy")
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("BatchSizeUoM");
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("EndedBy");
 
                     b.Navigation("LastDeletedBy");
 
@@ -43773,11 +48300,88 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("PerformedBy");
 
+                    b.Navigation("Procedure");
+
                     b.Navigation("ProtocolForm");
+
+                    b.Navigation("RecordReviewedBy");
 
                     b.Navigation("RndFormulation");
 
                     b.Navigation("RndProject");
+
+                    b.Navigation("RndTechnologyTransfer");
+
+                    b.Navigation("StartedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialFormulaLine", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Materials.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany("FormulaLines")
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Material");
+
+                    b.Navigation("RndTrialBatch");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialStage", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "FinishedBy")
+                        .WithMany()
+                        .HasForeignKey("FinishedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialStage", "RepeatsStage")
+                        .WithMany()
+                        .HasForeignKey("RepeatsStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", "RndTrialBatch")
+                        .WithMany("Stages")
+                        .HasForeignKey("RndTrialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "StartedBy")
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("FinishedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("RepeatsStage");
+
+                    b.Navigation("RndTrialBatch");
+
+                    b.Navigation("StartedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Roles.RoleDepartment", b =>
@@ -44155,6 +48759,256 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.ShiftCrews.ShiftCrew", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftCrews.ShiftCrewMember", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftCrews.ShiftCrew", "ShiftCrew")
+                        .WithMany("Members")
+                        .HasForeignKey("ShiftCrewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftCrew");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftHandovers.ShiftHandover", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "HandedOverBy")
+                        .WithMany()
+                        .HasForeignKey("HandedOverById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "IncomingShiftType")
+                        .WithMany()
+                        .HasForeignKey("IncomingShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "OutgoingShiftType")
+                        .WithMany()
+                        .HasForeignKey("OutgoingShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "ReceivedBy")
+                        .WithMany()
+                        .HasForeignKey("ReceivedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.ShiftAssignments.ShiftCategory", "ShiftCategory")
+                        .WithMany()
+                        .HasForeignKey("ShiftCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("HandedOverBy");
+
+                    b.Navigation("IncomingShiftType");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("OutgoingShiftType");
+
+                    b.Navigation("ReceivedBy");
+
+                    b.Navigation("ShiftCategory");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftHandovers.ShiftHandoverBatch", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Products.Production.ProductionActivity", "ProductionActivity")
+                        .WithMany()
+                        .HasForeignKey("ProductionActivityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftHandovers.ShiftHandover", "ShiftHandover")
+                        .WithMany("Batches")
+                        .HasForeignKey("ShiftHandoverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ProductionActivity");
+
+                    b.Navigation("ShiftHandover");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftPatterns.ShiftPattern", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftPatterns.ShiftPatternDay", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.ShiftPatterns.ShiftPattern", "ShiftPattern")
+                        .WithMany("Days")
+                        .HasForeignKey("ShiftPatternId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ShiftPattern");
+
+                    b.Navigation("ShiftType");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterChange", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftRosters.ShiftRosterEvent", "ShiftRosterEvent")
+                        .WithMany("Changes")
+                        .HasForeignKey("ShiftRosterEventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("ShiftRosterEvent");
+
+                    b.Navigation("ShiftType");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterEvent", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.ShiftSchedules.ShiftSchedule", "ShiftSchedule")
+                        .WithMany()
+                        .HasForeignKey("ShiftScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ShiftSchedule");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterRules", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.ShiftSchedules.ShiftSchedule", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -44182,6 +49036,72 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftSwaps.ShiftSwapRequest", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Colleague")
+                        .WithMany()
+                        .HasForeignKey("ColleagueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Requester")
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "ReturnShiftType")
+                        .WithMany()
+                        .HasForeignKey("ReturnShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.ShiftSchedules.ShiftSchedule", "ShiftSchedule")
+                        .WithMany()
+                        .HasForeignKey("ShiftScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Colleague");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Requester");
+
+                    b.Navigation("ReturnShiftType");
+
+                    b.Navigation("ShiftSchedule");
+
+                    b.Navigation("ShiftType");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ShiftTypes.ShiftType", b =>
@@ -44579,6 +49499,78 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.StaffCases.StaffCase", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "AppealDecidedBy")
+                        .WithMany()
+                        .HasForeignKey("AppealDecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("AppealDecidedBy");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffCases.StaffCaseNote", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.StaffCases.StaffCase", "StaffCase")
+                        .WithMany("Notes")
+                        .HasForeignKey("StaffCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("StaffCase");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.StaffRequisitions.StaffRequisition", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -44651,6 +49643,211 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("StaffRequisition");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.Skill", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.SkillOperation", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Base.Operation", "Operation")
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.StaffTraining.Skill", "Skill")
+                        .WithMany("Operations")
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Operation");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.TrainingRecord", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.StaffTraining.Skill", "Skill")
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffingNeeds.StaffingNeed", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.ShiftAssignments.ShiftCategory", "ShiftCategory")
+                        .WithMany()
+                        .HasForeignKey("ShiftCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.ShiftTypes.ShiftType", "ShiftType")
+                        .WithMany()
+                        .HasForeignKey("ShiftTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ShiftCategory");
+
+                    b.Navigation("ShiftType");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffingNeeds.StaffingNeedSkill", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.StaffTraining.Skill", "Skill")
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.StaffingNeeds.StaffingNeed", "StaffingNeed")
+                        .WithMany("Skills")
+                        .HasForeignKey("StaffingNeedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Skill");
+
+                    b.Navigation("StaffingNeed");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StepSigning.StepException", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Products.Production.ProductionActivityStep", "ProductionActivityStep")
+                        .WithMany()
+                        .HasForeignKey("ProductionActivityStepId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ProductionActivityStep");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StepSigning.StepSigningRules", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.StockAdjustments.StockAdjustment", b =>
@@ -46263,6 +51460,21 @@ namespace INFRASTRUCTURE.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OvertimeRequestEmployees", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.OvertimeRequests.OvertimeRequest", null)
+                        .WithMany()
+                        .HasForeignKey("OvertimeRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ServiceServiceProvider", b =>
                 {
                     b.HasOne("DOMAIN.Entities.ServiceProviders.ServiceProvider", null)
@@ -46636,9 +51848,19 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.LeaveBalances.LeaveRules", b =>
+                {
+                    b.Navigation("Grades");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.LeaveRequests.LeaveRequest", b =>
                 {
                     b.Navigation("Approvals");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Leavers.LeaverCase", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.MaterialARD.MaterialAnalyticalRawData", b =>
@@ -46718,8 +51940,6 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.OvertimeRequests.OvertimeRequest", b =>
                 {
                     b.Navigation("Approvals");
-
-                    b.Navigation("Employees");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Payments.Payment", b =>
@@ -47016,6 +52236,16 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("UseRecords");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Candidate", b =>
+                {
+                    b.Navigation("Notes");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Recruitment.Vacancy", b =>
+                {
+                    b.Navigation("Candidates");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Requisitions.Requisition", b =>
                 {
                     b.Navigation("Approvals");
@@ -47048,6 +52278,16 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Assignees");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndAnalyticalMethod", b =>
+                {
+                    b.Navigation("Requirements");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndAnalyticalMethods.RndMethodRequirement", b =>
+                {
+                    b.Navigation("Results");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.RndFormulations.RndFormulation", b =>
                 {
                     b.Navigation("Approvals");
@@ -47058,6 +52298,16 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.RndFormulations.RndFormulationItem", b =>
                 {
                     b.Navigation("Substitutes");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndMaterialLot", b =>
+                {
+                    b.Navigation("Weighings");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndMaterials.RndWeighing", b =>
+                {
+                    b.Navigation("Check");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.RndProjects.RndProject", b =>
@@ -47072,7 +52322,29 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.RndTechnologyTransfers.RndTechnologyTransfer", b =>
                 {
-                    b.Navigation("Approvals");
+                    b.Navigation("Drafts");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequest", b =>
+                {
+                    b.Navigation("Tests");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTestRequests.RndTestRequestTest", b =>
+                {
+                    b.Navigation("Results");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialBatch", b =>
+                {
+                    b.Navigation("FormulaLines");
+
+                    b.Navigation("Stages");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.RndTrialBatches.RndTrialStage", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Routes.Route", b =>
@@ -47084,6 +52356,26 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("ResponsibleUsers");
 
                     b.Navigation("WorkCenters");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftCrews.ShiftCrew", b =>
+                {
+                    b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftHandovers.ShiftHandover", b =>
+                {
+                    b.Navigation("Batches");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftPatterns.ShiftPattern", b =>
+                {
+                    b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ShiftRosters.ShiftRosterEvent", b =>
+                {
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ShiftSchedules.ShiftSchedule", b =>
@@ -47110,9 +52402,24 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.StaffCases.StaffCase", b =>
+                {
+                    b.Navigation("Notes");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.StaffRequisitions.StaffRequisition", b =>
                 {
                     b.Navigation("Approvals");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffTraining.Skill", b =>
+                {
+                    b.Navigation("Operations");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.StaffingNeeds.StaffingNeed", b =>
+                {
+                    b.Navigation("Skills");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.StockAdjustments.StockAdjustment", b =>

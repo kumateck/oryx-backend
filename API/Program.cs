@@ -263,6 +263,8 @@ builder
     .AddJwtBearer(jwtOptions =>
     {
         jwtOptions.TokenValidationParameters = tokenValidation;
+        // Tokens live for months, so a blocked or deleted account is refused on every request, not only at sign-in.
+        jwtOptions.Events = new JwtBearerEvents { OnTokenValidated = API.Authorization.ActiveAccount.Require };
     });
 
 builder.Services.AddAuthorization();

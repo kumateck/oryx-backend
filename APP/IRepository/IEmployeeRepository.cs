@@ -20,10 +20,10 @@ public interface IEmployeeRepository
         string searchQuery = null, string designation = null, string department = null, bool? isNotUser = null,
         EmployeeSortBy? sortBy = 0, SortDirection sortDirection = SortDirection.None);
     Task<Result<IEnumerable<EmployeeDto>>> GetEmployeesByDepartment(Guid departmentId);
-    Task<Result<IEnumerable<MinimalEmployeeInfoDto>>> GetAvailableEmployeesByDepartment(Guid shiftScheduleId, DateTime date);
-    Task<Result<EmployeeDto>> GetEmployee(Guid id);
+    Task<Result<IEnumerable<MinimalEmployeeInfoDto>>> GetAvailableEmployeesByDepartment(Guid shiftScheduleId, DateTime? date);
+    Task<Result<EmployeeDto>> GetEmployee(Guid id, Guid actorId);
     Task<Result> UpdateEmployee(Guid id, UpdateEmployeeRequest request, Guid actorId);
-    Task<Result> UpdateEmployeeStatus(Guid employeeId, UpdateEmployeeStatus status);
+    Task<Result> UpdateEmployeeStatus(Guid employeeId, UpdateEmployeeStatus status, Guid actorId);
     Task<Result> AssignEmployee(Guid id, AssignEmployeeDto employeeDto);
     Task<Result> ChangeEmployeeType(Guid id, EmployeeType employeeType);
     Task<Result> DeleteEmployee(Guid id, Guid userId);

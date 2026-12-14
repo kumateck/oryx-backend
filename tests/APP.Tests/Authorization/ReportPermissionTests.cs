@@ -176,11 +176,25 @@ public sealed class ReportPermissionTests
         Assert.Equal([key, PermissionKeys.CanViewAttendanceReportUpload], Assert.Single(action.GetCustomAttributes<AnyPermissionAttribute>()).Keys);
     }
 
+    [Theory]
+    [InlineData("reports/exceptions", PermissionKeys.CanViewAttendanceExceptionsReport)]
+    [InlineData("reports/hours", PermissionKeys.CanViewAttendanceHoursReport)]
+    [InlineData("reports/trend", PermissionKeys.CanViewAttendanceTrendReport)]
+    public void Each_attendance_analysis_needs_its_own_key_and_goes_to_roles_with_the_report_it_grew_from(string route, string key)
+    {
+        var action = Assert.Single(typeof(AttendanceRecordController).GetMethods(),
+            method => method.GetCustomAttributes<HttpGetAttribute>().Any(get => get.Template == route));
+        Assert.Equal(key, Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Empty(action.GetCustomAttributes<AnyPermissionAttribute>());
+        var grant = Assert.Single(GrantAttendanceReportPermissions.Grants, grant => grant.Report == key);
+        Assert.Contains(grant.Existing, ReportPermissions.Hub);
+    }
+
     [Fact]
     public void Every_hub_report_key_is_registered_once_under_reports()
     {
         var catalog = PermissionUtils.GeneratePermissions().ToList();
-        Assert.Equal(42, ReportPermissions.Hub.Count);
+        Assert.Equal(45, ReportPermissions.Hub.Count);
         Assert.Equal(ReportPermissions.Hub.Count, ReportPermissions.Hub.Distinct().Count());
         Assert.All(ReportPermissions.Hub, key =>
             Assert.Equal(PermissionModules.Reports, Assert.Single(catalog, permission => permission.Key == key).Module));
@@ -195,7 +209,8 @@ public sealed class ReportPermissionTests
             .SelectMany(migration => System.Text.RegularExpressions.Regex.Matches(
                 (string)migration.GetField("Pairs", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!,
                 @"\('(\w+)', '(\w+)'\)"))
-            .Select(match => (Group: match.Groups[1].Value, Report: match.Groups[2].Value)).ToList();
+            .Select(match => (Group: match.Groups[1].Value, Report: match.Groups[2].Value))
+            .Concat(GrantAttendanceReportPermissions.Grants.Select(grant => (Group: grant.Existing, grant.Report))).ToList();
         Assert.Equal(ReportPermissions.Hub.Order(), pairs.Select(pair => pair.Report).Order());
         Assert.All(pairs, pair => Assert.Contains(pair.Group, registered));
         Assert.Contains((PermissionKeys.CanViewProcurementReport, PermissionKeys.CanViewApprovedManufacturerListReport), pairs);

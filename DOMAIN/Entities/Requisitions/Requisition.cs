@@ -10,8 +10,10 @@ using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.Requisitions;
 
-public class Requisition : BaseEntity, IRequireApproval
+public class Requisition : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(255)] public string Code { get; set; }
     public Guid RequestedById { get; set; }
     public User RequestedBy { get; set; }

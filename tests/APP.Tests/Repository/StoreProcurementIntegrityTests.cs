@@ -1,3 +1,5 @@
+using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.StockEntries;
 using APP.Repository;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Items;
@@ -151,6 +153,22 @@ public class StoreProcurementIntegrityTests
         Assert.Equal([4m, 6m], entries.Select(e => e.Quantity).Order());
         Assert.All(entries, e => Assert.Equal(Actor, e.CreatedById));
         Assert.True((await c.Memos.SingleAsync()).Paid);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSystemReceivesAPaidItemUnlessSettingsHasAnApprovalDocument(bool configured)
+    {
+        await using var c = Context(); var s = await Seed(c);
+        if (configured) await TestWorkflow.Set(c, nameof(StockEntry), Guid.NewGuid());
+        var memo = new Memo { Id = Guid.NewGuid(), Code = "MEMO-000001", Items = [new MemoItem { Id = Guid.NewGuid(), ItemId = s.paper.Id, UoMId = s.unit.Id, Quantity = 4, PricePerUnit = 5 }] };
+        c.Memos.Add(memo); await c.SaveChangesAsync();
+        var before = (await c.Items.SingleAsync(item => item.Id == s.paper.Id)).AvailableQuantity;
+        Assert.True((await Repository(c).MarkMemoItemAsPaid(memo.Items[0].Id, Actor)).IsSuccess);
+        Assert.Equal(configured ? ApprovalStatus.Pending : ApprovalStatus.Approved, (await c.StockEntries.SingleAsync()).Status);
+        Assert.Equal(before + (configured ? 0 : 4), (await c.Items.SingleAsync(item => item.Id == s.paper.Id)).AvailableQuantity);
+        Assert.Equal(configured ? 0 : 1, await c.ApprovalActionLogs.CountAsync(log => log.UserId == null));
     }
 
     private sealed class CurrentUser : ICurrentUserService

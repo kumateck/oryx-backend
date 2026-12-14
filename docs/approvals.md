@@ -1,0 +1,217 @@
+# Approvals
+
+Updated 2026-12-13. This is the reference for every approval in Oryx: how one works, which documents use it, what a
+rejection does, and what is still separate. Change it in the same pull request as any approval rule.
+
+Related: [delegation](approval-delegation.md), [production department scope](production-department-scoping.md),
+[HR approvals and dates](hr-approvals-and-dates.md), [alerts](alert-reliability.md).
+
+## How an approval works
+
+1. **Setup.** Settings, Approvals holds one workflow per document type: numbered stages, each for one person or one role,
+   marked required or optional. Stage numbers are unique, except stock adjustments, where several roles may share a level.
+2. **Review first, where set.** A type with a review step (Settings, Document reviews) starts its approvals only when the
+   review is confirmed.
+3. **Start.** `CreateInitialApprovalsAsync` copies the workflow's stages to the document. The lowest-numbered required
+   stage waits for a decision and later required stages wait their turn; optional stages are open from the start. Starting again while a round is waiting changes nothing.
+4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Nobody decides a document
+   they raised, themselves or for somebody else. People in a Production department see only their own department's documents.
+5. **Finish.** When the last required stage is approved the document changes once, and optional stages nobody signed are closed.
+   A rejection ends the round.
+6. **Record.** Who, when, the decision and the comment (up to 1,000 characters) are kept on the stage and in `ApprovalActionLogs`.
+
+### When Settings has no document for it
+
+The system approves the document as soon as it is submitted, and it moves to its next stage. The log row names no person and its
+comment starts with `SystemAutoApproved`; the desktop shows "the system". A workflow with no stages counts as none. The document's own
+checks still run first: a roster with conflicts is not published, and a receipt that does not agree with the item's ledger stays in
+the receiving area. A document submitted while there was a workflow, or before this rule, is not approved later by itself: it waits,
+and if its workflow is gone anybody who holds its permission decides it.
+
+These are never approved by the system: payroll, test results, costing price lists, shipment and stock discrepancies, stock issue
+checks and QC documents (except a material retest).
+
+Until Settings has an approval document with a required approver for payroll, price lists, shipment or stock discrepancies and test
+results, submitting one is refused with a message that names the document and where to set it up (`RequiredApprovals`).
+`GET approval/required-documents` says which are missing; any signed-in user may read it. The desktop shows it on those records' pages
+and in Settings, Approvals. The four test result routes use the general `Response` document when they have no stages of their own, so
+one document is enough for all of them. QC documents refuse the same way on their own pages. A stock issue check needs no approval
+document: it is a review, and with no reviewers in Settings, Document reviews anybody who holds its key confirms it.
+
+A type with no review set up in Settings, Document reviews goes straight on to its approval.
+
+## Where the code is
+
+| Part | File |
+| --- | --- |
+| Rules for stages: whose turn, next stage, when complete, starting a round | `APP/Services/Approvals/ApprovalSteps.cs` |
+| A decision: who may make it, saved with its log in one transaction, and telling the requester | `APP/Repository/ApprovalDecision.cs` |
+| What is particular to each document type | `APP/Repository/ApprovalDocument.cs` |
+| Reading a rejection and submitting the document again | `APP/Repository/ApprovalResubmission.cs` |
+| Queue | `PendingApprovalQueries`, `ApprovalDepartmentScope` |
+| Documents decided on their own page: list of types, and the shared rules for them | `APP/Services/Approvals/DirectApprovalTypes.cs`, `DirectApprovals.cs` |
+| Decisions with extra evidence, using the same stage rules | `ApprovalRepository` (stock adjustments, test results), `PaymentRepository`, `QcApprovalHandler` |
+
+**To add a document type whose own page must check it before it changes** (stock, conflicts, quantities): add it to
+`DirectApprovalTypes.All`, call `DirectApprovals.Automatic` when it is submitted and `DirectApprovals.Decide` just before its change,
+add it to `direct-documents.ts` in the desktop, and give it a row below. Its stages are kept in `DocumentApprovals`. Call
+`DirectApprovals.Restart` when what was signed changes.
+
+**To add any other document type:** derive its stage table from `ResponsibleApprovalStage`, then add one entry in `ApprovalDocument.Load`,
+its round in `CreateInitialApprovalsAsync`, its automatic result in `AutomaticApprovalProcessor`, its queue in
+`PendingApprovalQueries`, a row in this document, and a case in `ApprovalOutcomeTests`. If it has no rejected status of its own, make the entity `IRejectable`
+and add it to `ApprovalResubmission`. Do not write another copy of the stage rules.
+
+## Three rules for every document with stages
+
+**Own work.** Whoever raised a document cannot approve or reject it, and it is not in their queue. This holds when
+somebody else delegated their approvals to them, too. The person who prepared payroll may still send it back to draft. Before turning this on, check each workflow: where the only
+approver also raises the documents, name another approver or a role, otherwise those documents wait until the approver's
+right is delegated or transferred to somebody else.
+
+**Optional stages.** They are open from the start, beside the required ones, and never hold a document up. Once the last required stage is
+approved they close and can no longer be signed. A workflow with only optional stages finishes on the first signature.
+
+**Rejection.** Every document says it was rejected, and the person who raised it gets an in-app alert with the reason
+(notification type 30). Documents with no rejected status of their own keep `ApprovalRejectedAt`. Their page shows who rejected
+them, when and why, and somebody with the key below may correct the document and submit it again. It goes back through its review
+first, when it has one.
+
+| Endpoint | Who |
+| --- | --- |
+| `GET approval/rejection/{modelType}/{modelId}` | Anyone signed in who opens the record |
+| `POST approval/resubmit/{modelType}/{modelId}` | The key in the table |
+
+## Every approval
+
+**Approve** and **Reject** are the permission needed besides being the stage's approver. "General" is
+`CanApprovePendingApproval` and `CanRejectPendingApproval`.
+
+| Document | Approve / reject permission | When approved | When rejected |
+| --- | --- | --- | --- |
+| Purchase requisition | General | Pending, ready to act on | Marked. Again with `CanEditRawMaterialPurchaseRequisition` or `CanEditPackageMaterialPurchaseRequisition`, by its materials |
+| Trial requisition | General | Pending, ready to act on | Marked. Again with `CanCreateRndTrialBatch` |
+| Stock requisition | General; reject also needs the raw or packaging reject key | Pending, ready to issue | Rejected for good; raise a new one |
+| Purchase order | General | Approved | Marked. Again with `CanCreateForeignPurchaseOrder` or `CanCreateLocalPurchaseOrder`; saving corrected charges or a revision submits it too |
+| Billing sheet | General | Approved | Marked. Again with `CanEditBillingSheet` |
+| Proforma invoice | General | Invoice and its allocation approved | Marked. Again with `CanGenerateProformaInvoice` |
+| Shipment document | General | Approved | Marked. Again with `CanEditShipmentDocument` |
+| Job request | General | Approved | Marked. Again with `CanEditJobRequest` |
+| Production extra material | General | In progress | Marked. Again with `CanRequestExtraPacking` |
+| Finished goods transfer note | General | Approved | Marked. Again with `CanCreateFgtn` |
+| Packing list (order allocation) | General | Approved | Marked. Again with `CanGeneratePackingList` |
+| Production order | General | Approved | Marked. Again with `CanEditOrder` |
+| R&D project | General | In development | Marked. Again with `CanEditRndProject` |
+| Leave request | General | Approved | Rejected, days given back; can be applied for again |
+| Overtime request, staff requisition | General | Approved | Rejected |
+| Payroll run | `CanApprovePayrollRun` / `CanCancelPayrollRun` | Approved | Back to draft |
+| Performance review | General | Completed | Back to the manager |
+| Customer quotation | General | Accepted | Rejected |
+| Supplier pricing agreement | General | Active, and prices updated | Rejected |
+| R&D formulation | General | Approved | Back to draft |
+| Costing price list, approved vendor list, STP revision | Their own keys (STP by material kind) | Approved or in force | Rejected; a vendor list correction is dropped |
+| Shipment, stock discrepancy | Their own keys | Approved | Rejected |
+| Stock adjustment | General | Posted to stock | Closed |
+| Test results (COA) | `CanApproveResponse` / `CanRejectResponse` | Released | Rework or disposal |
+| Payment | `CanApprovePayment` | Paid | Rejected |
+| QC worksheets, templates, specifications, OOS, retests | Signature with password | Approved | Rejected |
+
+Where several roles share a level on a stock adjustment, one of them is enough.
+
+### Decided on the document's own page
+
+These have a workflow in Settings and follow every rule above. They are listed in My Pending Approvals, which opens the document, and
+the shared approve and reject endpoints refuse them (`Approval.OwnPage`). An approver needs the permission as well as the stage:
+a person named in the workflow who lacks it does not see the document and cannot decide it.
+
+| Document (type in Settings) | Approve / reject permission | Submitted when | When approved | When rejected |
+| --- | --- | --- | --- | --- |
+| Shift roster (`ShiftSchedule`) | `CanApproveShiftRoster` | Submitted, if the roster rule asks for approval | Published | Back to draft |
+| Shift swap (`ShiftSwapRequest`) | `CanApproveShiftSwap` | The colleague agrees | The shifts change hands | Rejected |
+| Batch step exception (`StepException`) | `CanApproveStepException` | Asked for | The person may sign the step once | Refused |
+| Raw material disposal (`RawMaterialDisposal`) | `CanApproveRawMaterialDisposal` / `CanRejectRawMaterialDisposal` | Requested | May be disposed of; stock leaves only when that is recorded | Rejected |
+| Packaging material disposal (`PackagingMaterialDisposal`) | `CanApprovePackagingMaterialDisposal` / `CanRejectPackagingMaterialDisposal` | Requested | Same | Same |
+| Issued BMR change (`IssuedBmrRevision`) | `CanApproveIssuedBmrRevision` | Requested | The dates change | Rejected |
+| Stock transfer between departments (`StockTransferSource`) | `CanApproveIncomingStockTransferRequest` / `CanRejectIncomingStockTransferRequest`, in the supplying department | Requested, one for each supplier | May be issued | Rejected |
+| Warehouse batch swap (`SwapRequest`) | `CanIssueRawMaterialRequisitions` or `CanIssuePackagingMaterialRequisitions` | Requested | The batches change places | Rejected |
+| Store receipt (`StockEntry`) | The store's receiving area approve and reject keys | Received or uploaded | Added to stock | Rejected |
+| Opening balances and stock top-ups (`StockMigration`) | `CanApproveOpeningBalances` | Approve is pressed on the checked sheet | Loaded into stock | Corrected, not rejected; a change restarts the signatures |
+| Service provider's proforma invoice (`ServiceProformaInvoice`) | `CanApproveServiceProformaInvoice` | The provider's response is recorded | A service memo can be raised | No reject action |
+
+A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
+`CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
+
+### Decided by one named person, so without stages
+
+They are in My Pending Approvals for that person, with the own-work and department rules, but not in Settings.
+
+| Document | Who |
+| --- | --- |
+| Staff case, and an appeal | `CanDecideStaffCase`; never the person it is about, and an appeal never by whoever decided the case. The outcome is chosen at the hearing |
+| Finished job, finished job order | The person who asked for the work, after it is verified |
+
+### Kept in their own places
+
+Quality control reviews and approvals stay where they are (owner's decision, 2026-12-13): QC worksheets, templates and
+specifications, formula, form and procedure revisions, uploaded STP documents, the OOS investigation, template sharing, and material
+batch release after QC. Each keeps its own checks.
+
+## Reviews (Checked by)
+
+A review is the check before an approval. The rules are in [document review](document-review-design.md) and the code is in
+`APP/Services/Reviews`.
+
+**On the shared review, and in My Pending Reviews:** purchase order, purchase requisition, stock requisition, stock issue check,
+billing sheet, staff requisition, overtime request, leave request, job request, packing list, approved vendor list, costing price
+list, structured STP revision, QC formula revision.
+
+**Reviewed on their own pages, not in My Pending Reviews:** form revisions, procedure and template revisions (procedure, section,
+form, question, activity, workflow), QC worksheets, uploaded STP documents, issued BMR changes.
+
+Rules:
+
+- The person who prepared a record may confirm its review (owner's decision, 2026-11-16). They may not approve it.
+- People in a Production department review only their own department's records, and what they prepared themselves.
+- When a record is sent for review, everyone who could confirm it now gets an in-app alert (type 31), except its preparer and whoever
+  sent it. When it is returned, its preparer gets one with the reason (type 32).
+- A reviewer's approval delegation does not cover their reviews.
+
+## Corrected on 2026-12-13
+
+Each was reproduced by a test before it was fixed (`ApprovalStepTests`).
+
+| Fault | Now |
+| --- | --- |
+| Rejecting a later stage could overwrite the same person's or role's earlier approval, and the document stayed in the queue | The active stage is the one rejected |
+| A rejected performance review submitted again had no approver and could never finish | A rejected round is replaced by a new one |
+| A purchase order rejected before its last stage had the same problem when checked again | Same |
+| A workflow whose first stage was not number 1 never reached anyone | The lowest number starts |
+| An optional stage signed after approval applied the approval again and could move the document's status back | The document changes once |
+| Who rejected was not kept on the stage for most types, nor when for purchase orders | Both are kept |
+| The stage, the document and the log were saved separately | Saved together or not at all |
+| Two people deciding at once got a server error, or the second overwrote the first | One succeeds; the other is told to reload. Test results too |
+
+Automatic escalation was removed from `ApprovalRepository`. Nothing called it, and it worked on copies, so it never had an effect.
+The escalation time in a workflow is still used for HR late reminders.
+
+## Moving to this version
+
+`20261213075930_MarkRejectedApprovals` marks documents rejected before it as rejected, opens the required stages an optional
+stage was holding up, and adds the in-app alert for rejections. It does not send alerts for old rejections.
+`20261213085942_CentralizeRemainingApprovals` adds the stages of the documents decided on their own page, the two review alerts and
+`CanApproveServiceProformaInvoice`.
+
+**Before releasing, add a workflow in Settings, Approvals for every document that needs a person.** From this version the system
+approves the ones with none when they are submitted: that now includes disposals, issued BMR changes, step exceptions, stock
+transfers, batch swaps, store receipts, shift swaps, rosters and service invoices.
+
+Deploy the backend before the desktop. Performance reviews already stuck by the second fault above are not repaired.
+
+The desktop has no page for trial requisitions, so those can be submitted again only through the API.
+Technology transfers are no longer approved here: they are signed on their own record ([research and development](research-and-development.md)).
+
+## What is left
+
+1. Alert the next approver when their turn comes, and the requester when it is approved. There is now one place for it, `ApprovalDecision`.
+2. One queue response for the desktop. Today it is `approval/my-pending`, `qc/worksheets/approvals/my-pending` and
+   `approval/my-pending/revisions`.

@@ -135,7 +135,7 @@ public class RequisitionTrialTests
     }
 
     [Fact]
-    public async Task CreateRequisition_Trial_creates_single_requisition_without_production_schedule()
+    public async Task CreateRequisition_Trial_is_refused_because_materials_are_asked_for_on_the_trial()
     {
         await using var context = CreateContext();
         var mapper = CreateMapper();
@@ -157,13 +157,9 @@ public class RequisitionTrialTests
             user.Id
         );
 
-        Assert.True(result.IsSuccess);
-        var requisition = await context.Requisitions.Include(r => r.Items).SingleAsync();
-        Assert.Equal(RequisitionType.Trial, requisition.RequisitionType);
-        Assert.Equal(trialBatch.Id, requisition.RndTrialBatchId);
-        Assert.Null(requisition.ProductionScheduleProductId);
-        Assert.StartsWith("TRQ/", requisition.Code);
-        Assert.Single(requisition.Items);
+        Assert.True(result.IsFailure);
+        Assert.Contains("on the trial", result.Error.Description);
+        Assert.False(await context.Requisitions.AnyAsync());
     }
 
     [Fact]
@@ -182,121 +178,6 @@ public class RequisitionTrialTests
             new CreateRequisitionRequest { RequisitionType = RequisitionType.Trial, Items = [] },
             user.Id
         );
-
-        Assert.True(result.IsFailure);
-    }
-
-    [Fact]
-    public async Task IssueTrialRequisition_consumes_fefo_across_batches()
-    {
-        await using var context = CreateNonProductionContext();
-        var mapper = CreateMapper();
-        var (department, trialBatch) = await SeedProjectAndTrialBatch(context);
-        var labWarehouse = new Warehouse
-        {
-            Id = Guid.NewGuid(),
-            Name = "R&D Lab Warehouse",
-            Type = WarehouseType.RawMaterialStorage,
-            DepartmentId = department.Id,
-        };
-        var material = new Material { Id = Guid.NewGuid(), Kind = MaterialKind.Raw };
-        var earlyBatch = new MaterialBatch
-        {
-            Id = Guid.NewGuid(),
-            MaterialId = material.Id,
-            TotalQuantity = 3,
-            ExpiryDate = DateTime.UtcNow.AddMonths(3),
-        };
-        var laterBatch = new MaterialBatch
-        {
-            Id = Guid.NewGuid(),
-            MaterialId = material.Id,
-            TotalQuantity = 10,
-            ExpiryDate = DateTime.UtcNow.AddMonths(12),
-        };
-        var requisition = new Requisition
-        {
-            Id = Guid.NewGuid(),
-            Code = "TRQ/26/0001",
-            RequisitionType = RequisitionType.Trial,
-            RndTrialBatchId = trialBatch.Id,
-            RequestedById = Guid.NewGuid(),
-            DepartmentId = department.Id,
-            Approved = true,
-            Status = RequestStatus.New,
-            Items =
-            [
-                new RequisitionItem
-                {
-                    Id = Guid.NewGuid(),
-                    MaterialId = material.Id,
-                    Quantity = 5,
-                    Status = RequestStatus.New,
-                },
-            ],
-        };
-        context.AddRange(labWarehouse, material, requisition);
-        context.MaterialBatches.AddRange(earlyBatch, laterBatch);
-        await context.SaveChangesAsync();
-
-        var repository = CreateRepository(context, mapper);
-        var result = await repository.IssueTrialRequisition(requisition.Id, Guid.NewGuid());
-
-        Assert.True(result.IsSuccess);
-        // Re-querying MaterialBatch through a second LINQ call proved unreliable under
-        // the InMemory provider in this environment (a plain, predicate-free query
-        // returned inconsistent counts across otherwise-identical runs). ConsumeMaterialAtLocation
-        // mutates the same tracked instances this test already holds a reference to, so
-        // asserting on those directly is both more robust and more precise here.
-        Assert.Equal(3, earlyBatch.ConsumedQuantity);
-        Assert.Equal(2, laterBatch.ConsumedQuantity);
-
-        Assert.Equal(RequestStatus.Completed, requisition.Status);
-        Assert.All(requisition.Items, item => Assert.Equal(RequestStatus.Completed, item.Status));
-    }
-
-    [Fact]
-    public async Task IssueTrialRequisition_fails_cleanly_on_insufficient_stock()
-    {
-        await using var context = CreateNonProductionContext();
-        var mapper = CreateMapper();
-        var (department, trialBatch) = await SeedProjectAndTrialBatch(context);
-        var labWarehouse = new Warehouse
-        {
-            Id = Guid.NewGuid(),
-            Name = "R&D Lab Warehouse",
-            Type = WarehouseType.RawMaterialStorage,
-            DepartmentId = department.Id,
-        };
-        var material = new Material { Id = Guid.NewGuid(), Kind = MaterialKind.Raw };
-        var batch = new MaterialBatch { Id = Guid.NewGuid(), MaterialId = material.Id, TotalQuantity = 1 };
-        var requisition = new Requisition
-        {
-            Id = Guid.NewGuid(),
-            Code = "TRQ/26/0002",
-            RequisitionType = RequisitionType.Trial,
-            RndTrialBatchId = trialBatch.Id,
-            RequestedById = Guid.NewGuid(),
-            DepartmentId = department.Id,
-            Approved = true,
-            Status = RequestStatus.New,
-            Items =
-            [
-                new RequisitionItem
-                {
-                    Id = Guid.NewGuid(),
-                    MaterialId = material.Id,
-                    Quantity = 5,
-                    Status = RequestStatus.New,
-                },
-            ],
-        };
-        context.AddRange(labWarehouse, material, requisition);
-        context.MaterialBatches.Add(batch);
-        await context.SaveChangesAsync();
-
-        var repository = CreateRepository(context, mapper);
-        var result = await repository.IssueTrialRequisition(requisition.Id, Guid.NewGuid());
 
         Assert.True(result.IsFailure);
     }

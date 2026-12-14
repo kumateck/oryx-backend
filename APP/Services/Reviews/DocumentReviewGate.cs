@@ -1,3 +1,4 @@
+using APP.Repository;
 using DOMAIN.Entities.Reviews;
 using SHARED;
 using INFRASTRUCTURE.Context;
@@ -49,6 +50,7 @@ public static class DocumentReviewGate
             latest.ReviewedById = null;
             latest.ReviewedAt = null;
             Record(context, latest, DocumentReviewAction.Resubmitted, actorId, null);
+            await ReviewAlerts.AskAsync(context, await ReviewDocumentTypes.LoadAsync(context, modelType, modelId, cancellationToken), actorId, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
             return false;
         }
@@ -56,6 +58,7 @@ public static class DocumentReviewGate
         if (target is null) return true;
         if (!target.AlwaysReviewed && !await IsConfiguredAsync(context, target.ConfigurationType, cancellationToken)) return true;
         Open(context, target, latest, actorId);
+        await ReviewAlerts.AskAsync(context, target, actorId, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
         return false;
     }
@@ -78,10 +81,12 @@ public static class DocumentReviewGate
             case DocumentReviewStatus.Returned:
                 latest.Status = DocumentReviewStatus.AwaitingReview;
                 Record(context, latest, DocumentReviewAction.Resubmitted, actorId, null);
+                await ReviewAlerts.AskAsync(context, target, actorId, cancellationToken);
                 break;
             default:
                 if (!target.AlwaysReviewed && !await IsConfiguredAsync(context, target.ConfigurationType, cancellationToken)) return;
                 Open(context, target, latest, actorId);
+                await ReviewAlerts.AskAsync(context, target, actorId, cancellationToken);
                 break;
         }
         await context.SaveChangesAsync(cancellationToken);
@@ -128,15 +133,24 @@ public static class DocumentReviewGate
             { DocumentReviewId = review.Id, Action = action, ActorId = actorId, Comments = comments });
     }
 
-    public sealed record ReviewEligibility(bool Confirm, bool Return);
+    /// <param name="Refused">Why the person may not review the record although they hold its key.</param>
+    public sealed record ReviewEligibility(bool Confirm, bool Return, Error Refused);
+
+    private static readonly Error NotNamed = Error.Forbidden("DocumentReview.NotReviewer",
+        "Only a reviewer named for this document type, or its preparer, can confirm its review. Only a named reviewer can return it.");
+    private static readonly Error OtherDepartment = Error.Forbidden("DocumentReview.Department",
+        "This record belongs to another department, so its review is not yours.");
 
     /// <summary>
     /// When the type is configured, only its named roles and users may review, and the preparer may confirm
     /// their own record so work is not held up. Without a configuration (a purchase order, or a type whose
-    /// configuration was removed while records were in review) the review keys alone decide.
+    /// configuration was removed while records were in review) the review keys alone decide. People in a production
+    /// department review only their own department's records, and what they prepared themselves.
     /// </summary>
     public static async Task<ReviewEligibility> EligibilityAsync(ApplicationDbContext context, ReviewTarget target, Guid actorId, HashSet<string> grants)
     {
+        var theirs = target.PreparedById == actorId
+            || (await ApprovalDepartmentScope.For(context, actorId)).Covers(target.DepartmentId);
         var confirmKeys = target.ConfirmKeys.All(grants.Contains);
         var returnKeys = target.ReturnKeys.All(grants.Contains);
         var fallback = ReviewDocumentTypes.FallbackConfigurationType(target.ConfigurationType);
@@ -146,12 +160,12 @@ public static class DocumentReviewGate
             .Select(item => new { item.ReviewConfiguration.ItemType, item.RoleId, item.UserId }).ToListAsync();
         var assignees = configured.Any(item => item.ItemType == target.ConfigurationType)
             ? configured.Where(item => item.ItemType == target.ConfigurationType).ToList() : configured;
-        if (assignees.Count == 0) return new(confirmKeys, returnKeys);
+        if (assignees.Count == 0) return new(confirmKeys && theirs, returnKeys && theirs, theirs ? null : OtherDepartment);
         var roles = await context.UserRoles.Where(item => item.UserId == actorId).Select(item => item.RoleId).ToListAsync();
         var named = assignees.Any(item => item.UserId == actorId || item.RoleId.HasValue && roles.Contains(item.RoleId.Value));
-        return new(confirmKeys && (named || target.PreparedById == actorId), returnKeys && named);
+        return new(confirmKeys && theirs && (named || target.PreparedById == actorId), returnKeys && theirs && named,
+            theirs ? NotNamed : OtherDepartment);
     }
-
 
     /// <summary>
     /// Confirms a record's review as part of the record's own review action (a formula revision's "Record review",
@@ -166,8 +180,8 @@ public static class DocumentReviewGate
         var grants = await APP.Services.Authorization.CurrentPermissionSet.Load(context, actorId);
         if (!target.ConfirmKeys.All(grants.Contains))
             return Error.Forbidden("DocumentReview.Permission", $"You need {string.Join(" and ", target.ConfirmKeys)} for this.");
-        if (!(await EligibilityAsync(context, target, actorId, grants)).Confirm)
-            return Error.Forbidden("DocumentReview.NotReviewer", "Only a reviewer named for this document type, or its preparer, can review it.");
+        var eligibility = await EligibilityAsync(context, target, actorId, grants);
+        if (!eligibility.Confirm) return eligibility.Refused;
         var review = await LatestAsync(context, target.ModelType, modelId, cancellationToken);
         if (review is { Status: DocumentReviewStatus.Returned })
             return Error.Conflict("DocumentReview.Returned", "This record was returned for correction. It must be sent back for review first.");

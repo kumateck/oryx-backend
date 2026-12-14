@@ -18,7 +18,6 @@ using DOMAIN.Entities.QcWorksheets;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.RndFormulations;
-using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
@@ -166,7 +165,7 @@ internal static class AutomaticApprovalProcessor
                 var agreement = await context.SupplierPricingAgreements
                     .SingleOrDefaultAsync(item => item.Id == modelId);
                 EnsureFound(agreement, modelType, modelId);
-                var activation = await SupplierPricingAgreementApprovalHandler
+                var activation = await SupplierPricingActivation
                     .ActivateAsync(context, agreement, null);
                 if (!activation.IsSuccess)
                     throw new InvalidOperationException(activation.Errors.First().Description);
@@ -194,26 +193,14 @@ internal static class AutomaticApprovalProcessor
                 var rndProject = await context.RndProjects
                     .SingleOrDefaultAsync(item => item.Id == modelId);
                 EnsureFound(rndProject, modelType, modelId);
-                rndProject.Approved = true;
-                rndProject.Status = RndProjectStatus.InDevelopment;
+                await RndProjectApproval.Apply(context, rndProject);
                 break;
 
             case nameof(RndFormulation):
                 var formulation = await context.RndFormulations
                     .SingleOrDefaultAsync(item => item.Id == modelId);
                 EnsureFound(formulation, modelType, modelId);
-                formulation.Approved = true;
-                formulation.Status = RndFormulationStatus.Approved;
-                break;
-
-            case nameof(RndTechnologyTransfer):
-                var rndTransfer = await context.RndTechnologyTransfers
-                    .SingleOrDefaultAsync(item => item.Id == modelId);
-                EnsureFound(rndTransfer, modelType, modelId);
-                rndTransfer.Approved = true;
-                rndTransfer.Status = RndTechnologyTransferStatus.ProtocolApproved;
-                rndTransfer.ProtocolApprovedAt = DateTime.UtcNow;
-                rndTransfer.ProtocolApprovalComments = reason;
+                await RndFormulationApproval.Apply(context, formulation);
                 break;
 
             case nameof(JobRequest):

@@ -4,5 +4,5 @@ namespace APP.Services;
 
 public interface IPayrollCalculationService
 {
-    Task<Payslip> CalculatePayslip(Guid employeeId, DateTime periodStart, DateTime periodEnd);
+    Task<Payslip> CalculatePayslip(PayrollPerson person, PayrollRun run, PayCalendar calendar, IReadOnlyCollection<OvertimeToPay> overtime = null);
 }

@@ -61,7 +61,11 @@ public interface IApprovalRepository
         Guid roleId
     );
     Task CreateInitialApprovalsAsync(string modelType, Guid modelId, Guid? triggeringActorId = null);
-    Task ProcessApprovalEscalations(Guid userId, Guid roleId);
     Task<Result> TransferApprovalRights(TransferApprovalRequest request, Guid actor);
     Task<List<UserDto>> GetUsersOnApprovalRecord();
+
+    /// <summary>Why a document is marked rejected, and whether this person may send it for approval again.</summary>
+    Task<List<RequiredApprovalDto>> GetRequiredDocuments();
+    Task<Result<ApprovalRejectionDto>> GetRejection(string modelType, Guid modelId, Guid userId);
+    Task<Result> Resubmit(string modelType, Guid modelId, Guid userId, string comments);
 }

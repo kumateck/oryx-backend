@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Utils;
@@ -217,8 +218,10 @@ public class DocumentReviewService(ApplicationDbContext context, IApprovalReposi
         var grants = await CurrentPermissionSet.Load(context, actorId);
         if (!target.ConfirmKeys.All(grants.Contains))
             return Error.Forbidden("DocumentReview.Permission", $"You need {string.Join(" and ", target.ConfirmKeys)} for this.");
-        if (!(await DocumentReviewGate.EligibilityAsync(context, target, actorId, grants)).Confirm)
-            return Error.Forbidden("DocumentReview.NotReviewer", "Only a reviewer named for this document type, or its preparer, can confirm its review.");
+        var eligibility = await DocumentReviewGate.EligibilityAsync(context, target, actorId, grants);
+        if (!eligibility.Confirm) return eligibility.Refused;
+        // Confirming starts the approval, so a document a person must approve needs its approvers first.
+        if (await RequiredApprovals.Missing(context, target.ModelType) is { } missing) return missing;
         var opened = false;
         if (review is not { Status: DocumentReviewStatus.AwaitingReview })
         {
@@ -273,8 +276,8 @@ public class DocumentReviewService(ApplicationDbContext context, IApprovalReposi
         var grants = await CurrentPermissionSet.Load(context, actorId);
         if (!target.ReturnKeys.All(grants.Contains))
             return Error.Forbidden("DocumentReview.Permission", $"You need {string.Join(" and ", target.ReturnKeys)} for this.");
-        if (!(await DocumentReviewGate.EligibilityAsync(context, target, actorId, grants)).Return)
-            return Error.Forbidden("DocumentReview.NotReviewer", "Only a reviewer named for this document type can return it.");
+        var eligibility = await DocumentReviewGate.EligibilityAsync(context, target, actorId, grants);
+        if (!eligibility.Return) return eligibility.Refused;
         var opened = false;
         if (review is not { Status: DocumentReviewStatus.AwaitingReview })
         {
@@ -298,6 +301,7 @@ public class DocumentReviewService(ApplicationDbContext context, IApprovalReposi
         review.ReviewedAt = DateTime.UtcNow;
         review.Comments = comments;
         DocumentReviewGate.Record(context, review, DocumentReviewAction.Returned, actorId, comments);
+        ReviewAlerts.TellReturned(context, target, review.PreparedById, actorId, comments);
         return await Save() ? Result.Success() : Stale;
     }
 
@@ -317,6 +321,7 @@ public class DocumentReviewService(ApplicationDbContext context, IApprovalReposi
         review.ReviewedById = null;
         review.ReviewedAt = null;
         DocumentReviewGate.Record(context, review, DocumentReviewAction.Resubmitted, actorId, Clean(request?.Comments));
+        await ReviewAlerts.AskAsync(context, target, actorId);
         return await Save() ? Result.Success() : Stale;
     }
 

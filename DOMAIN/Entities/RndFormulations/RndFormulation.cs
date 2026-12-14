@@ -13,6 +13,13 @@ public class RndFormulation : BaseEntity, IRequireApproval
     public RndProject RndProject { get; set; }
     public int Version { get; set; }
     public RndFormulationStatus Status { get; set; }
+    /// <summary>The version this one replaces. That version stays usable until this one is approved.</summary>
+    public Guid? SupersedesId { get; set; }
+    public RndFormulation Supersedes { get; set; }
+    /// <summary>Why this version differs from the one it replaces.</summary>
+    [StringLength(2000)] public string ChangeReason { get; set; }
+    /// <summary>Set when a trial first used this version. Its items cannot change after that.</summary>
+    public DateTime? LockedAt { get; set; }
     public List<RndFormulationItem> Items { get; set; } = [];
     public bool Approved { get; set; }
     public List<RndFormulationApprovals> Approvals { get; set; } = [];
@@ -50,8 +57,12 @@ public class RndFormulationItem : BaseEntity
     public decimal BaseQuantity { get; set; }
     public Guid? BaseUoMId { get; set; }
     public UnitOfMeasure BaseUoM { get; set; }
-    public decimal PrescribedQuantity { get; set; }
     public decimal? Percentage { get; set; }
+    /// <summary>Why the material is in the formula, such as filler or binder.</summary>
+    [StringLength(255)] public string Function { get; set; }
+    /// <summary>Extra amount added to cover losses, as a percentage.</summary>
+    public decimal? OveragePercent { get; set; }
+    [StringLength(2000)] public string OverageReason { get; set; }
     public List<RndFormulationItemSubstitute> Substitutes { get; set; } = [];
 }
 
@@ -68,6 +79,9 @@ public class RndFormulationDto : BaseDto
     public Guid RndProjectId { get; set; }
     public int Version { get; set; }
     public RndFormulationStatus Status { get; set; }
+    public Guid? SupersedesId { get; set; }
+    public string ChangeReason { get; set; }
+    public DateTime? LockedAt { get; set; }
     public List<RndFormulationItemDto> Items { get; set; } = [];
     public bool Approved { get; set; }
 }
@@ -88,8 +102,12 @@ public class RndFormulationItemDto : BaseDto
     public bool IsSubstitutable { get; set; }
     public decimal BaseQuantity { get; set; }
     public CollectionItemDto BaseUoM { get; set; }
-    public decimal PrescribedQuantity { get; set; }
     public decimal? Percentage { get; set; }
+    /// <summary>Why the material is in the formula, such as filler or binder.</summary>
+    [StringLength(255)] public string Function { get; set; }
+    /// <summary>Extra amount added to cover losses, as a percentage.</summary>
+    public decimal? OveragePercent { get; set; }
+    [StringLength(2000)] public string OverageReason { get; set; }
     public List<Guid> SubstituteMaterialIds { get; set; } = [];
 }
 
@@ -103,12 +121,23 @@ public class CreateRndFormulationItemRequest
     public bool IsSubstitutable { get; set; }
     public decimal BaseQuantity { get; set; }
     public Guid? BaseUoMId { get; set; }
-    public decimal PrescribedQuantity { get; set; }
     public decimal? Percentage { get; set; }
+    /// <summary>Why the material is in the formula, such as filler or binder.</summary>
+    [StringLength(255)] public string Function { get; set; }
+    /// <summary>Extra amount added to cover losses, as a percentage.</summary>
+    public decimal? OveragePercent { get; set; }
+    [StringLength(2000)] public string OverageReason { get; set; }
     public List<Guid> SubstituteMaterialIds { get; set; } = [];
 }
 
 public class CreateRndFormulationRequest
 {
+    /// <summary>Required for a new version of an existing formulation.</summary>
+    [StringLength(2000)] public string ChangeReason { get; set; }
     public List<CreateRndFormulationItemRequest> Items { get; set; } = [];
+}
+
+public class UpdateRndFormulationStatusRequest
+{
+    public RndFormulationStatus Status { get; set; }
 }

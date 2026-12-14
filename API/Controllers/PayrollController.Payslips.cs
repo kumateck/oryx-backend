@@ -26,14 +26,15 @@ public partial class PayrollController
     }
 
     /// <summary>
-    /// Self-service: an employee's own payslip history (processed runs only).
+    /// Self-service: the caller's own payslip history (processed runs only). Another employee's id is refused.
     /// </summary>
     [HttpGet("employees/{employeeId:guid}/payslips")]
     [Authorize(PermissionKeys.CanViewOwnPayslip)]
     public async Task<IResult> GetEmployeePayslips(
         [FromRoute] Guid employeeId, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
     {
-        var result = await repository.GetEmployeePayslips(employeeId, page, pageSize);
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actorId)) return TypedResults.Unauthorized();
+        var result = await repository.GetEmployeePayslips(employeeId, actorId, page, pageSize);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -58,6 +59,50 @@ public partial class PayrollController
     public async Task<IResult> ExportPayrollRegister([FromRoute] Guid payrollRunId, [FromQuery] FileFormat format)
     {
         var result = await repository.ExportPayrollRegister(payrollRunId, format);
+        return result.IsSuccess
+            ? TypedResults.File(result.Value.FileBytes, result.Value.ContentType, result.Value.FileName)
+            : result.ToProblemDetails();
+    }
+
+    /// <summary>The month's PAYE schedule for GRA.</summary>
+    [HttpGet("runs/{payrollRunId:guid}/paye-return")]
+    [Authorize(PermissionKeys.CanExportPayeReturn)]
+    public async Task<IResult> ExportPayeReturn([FromRoute] Guid payrollRunId, [FromQuery] FileFormat format)
+    {
+        var result = await repository.ExportPayeReturn(payrollRunId, format);
+        return result.IsSuccess
+            ? TypedResults.File(result.Value.FileBytes, result.Value.ContentType, result.Value.FileName)
+            : result.ToProblemDetails();
+    }
+
+    /// <summary>The month's SSNIT contributions.</summary>
+    [HttpGet("runs/{payrollRunId:guid}/ssnit-return")]
+    [Authorize(PermissionKeys.CanExportSsnitReturn)]
+    public async Task<IResult> ExportSsnitReturn([FromRoute] Guid payrollRunId, [FromQuery] FileFormat format)
+    {
+        var result = await repository.ExportSsnitReturn(payrollRunId, format);
+        return result.IsSuccess
+            ? TypedResults.File(result.Value.FileBytes, result.Value.ContentType, result.Value.FileName)
+            : result.ToProblemDetails();
+    }
+
+    /// <summary>The month's Tier 2 and Tier 3 contributions for the pension trustee.</summary>
+    [HttpGet("runs/{payrollRunId:guid}/tier2-return")]
+    [Authorize(PermissionKeys.CanExportTier2Return)]
+    public async Task<IResult> ExportTier2Return([FromRoute] Guid payrollRunId, [FromQuery] FileFormat format)
+    {
+        var result = await repository.ExportTier2Return(payrollRunId, format);
+        return result.IsSuccess
+            ? TypedResults.File(result.Value.FileBytes, result.Value.ContentType, result.Value.FileName)
+            : result.ToProblemDetails();
+    }
+
+    /// <summary>The year's PAYE schedule for GRA.</summary>
+    [HttpGet("paye-returns/{year:int}")]
+    [Authorize(PermissionKeys.CanExportAnnualPayeReturn)]
+    public async Task<IResult> ExportAnnualPayeReturn([FromRoute] int year, [FromQuery] FileFormat format)
+    {
+        var result = await repository.ExportAnnualPayeReturn(year, format);
         return result.IsSuccess
             ? TypedResults.File(result.Value.FileBytes, result.Value.ContentType, result.Value.FileName)
             : result.ToProblemDetails();

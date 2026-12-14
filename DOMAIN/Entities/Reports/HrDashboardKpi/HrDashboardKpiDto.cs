@@ -42,8 +42,8 @@ public class OvertimeRequestActivityDto
     public string Department { get; set; }
     public string Status { get; set; }
     public int Count { get; set; }
-    public int TotalHoursRequested { get; set; }
-    public int ApprovedHours { get; set; }
+    public decimal TotalHoursRequested { get; set; }
+    public decimal ApprovedHours { get; set; }
 }
 
 public class DailyAttendanceRateDto
@@ -92,8 +92,8 @@ public class LeaveUtilisationRateDto
 {
     public string Department { get; set; }
     public int StaffDueForLeave { get; set; }
-    public int TotalDaysAllowed { get; set; }
-    public int TotalDaysUsed { get; set; }
+    public decimal TotalDaysAllowed { get; set; }
+    public decimal TotalDaysUsed { get; set; }
     public decimal UtilisationPercent { get; set; }
 }
 

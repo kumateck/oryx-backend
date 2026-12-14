@@ -5,12 +5,9 @@ using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.EntityFrameworkCore;
 using APP.Extensions;
 using APP.Services.Email;
-using AutoMapper;
 using DOMAIN.Entities.Auth;
-using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
-using MassTransit;
 using Microsoft.AspNetCore.Http;
 using SHARED;
 using ForgotPasswordRequest = DOMAIN.Entities.Auth.ForgotPasswordRequest;
@@ -18,9 +15,12 @@ using ForgotPasswordRequest = DOMAIN.Entities.Auth.ForgotPasswordRequest;
 namespace APP.Repository;
 
 public class AuthRepository(IEmailService emailService, ApplicationDbContext context, UserManager<User> userManager, IJwtService jwtService,
-    IPublishEndpoint publishEndpoint, IMapper mapper, IHttpContextAccessor httpContextAccessor)
+    IHttpContextAccessor httpContextAccessor)
     : IAuthRepository
 {
+    private static Error AccountDisabled =>
+        Error.Failure("Login.Disabled", "You are not authorised to login. Please contact your administrator. ");
+
     public async Task<Result<LoginResponse>> Login(LoginRequest request)
     {
         var user = await context.Users.FirstOrDefaultAsync(item => item.Email == request.Email);
@@ -32,7 +32,7 @@ public class AuthRepository(IEmailService emailService, ApplicationDbContext con
 
         if (user.IsDisabled)
         {
-            return Error.Failure("Login.Disabled", "You are not authorised to login. Please contact your administrator. ");
+            return AccountDisabled;
         }
 
         if (user.PasswordHash == null) return UserErrors.IncorrectCredentials;
@@ -53,12 +53,6 @@ public class AuthRepository(IEmailService emailService, ApplicationDbContext con
 
         try
         {
-            await publishEndpoint.Publish(new NotificationDto
-            {
-                Id = Guid.NewGuid(),
-                Message = "test notification",
-                Recipients = mapper.Map<List<UserDto>>(await context.Users.Take(2).ToListAsync())
-            });
             return await jwtService.Authenticate(user, "web");
         }
         catch (Exception)
@@ -75,7 +69,10 @@ public class AuthRepository(IEmailService emailService, ApplicationDbContext con
 
         if (details == null)
             return Error.NotFound("Token.NotFound",
-                $"Refresh token {request.RefreshToken} was not found in the system");
+                "This sign-in is no longer valid. Sign in again.");
+        if (details.Expiry < DateTime.UtcNow)
+            return Error.NotFound("Token.Expired", "This sign-in has expired. Sign in again.");
+        if (await context.Users.AnyAsync(user => user.Id == details.UserId && user.IsDisabled)) return AccountDisabled;
 
         return await jwtService.AuthenticateById(details.UserId, "web");
     }

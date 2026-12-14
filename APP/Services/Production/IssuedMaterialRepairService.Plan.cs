@@ -115,9 +115,9 @@ public sealed partial class IssuedMaterialRepairService
         var lotIds = shelves.Select(item => item.MaterialBatchId).Distinct().ToList();
         var pending = await db.MaterialBatchReservedQuantities.IgnoreAutoIncludes()
             .Where(item => lotIds.Contains(item.MaterialBatchId) && item.ProductionScheduleProductId != batchId
-                && !db.Requisitions.Any(req => req.ProductionScheduleProductId == item.ProductionScheduleProductId
+                && (item.ProductionScheduleProductId == null || !db.Requisitions.Any(req => req.ProductionScheduleProductId == item.ProductionScheduleProductId
                     && req.RequisitionType == RequisitionType.Stock && req.Status == RequestStatus.Completed
-                    && req.Items.Any(line => line.MaterialId == item.MaterialBatch.MaterialId)))
+                    && req.Items.Any(line => line.MaterialId == item.MaterialBatch.MaterialId))))
             .GroupBy(item => item.MaterialBatchId).Select(group => new { Id = group.Key, Quantity = group.Sum(item => item.Quantity) }).ToListAsync();
         var remainingByLot = shelves.GroupBy(item => item.MaterialBatchId).ToDictionary(group => group.Key,
             group => Math.Max(0, group.Sum(item => item.Quantity) - pending.Where(item => item.Id == group.Key).Sum(item => item.Quantity)));

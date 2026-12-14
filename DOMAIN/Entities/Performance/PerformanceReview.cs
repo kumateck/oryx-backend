@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Employees;
+using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.Performance;
 
@@ -20,6 +21,9 @@ public class PerformanceReview : BaseEntity, IRequireApproval
 
     [StringLength(4000)] public string SelfAssessmentComments { get; set; }
     public DateTime? SelfAssessmentSubmittedAt { get; set; }
+    /// <summary>Who entered the self-assessment for the employee. Empty when the employee sent it.</summary>
+    public Guid? SelfAssessmentRecordedById { get; set; }
+    public User SelfAssessmentRecordedBy { get; set; }
 
     [StringLength(4000)] public string ManagerComments { get; set; }
     public DateTime? ManagerSubmittedAt { get; set; }

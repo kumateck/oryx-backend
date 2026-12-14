@@ -10,6 +10,7 @@ namespace DOMAIN.Entities.Requisitions;
 
 public class RequisitionDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public int ContentRevision { get; set; }
     public Guid Id { get; set; }
     public string Code { get; set; }
@@ -26,8 +27,18 @@ public class RequisitionDto
     public Guid? ProductionActivityStepId { get; set; }
     public string Comments { get; set; }
     public Guid? WhitePlaceboPreparationId { get; set; }
+    /// <summary>Set when the stock is for an R&amp;D trial instead of a production batch.</summary>
+    public RequisitionTrialDto Trial { get; set; }
     /// <summary>Who signs the printed stock requisition voucher; null for other requisition types.</summary>
     public StockIssueSignatoriesDto Signatories { get; set; }
+}
+
+public class RequisitionTrialDto
+{
+    public Guid Id { get; set; }
+    public string BatchCode { get; set; }
+    public string ProjectTitle { get; set; }
+    public string ProductName { get; set; }
 }
 
 public class RequisitionItemDto

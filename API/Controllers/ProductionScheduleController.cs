@@ -6,6 +6,7 @@ using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.ProductionSchedules;
+using DOMAIN.Entities.StepSigning;
 using DOMAIN.Entities.ProductionSchedules.Packing;
 using DOMAIN.Entities.ProductionSchedules.StockTransfers;
 using DOMAIN.Entities.ProductionSchedules.StockTransfers.Request;
@@ -477,6 +478,7 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     /// </summary>
     /// <param name="productionStepId">The ID of the Production Step.</param>
     /// <param name="status">The new status to set.</param>
+    /// <param name="request">The reason, when the step check asked for one. Otherwise leave the body empty.</param>
     /// <returns>Returns a success or failure result.</returns>
     [HttpPut("activity-step/{productionStepId}/status")]
     [Authorize(PermissionKeys.CanUpdateProductionStep)]
@@ -484,12 +486,13 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IResult> UpdateStatusOfProductionActivityStep(Guid productionStepId, [FromQuery] ProductionStatus status)
+    public async Task<IResult> UpdateStatusOfProductionActivityStep(Guid productionStepId, [FromQuery] ProductionStatus status,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] SignStepRequest request = null)
     {
         var userId = (string)HttpContext.Items["Sub"];
         if (userId == null) return TypedResults.Unauthorized();
 
-        var result = await repository.UpdateStatusOfProductionActivityStep(productionStepId, status, Guid.Parse(userId));
+        var result = await repository.UpdateStatusOfProductionActivityStep(productionStepId, status, Guid.Parse(userId), request?.Reason);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
@@ -1033,7 +1036,9 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> CreateFinalPacking([FromBody] CreateFinalPacking request)
     {
-        var result = await repository.CreateFinalPacking(request);
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+
+        var result = await repository.CreateFinalPacking(request, userId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

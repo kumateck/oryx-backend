@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using APP.Utils;
 using DOMAIN.Entities.AttendanceRecords;
@@ -41,8 +42,12 @@ public partial class PayrollRepository
     }
 
     public async Task<Result<Paginateable<IEnumerable<PayslipDto>>>> GetEmployeePayslips(
-        Guid employeeId, int page, int pageSize)
+        Guid employeeId, Guid actorId, int page, int pageSize)
     {
+        // Holding the own-payslip permission does not say whose payslip it is; the account link does.
+        if (!await context.Employees.AnyAsync(e => e.Id == employeeId && e.UserId == actorId))
+            return Error.Forbidden("Payslip.NotOwn", "You can only view your own payslips.");
+
         var query = context.Payslips
             .Include(p => p.PayrollRun)
             .Include(p => p.Employee).ThenInclude(e => e.Department)
@@ -58,7 +63,8 @@ public partial class PayrollRepository
 
     /// <summary>
     /// A bulk bank-transfer advice (staff number, bank, branch, account, net pay) for a
-    /// processed payroll run - the standard hand-off a bank needs to execute salary payments.
+    /// approved payroll run - the standard hand-off a bank needs to execute salary payments. It is
+    /// refused until the run is approved, and while anyone in it cannot be paid by bank.
     /// </summary>
     public async Task<Result<FileExportResult>> ExportBankAdvice(Guid payrollRunId, FileFormat format)
     {
@@ -67,6 +73,9 @@ public partial class PayrollRepository
         {
             return Error.NotFound("PayrollRun.NotFound", "Payroll run not found");
         }
+
+        if (payrollRun.Status is not (PayrollRunStatus.Approved or PayrollRunStatus.Processed))
+            return Error.Validation("PayrollRun.NotApproved", "The bank payment file is available once the payroll run is approved.");
 
         var payslips = await context.Payslips
             .Include(p => p.Employee)
@@ -77,7 +86,19 @@ public partial class PayrollRepository
         var employeeIds = payslips.Select(p => p.EmployeeId).ToList();
         var compensations = await context.EmployeeCompensations
             .Where(c => employeeIds.Contains(c.EmployeeId) && c.EffectiveTo == null)
+            .OrderByDescending(c => c.EffectiveFrom)
             .ToListAsync();
+
+        var notPayable = payslips.Where(p => p.NetPay < 0).ToList();
+        if (notPayable.Count != 0)
+            return Error.Validation("PayrollRun.NegativeNetPay",
+                $"Deductions are larger than pay for: {NameList(notPayable.Select(PayslipLabel))}. Correct them before paying.");
+
+        var noBank = payslips.Where(p => compensations.FirstOrDefault(c => c.EmployeeId == p.EmployeeId) is not { } c
+            || string.IsNullOrWhiteSpace(c.BankName) || string.IsNullOrWhiteSpace(c.BankAccountNumber)).ToList();
+        if (noBank.Count != 0)
+            return Error.Validation("PayrollRun.MissingBankDetails",
+                $"{noBank.Count} employee(s) have no bank name or account number: {NameList(noBank.Select(PayslipLabel))}. Add the details, then export again.");
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
 
@@ -90,9 +111,9 @@ public partial class PayrollRepository
             {
                 var compensation = compensations.FirstOrDefault(c => c.EmployeeId == payslip.EmployeeId);
                 sb.AppendLine(
-                    $"{payslip.Employee.StaffNumber},{payslip.Employee.FirstName} {payslip.Employee.LastName}," +
-                    $"{compensation?.BankName},{compensation?.BankBranch},{compensation?.BankAccountNumber}," +
-                    $"{payslip.NetPay}");
+                    $"{Csv(payslip.Employee.StaffNumber)},{Csv($"{payslip.Employee.FirstName} {payslip.Employee.LastName}")}," +
+                    $"{Csv(compensation?.BankName)},{Csv(compensation?.BankBranch)},{Csv(compensation?.BankAccountNumber)}," +
+                    $"{payslip.NetPay.ToString(CultureInfo.InvariantCulture)}");
             }
 
             return new FileExportResult
@@ -133,6 +154,13 @@ public partial class PayrollRepository
         };
     }
 
+    private static string PayslipLabel(Payslip payslip) =>
+        Label($"{payslip.Employee.FirstName} {payslip.Employee.LastName}", payslip.Employee.StaffNumber);
+
+    /// <summary>Quotes a value that would otherwise split into two columns, such as a branch written "Accra, Ring Road".</summary>
+    private static string Csv(string value) =>
+        value is not null && value.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
+
     /// <summary>
     /// The full payroll register for a run - one row per employee with the statutory
     /// breakdown, for audit and GRA/SSNIT filing support.
@@ -151,73 +179,16 @@ public partial class PayrollRepository
             .OrderBy(p => p.Employee.FirstName)
             .ToListAsync();
 
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
         string[] headers =
         [
-            "Staff Number", "Employee Name", "Department", "Basic Salary", "Allowances", "Additions",
-            "Gross Pay", "SSNIT (Employee)", "SSNIT (Employer)", "Tier 2", "PAYE Tax", "Other Deductions", "Net Pay"
+            "Staff Number", "Employee Name", "Department", "Days Paid", "Days in Month", "Basic Salary", "Allowances", "Additions", "Gross Pay",
+            "SSNIT (Employee)", "SSNIT (Employer)", "Tier 2", "Tier 3", "PAYE Tax", "Of Which Bonus Tax", "Of Which Overtime Tax", "Other Deductions", "Net Pay"
         ];
-
-        if (format.FileType == "csv")
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine(string.Join(',', headers));
-
-            foreach (var p in payslips)
-            {
-                sb.AppendLine($"{p.Employee.StaffNumber},{p.Employee.FirstName} {p.Employee.LastName}," +
-                              $"{p.Employee.Department?.Name},{p.BasicSalary},{p.TotalAllowances},{p.TotalAdditions}," +
-                              $"{p.GrossPay},{p.SsnitEmployeeContribution},{p.SsnitEmployerContribution}," +
-                              $"{p.Tier2Contribution},{p.PayeTax},{p.TotalDeductions - p.SsnitEmployeeContribution - p.PayeTax},{p.NetPay}");
-            }
-
-            sb.AppendLine();
-            sb.AppendLine("TOTALS,,," +
-                          $"{payslips.Sum(p => p.BasicSalary)},{payslips.Sum(p => p.TotalAllowances)},{payslips.Sum(p => p.TotalAdditions)}," +
-                          $"{payslips.Sum(p => p.GrossPay)},{payslips.Sum(p => p.SsnitEmployeeContribution)},{payslips.Sum(p => p.SsnitEmployerContribution)}," +
-                          $"{payslips.Sum(p => p.Tier2Contribution)},{payslips.Sum(p => p.PayeTax)}," +
-                          $"{payslips.Sum(p => p.TotalDeductions - p.SsnitEmployeeContribution - p.PayeTax)},{payslips.Sum(p => p.NetPay)}");
-
-            return new FileExportResult
-            {
-                FileBytes = Encoding.UTF8.GetBytes(sb.ToString()),
-                ContentType = "text/csv",
-                FileName = $"PayrollRegister_{timestamp}.csv"
-            };
-        }
-
-        ExcelPackage.License.SetNonCommercialPersonal("Oryx");
-        using var package = new ExcelPackage();
-        var sheet = package.Workbook.Worksheets.Add("Payroll Register");
-        for (var i = 0; i < headers.Length; i++)
-        {
-            sheet.Cells[1, i + 1].Value = headers[i];
-        }
-
-        var row = 2;
-        foreach (var p in payslips)
-        {
-            sheet.Cells[row, 1].Value = p.Employee.StaffNumber;
-            sheet.Cells[row, 2].Value = $"{p.Employee.FirstName} {p.Employee.LastName}";
-            sheet.Cells[row, 3].Value = p.Employee.Department?.Name;
-            sheet.Cells[row, 4].Value = p.BasicSalary;
-            sheet.Cells[row, 5].Value = p.TotalAllowances;
-            sheet.Cells[row, 6].Value = p.TotalAdditions;
-            sheet.Cells[row, 7].Value = p.GrossPay;
-            sheet.Cells[row, 8].Value = p.SsnitEmployeeContribution;
-            sheet.Cells[row, 9].Value = p.SsnitEmployerContribution;
-            sheet.Cells[row, 10].Value = p.Tier2Contribution;
-            sheet.Cells[row, 11].Value = p.PayeTax;
-            sheet.Cells[row, 12].Value = p.TotalDeductions - p.SsnitEmployeeContribution - p.PayeTax;
-            sheet.Cells[row, 13].Value = p.NetPay;
-            row++;
-        }
-
-        return new FileExportResult
-        {
-            FileBytes = package.GetAsByteArray(),
-            ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            FileName = $"PayrollRegister_{timestamp}.xlsx"
-        };
+        return Table("Payroll Register", headers, payslips.Select(p => (object[])
+        [
+            p.Employee.StaffNumber, $"{p.Employee.FirstName} {p.Employee.LastName}", p.Employee.Department?.Name, p.PaidDays, p.PeriodDays, p.BasicSalary, p.TotalAllowances,
+            p.TotalAdditions, p.GrossPay, p.SsnitEmployeeContribution, p.SsnitEmployerContribution, p.Tier2Contribution, p.Tier3Contribution, p.PayeTax, p.BonusTax, p.OvertimeTax,
+            p.TotalDeductions - p.SsnitEmployeeContribution - p.Tier3Contribution - p.PayeTax, p.NetPay,
+        ]).ToList(), format);
     }
 }

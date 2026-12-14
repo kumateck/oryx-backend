@@ -18,6 +18,8 @@ public partial class AlertRepository(ApplicationDbContext context, IMapper mappe
     public async Task<Result<Guid>> CreateAlert(CreateAlertRequest request)
     {
         var alert = mapper.Map<Alert>(request);
+        // Only the alerts installed with the system are fixed; one a person creates can be edited and removed.
+        alert.IsConfigurable = true;
         alert.Roles.AddRange(request.RoleIds.Select(item => new AlertRole
         {
             RoleId = item,

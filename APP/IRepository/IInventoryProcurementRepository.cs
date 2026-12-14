@@ -45,8 +45,8 @@ public interface IInventoryProcurementRepository
          MemoStatus? status = null);
     Task<Result> MarkMemoItemAsPaid(Guid memoItemId, Guid userId, DateTime? purchasedAt = null);
 
-    Task<Result> ApproveItem(Guid stockEntryId);
-    Task<Result> RejectItem(Guid stockEntryId);
+    Task<Result> ApproveItem(Guid stockEntryId, Guid actor);
+    Task<Result> RejectItem(Guid stockEntryId, Guid actor);
 
     Task<Result<Paginateable<IEnumerable<StockEntryDto>>>> GetStockEntries(ApprovalStatus status, int page,
         int pageSize, Store store);

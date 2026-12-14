@@ -18,20 +18,8 @@ internal static class StockRequisitionIssueApprovalHandler
         IReadOnlyCollection<ApprovalStage> stages, Approval approval)
     {
         if (await context.StockRequisitionIssueApprovals.AnyAsync(stage => stage.StockRequisitionIssueId == id)) return;
-        var first = stages.Min(stage => stage.Order);
-        var now = DateTime.UtcNow;
-        context.StockRequisitionIssueApprovals.AddRange(stages.Select(stage =>
-            new StockRequisitionIssueApproval
-            {
-                StockRequisitionIssueId = id,
-                ApprovalId = approval.Id,
-                Required = stage.Required,
-                Order = stage.Order,
-                UserId = stage.UserId,
-                RoleId = stage.RoleId,
-                CreatedAt = now,
-                ActivatedAt = stage.Order == first ? now : null,
-            }));
+        context.StockRequisitionIssueApprovals.AddRange(APP.Services.Approvals.ApprovalSteps.Start(stages,
+            () => new StockRequisitionIssueApproval { StockRequisitionIssueId = id, ApprovalId = approval.Id }, DateTime.UtcNow));
         await context.SaveChangesAsync();
     }
 

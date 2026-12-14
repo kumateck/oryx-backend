@@ -175,8 +175,10 @@ public class FinishedProductBatchMovement : BaseEntity
     public MovementType MovementType { get; set; }
 }
 
-public class FinishedGoodsTransferNote : BaseEntity, IRequireApproval
+public class FinishedGoodsTransferNote : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string TransferNoteNumber { get; set; }
     public Guid? FromWarehouseId { get; set; }
     public Warehouse FromWarehouse { get; set; }
@@ -245,6 +247,7 @@ public class FinishedGoodsTransferNoteQuantity
 
 public class FinishedGoodsTransferNoteDto : BaseDto
 {
+    public DateTime? ApprovalRejectedAt { get; set; }
     public string TransferNoteNumber { get; set; }
     public WarehouseDto FromWarehouse { get; set; }
     public WarehouseDto ToWarehouse { get; set; }
@@ -312,8 +315,12 @@ public class MaterialBatchReservedQuantity : BaseEntity
     public Warehouse Warehouse { get; set; }
     public Guid? WarehouseLocationShelfId { get; set; }
     public WarehouseLocationShelf WarehouseLocationShelf { get; set; }
-    public Guid ProductionScheduleProductId { get; set; }
+    /// <summary>The production batch the stock is held for. Empty when it is held for an R&amp;D trial.</summary>
+    public Guid? ProductionScheduleProductId { get; set; }
     public ProductionScheduleProduct ProductionScheduleProduct { get; set; }
+    /// <summary>The R&amp;D trial lot the stock is held for. Released when the store issues it, or when the request is refused.</summary>
+    public Guid? RndMaterialLotId { get; set; }
+    public DOMAIN.Entities.RndMaterials.RndMaterialLot RndMaterialLot { get; set; }
     public Guid UoMId { get; set; }
     public UnitOfMeasure UoM { get; set; }
     public decimal Quantity { get; set; }

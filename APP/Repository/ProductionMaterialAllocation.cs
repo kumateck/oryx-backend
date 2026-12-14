@@ -19,7 +19,8 @@ internal static class ProductionMaterialAllocator
         context.MaterialBatchReservedQuantities.IgnoreQueryFilters().Where(item => item.DeletedAt == null && item.ReleasedAt == null
             && !context.ProductionScheduleProducts.IgnoreQueryFilters()
                 .Any(batch => batch.Id == item.ProductionScheduleProductId && batch.Cancelled)
-            && (!context.RequisitionItems.IgnoreQueryFilters().Any(line => line.Requisition.ProductionScheduleProductId == item.ProductionScheduleProductId
+            // A hold for an R&D trial is released the moment it is issued, so an unreleased one is always live.
+            && (item.ProductionScheduleProductId == null || !context.RequisitionItems.IgnoreQueryFilters().Any(line => line.Requisition.ProductionScheduleProductId == item.ProductionScheduleProductId
                 && line.Requisition.RequisitionType == DOMAIN.Entities.Requisitions.RequisitionType.Stock
                 && line.MaterialId == item.MaterialBatch.MaterialId && (line.Status == DOMAIN.Entities.Requisitions.RequestStatus.Completed
                     || line.Requisition.Status == DOMAIN.Entities.Requisitions.RequestStatus.Completed
@@ -48,6 +49,7 @@ internal static class ProductionMaterialAllocator
         // Subtract only allocations which have not been issued; count all other batches' holds.
         var others = await UnissuedReservations(context).IgnoreAutoIncludes().AsNoTracking()
             .Include(item => item.UoM).Include(item => item.MaterialBatch).Include(item => item.ProductionScheduleProduct)
+            .Include(item => item.RndMaterialLot).ThenInclude(item => item.RndTrialBatch)
             .Where(item => item.ProductionScheduleProductId != source.Batch.Id
                 && item.WarehouseLocationShelfId.HasValue && shelfIds.Contains(item.WarehouseLocationShelfId.Value))
             .ToListAsync();
@@ -128,7 +130,7 @@ internal static class ProductionMaterialAllocator
         var holds = others.Where(hold => usable.Any(shelf => shelf.MaterialBatchId == hold.MaterialBatchId
             && shelf.WarehouseLocationShelfId == hold.WarehouseLocationShelfId)).ToList();
         var held = holds.Select(item => MaterialDensity.Convert(item.Quantity, item.UoM?.Symbol, requirement.Unit, requirement.DensityGramsPerMilliliter) ?? 0).Sum();
-        var holders = holds.Select(item => item.ProductionScheduleProduct?.BatchNumber).Where(number => !string.IsNullOrWhiteSpace(number))
+        var holders = holds.Select(item => item.ProductionScheduleProduct?.BatchNumber ?? item.RndMaterialLot?.RndTrialBatch?.BatchCode).Where(number => !string.IsNullOrWhiteSpace(number))
             .Distinct().Order().Take(5).ToList();
         string Amount(decimal value) => $"{value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)} {requirement.Unit}";
         var parts = new List<string>

@@ -35,7 +35,7 @@ public class RndFormulationController(
     }
 
     /// <summary>
-    /// Creates a new version of an existing formulation, superseding it.
+    /// Creates a new version of an existing formulation. The earlier version stays in use until the new one is approved.
     /// </summary>
     [HttpPost("{formulationId:guid}/new-version")]
     [Authorize(PermissionKeys.CanCreateRndFormulation)]
@@ -82,13 +82,13 @@ public class RndFormulationController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> UpdateStatus([FromRoute] Guid formulationId, [FromBody] RndFormulationStatus status)
+    public async Task<IResult> UpdateStatus([FromRoute] Guid formulationId, [FromBody] UpdateRndFormulationStatusRequest request)
     {
         var userId = (string)HttpContext.Items["Sub"];
         if (userId is null) return TypedResults.Unauthorized();
 
-        var result = await repository.UpdateStatus(formulationId, status, Guid.Parse(userId));
-        if (result.IsSuccess && status == RndFormulationStatus.InReview)
+        var result = await repository.UpdateStatus(formulationId, request.Status, Guid.Parse(userId));
+        if (result.IsSuccess && request.Status == RndFormulationStatus.InReview)
             await approvalRepository.CreateInitialApprovalsAsync(nameof(RndFormulation), formulationId);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }

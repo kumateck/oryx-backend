@@ -1,5 +1,6 @@
 using APP.Utils;
 using DOMAIN.Entities.ShiftAssignments;
+using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftSchedules;
 using Microsoft.AspNetCore.Http;
 using SHARED;
@@ -18,11 +19,18 @@ public interface IShiftScheduleRepository
 
     Task<Result<IEnumerable<ShiftAssignmentDto>>> GetShiftScheduleRangeView(Guid shiftScheduleId, DateTime startDate, DateTime endDate);
 
-    Task<Result> AssignEmployeesToShift(AssignShiftRequest request);
+    Task<Result<ShiftRosterResultDto>> AssignEmployeesToShift(AssignShiftRequest request);
+    Task<Result<ShiftRosterResultDto>> RosterCrews(Guid id, RosterCrewsRequest request);
     Task<Result> SwapShift(SwapShiftRequest request);
     Task<Result> UpdateShiftSchedule(Guid id, CreateShiftScheduleRequest request);
 
-    Task<Result> UpdateShiftAssignment(Guid id, UpdateShiftAssignment request);
-    Task<Result> DeleteShiftSchedule(Guid id, Guid userId);
-    Task<Result> ImportShiftAssignmentsFromExcel(IFormFile file, Guid departmentId, Guid shiftId);
+    Task<Result<ShiftRosterResultDto>> UpdateShiftAssignment(Guid id, UpdateShiftAssignment request);
+    Task<Result> DeleteShiftSchedule(Guid id, Guid userId, string reason = null);
+
+    Task<Result<ShiftRosterStateDto>> GetRoster(Guid id);
+    Task<Result> SubmitRoster(Guid id, RosterDecisionRequest request);
+    Task<Result> WithdrawRoster(Guid id);
+    Task<Result> ApproveRoster(Guid id, RosterDecisionRequest request);
+    Task<Result> ReturnRoster(Guid id, RosterDecisionRequest request);
+    Task<Result<ShiftRosterResultDto>> ImportShiftAssignmentsFromExcel(IFormFile file, Guid departmentId, Guid shiftId, string reason = null);
 }

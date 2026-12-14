@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Text;
 using APP.IRepository;
+using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.AttendanceRecords;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.LeaveRequests;
@@ -11,208 +11,16 @@ using SHARED;
 
 namespace APP.Repository;
 
-public class AttendanceRepository(ApplicationDbContext context) : IAttendanceRepository
+public partial class AttendanceRepository(ApplicationDbContext context) : IAttendanceRepository
 {
-    public async Task<Result> UploadAttendance(CreateAttendanceRequest request, DateTime? date)
-    {
-        // 1️⃣ Validate file type
-        var extension = Path.GetExtension(request.Attendance.FileName);
-        if (extension != ".xlsx" && extension != ".xls")
-        {
-            return Error.Validation(
-                "Attendance.InvalidFileType",
-                "Invalid file type. Only .xlsx or .xls files are allowed."
-            );
-        }
-
-        using var stream = new MemoryStream();
-        await request.Attendance.CopyToAsync(stream);
-
-        ExcelPackage.License.SetNonCommercialPersonal("Oryx");
-
-        using var package = new ExcelPackage(stream);
-        var worksheet = package.Workbook.Worksheets.FirstOrDefault();
-
-        if (worksheet?.Dimension == null || worksheet.Dimension.End.Row < 2)
-        {
-            return Error.Validation(
-                "Attendance.Empty",
-                "The uploaded Excel file is empty or does not contain any records."
-            );
-        }
-
-        var targetDate = date ?? DateTime.UtcNow.Date;
-
-        var employees = await context.Employees
-            .AsNoTracking()
-            .Select(e => e.StaffNumber)
-            .ToHashSetAsync();
-
-        var existingAttendance = await context.AttendanceRecords
-            .Where(a => a.TimeStamp.Date == targetDate)
-            .ToListAsync();
-
-        var existingAttendanceLookup = existingAttendance
-            .GroupBy(a => (a.EmployeeId, a.TimeStamp, a.WorkState))
-            .ToDictionary(g => g.Key, g => g.First());
-
-        var attendanceToInsert = new List<AttendanceRecords>();
-        var attendanceToRemove = new List<AttendanceRecords>();
-
-        var lastRow = worksheet.Dimension.End.Row;
-        while (lastRow >= 2 && string.IsNullOrWhiteSpace(worksheet.Cells[lastRow, 1].Text))
-        {
-            lastRow--;
-        }
-
-        for (var row = 2; row <= lastRow; row++)
-        {
-            var empId = worksheet.Cells[row, 1].Text?.Trim();
-            var timestampStr = worksheet.Cells[row, 3].Text?.Trim();
-            var workStateRaw = worksheet.Cells[row, 4].Text?.Trim().Replace(" ", "");
-
-            if (string.IsNullOrWhiteSpace(empId) ||
-                string.IsNullOrWhiteSpace(timestampStr) ||
-                string.IsNullOrWhiteSpace(workStateRaw))
-            {
-                return Error.Validation(
-                    "Attendance.MissingFields",
-                    $"Missing required fields at row {row}."
-                );
-            }
-
-            if (!employees.Contains(empId))
-            {
-                return Error.Validation(
-                    "Attendance.InvalidEmployee",
-                    $"Employee with staff number '{empId}' not found at row {row}."
-                );
-            }
-
-            if (!DateTime.TryParseExact(
-                    timestampStr,
-                    "dd/MM/yyyy HH:mm:ss",
-                    null,
-                    DateTimeStyles.AssumeLocal,
-                    out var localTime))
-            {
-                return Error.Validation(
-                    "Attendance.InvalidTimestamp",
-                    $"Invalid timestamp format at row {row}. Use dd/MM/yyyy HH:mm:ss."
-                );
-            }
-
-            if (localTime.Date != targetDate.Date)
-            {
-                return Error.Validation(
-                    "Attendance.InvalidDate",
-                    $"The timestamp at row {row} is not for the allowed date {targetDate:dd-MM-yyyy}."
-                );
-            }
-
-            if (!Enum.TryParse<WorkState>(workStateRaw, true, out var workState))
-            {
-                return Error.Validation(
-                    "Attendance.InvalidWorkState",
-                    $"Invalid work state '{workStateRaw}' at row {row}. Allowed values: Check In, Check Out."
-                );
-            }
-
-            var utcTimestamp = localTime.ToUniversalTime();
-            var key = (empId, utcTimestamp, workState);
-
-            // Duplicate handling
-            if (existingAttendanceLookup.TryGetValue(key, out var existing))
-            {
-                attendanceToRemove.Add(existing);
-            }
-
-            attendanceToInsert.Add(new AttendanceRecords
-            {
-                EmployeeId = empId,
-                TimeStamp = utcTimestamp,
-                WorkState = workState
-            });
-        }
-
-        if (attendanceToInsert.Count == 0)
-        {
-            return Error.Validation(
-                "Attendance.NoValidRecords",
-                "No valid attendance records were found in the uploaded file."
-            );
-        }
-
-        // 7️⃣ Persist in ONE transaction
-        context.ChangeTracker.AutoDetectChangesEnabled = false;
-
-        try
-        {
-            if (attendanceToRemove.Count > 0)
-            {
-                context.AttendanceRecords.RemoveRange(attendanceToRemove);
-            }
-
-            await context.AttendanceRecords.AddRangeAsync(attendanceToInsert);
-            await context.SaveChangesAsync();
-        }
-        finally
-        {
-            context.ChangeTracker.AutoDetectChangesEnabled = true;
-        }
-
-        return Result.Success();
-    }
-
-    public async Task<Result<List<AttendanceRecordDepartmentDto>>> DepartmentDailySummaryAttendance(string departmentName,
-        DateTime date)
-    {
-        // Filter attendance records for the given date
-        var dailyRecords = await context.AttendanceRecords
-            .Where(a => a.TimeStamp.Date == date.Date)
-            .ToListAsync();
-
-        if (dailyRecords.Count == 0)
-            return Error.NotFound("Attendance.NotFound", $"No attendance records found for {date:yyyy-MM-dd}");
-
-        // Get employees in the specified department
-        var employeeIds = dailyRecords.Select(r => r.EmployeeId).Distinct().ToList();
-
-        var employees = await context.Employees
-            .AsSplitQuery()
-            .Include(e => e.Department)
-            .Include(e => e.ShiftAssignments)
-            .ThenInclude(sa => sa.ShiftCategory)
-            .Where(e => employeeIds.Contains(e.StaffNumber) && e.Department.Name == departmentName)
-            .ToListAsync();
-
-        return (from employee in employees
-                let records = dailyRecords
-                    .Where(r => r.EmployeeId == employee.StaffNumber).ToList()
-                where records.Count != 0
-                let clockIn = records.Min(r => r.TimeStamp)
-                let clockOut = records.Max(r => r.TimeStamp)
-                let workHours = (clockOut - clockIn).TotalHours
-                let shift = context.ShiftAssignments.FirstOrDefault(sa => sa.ScheduleDate.Date == date.Date && sa.EmployeeId == employee.Id)
-                select new AttendanceRecordDepartmentDto
-                {
-                    StaffName = $"{employee.FirstName} {employee.LastName}",
-                    EmployeeId = employee.StaffNumber,
-                    ShiftName = shift.ShiftCategory.Name,
-                    ClockInTime = clockIn.ToString("hh:mm tt"),
-                    ClockOutTime = clockOut.ToString("hh:mm tt"),
-                    WorkHours = Math.Round(workHours, 2)
-                }).ToList();
-    }
-
     public async Task<Result<GeneralAttendanceReportResponse>> GeneralAttendanceReport(Guid? departmentId = null)
     {
         var today = (context.ReportAsOfUtc ?? DateTime.UtcNow).Date;
 
+        // Only these fields: whole employee records bring family details, which past-date reports have no history of.
         var allEmployees = await context.Employees
             .Where(employee => !departmentId.HasValue || employee.DepartmentId == departmentId.Value)
-            .AsSplitQuery()
-            .Include(e => e.Department)
+            .Select(e => new { e.Id, e.StaffNumber, e.Type, Department = e.Department == null ? null : new { e.Department.Name } })
             .ToListAsync();
 
         var employeeIds = allEmployees.Select(e => e.Id).ToHashSet();
@@ -222,30 +30,30 @@ public class AttendanceRepository(ApplicationDbContext context) : IAttendanceRep
             .ToListAsync();
 
         var shiftAssignments = await context.ShiftAssignments
-            .AsSplitQuery()
+            .IgnoreAutoIncludes().AsSplitQuery()
             .Include(sa => sa.ShiftType)
-            .Include(sa => sa.ShiftSchedules)
             .Where(sa =>
-                sa.ShiftSchedules.StartDate.Date <= today &&
-                sa.ShiftSchedules.EndDate.Date >= today &&
+                sa.DeletedAt == null &&
+                sa.ShiftSchedules.RosterStatus == RosterStatus.Published &&
+                sa.ScheduleDate.Date == today &&
                 employeeIds.Contains(sa.EmployeeId))
             .ToListAsync();
 
         var leaveRequests = await context.LeaveRequests
-            .AsSplitQuery()
-            .Include(l => l.Employee)
-            .ThenInclude(e => e.Department)
-            .Include(lr => lr.LeaveType)
             .Where(l => l.StartDate <= today && l.EndDate >= today && l.Approved)
+            .Select(l => new
+            {
+                l.EmployeeId, l.RequestCategory, LeaveType = l.LeaveType == null ? null : new { l.LeaveType.Name },
+                Employee = new { l.Employee.Type, Department = l.Employee.Department == null ? null : new { l.Employee.Department.Name } },
+            })
             .ToListAsync();
 
         var suspendedEmployees = await context.Employees
-            .AsSplitQuery()
-            .Include(s => s.Department)
             .Where(s =>
                 s.ActiveStatus == EmployeeActiveStatus.Suspension &&
                 s.SuspensionStartDate <= today &&
                 s.SuspensionEndDate >= today)
+            .Select(s => new { s.Id, s.Type, Department = s.Department == null ? null : new { s.Department.Name } })
             .ToListAsync();
 
         // ===== DATA MAPS =====
@@ -262,16 +70,16 @@ public class AttendanceRepository(ApplicationDbContext context) : IAttendanceRep
             .GroupBy(s => s.EmployeeId)
             .ToDictionary(g => g.Key, g => g.First());
 
-        // Leave groups
+        // Leave groups. Official duty and absence requests usually have no leave type.
         var approvedLeaves = leaveRequests.Where(l =>
             l.RequestCategory == RequestCategory.LeaveRequest &&
-            l.LeaveType.Name != "Maternity Leave" &&
-            l.LeaveType.Name != "Sick Leave").ToList();
+            l.LeaveType?.Name != "Maternity Leave" &&
+            l.LeaveType?.Name != "Sick Leave").ToList();
 
         var sickLeaves = leaveRequests
-            .Where(l => l.LeaveType.Name == "Sick Leave").ToList();
+            .Where(l => l.LeaveType?.Name == "Sick Leave").ToList();
         var maternityLeaves = leaveRequests
-            .Where(l => l.LeaveType.Name == "Maternity Leave").ToList();
+            .Where(l => l.LeaveType?.Name == "Maternity Leave").ToList();
         var absences = leaveRequests
             .Where(l => l.RequestCategory == RequestCategory.AbsenceRequest).ToList();
         var officialDuties = leaveRequests
@@ -301,13 +109,14 @@ public class AttendanceRepository(ApplicationDbContext context) : IAttendanceRep
                 // 1. PRESENT EMPLOYEES
                 if (attendanceMap.TryGetValue(emp.StaffNumber, out var attendance))
                 {
+                    if (isCasual) summary.CasualStaff++;
+                    else summary.PermanentStaff++;
+
+                    // Present without a planned shift: counted as staff, but in none of the shift columns.
                     if (!shiftMap.TryGetValue(emp.Id, out var shift) || shift.ShiftType == null)
                         continue;
 
                     var shiftStart = shift.ShiftType.StartTime.ToTimeSpan();
-
-                    if (isCasual) summary.CasualStaff++;
-                    else summary.PermanentStaff++;
 
                     // MORNING SHIFT
                     if (shiftStart >= TimeSpan.FromHours(5) && shiftStart < TimeSpan.FromHours(12))

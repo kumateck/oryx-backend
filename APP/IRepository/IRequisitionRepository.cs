@@ -22,7 +22,6 @@ public interface IRequisitionRepository
         string searchQuery, RequestStatus? status, RequisitionType? requisitionType, Guid? departmentId, MaterialKind? kind, bool? issued = null, Guid? productId = null, bool oldestFirst = false);
     Task<Result> IssueStockRequisition(Guid stockRequisitionId, Guid userId);
     Task<Result> AdjustIssuedQuantity(Guid requisitionId, Guid itemId, AdjustIssuedQuantityRequest request, Guid userId);
-    Task<Result> IssueTrialRequisition(Guid requisitionId, Guid userId);
     Task<Result> ApproveRequisition(ApproveRequisitionRequest request, Guid requisitionId, Guid userId, List<Guid> roleIds);
     //Task<Result> ProcessRequisition(CreateRequisitionRequest request, Guid requisitionId, Guid userId);
     Task<Result> CreateSourceRequisition(CreateSourceRequisitionRequest request, Guid userId);

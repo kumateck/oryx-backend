@@ -128,7 +128,10 @@ public class LeaveRequestController(ILeaveRequestRepository repository) : Contro
         [FromBody] ReapplyLeaveRequest reapplyLeaveRequest
     )
     {
-        var result = await repository.ReapplyLeaveRequest(leaveRequestId, reapplyLeaveRequest);
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId))
+            return TypedResults.Unauthorized();
+
+        var result = await repository.ReapplyLeaveRequest(leaveRequestId, reapplyLeaveRequest, userId);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
@@ -150,7 +153,7 @@ public class LeaveRequestController(ILeaveRequestRepository repository) : Contro
     }
     
     /// <summary>
-    /// Cancels an approved leave if it has not been started yet.
+    /// Cancels a request that is still waiting, or approved leave that has not started, for any employee.
     /// </summary>
     [HttpPost("{id:guid}/cancel")]
     [Authorize(PermissionKeys.CanCancelLeave)]

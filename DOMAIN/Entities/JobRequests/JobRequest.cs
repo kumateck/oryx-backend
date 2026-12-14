@@ -10,8 +10,10 @@ using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.JobRequests;
 
-public class JobRequest : BaseEntity, IRequireApproval
+public class JobRequest : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
+    public DateTime? ApprovalRejectedAt { get; set; }
     [StringLength(255)] public string Code { get; set; }
     public Guid DepartmentId { get; set; }
     public Department Department { get; set; }

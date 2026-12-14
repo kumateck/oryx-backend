@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.IRepository;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.Shipments.Request;
@@ -18,11 +19,7 @@ public static class ShipmentDiscrepancyCreation
         if (request.Items.Any(item => item.ReceivedQuantity < 0 ||
             string.IsNullOrWhiteSpace(item.Reason)))
             return Error.Validation("Items.Invalid", "Physical count must be nonnegative and reason is required.");
-        if (!await context.Approvals.AnyAsync(item =>
-            item.ItemType == nameof(ShipmentDiscrepancy) &&
-            item.ApprovalStages.Any(stage => stage.Required)))
-            return Error.Validation("Approval.Required",
-                "Configure a required ShipmentDiscrepancy approval workflow first.");
+        if (await RequiredApprovals.Missing(context, nameof(ShipmentDiscrepancy)) is { } missing) return missing;
 
         await using var transaction = context.Database.IsRelational()
             ? await context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;

@@ -28,7 +28,7 @@ public sealed class ProductionStockRequisitionController(ApplicationDbContext db
     {
         if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
         var kinds = await db.RequisitionItems.Where(item => item.RequisitionId == id
-            && item.Requisition.RequisitionType == RequisitionType.Stock && item.Requisition.ProductionScheduleProductId != null)
+            && item.Requisition.RequisitionType == RequisitionType.Stock && (item.Requisition.ProductionScheduleProductId != null || item.Requisition.RndTrialBatchId != null))
             .Select(item => item.Material.Kind).Distinct().ToListAsync();
         if (kinds.Count != 1 || kinds[0] != kind) return TypedResults.Forbid();
         var roles = await db.UserRoles.Where(role => role.UserId == actor).Select(role => role.RoleId).ToListAsync();

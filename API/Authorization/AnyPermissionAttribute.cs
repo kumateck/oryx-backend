@@ -11,8 +11,11 @@ namespace API.Authorization;
 /// writes, and not as a substitute for a task's own key. Grants are read from current data just before the action.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
-public sealed class AnyPermissionAttribute(params string[] keys) : Attribute, IAsyncActionFilter
+public sealed class AnyPermissionAttribute(params string[] keys) : Attribute, IAsyncActionFilter, IOrderedFilter
 {
+    /// <summary>Before the global filters: grants cannot be read inside the snapshot a past-date report opens.</summary>
+    public int Order => -1;
+
     /// <summary>
     /// For a filter lookup that every report in the reports hub uses (departments, materials, products): the key of
     /// any one report is enough to load the choices. The report itself still needs its own key.

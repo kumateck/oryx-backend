@@ -43,8 +43,10 @@ public partial class SupplierPricingTests
         {
             var stage = Assert.Single(context.SupplierPricingAgreementApprovals);
             Assert.Equal(reviewer, stage.UserId); Assert.NotNull(stage.ActivatedAt);
-            Assert.False((await SupplierPricingAgreementApprovalHandler.ApproveAsync(context, agreement.Id, maker, [], "Maker attempt")).IsSuccess);
-            Assert.True((await SupplierPricingAgreementApprovalHandler.ApproveAsync(context, agreement.Id, reviewer, [], "Reviewed small unit price")).IsSuccess);
+            Assert.False((await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), agreement.Id, maker, [],
+                "Maker attempt", ApprovalStatus.Approved)).IsSuccess);
+            Assert.True((await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), agreement.Id, reviewer, [],
+                "Reviewed small unit price", ApprovalStatus.Approved)).IsSuccess);
             Assert.Equal(SupplierPricingAgreementStatus.Approved, agreement.Status);
         }
         else Assert.Contains(context.ApprovalActionLogs, item => item.ModelId == agreement.Id && item.Status == ApprovalStatus.Approved);

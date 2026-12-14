@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Materials;
 using APP.Utils;
@@ -45,31 +47,6 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
         return department is { } id
             ? new Scope(id, grants.Contains(PermissionKeys.CanViewExpiryAcrossDepartments))
             : Error.Forbidden("MaterialDisposal.Department", "An active department is required.");
-    }
-
-    internal async Task<Dictionary<string, int>> PendingApprovalCounts(Guid actor)
-    {
-        var counts = new Dictionary<string, int>();
-        var departmentScope = await ApprovalDepartmentScope.For(context, actor);
-        foreach (var (kind, key) in new[]
-        {
-            (MaterialKind.Raw, "RawMaterialDisposal"), (MaterialKind.Package, "PackagingMaterialDisposal"),
-        })
-        {
-            var view = await Access(actor, ViewPermission(kind));
-            if (view.IsFailure) continue;
-            var grants = await CurrentPermissionSet.Load(context, actor);
-            if (!grants.Contains(DecisionPermission(kind, MaterialDisposalStatus.Approved))
-                && !grants.Contains(DecisionPermission(kind, MaterialDisposalStatus.Rejected))) continue;
-
-            var scope = view.Value;
-            var pending = departmentScope.Apply(context.MaterialDisposals.AsNoTracking(), row => row.DepartmentId)
-                .Where(row => row.Kind == kind && row.Status == MaterialDisposalStatus.Pending && row.RequestedById != actor
-                    && (row.DepartmentId == scope.DepartmentId || scope.CanViewAcrossDepartments));
-            var count = await pending.CountAsync();
-            if (count > 0) counts.Add(key, count);
-        }
-        return counts;
     }
 
     public async Task<Result<MaterialDisposalPage>> List(Guid actor, MaterialKind kind, MaterialDisposalStatus status, int page)
@@ -128,6 +105,8 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
                 RequestedById = actor, RequestedAt = DateTime.UtcNow, RequestReason = request.Reason.Trim(),
             };
             context.MaterialDisposals.Add(row);
+            if (await DirectApprovals.Automatic(context, DirectApprovalTypes.DisposalType(kind), row.Id, actor))
+                (row.Status, row.ReviewedAt, row.ReviewReason) = (MaterialDisposalStatus.Approved, row.RequestedAt, DirectApprovals.SystemReason);
             await context.SaveChangesAsync();
             return row.Id;
         });
@@ -170,6 +149,17 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             var current = await Access(actor, permission);
             if (current.IsFailure || !CanActIn(current.Value, row, completing))
                 return Error.Forbidden("MaterialDisposal.Permission", "Your disposal access changed.");
+            if (!completing)
+            {
+                var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.DisposalType(kind), id, actor,
+                    next == MaterialDisposalStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected, reason);
+                if (decided.IsFailure) return decided.Error;
+                if (!decided.Value)
+                {
+                    await context.SaveChangesAsync();
+                    return Result.Success();
+                }
+            }
             var now = DateTime.UtcNow;
             row.Status = next;
             if (completing)

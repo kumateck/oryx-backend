@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Reviews;
 using APP.Services.Transactions;
@@ -21,67 +22,37 @@ internal static class ApprovedVendorListApprovalHandler
         var submission = review?.Submission ?? 1;
         if (await context.ApprovedVendorListApprovals.AnyAsync(item => item.ApprovedVendorListId == listId
                 && item.ApprovalId == approval.Id && item.ReviewSubmission == submission)) return;
-        await context.ApprovedVendorListApprovals.AddRangeAsync(stages.Select((stage, index) => new ApprovedVendorListApproval
-        {
-            Id = Guid.NewGuid(), ApprovedVendorListId = listId, ApprovalId = approval.Id, Order = stage.Order, ReviewSubmission = submission,
-            Required = stage.Required, UserId = stage.UserId, RoleId = stage.RoleId,
-            ActivatedAt = index == 0 ? DateTime.UtcNow : null, CreatedAt = DateTime.UtcNow,
-        }));
+        context.ApprovedVendorListApprovals.AddRange(ApprovalSteps.Start(stages, () => new ApprovedVendorListApproval
+            { Id = Guid.NewGuid(), ApprovedVendorListId = listId, ApprovalId = approval.Id, ReviewSubmission = submission }, DateTime.UtcNow));
         await context.SaveChangesAsync();
     }
 
-    internal static Task<Result> ApproveAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds, string comments) =>
-        DecideAsync(context, id, userId, roleIds, comments, ApprovalStatus.Approved);
-
-    internal static Task<Result> RejectAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds, string comments) =>
-        DecideAsync(context, id, userId, roleIds, comments, ApprovalStatus.Rejected);
-
-    private static Task<Result> DecideAsync(ApplicationDbContext context, Guid id, Guid userId, List<Guid> roleIds,
-        string comments, ApprovalStatus decision) => ReferenceMaintenanceTransaction.Run(context, async () =>
+    internal static async Task<Result<ApprovalDocument>> Load(ApplicationDbContext context, Guid id, Guid userId, ApprovalStatus decision)
     {
         var list = await context.ApprovedVendorLists.Include(item => item.Approvals).FirstOrDefaultAsync(item => item.Id == id);
         if (list is null) return Error.NotFound("ApprovedVendorList.NotFound", "Approved vendor list not found.");
         if (list.Status != ApprovedVendorListStatus.Pending)
             return Error.Conflict("ApprovedVendorList.Status", "Only a list awaiting approval can be approved or rejected.");
         var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
-        var stages = list.Approvals.Where(item => item.ReviewSubmission == (review?.Submission ?? 1)).ToList();
-        var stage = stages.Where(item => item.Status == ApprovalStatus.Pending && item.ActivatedAt.HasValue)
-            .OrderBy(item => item.Order).FirstOrDefault();
-        if (stage is null) return Error.Conflict("ApprovedVendorList.Stage", "No approval stage is active.");
-        if (stage.UserId != userId && (!stage.RoleId.HasValue || roleIds?.Contains(stage.RoleId.Value) != true))
-            return Error.Validation("Approval.Unauthorized", "You are not assigned to this approval stage.");
-
         var permission = decision == ApprovalStatus.Approved ? PermissionKeys.CanApproveApprovedVendorList : PermissionKeys.CanRejectApprovedVendorList;
-        var discarded = decision == ApprovalStatus.Rejected && list.PendingCorrectionAnnexureNumber != null
-            ? await context.ApprovedVendorListLines.Where(line => line.ApprovedVendorListId == id && line.IsProposedCorrection).ToListAsync()
-            : [];
-        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(permission)) return Refused(permission);
-        stage.Status = decision;
-        stage.Comments = comments?.Trim();
-        stage.ApprovalTime = DateTime.UtcNow;
-        stage.ApprovedById = userId;
-        var next = decision == ApprovalStatus.Approved
-            ? stages.Where(item => item.Status == ApprovalStatus.Pending && item.Order > stage.Order).OrderBy(item => item.Order).FirstOrDefault()
-            : null;
-        if (next is not null) next.ActivatedAt = DateTime.UtcNow;
-        if (decision == ApprovalStatus.Rejected)
+        return new ApprovalDocument
         {
-            list.Status = list.PendingCorrectionAnnexureNumber == null ? ApprovedVendorListStatus.Rejected : ApprovedVendorListStatus.Approved;
-            list.PendingCorrectionAnnexureNumber = null;
-            context.ApprovedVendorListLines.RemoveRange(discarded);
-        }
-        list.UpdatedAt = DateTime.UtcNow;
-        list.LastUpdatedById = userId;
-        context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = list.Id, UserId = userId, Status = decision, Comments = comments?.Trim() });
-        await context.SaveChangesAsync();
-        var allRequired = stages.Where(item => item.Required).All(item => item.Status == ApprovalStatus.Approved);
-        if (decision == ApprovalStatus.Approved && (next is null || allRequired))
-        {
-            var activation = await ActivateAsync(context, list, userId);
-            if (activation.IsFailure) return activation;
-        }
-        return Result.Success();
-    });
+            Entity = list, Name = $"Approved vendor list revision {list.RevisionNumber}", RaisedBy = [review?.PreparedById],
+            Stages = list.Approvals.Where(item => item.ReviewSubmission == (review?.Submission ?? 1)).ToList(),
+            Refused = async () => (await CurrentPermissionSet.Load(context, userId)).Contains(permission) ? null : Refused(permission),
+            // Making the list current saves in steps, so the signature is saved first.
+            SavedBeforeApproved = true,
+            Approved = async () => ApprovalDocument.Failure(await ActivateAsync(context, list, userId)),
+            Rejected = async () =>
+            {
+                if (list.PendingCorrectionAnnexureNumber == null) { list.Status = ApprovedVendorListStatus.Rejected; return; }
+                // Only the correction is dropped; the list it would have corrected stays in use.
+                context.ApprovedVendorListLines.RemoveRange(await context.ApprovedVendorListLines
+                    .Where(line => line.ApprovedVendorListId == id && line.IsProposedCorrection).ToListAsync());
+                (list.Status, list.PendingCorrectionAnnexureNumber) = (ApprovedVendorListStatus.Approved, null);
+            },
+        };
+    }
 
     /// <summary>Makes the list the current approved list and supersedes the one before it.</summary>
     internal static async Task<Result> ActivateAsync(ApplicationDbContext context, ApprovedVendorList list, Guid? userId)

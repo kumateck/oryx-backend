@@ -97,6 +97,7 @@ public class UpdateEmployeeRequest : CreateEmployeeRequest
     public EmployeeInactiveStatus? InactiveStatus { get; set; }
     public DateTime? SuspensionStartDate { get; set; }
     public DateTime? SuspensionEndDate { get; set; }
+    public DateTime? ExitDate { get; set; }
 }
 
 public class UpdateEmployeeStatus
@@ -106,4 +107,6 @@ public class UpdateEmployeeStatus
     public EmployeeInactiveStatus? InactiveStatus { get; set; }
     public DateTime? SuspensionStartDate { get; set; }
     public DateTime? SuspensionEndDate { get; set; }
+    /// <summary>The last day of employment. Today when left out while making someone inactive.</summary>
+    public DateTime? ExitDate { get; set; }
 }

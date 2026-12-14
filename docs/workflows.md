@@ -403,7 +403,7 @@ orders exist the rate is null rather than a fabricated zero.
 1. Each configurable approval document implements the shared approval contract and starts with `Approved=false` when one or more configured stages exist.
 2. The active responsible stage appears in My Pending for its assigned user or role. Until every required stage is authorized, downstream repository operations fail before mutation.
 3. Guards cover procurement sends and payments, requisition sourcing/issue, inventory adjustments and transfers, production allocation/dispatch/delivery, shipment distribution, job execution, and R&D status/formulation/trial work.
-4. Missing or zero-stage configurations auto-approve and record the system decision; this is the only non-manual authorization path and includes payroll runs.
+4. Missing or zero-stage configurations auto-approve and record the system decision; this is the only non-manual authorization path. Payroll runs are the exception: without a required stage they cannot be submitted. See [HR approvals and dates](hr-approvals-and-dates.md).
 5. Final approval is performed by `ApprovalRepository`, which enforces responsible-user/role assignment and records approval actions. Domain-specific or legacy endpoints cannot grant approval directly.
 6. Stock issue uses `Requisition.ApprovalRequired` and checks before all warehouse and inventory work; other shared guards return `Approval.Required`.
 
@@ -557,16 +557,11 @@ Waybill creation uses its configured Waybill naming rule and shared logistics do
 
 ## Shipment arrival alerts (2026-10-25)
 
-Each successful shipment-arrival action stages durable notification intent for the affected departments and requisition creators. The shipment document code is included in the message, and its ID is persisted on the intent and notification, then included in the in-app API/realtime payload for exact detail navigation. The frontend displays every unread alert and does not mark one read when opening its shipment.
-
-
-## Shipment arrival alerts (2026-10-25)
-
-Each successful shipment-arrival action stages durable notification intent for the affected departments and requisition creators. The shipment document code is included in the alert message and the document ID is persisted with both the intent and notification. The API and realtime event carry that ID so the client can open the exact shipment detail page without parsing message text. Viewing details does not mark the notification read.
+Each successful shipment-arrival action stages one alert. It names the people who raised the requisitions, and the departments it serves are read from the shipment's orders when it is sent, so nobody is told twice. The shipment document code is included in the alert message and the document ID is persisted with both the intent and notification. The API and realtime event carry that ID so the client can open the exact shipment detail page without parsing message text. Viewing details does not mark the notification read.
 
 ### Alert context for assigned recipients
 
-Alert recipient resolution remains unchanged: configured users/roles and explicit business assignees receive the alert. When the event producer has a source record, it stages that record's type and ID plus any available code, name, status, and priority. Dispatch preserves these fields in both the durable user notification and realtime event. This lets the companion present record context and choose a record route without inferring identifiers from message text. Alerts without a source record remain readable and actionable through their category destination.
+Configured users/roles and explicit business assignees receive the alert. A configured person who sits in a Production department receives it only when it is about their own department; see [production department scoping](production-department-scoping.md). When the event producer has a source record, it stages that record's type and ID plus any available code, name, status, and priority. Dispatch preserves these fields in both the durable user notification and realtime event. This lets the companion present record context and choose a record route without inferring identifiers from message text. Alerts without a source record remain readable and actionable through their category destination.
 
 ## Material retest workflow (2026-10-25)
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DOMAIN.Entities.Attachments;
 using DOMAIN.Entities.Children;
 using DOMAIN.Entities.Departments;
@@ -19,13 +20,15 @@ public class EmployeeDto : WithAttachment
 
     public string Avatar { get; set; }
 
-    public DateTime DateOfBirth { get; set; }
+    /// <summary>Left out when the reader may not see private details, like the other private fields.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? DateOfBirth { get; set; }
 
     public Gender Gender { get; set; }
 
     public string ResidentialAddress { get; set; }
 
-    public int AnnualLeaveDays { get; set; }
+    public decimal AnnualLeaveDays { get; set; }
 
     public string Nationality { get; set; }
 
@@ -37,9 +40,11 @@ public class EmployeeDto : WithAttachment
 
     public string Region { get; set; }
 
-    public MaritalStatus MaritalStatus { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MaritalStatus? MaritalStatus { get; set; }
 
-    public Religion Religion { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Religion? Religion { get; set; }
 
     public string StaffNumber { get; set; }
 
@@ -75,6 +80,7 @@ public class EmployeeDto : WithAttachment
     public EmployeeInactiveStatus? InactiveStatus { get; set; }
     public DateTime? SuspensionStartDate { get; set; }
     public DateTime? SuspensionEndDate { get; set; }
+    public DateTime? ExitDate { get; set; }
 }
 
 public enum EmployeeSortBy

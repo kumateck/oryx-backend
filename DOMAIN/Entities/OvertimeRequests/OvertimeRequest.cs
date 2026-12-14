@@ -8,6 +8,7 @@ namespace DOMAIN.Entities.OvertimeRequests;
 public class OvertimeRequest : BaseEntity, IRequireApproval
 {
     public string Code { get; set; }
+    /// <summary>The same person can be on many requests; the links are in OvertimeRequestEmployees.</summary>
     public List<Employee> Employees { get; set; }
     public DateTime OvertimeDate { get; set; }
     public string StartTime { get; set; }
@@ -23,18 +24,7 @@ public class OvertimeRequest : BaseEntity, IRequireApproval
     public bool Approved { get; set; }
     public ApprovalStatus ApprovalStatus { get; set; }
 
-    public int TotalHours
-    {
-        get
-        {
-            if (!TimeOnly.TryParse(StartTime, out var start) || !TimeOnly.TryParse(EndTime, out var end))
-                return 0; // or throw exception if invalid time strings
-
-            var duration = end.ToTimeSpan() - start.ToTimeSpan();
-            return (int)duration.TotalHours;
-
-        }
-    }
+    public decimal TotalHours => OvertimeHours.Between(StartTime, EndTime);
 }
 
 public class OvertimeRequestApproval : ResponsibleApprovalStage

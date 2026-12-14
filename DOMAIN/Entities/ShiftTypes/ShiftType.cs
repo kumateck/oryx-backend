@@ -17,6 +17,12 @@ public class ShiftType : BaseEntity
 
     public List<DayOfWeek> ApplicableDays { get; set; }
 
+    /// <summary>Minutes of the shift that are an unpaid break. A paid break is working time, so it is left at 0.</summary>
+    public int UnpaidBreakMinutes { get; set; }
+
+    /// <summary>Whether people are rostered on public holidays. Otherwise those days are left free.</summary>
+    public bool RunsOnHolidays { get; set; }
+
 }
 
 public enum RotationType

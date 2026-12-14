@@ -136,6 +136,7 @@ public class IssuedBmrCorrectionTests
     public async Task Date_revision_leaves_live_dates_unchanged_until_someone_else_approves()
     {
         await using var f = await Fixture.Create();
+        await TestWorkflow.Set(f.Db, nameof(IssuedBmrRevision), f.Approver);
         var request = f.Dates();
         var proposed = await f.Repo.RequestRevision(f.Record.Id, request, f.Actor);
         Assert.True(proposed.IsSuccess);
@@ -154,9 +155,22 @@ public class IssuedBmrCorrectionTests
     }
 
     [Fact]
+    public async Task With_no_approval_document_the_system_applies_the_date_change_at_once()
+    {
+        await using var f = await Fixture.Create();
+        var request = f.Dates();
+        Assert.True((await f.Repo.RequestRevision(f.Record.Id, request, f.Actor)).IsSuccess);
+        Assert.Equal(request.ExpiryDate, f.Record.ExpiryDate);
+        var revision = await f.Db.IssuedBmrRevisions.SingleAsync();
+        Assert.Equal((IssuedBmrRevisionStatus.Approved, null), (revision.Status, revision.ReviewedById));
+        Assert.Null((await f.Db.ApprovalActionLogs.SingleAsync()).UserId);
+    }
+
+    [Fact]
     public async Task Rejecting_a_revision_changes_no_batch_information_and_keeps_review_history()
     {
         await using var f = await Fixture.Create();
+        await TestWorkflow.Set(f.Db, nameof(IssuedBmrRevision), f.Approver);
         var proposed = await f.Repo.RequestRevision(f.Record.Id, f.Dates(), f.Actor);
         Assert.True((await f.Repo.ReviewRevision(f.Record.Id, proposed.Value, new() { Approve = false, Reason = "Source date was correct" }, f.Approver)).IsSuccess);
         Assert.Equal(f.Expires, f.Record.ExpiryDate);
@@ -183,6 +197,7 @@ public class IssuedBmrCorrectionTests
     public async Task Pending_duplicate_and_stale_date_revisions_are_refused()
     {
         await using var f = await Fixture.Create();
+        await TestWorkflow.Set(f.Db, nameof(IssuedBmrRevision), f.Approver);
         var proposed = await f.Repo.RequestRevision(f.Record.Id, f.Dates(), f.Actor);
         Assert.Equal("IssuedBmr.Pending", (await f.Repo.RequestRevision(f.Record.Id, f.Dates(), f.Actor)).Error.Code);
         f.Record.ExpiryDate = f.Expires.AddYears(1); await f.Db.SaveChangesAsync();

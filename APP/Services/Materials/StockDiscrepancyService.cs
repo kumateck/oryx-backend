@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using System.Data;
 using APP.IRepository;
 using DOMAIN.Entities.BinCards;
@@ -18,9 +19,7 @@ public static class StockDiscrepancyService
             !Enum.IsDefined(request.ReasonCode) || string.IsNullOrWhiteSpace(request.Notes) ||
             request.Notes.Length > 10000)
             return Error.Validation("StockDiscrepancy.Invalid", "Batch, physical count, reason and notes are required.");
-        if (!await context.Approvals.AnyAsync(item => item.ItemType == nameof(StockDiscrepancy)
-            && item.ApprovalStages.Any(stage => stage.Required)))
-            return Error.Validation("Approval.Required", "Configure required StockDiscrepancy approval stages first.");
+        if (await RequiredApprovals.Missing(context, nameof(StockDiscrepancy)) is { } missing) return missing;
         await using var transaction = context.Database.IsRelational()
             ? await context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         var shelf = await context.ShelfMaterialBatches.AsNoTracking()

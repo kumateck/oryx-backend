@@ -1,3 +1,5 @@
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
 using System.Data;
 using APP.Extensions;
 using APP.IRepository;
@@ -2083,7 +2085,8 @@ public class WarehouseRepository(
         await context.SwapRequests.AddAsync(swapRequest);
         await context.SaveChangesAsync();
 
-        return Result.Success();
+        return await DirectApprovals.Configured(context, DirectApprovalTypes.BatchSwap)
+            ? Result.Success() : await ApproveSwap(swapRequest.Id, userId, bySystem: true);
     }
 
     public async Task<Result<Paginateable<IEnumerable<SwapRequestDto>>>> GetSwapRequests(
@@ -2192,7 +2195,10 @@ public class WarehouseRepository(
         return mapper.Map<SwapRequestDto>(swapRequest);
     }
 
-    public async Task<Result> ApproveSwapRequest(Guid swapRequestId, Guid approverId)
+    public Task<Result> ApproveSwapRequest(Guid swapRequestId, Guid approverId) => ApproveSwap(swapRequestId, approverId, bySystem: false);
+
+    /// <param name="bySystem">No workflow is set up, so the swap is approved as it is asked for, and no person is named as approver.</param>
+    private async Task<Result> ApproveSwap(Guid swapRequestId, Guid approverId, bool bySystem)
     {
         await using var transaction = await ProductionMaterialTransaction.Begin(context);
         var swapRequest = await context
@@ -2244,6 +2250,22 @@ public class WarehouseRepository(
         if (checkedShelves.IsFailure) return checkedShelves;
         var balance = ProductionMaterialSwapRules.ValidateBalance(request, shelfBatches);
         if (balance.IsFailure) return balance;
+
+        if (!await CanWriteSwap(approverId, lines.Select(line => line.MaterialBatch.Material.Kind)))
+            return Error.Forbidden("Swap.Permission", "You do not have permission to approve this swap.");
+        if (bySystem)
+            await DirectApprovals.Automatic(context, DirectApprovalTypes.BatchSwap, swapRequestId, approverId);
+        else
+        {
+            var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.BatchSwap, swapRequestId, approverId, ApprovalStatus.Approved);
+            if (decided.IsFailure) return decided.Error;
+            if (!decided.Value)
+            {
+                await context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return Result.Success();
+            }
+        }
 
         try
         {
@@ -2439,7 +2461,8 @@ public class WarehouseRepository(
 
             // --- Mark as approved
             swapRequest.Status = SwapRequestStatus.Approved;
-            swapRequest.ActionedById = approverId;
+            swapRequest.ActionedById = bySystem ? null : approverId;
+            if (bySystem) swapRequest.ActionNote = DirectApprovals.SystemReason;
             swapRequest.ActionedAt = DateTime.UtcNow;
 
             if (!await CanWriteSwap(approverId, lines.Select(line => line.MaterialBatch.Material.Kind)))
@@ -2501,6 +2524,7 @@ public class WarehouseRepository(
         string reason = null
     )
     {
+        await using var transaction = await ProductionMaterialTransaction.Begin(context);
         var swapRequest = await context.SwapRequests.FirstOrDefaultAsync(s =>
             s.Id == swapRequestId
         );
@@ -2520,6 +2544,9 @@ public class WarehouseRepository(
                 "This swap request has already been rejected."
             );
 
+        var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.BatchSwap, swapRequestId, approverId, ApprovalStatus.Rejected, reason);
+        if (decided.IsFailure) return decided.Error;
+
         swapRequest.Status = SwapRequestStatus.Rejected;
         swapRequest.ActionedById = approverId;
         swapRequest.ActionedAt = DateTime.UtcNow;
@@ -2528,6 +2555,7 @@ public class WarehouseRepository(
         try
         {
             await context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return Result.Success();
         }
         catch (Exception ex)

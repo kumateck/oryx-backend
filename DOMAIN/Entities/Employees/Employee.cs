@@ -34,7 +34,8 @@ public class Employee : BaseEntity
     [StringLength(100)] public string BankAccountNumber { get; set; }
     [StringLength(20)] public string SsnitNumber { get; set; }
     [StringLength(15)] public string GhanaCardNumber { get; set; }
-    public int AnnualLeaveDays { get; set; }
+    /// <summary>Days of annual leave left this leave year. Set only by the leave record, which holds the lines behind it.</summary>
+    public decimal AnnualLeaveDays { get; set; }
     public EmployeeType Type { get; set; }
     public Person Mother { get; set; }
     public Person Father { get; set; }

@@ -105,11 +105,11 @@ public partial class SupplierPricingTests
         Assert.False((await repository.GetActivePricingAgreement(ids.SupplierId, ids.MaterialId,
             ids.UomId, Boundary)).IsSuccess);
 
-        var makerReview = await SupplierPricingAgreementApprovalHandler.ApproveAsync(
-            context, created.Value, proposerId, [], null);
+        var makerReview = await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), created.Value, proposerId, [],
+                null, ApprovalStatus.Approved);
         Assert.False(makerReview.IsSuccess);
-        var approved = await SupplierPricingAgreementApprovalHandler.ApproveAsync(
-            context, created.Value, approverId, [], "Reviewed terms");
+        var approved = await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), created.Value, approverId, [],
+                "Reviewed terms", ApprovalStatus.Approved);
         Assert.True(approved.IsSuccess);
         Assert.Equal(20m, (await repository.GetActivePricingAgreement(ids.SupplierId,
             ids.MaterialId, ids.UomId, Boundary)).Value.AgreedPrice);
@@ -139,8 +139,8 @@ public partial class SupplierPricingTests
 
         var proposal = context.SupplierPricingAgreements.Single(item =>
             item.ReplacesAgreementId == prior.Id);
-        var approved = await SupplierPricingAgreementApprovalHandler.ApproveAsync(
-            context, proposal.Id, approverId, [], "Price checked");
+        var approved = await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), proposal.Id, approverId, [],
+                "Price checked", ApprovalStatus.Approved);
         Assert.True(approved.IsSuccess);
         Assert.Equal(request.EffectiveFrom.Date.AddMilliseconds(-1), prior.EffectiveTo);
         Assert.Equal(20m, (await repository.GetActivePricingAgreement(ids.SupplierId,
@@ -190,8 +190,8 @@ public partial class SupplierPricingTests
         var proposal = context.SupplierPricingAgreements.Single(item =>
             item.ReplacesAgreementId == prior.Id);
 
-        var rejected = await SupplierPricingAgreementApprovalHandler.RejectAsync(
-            context, proposal.Id, approverId, [], "Price not accepted");
+        var rejected = await ApprovalDecision.Make(context, nameof(SupplierPricingAgreement), proposal.Id, approverId, [],
+                "Price not accepted", ApprovalStatus.Rejected);
         Assert.True(rejected.IsSuccess);
         Assert.Equal(SupplierPricingAgreementStatus.Rejected, proposal.Status);
         Assert.Null(prior.EffectiveTo);

@@ -14,6 +14,6 @@ public static class ReportHistoryCatalog
         "Items", "ItemCategories", "Vendors", "VendorItems", "ItemTransactionLogs", "Suppliers", "Manufacturers",
         "SupplierManufacturers", "ManufacturerMaterials", "SupplierMaterials", "PurchaseOrders", "PurchaseOrderItems",
         "AttendanceRecords", "ShiftAssignments", "ShiftTypes", "ShiftSchedules", "ShiftCategories",
-        "LeaveRequests", "LeaveTypes", "LeaveEntitlements", "Holidays", "CompanyWorkingDays",
+        "LeaveRequests", "LeaveTypes", "LeaveEntitlements", "LeaveEntries", "LeaveRules", "LeaveGradeRules", "OvertimeRequests", "OvertimeRequestEmployees", "Holidays", "CompanyWorkingDays",
     ];
 }

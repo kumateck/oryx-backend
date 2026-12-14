@@ -99,6 +99,9 @@ public class ReportDepartmentScopeTests
     [InlineData(typeof(ReportController), nameof(ReportController.GetIssuedBmrReport))]
     [InlineData(typeof(MaterialController), nameof(MaterialController.GetMaterialStockReport))]
     [InlineData(typeof(AttendanceRecordController), nameof(AttendanceRecordController.DepartmentDailySummaryAttendance))]
+    [InlineData(typeof(AttendanceRecordController), nameof(AttendanceRecordController.AttendanceExceptions))]
+    [InlineData(typeof(AttendanceRecordController), nameof(AttendanceRecordController.AttendanceHours))]
+    [InlineData(typeof(AttendanceRecordController), nameof(AttendanceRecordController.AttendanceTrend))]
     public void Report_endpoints_with_a_department_use_the_shared_rule(Type controller, string action)
     {
         var method = Assert.Single(controller.GetMethods(), item => item.Name == action);

@@ -32,23 +32,16 @@ public class RndTrialBatchController(IRndTrialBatchRepository repository) : Cont
     }
 
     /// <summary>
-    /// Updates a trial batch's status (Planned to InProgress to Completed/Aborted).
+    /// Departments whose store can supply a trial. The one that makes the project's product comes first.
     /// </summary>
-    [HttpPut("{trialBatchId:guid}/status")]
-    [Authorize(PermissionKeys.CanEditRndTrialBatch)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [HttpGet("departments")]
+    [Authorize(PermissionKeys.CanViewRndTrialBatches)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<RndTrialDepartmentDto>))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> UpdateStatus(
-        [FromRoute] Guid trialBatchId,
-        [FromBody] UpdateRndTrialBatchStatusRequest request
-    )
+    public async Task<IResult> GetRndTrialDepartments([FromRoute] Guid rndProjectId)
     {
-        var userId = (string)HttpContext.Items["Sub"];
-        if (userId is null) return TypedResults.Unauthorized();
-
-        var result = await repository.UpdateStatus(trialBatchId, request, Guid.Parse(userId));
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+        var result = await repository.GetDepartments(rndProjectId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
     /// <summary>
