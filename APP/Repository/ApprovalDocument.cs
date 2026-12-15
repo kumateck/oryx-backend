@@ -46,6 +46,8 @@ internal sealed class ApprovalDocument
     public Guid?[] RaisedBy { get; init; } = [];
     /// <summary>Whether the person who raised it may still reject it, to take it back.</summary>
     public bool RaiserMayReject { get; init; }
+    /// <summary>Whether the person who raised it may decide it when their own role or name is on the stage.</summary>
+    public bool RaiserMayDecide { get; init; }
     /// <summary>What happens to the document when its last required stage is approved, or why it cannot be.</summary>
     public required Func<Task<Error>> Approved { get; init; }
     /// <summary>Whether the signature must be in the database before <see cref="Approved"/> runs.</summary>
@@ -310,6 +312,8 @@ internal sealed class ApprovalDocument
         {
             Entity = request, Stages = request.Approvals, RaisedBy = [request.RequestedById],
             Name = $"{expected} requisition {request.Code}",
+            // A production manager who raises a stock requisition may approve it when their role is on the stage.
+            RaiserMayDecide = stock,
             Refused = async () =>
             {
                 if (!stock) return null;
