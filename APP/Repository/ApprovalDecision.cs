@@ -35,7 +35,7 @@ internal static class ApprovalDecision
             // The queue check before this may have read the stages earlier in the request.
             foreach (var row in document.Stages.ToList()) await context.Entry(row).ReloadAsync();
             if (document.Refused is not null && await document.Refused() is { } refused) return refused;
-            if (!(document.RaiserMayReject && decision == ApprovalStatus.Rejected)
+            if (!document.RaiserMayDecide && !(document.RaiserMayReject && decision == ApprovalStatus.Rejected)
                 && OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId, actorId) is { } own) return own;
             // Withdrawing a stock request uses the person's roles as they are now, not as they were at sign-in.
             if (modelType == "StockRequisition" && decision == ApprovalStatus.Rejected)
@@ -77,6 +77,7 @@ internal static class ApprovalDecision
 
     /// <summary>
     /// Nobody approves or rejects what they raised, whether the stage is theirs or was delegated to them. Null when they did not raise it.
+    /// A stock requisition is the exception (<see cref="ApprovalDocument.RaiserMayDecide"/>).
     /// </summary>
     internal static Error OwnWork(IEnumerable<Guid?> raisedBy, Guid userId, Guid? actorId = null) =>
         raisedBy.Any(person => person == userId || (person.HasValue && person == actorId))

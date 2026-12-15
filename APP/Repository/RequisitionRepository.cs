@@ -167,6 +167,18 @@ public class RequisitionRepository(
                 request.ProductionScheduleProductId.Value, rawItems.Count > 0, packageItems.Count > 0);
             if (allowed.IsFailure) return allowed;
 
+            // Raise nothing that nobody could approve: checked for both kinds before either requisition is created.
+            if (rawItems.Count > 0)
+            {
+                var reach = await StockRequisitionApproverReach.Check(context, "RawStockRequisition", "raw material requisition", department.Id);
+                if (reach.IsFailure) return reach;
+            }
+            if (packageItems.Count > 0)
+            {
+                var reach = await StockRequisitionApproverReach.Check(context, "PackageStockRequisition", "packaging requisition", department.Id);
+                if (reach.IsFailure) return reach;
+            }
+
             var packagingReady = await ProductionPackagingFirstRequest.Prepare(context, request.ProductionScheduleProductId.Value,
                 request.ProductionActivityStepId.Value, userId, packageItems);
             if (packagingReady.IsFailure) return packagingReady;
