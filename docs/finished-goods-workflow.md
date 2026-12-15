@@ -35,6 +35,70 @@ No return to upstream production redesign. No deployment is implied.
   keeps returns quarantined until authorised disposition. Financial settlement is
   separate from physical recovery. Regulatory classification is a human decision.
 
+## Customer orders and schedules (15 December 2026)
+
+- Customer quotations and production orders are a CRM task, usually done by the general manager.
+  They cover every product, whatever the department of the person preparing them: quotation create,
+  read and conversion, and production order create, list, read and update, ignore the production
+  department product limit (`ApplicationDbContext.SeeProductsOfAllDepartments`). A quotation
+  line's packing style must belong to its product.
+- CRM's customer order list and detail (`/api/v1/production-orders`, `CanViewOrder`) show every
+  product, with each product's department. Departments read their part through department production
+  orders, below.
+- Production plans a schedule from its department production orders (each approved customer part still
+  to make becomes a line with the customer as market), from a wanted quantity, or by hand as before. `POST /api/v1/production-schedule/batch-plan` (`CanCreateProductSchedule`) works
+  out the batches for the packs wanted: packs x base units per pack / the packing style's expected
+  yield per batch. Full batches cover the whole part; what is left is a half batch when half a batch
+  is enough, otherwise one more full batch. It saves nothing and says why when a style has no
+  expected yield or unit breakdown. The schedule's market type stays optional, and the server still
+  accepts the same product more than once on a schedule.
+- Finished goods transfers are unchanged: all transferred goods are general stock and packing lists
+  are built by hand. Holding goods for a customer from the transfer note, generating packing lists
+  from it, and releasing the leftover are kept on the `feature/fg-customer-allocation` branch.
+- Department production orders sit on top of customer orders (`/api/v1/department-production-orders`).
+  `GET sources`, `POST preview` and `POST` (generate) need `ConvertCustomerQuotation`; the list and
+  `GET {id}` need `CanViewOrder`. Generating takes quotation ids and open customer order ids and runs in
+  one serializable transaction. It reads the caller's `ConvertCustomerQuotation` grant again first. Each
+  quotation is checked as conversion checks it and becomes a customer order (`ProductionOrder`, prices
+  and discounts kept, approvals started), marked converted. Then one `DepartmentProductionOrder` per
+  product department is created under one generation code (`PRD-yyMMdd-nnn`, orders
+  `PRD-yyMMdd-nnn-DEPT`). Its demand rows point at customer order lines, and quantities are read live
+  from those lines, so packing and fulfilment are not duplicated. A unique index on (customer order,
+  product, packing style) keeps a line on one production order. Preview saves nothing. A product with
+  no department is refused.
+- Users of a production department read only their own department's production orders. Others read
+  every department and can filter by one. Packing lists, invoices, waybills, dispatch and recalls stay
+  on the customer order.
+- No key is added. Migration `20261215152638_AddDepartmentProductionOrders` adds two tables,
+  `DepartmentProductionOrders` and `DepartmentProductionOrderDemands`, and changes no data.
+
+## Revised packing lists (15 December 2026)
+
+From the first packing list until the goods leave, a customer changes their order only by amending its quotation.
+
+- **Amend** (`POST customers/quotations/{id}/amendments`, `CanAmendCustomerQuotation`). The original converted
+  quotation gets its next revision (`{code}-R{n}`), listing every line the order should now have, with a reason.
+  It is sent for quotation approval at once; one amendment waits at a time. A line without a price keeps the
+  order line's price and price-list link.
+- **Refusals**, checked when the amendment is made and again when it is approved: no line below the packs that
+  have left the premises, and, once the order has a packing list, any increase must be covered by free finished
+  goods stock now (released, in date, not on hold, not on another list, in whole packs of that packing style).
+  An increase that is not in stock cannot be made until there is stock.
+- **Approval** changes the customer order: quantities, shippers and loose, prices and discounts. New lines are
+  added; a removed line with nothing packed is deleted with its department-order demand, and one with packs on a
+  list stays at zero until that list is revised. Every packing list still on site is flagged
+  (`RevisionRequiredAt`, the amendment and the reason). The previous revision is marked superseded.
+- **Held**: a flagged list cannot be edited, invoiced, loaded, waybilled, costed, cleared or dispatched, and the
+  order gets no new packing list until it is revised.
+- **Revise** (`POST finished-goods/allocations/{id}/revise`, `CanReviseFinishedGoodsPackingList`). Needs the
+  count-back evidence. Increases are checked against stock again; if stock has gone, the list is kept. A paid
+  invoice blocks it; an unpaid invoice and its waybills are voided. The packs go back to their batches and the
+  order, and the list is cancelled and marked revised. The order's next packing list records `RevisionOfId` and
+  `RevisionNumber`, and starts the fulfilment process again from the beginning.
+
+Both keys are granted to nobody; an administrator assigns them. Migration `AddPackingListRevisions` adds the
+columns only.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:
@@ -106,7 +170,8 @@ historical document references and surface unresolved records for review.
    an explicit exception reason. An unapproved packing list can still be corrected
    through the existing review workflow.
 5. **Prepare in parallel:** FG can load a suitable truck and record the driver,
-   contact, inspection and bay while commercial paperwork continues. Finance sends
+   contact and inspection while commercial paperwork continues. All loading happens
+   at Entrance, so the loading location is recorded as Entrance without being asked. Finance sends
    the proforma through the customer's existing communication process, attaches the
    customer's PO, verifies every line's quantity, saved pack price and currency,
    then completes the configured proforma approval before issuing the actual invoice.
@@ -117,8 +182,10 @@ historical document references and surface unresolved records for review.
    calculation and not the selling price. Finance separately records the approved
    payment/credit basis, customer authorisation/licence reference and minimum
    remaining shelf life. These controls can be completed independently of loading.
-7. **Create the waybill** against that actual invoice. Record carrier, actual delivery
-   address, driver/contact, vehicle, storage/transport conditions and seal where used.
+7. **Create the waybill** against that actual invoice. Record the actual delivery
+   address, driver/contact and vehicle. The transporter (when not the company's own
+   vehicle), the goods' storage and transport conditions (pre-filled from the products'
+   label storage conditions) and the seal number are optional.
    The loaded vehicle and waybill vehicle must match. Print the waybill using the
    existing preview and print flow; a prepared document does not itself prove departure.
 8. **Record departure** only when loading, costing, commercial clearance and the

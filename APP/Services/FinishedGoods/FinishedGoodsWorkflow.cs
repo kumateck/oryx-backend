@@ -30,6 +30,8 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         if (allocation is null) return Error.NotFound("FinishedGoods.Allocation", "Packing list not found.");
         if (allocation.ProductionOrder?.Customer is null) return Error.Validation("FinishedGoods.Customer", "The customer record must be active before this consignment progresses.");
         if (allocation.CancelledAt.HasValue) return Error.Validation("FinishedGoods.Cancelled", "This packing list has been cancelled.");
+        if (allocation.RevisionRequiredAt.HasValue)
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list before it goes any further.");
         var gate = allocation.EnsureApprovedForProgression("Packing list");
         if (gate.IsFailure) return gate.Error;
         if (allocation.Products.Count == 0 || allocation.Products.Any(p => p.FulfilledQuantities.Count == 0))
@@ -72,18 +74,23 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         return Result.Success();
     });
 
+    /// <summary>All loading happens at Entrance, so a load that names no location is recorded there.</summary>
+    public const string DefaultLoadingLocation = "Entrance";
+
+    private static string Optional(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     public Task<Result> Load(Guid id, LoadFinishedGoodsRequest request) => Write(PermissionKeys.CanLoadFinishedGoods, async () =>
     {
         var allocation = await Allocation(id); var problem = Ready(allocation); if (problem is not null) return problem;
         if (allocation.LoadedAt.HasValue || allocation.DispatchedAt.HasValue || allocation.DeliveredAt.HasValue)
             return Error.Conflict("FinishedGoods.Loaded", "These goods have already been loaded or dispatched.");
-        if (!request.ConditionsConfirmed || new[] { request.VehicleRegistration, request.DriverName, request.DriverPhone, request.LoadingLocation, request.InspectionReference }.Any(string.IsNullOrWhiteSpace))
-            return Error.Validation("FinishedGoods.LoadEvidence", "Record the vehicle, driver/contact, loading location, inspection and suitable loading/storage conditions.");
+        if (!request.ConditionsConfirmed || new[] { request.VehicleRegistration, request.DriverName, request.DriverPhone, request.InspectionReference }.Any(string.IsNullOrWhiteSpace))
+            return Error.Validation("FinishedGoods.LoadEvidence", "Record the vehicle, driver/contact, inspection and suitable loading/storage conditions.");
         var existingWaybill = await db.ProductionOrderWaybills.FirstOrDefaultAsync(w => w.AllocateProductionOrderId == id && !w.Voided);
         if (existingWaybill is not null && existingWaybill.VehicleRegistration != request.VehicleRegistration.Trim())
             return Error.Validation("FinishedGoods.Vehicle", "The loading vehicle must match the waybill vehicle.");
         allocation.LoadedVehicle = request.VehicleRegistration.Trim(); allocation.LoadedDriver = request.DriverName.Trim();
-        allocation.LoadedDriverPhone = request.DriverPhone.Trim(); allocation.LoadingLocation = request.LoadingLocation.Trim();
+        allocation.LoadedDriverPhone = request.DriverPhone.Trim(); allocation.LoadingLocation = string.IsNullOrWhiteSpace(request.LoadingLocation) ? DefaultLoadingLocation : request.LoadingLocation.Trim();
         allocation.LoadingInspectionReference = request.InspectionReference.Trim();
         allocation.LoadedAt = DateTime.UtcNow; allocation.Status = AllocateProductionOrderStatus.Loaded;
         return await Save(PermissionKeys.CanLoadFinishedGoods);
@@ -97,9 +104,8 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         var invoice = await db.Invoices.Include(i => i.ProformaInvoice).FirstOrDefaultAsync(i => i.Id == request.InvoiceId && !i.Voided);
         if (invoice is null || invoice.ProformaInvoice.AllocateProductionOrderId != id || !invoice.ProformaInvoice.CustomerPoVerifiedAt.HasValue)
             return Error.Validation("FinishedGoods.Invoice", "Choose the issued invoice against this allocation's verified customer PO.");
-        if (new[] { request.Code, request.VehicleRegistration, request.DriverName, request.DriverPhone, request.Transporter,
-            request.DeliveryAddress, request.StorageConditions }.Any(string.IsNullOrWhiteSpace))
-            return Error.Validation("FinishedGoods.Transport", "Enter the waybill number, transporter, vehicle, driver/contact, delivery address and transport conditions.");
+        if (new[] { request.Code, request.VehicleRegistration, request.DriverName, request.DriverPhone, request.DeliveryAddress }.Any(string.IsNullOrWhiteSpace))
+            return Error.Validation("FinishedGoods.Transport", "Enter the waybill number, vehicle, driver/contact and delivery address.");
         if (request.Code.Length > 100) return Error.Validation("FinishedGoods.WaybillCode", "Use a waybill number of at most 100 characters.");
         if (await db.ProductionOrderWaybills.AnyAsync(w => w.Code == request.Code.Trim()))
             return Error.Conflict("FinishedGoods.WaybillCode", "This waybill number is already used.");
@@ -108,7 +114,7 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         db.ProductionOrderWaybills.Add(new ProductionOrderWaybill {
             AllocateProductionOrderId = id, InvoiceId = invoice.Id, Code = request.Code.Trim(), Comment = request.Comment,
             VehicleRegistration = request.VehicleRegistration.Trim(), DriverName = request.DriverName.Trim(), DriverPhone = request.DriverPhone.Trim(),
-            Transporter = request.Transporter.Trim(), DeliveryAddress = request.DeliveryAddress.Trim(), StorageConditions = request.StorageConditions.Trim(), SealNumber = request.SealNumber,
+            Transporter = Optional(request.Transporter), DeliveryAddress = request.DeliveryAddress.Trim(), StorageConditions = Optional(request.StorageConditions), SealNumber = Optional(request.SealNumber),
         });
         return await Save(PermissionKeys.CanCreateWaybillForFgw);
     });

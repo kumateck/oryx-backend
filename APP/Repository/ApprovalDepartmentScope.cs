@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Products;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
@@ -8,6 +9,7 @@ namespace APP.Repository;
 
 /// <summary>
 /// Production users may act only on work owned by their own department, and nobody is asked to approve what they raised.
+/// Finished goods follow the division instead (<see cref="FinishedGoodsDivision"/>).
 /// </summary>
 internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool Denied = false)
 {
@@ -18,13 +20,24 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
     {
         var departments = await context.Users.AsNoTracking()
             .Where(user => user.Id == assigneeId || user.Id == viewerId)
-            .Where(user => context.Departments.IgnoreQueryFilters().Any(department =>
+            .SelectMany(user => context.Departments.IgnoreQueryFilters().Where(department =>
                 department.Id == user.DepartmentId && department.Type == DepartmentType.Production))
-            .Select(user => user.DepartmentId).Distinct().ToListAsync();
+            .Select(department => new { department.Id, department.Division }).Distinct().ToListAsync();
+        var divisions = departments.Select(department => department.Division).Distinct().ToList();
         // A delegated approval must be within both people's scope.
-        return new(departments.Count > 1 ? null : departments.FirstOrDefault(), departments.Count > 1)
-            { People = viewerId is { } viewer && viewer != assigneeId ? [assigneeId, viewer] : [assigneeId] };
+        return new(departments.Count > 1 ? null : departments.FirstOrDefault()?.Id, departments.Count > 1)
+        {
+            People = viewerId is { } viewer && viewer != assigneeId ? [assigneeId, viewer] : [assigneeId],
+            Division = divisions.Count == 1 ? divisions[0] : null,
+            DivisionDenied = divisions.Count > 1,
+        };
     }
+
+    /// <summary>The production division finished goods are limited to; null outside production.</summary>
+    internal Division? Division { get; init; }
+
+    /// <summary>A delegation between people of different divisions reaches no finished goods.</summary>
+    internal bool DivisionDenied { get; init; }
 
     internal IQueryable<T> Apply<T>(IQueryable<T> query, Expression<Func<T, Guid?>> department)
     {

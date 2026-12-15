@@ -25,6 +25,7 @@ public partial class ProductionOrderRepository(
 {
     public async Task<Result<Guid>> CreateProductionOrder(CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (
             request
                 .Products.GroupBy(p => new { p.ProductId, p.ProductPackingId })
@@ -88,12 +89,17 @@ public partial class ProductionOrderRepository(
         ProductionOrderStatus? status
     )
     {
+        // CRM works for the whole company and sees every product; departments see their part through department
+        // production orders.
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Customer)
             .Include(p => p.Products)
                 .ThenInclude(p => p.Product)
+                    .ThenInclude(p => p.Department)
             .Include(p => p.Products)
                 .ThenInclude(p => p.ProductPacking)
             // .ThenInclude(p => p.PackingLists)
@@ -123,8 +129,10 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var productionOrder = await context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Products)
                 .ThenInclude(p => p.Product)
@@ -160,6 +168,7 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var productionOrder = await context.ProductionOrders.FirstOrDefaultAsync(p => p.Id == id);
         if (productionOrder is null)
             return Error.NotFound("ProductionOrder.NotFound", "Production Order not found");
@@ -212,6 +221,8 @@ public partial class ProductionOrderRepository(
                 "Allocation production Order not found"
             );
         }
+        if (productionOrder.RevisionRequiredAt.HasValue)
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list before it is invoiced.");
 
         var allocationApprovalGate = productionOrder.EnsureApprovedForProgression(
             "Production allocation"
@@ -467,6 +478,7 @@ public partial class ProductionOrderRepository(
         var allocation = await context.AllocateProductionOrders.Include(a => a.ProductionOrder)
             .SingleAsync(a => a.Id == proforma.AllocateProductionOrderId);
         if (allocation.CancelledAt.HasValue) return Error.Validation("Invoice.Cancelled", "A cancelled packing list cannot be invoiced.");
+        if (allocation.RevisionRequiredAt.HasValue) return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list before it is invoiced.");
         if (allocation.ProductionOrder.CustomerId != request.CustomerId)
             return Error.Validation("Invoice.Customer", "The invoice customer must match the order and customer PO.");
         if (!proforma.CustomerPoVerifiedAt.HasValue || !proforma.CustomerPoAttachmentId.HasValue)
@@ -748,12 +760,23 @@ public partial class ProductionOrderRepository(
             return Result.Failure<Guid>(plan.Error);
 
         var (productionOrder, notes, lines) = plan.Value;
+        var lists = await context.AllocateProductionOrders.IgnoreAutoIncludes()
+            .Where(list => list.ProductionOrderId == productionOrder.Id)
+            .Select(list => new { list.Id, list.CancelledAt, list.RevisionRequiredAt, list.RevisedAt, list.RevisionOfId, list.RevisionNumber, list.CreatedAt })
+            .ToListAsync();
+        if (lists.Any(list => list.CancelledAt == null && list.RevisionRequiredAt != null))
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise its open packing list before making a new one.");
+        // The first list after one was retired for revision is that list's next revision.
+        var retired = lists.Where(list => list.RevisedAt != null && !lists.Any(next => next.RevisionOfId == list.Id))
+            .OrderByDescending(list => list.RevisedAt).FirstOrDefault();
 
         var allocationEntity = new AllocateProductionOrder
         {
             ProductionOrderId = productionOrder.Id,
             FefoExceptionReason = request.FefoExceptionReason?.Trim(),
             Products = AllocationProducts(lines),
+            RevisionOfId = retired?.Id,
+            RevisionNumber = retired is null ? 0 : retired.RevisionNumber + 1,
         };
         TakeStock(productionOrder, notes, lines);
 
@@ -798,6 +821,8 @@ public partial class ProductionOrderRepository(
             return Error.Validation("AllocateProductionOrder.Order", "A packing list cannot be moved to another production order.");
         if (allocation.Approved || allocation.Status != AllocateProductionOrderStatus.Pending)
             return Error.Validation("AllocateProductionOrder.Locked", "Only a packing list that is still waiting for approval can be changed.");
+        if (allocation.RevisionRequiredAt.HasValue)
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list; fulfilment then starts again from a new one.");
         if (await context.ProformaInvoices.AnyAsync(p => p.AllocateProductionOrderId == id))
             return Error.Validation("AllocateProductionOrder.Invoiced", "This packing list already has a proforma invoice, so it cannot be changed.");
         if (await context.ProductionOrderWaybills.AnyAsync(w => w.AllocateProductionOrderId == id))

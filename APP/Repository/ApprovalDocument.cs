@@ -210,7 +210,12 @@ internal sealed class ApprovalDocument
                             ? Error.Conflict("CustomerQuotation.Status", "Only a sent quotation can be reviewed.")
                             : quotation.ValidUntil < DateTime.UtcNow
                                 ? Error.Validation("CustomerQuotation.Expired", "An expired quotation cannot be reviewed.") : null),
-                        Approved = Then(() => (quotation.Approved, quotation.Status) = (true, CustomerQuotationStatus.Accepted)),
+                        // An approved amendment changes the customer order it amends, or is refused if it no longer can.
+                        Approved = async () =>
+                        {
+                            (quotation.Approved, quotation.Status) = (true, CustomerQuotationStatus.Accepted);
+                            return Failure(await QuotationAmendments.Apply(context, quotation, userId));
+                        },
                         Rejected = Do(() => (quotation.Approved, quotation.Status) = (false, CustomerQuotationStatus.Rejected)),
                     }
                     : Error.NotFound("CustomerQuotation.NotFound", "Quotation not found.");

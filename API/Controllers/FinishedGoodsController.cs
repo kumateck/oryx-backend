@@ -81,6 +81,11 @@ public class FinishedGoodsController(ApplicationDbContext context, APP.IReposito
     [HttpPost("allocations/{id:guid}/cancel")]
     [Authorize(PermissionKeys.CanCancelFinishedGoodsAllocation)]
     public async Task<IResult> Cancel(Guid id, RecallEvidenceRequest request) { var r = await Workflow.Cancel(id, request); return r.IsSuccess ? TypedResults.NoContent() : r.ToProblemDetails(); }
+    /// <summary>Retires a packing list flagged by a customer order change; fulfilment starts again from a new packing list.</summary>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("allocations/{id:guid}/revise")]
+    [Authorize(PermissionKeys.CanReviseFinishedGoodsPackingList)]
+    public async Task<IResult> Revise(Guid id, RecallEvidenceRequest request) { var r = await Workflow.Revise(id, request); return r.IsSuccess ? TypedResults.NoContent() : r.ToProblemDetails(); }
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("recalls/{id:guid}/dispose-stock")]
     [Authorize(PermissionKeys.CanDisposeRecalledFinishedGoodsStock)]

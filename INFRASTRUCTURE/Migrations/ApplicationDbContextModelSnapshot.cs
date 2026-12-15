@@ -2641,6 +2641,16 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AmendmentAppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AmendmentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("AmendsQuotationId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -2670,8 +2680,14 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2694,6 +2710,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("AmendsQuotationId", "Revision")
+                        .IsUnique()
+                        .HasFilter("\"AmendsQuotationId\" IS NOT NULL");
 
                     b.ToTable("CustomerQuotations");
                 });
@@ -17266,6 +17286,28 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("ProductionOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("RevisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevisedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RevisionOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevisionRequiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevisionRequiredByQuotationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RevisionRequiredReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -17284,6 +17326,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.HasIndex("ProductionOrderId");
+
+                    b.HasIndex("RevisionOfId");
 
                     b.ToTable("AllocateProductionOrders");
                 });
@@ -17347,6 +17391,93 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("AllocateProductionOrderApprovals");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("GenerationCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("GenerationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("GenerationId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.ToTable("DepartmentProductionOrders");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrderDemand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DepartmentProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProductPackingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentProductionOrderId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ProductPackingId");
+
+                    b.HasIndex("ProductionOrderId", "ProductId", "ProductPackingId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("ProductionOrderId", "ProductId", "ProductPackingId"), false);
+
+                    b.ToTable("DepartmentProductionOrderDemands");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.ProductionOrder", b =>
@@ -34329,6 +34460,11 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotation", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.Customers.CustomerQuotation", "AmendsQuotation")
+                        .WithMany()
+                        .HasForeignKey("AmendsQuotationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById");
@@ -34352,6 +34488,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("AmendsQuotation");
 
                     b.Navigation("CreatedBy");
 
@@ -42334,6 +42472,69 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrder", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrderDemand", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrder", "DepartmentProductionOrder")
+                        .WithMany("Demands")
+                        .HasForeignKey("DepartmentProductionOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Products.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Products.ProductPacking", "ProductPacking")
+                        .WithMany()
+                        .HasForeignKey("ProductPackingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.ProductionOrders.ProductionOrder", "ProductionOrder")
+                        .WithMany()
+                        .HasForeignKey("ProductionOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DepartmentProductionOrder");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("ProductPacking");
+
+                    b.Navigation("ProductionOrder");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.ProductionOrder", b =>
@@ -52016,6 +52217,11 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.AllocateProductionOrder", b =>
                 {
                     b.Navigation("Approvals");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrder", b =>
+                {
+                    b.Navigation("Demands");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.ProductionOrders.ProductionOrder", b =>

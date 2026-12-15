@@ -1157,6 +1157,13 @@
   {
     "module": "Finished Goods Warehouse",
     "submodule": "Allocations",
+    "key": "CanReviseFinishedGoodsPackingList",
+    "name": "Can Revise Finished Goods Packing List",
+    "description": "Allows the user to  revise finished goods packing list."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
     "key": "CanVoidFinishedGoodsInvoice",
     "name": "Can Void Finished Goods Invoice",
     "description": "Allows the user to  void finished goods invoice."
@@ -4058,6 +4065,13 @@
     "key": "ConvertCustomerQuotation",
     "name": "Convert Customer Quotation",
     "description": "Allows the user to vert customer quotation."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Customer Management",
+    "key": "CanAmendCustomerQuotation",
+    "name": "Can Amend Customer Quotation",
+    "description": "Allows the user to  amend customer quotation."
   },
   {
     "module": "Finished Goods Warehouse",

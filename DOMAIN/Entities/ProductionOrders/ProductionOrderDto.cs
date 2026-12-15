@@ -123,6 +123,14 @@ public class AllocateProductionOrderDto
     public DateTime CreatedAt { get; set; }
     public bool HasInvoice { get; set; }
     public bool HasWayBill { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public string CancellationReason { get; set; }
+    public DateTime? RevisionRequiredAt { get; set; }
+    public Guid? RevisionRequiredByQuotationId { get; set; }
+    public string RevisionRequiredReason { get; set; }
+    public DateTime? RevisedAt { get; set; }
+    public Guid? RevisionOfId { get; set; }
+    public int RevisionNumber { get; set; }
 }
 
 public class AllocateProductionOrderProductDto
