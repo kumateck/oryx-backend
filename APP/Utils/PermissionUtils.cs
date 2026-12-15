@@ -1309,6 +1309,8 @@ public static class PermissionKeys
     public const string CanCreateCustomerQuotation = "CreateCustomerQuotation";
     public const string CanApproveCustomerQuotation = "ApproveCustomerQuotation";
     public const string CanConvertCustomerQuotation = "ConvertCustomerQuotation";
+    /// <summary>Amend a quotation already made into a customer order and send the amendment for approval.</summary>
+    public const string CanAmendCustomerQuotation = "CanAmendCustomerQuotation";
     public const string CanViewOrder = "CanViewOrder";
     public const string CanCreateOrders = "CanCreateOrders";
     /// <summary>Change a production order.</summary>
@@ -1323,6 +1325,8 @@ public static class PermissionKeys
     public const string CanDeleteInvoice = "CanDeleteInvoice";
     /// <summary>Cancel a packing list and release reserved stock after documented unloading.</summary>
     public const string CanCancelFinishedGoodsAllocation = "CanCancelFinishedGoodsAllocation";
+    /// <summary>Retire a packing list flagged by a customer order change: void its unpaid invoice and waybills and release its stock.</summary>
+    public const string CanReviseFinishedGoodsPackingList = "CanReviseFinishedGoodsPackingList";
     /// <summary>Void an unpaid, undeparted finished goods invoice with a recorded reason.</summary>
     public const string CanVoidFinishedGoodsInvoice = "CanVoidFinishedGoodsInvoice";
     /// <summary>Authorise destruction of recalled stock held on site.</summary>
@@ -2319,6 +2323,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Product Recalls", PermissionKeys.CanCloseProductRecall);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Product Recalls", PermissionKeys.CanPrintProductRecall);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanCancelFinishedGoodsAllocation);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanReviseFinishedGoodsPackingList);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanVoidFinishedGoodsInvoice);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Product Recalls", PermissionKeys.CanDisposeRecalledFinishedGoodsStock);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Products", PermissionKeys.CanReconcileFinishedGoodsStock);
@@ -3867,6 +3872,11 @@ public static class PermissionUtils
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.CustomerManagement,
             PermissionKeys.CanConvertCustomerQuotation
+        );
+        addPermission(
+            PermissionModules.FinishedGoodsWarehouse,
+            PermissionSubmodules.CustomerManagement,
+            PermissionKeys.CanAmendCustomerQuotation
         );
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,

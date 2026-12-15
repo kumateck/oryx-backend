@@ -134,8 +134,21 @@ public partial class CustomerRepository
     {
         using var allProducts = context.SeeProductsOfAllDepartments();
         var quotation = await QuotationQuery().FirstOrDefaultAsync(item => item.Id == quotationId);
-        return quotation is null ? Error.NotFound("CustomerQuotation.NotFound", "Quotation not found.")
-            : MapQuotation(quotation, asOf ?? DateTime.UtcNow);
+        if (quotation is null) return Error.NotFound("CustomerQuotation.NotFound", "Quotation not found.");
+        var dto = MapQuotation(quotation, asOf ?? DateTime.UtcNow);
+        // The original and its amendments, so either one shows the whole history of the customer's order.
+        var rootId = quotation.AmendsQuotationId ?? quotation.Id;
+        dto.Revisions = await context.CustomerQuotations.AsNoTracking()
+            .Where(item => item.Id == rootId || item.AmendsQuotationId == rootId)
+            .OrderBy(item => item.Revision)
+            .Select(item => new CustomerQuotationRevisionDto
+            {
+                Id = item.Id, Code = item.Code, Revision = item.Revision, Status = item.Status, Approved = item.Approved,
+                AmendmentReason = item.AmendmentReason, CreatedAt = item.CreatedAt, AmendmentAppliedAt = item.AmendmentAppliedAt, SupersededAt = item.SupersededAt,
+            })
+            .ToListAsync();
+        if (dto.Revisions.Count == 1 && dto.Revisions[0].Revision == 0 && quotation.Status != CustomerQuotationStatus.ConvertedToOrder) dto.Revisions = [];
+        return dto;
     }
 
     public async Task<Result<Paginateable<IEnumerable<CustomerQuotationDto>>>> GetActiveQuotations(
@@ -207,6 +220,8 @@ public partial class CustomerRepository
                 Id = stage.Id, Order = stage.Order, Required = stage.Required, Status = stage.Status,
                 ApprovalTime = stage.ApprovalTime, Comments = stage.Comments,
             })
-        ]
+        ],
+        AmendsQuotationId = item.AmendsQuotationId, Revision = item.Revision, AmendmentReason = item.AmendmentReason,
+        AmendmentAppliedAt = item.AmendmentAppliedAt, SupersededAt = item.SupersededAt,
     };
 }

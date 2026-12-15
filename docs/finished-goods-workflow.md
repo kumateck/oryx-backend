@@ -72,6 +72,33 @@ No return to upstream production redesign. No deployment is implied.
 - No key is added. Migration `20261215152638_AddDepartmentProductionOrders` adds two tables,
   `DepartmentProductionOrders` and `DepartmentProductionOrderDemands`, and changes no data.
 
+## Revised packing lists (15 December 2026)
+
+From the first packing list until the goods leave, a customer changes their order only by amending its quotation.
+
+- **Amend** (`POST customers/quotations/{id}/amendments`, `CanAmendCustomerQuotation`). The original converted
+  quotation gets its next revision (`{code}-R{n}`), listing every line the order should now have, with a reason.
+  It is sent for quotation approval at once; one amendment waits at a time. A line without a price keeps the
+  order line's price and price-list link.
+- **Refusals**, checked when the amendment is made and again when it is approved: no line below the packs that
+  have left the premises, and, once the order has a packing list, any increase must be covered by free finished
+  goods stock now (released, in date, not on hold, not on another list, in whole packs of that packing style).
+  An increase that is not in stock cannot be made until there is stock.
+- **Approval** changes the customer order: quantities, shippers and loose, prices and discounts. New lines are
+  added; a removed line with nothing packed is deleted with its department-order demand, and one with packs on a
+  list stays at zero until that list is revised. Every packing list still on site is flagged
+  (`RevisionRequiredAt`, the amendment and the reason). The previous revision is marked superseded.
+- **Held**: a flagged list cannot be edited, invoiced, loaded, waybilled, costed, cleared or dispatched, and the
+  order gets no new packing list until it is revised.
+- **Revise** (`POST finished-goods/allocations/{id}/revise`, `CanReviseFinishedGoodsPackingList`). Needs the
+  count-back evidence. Increases are checked against stock again; if stock has gone, the list is kept. A paid
+  invoice blocks it; an unpaid invoice and its waybills are voided. The packs go back to their batches and the
+  order, and the list is cancelled and marked revised. The order's next packing list records `RevisionOfId` and
+  `RevisionNumber`, and starts the fulfilment process again from the beginning.
+
+Both keys are granted to nobody; an administrator assigns them. Migration `AddPackingListRevisions` adds the
+columns only.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:
