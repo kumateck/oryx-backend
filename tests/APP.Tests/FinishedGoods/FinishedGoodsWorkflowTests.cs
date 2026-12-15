@@ -144,6 +144,26 @@ public sealed class FinishedGoodsWorkflowTests
         Assert.Equal(0, f.Note.DispatchedQuantity);
     }
     [Fact]
+    public async Task Loading_without_a_location_is_recorded_at_entrance()
+    {
+        var f = await Seed(All);
+        var request = Loading(); request.LoadingLocation = " ";
+        Assert.True((await Flow.Load(f.Allocation.Id, request)).IsSuccess);
+        Assert.Equal(FinishedGoodsWorkflow.DefaultLoadingLocation, f.Allocation.LoadingLocation);
+    }
+    [Fact]
+    public async Task Waybill_needs_no_transporter_storage_conditions_or_seal()
+    {
+        var f = await Seed(All);
+        Assert.True((await Flow.VerifyPo(f.Proforma.Id, Po(f.Proforma, f.Currency, f.Attachment))).IsSuccess);
+        var issued = await Orders.CreateInvoice(new() { Code = "INV-1", ProformaInvoiceId = f.Proforma.Id, CustomerId = f.Allocation.ProductionOrder.CustomerId });
+        Assert.True(issued.IsSuccess, issued.IsFailure ? issued.Error.Description : null);
+        var result = await Flow.Waybill(f.Allocation.Id, new() { InvoiceId = issued.Value, Code = "WB-1", VehicleRegistration = "GR-1", DriverName = "Driver", DriverPhone = "123", Transporter = " ", DeliveryAddress = "Hospital receiving" });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var waybill = await db.ProductionOrderWaybills.SingleAsync();
+        Assert.Null(waybill.Transporter); Assert.Null(waybill.StorageConditions); Assert.Null(waybill.SealNumber);
+    }
+    [Fact]
     public async Task Verified_po_invoice_clearance_waybill_dispatch_and_delivery_reconcile_once()
     {
         var f = await Seed(All);
@@ -418,4 +438,35 @@ public sealed class FinishedGoodsWorkflowTests
     }
 
     private static LoadFinishedGoodsRequest Loading() => new() { VehicleRegistration = "GR-1", DriverName = "Driver", DriverPhone = "123", LoadingLocation = "Bay 1", InspectionReference = "Inspection 1", ConditionsConfirmed = true };
+
+    [Fact]
+    public async Task Batch_plan_suggests_full_batches_and_a_half_batch_and_explains_missing_figures()
+    {
+        var f = await Seed();
+        var packing = f.Note.ProductPacking; packing.ExpectedYield = 50000;
+        var shipper = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Shipper", Symbol = "shipper" };
+        var box = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Box", Symbol = "box" };
+        db.AddRange(shipper, box);
+        packing.PackingLists = [new() { UomId = shipper.Id, Quantity = 80, Order = 1 }, new() { UomId = box.Id, Quantity = 100, Order = 2 }];
+        await db.SaveChangesAsync();
+        var product = f.Allocation.ProductionOrder.Products.Single().ProductId;
+        async Task<DOMAIN.Entities.ProductionSchedules.ScheduleBatchPlanLineDto> Plan(decimal packs) =>
+            Assert.Single((await Schedules.PlanScheduleBatches(new() { Lines = [new() { ProductId = product, ProductPackingId = packing.Id, Packs = packs }] })).Value);
+        // 1,200 packs of 100 tablets = 120,000 tablets, 2.4 batches of 50,000: 2 full and a half batch, about 1,250 packs.
+        var line = await Plan(1200);
+        Assert.Null(line.Problem); Assert.Equal(100, line.UnitsPerPack); Assert.Equal(2, line.FullBatches); Assert.True(line.HalfBatch); Assert.Equal(1250, line.ExpectedPacks);
+        // 1,400 packs is 2.8 batches: more than half is left, so a third full batch, giving 1,500 packs.
+        var more = await Plan(1400);
+        Assert.Equal(3, more.FullBatches); Assert.False(more.HalfBatch); Assert.Equal(1500, more.ExpectedPacks);
+        // Exactly 2 batches need no half batch; 200 packs need only a half batch.
+        var exact = await Plan(1000);
+        Assert.Equal(2, exact.FullBatches); Assert.False(exact.HalfBatch);
+        var small = await Plan(200);
+        Assert.Equal(0, small.FullBatches); Assert.True(small.HalfBatch); Assert.Equal(250, small.ExpectedPacks);
+        packing.ExpectedYield = 0; await db.SaveChangesAsync();
+        var missing = Assert.Single((await Schedules.PlanScheduleBatches(new() { Lines = [new() { ProductId = product, ProductPackingId = packing.Id, Packs = 1200 }] })).Value);
+        Assert.Null(missing.FullBatches); Assert.Contains("expected yield", missing.Problem);
+        var action = typeof(ProductionScheduleController).GetMethod(nameof(ProductionScheduleController.PlanScheduleBatches))!;
+        Assert.Equal(PermissionKeys.CanCreateProductSchedule, Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+    }
 }

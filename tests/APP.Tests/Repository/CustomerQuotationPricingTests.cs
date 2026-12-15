@@ -230,6 +230,51 @@ public class CustomerQuotationPricingTests
         Assert.Equal("CustomerQuotation.PriceRequired", result.Error.Code);
     }
 
+    [Fact]
+    public async Task A_production_department_user_quotes_and_reads_products_of_every_department()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var context = new ApplicationDbContext(options, new ProductionUser());
+        var ids = Seed(context, listPrice: 10m);
+        context.Products.Local.Single().DepartmentId = Guid.NewGuid(); // another department's product
+        await context.SaveChangesAsync();
+        Assert.Empty(await context.Products.ToListAsync()); // the department limit still applies elsewhere
+
+        var created = await CreateRepository(context).CreateQuotation(ids.CustomerId, new CreateCustomerQuotationRequest
+        {
+            Code = "Q-ALL-DEPARTMENTS", ValidUntil = DateTime.UtcNow.AddDays(7),
+            Items = [new CreateCustomerQuotationItemRequest { ProductId = ids.ProductId, ProductPackingId = ids.ProductPackingId, Quantity = 10 }],
+        }, Guid.NewGuid());
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
+        var read = await CreateRepository(context).GetQuotation(created.Value);
+        Assert.Equal("Wormee 4 Suspension", read.Value.Items.Single().ProductName);
+        Assert.Equal("150 X 20ml", read.Value.Items.Single().ProductPackingName);
+        Assert.Empty(await context.Products.ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_quotation_line_refuses_another_products_packing_style()
+    {
+        await using var context = CreateContext();
+        var ids = Seed(context, listPrice: 10m);
+        var other = new Product { Id = Guid.NewGuid(), Name = "Other", Code = "OTH", Prices = [new ProductPrices { Price = 5m, Date = AsOf.AddDays(-30) }] };
+        context.Add(other);
+        await context.SaveChangesAsync();
+        var result = await CreateRepository(context).CreateQuotation(ids.CustomerId, new CreateCustomerQuotationRequest
+        {
+            Code = "Q-WRONG-PACKING", ValidUntil = DateTime.UtcNow.AddDays(7),
+            Items = [new CreateCustomerQuotationItemRequest { ProductId = other.Id, ProductPackingId = ids.ProductPackingId, Quantity = 10 }],
+        }, Guid.NewGuid());
+        Assert.Equal("CustomerQuotation.Packing", result.Error.Code);
+    }
+
+    private sealed class ProductionUser : ICurrentUserService
+    {
+        public Guid? UserId => null;
+        public Guid? DepartmentId { get; } = Guid.NewGuid();
+        public string DepartmentType => "Production";
+    }
+
     private sealed class TestIds
     {
         public Guid CustomerId { get; init; } = Guid.NewGuid();
