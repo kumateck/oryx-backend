@@ -30,6 +30,8 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         if (allocation is null) return Error.NotFound("FinishedGoods.Allocation", "Packing list not found.");
         if (allocation.ProductionOrder?.Customer is null) return Error.Validation("FinishedGoods.Customer", "The customer record must be active before this consignment progresses.");
         if (allocation.CancelledAt.HasValue) return Error.Validation("FinishedGoods.Cancelled", "This packing list has been cancelled.");
+        if (allocation.RevisionRequiredAt.HasValue)
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list before it goes any further.");
         var gate = allocation.EnsureApprovedForProgression("Packing list");
         if (gate.IsFailure) return gate.Error;
         if (allocation.Products.Count == 0 || allocation.Products.Any(p => p.FulfilledQuantities.Count == 0))

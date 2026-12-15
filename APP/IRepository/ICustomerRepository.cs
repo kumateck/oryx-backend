@@ -41,6 +41,7 @@ public interface ICustomerRepository
         Guid customerId, DateTime? asOf = null);
     Task<Result> SendQuotation(Guid quotationId, Guid userId);
     Task<Result<Guid>> ConvertQuotationToProductionOrder(Guid quotationId, Guid userId);
+    Task<Result<Guid>> AmendQuotation(Guid quotationId, AmendCustomerQuotationRequest request, Guid userId);
 
     Task<Result<Paginateable<IEnumerable<CustomerOrderHistoryDto>>>> GetOrderHistory(
         Guid customerId, int page, int pageSize);

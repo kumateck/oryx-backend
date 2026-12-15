@@ -159,6 +159,9 @@ internal static class AutomaticApprovalProcessor
                 EnsureFound(quotation, modelType, modelId);
                 quotation.Approved = true;
                 quotation.Status = CustomerQuotationStatus.Accepted;
+                var amended = await QuotationAmendments.Apply(context, quotation, null);
+                if (amended.IsFailure)
+                    throw new InvalidOperationException(amended.Error.Description);
                 break;
 
             case nameof(SupplierPricingAgreement):

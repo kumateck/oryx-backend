@@ -43,6 +43,13 @@ public class CustomerQuotationDto : BaseDto
     public decimal TotalValue { get; set; }
     public List<CustomerQuotationItemDto> Items { get; set; } = [];
     public List<CustomerQuotationApprovalDto> Approvals { get; set; } = [];
+    public Guid? AmendsQuotationId { get; set; }
+    public int Revision { get; set; }
+    public string AmendmentReason { get; set; }
+    public DateTime? AmendmentAppliedAt { get; set; }
+    public DateTime? SupersededAt { get; set; }
+    /// <summary>On a quotation made into an order: the original and every amendment, in order.</summary>
+    public List<CustomerQuotationRevisionDto> Revisions { get; set; } = [];
 }
 
 public class CustomerQuotationItemDto : BaseDto
