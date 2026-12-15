@@ -477,6 +477,8 @@ public partial class ApplicationDbContext(
     public DbSet<ErrorLog> ErrorLogs { get; set; }
 
     public DbSet<ProductionOrder> ProductionOrders { get; set; }
+    public DbSet<DepartmentProductionOrder> DepartmentProductionOrders => Set<DepartmentProductionOrder>();
+    public DbSet<DepartmentProductionOrderDemand> DepartmentProductionOrderDemands => Set<DepartmentProductionOrderDemand>();
     public DbSet<ProductionOrderApprovals> ProductionOrderApprovals { get; set; }
     public DbSet<AllocateProductionOrder> AllocateProductionOrders { get; set; }
     public DbSet<AllocateProductionOrderApprovals> AllocateProductionOrderApprovals { get; set; }
@@ -1229,8 +1231,36 @@ public partial class ApplicationDbContext(
         }
     }
 
+    private bool productsOfAllDepartments;
+
+    /// <summary>
+    /// Customer quotations and the production orders made from them cover every product, whatever the department
+    /// of the person preparing them (often the general manager). Inside the returned scope a production user's
+    /// queries are not limited to their own department's products. Dispose it to restore the limit.
+    /// </summary>
+    public IDisposable SeeProductsOfAllDepartments()
+    {
+        var previous = productsOfAllDepartments;
+        productsOfAllDepartments = true;
+        return new ProductScope(() => productsOfAllDepartments = previous);
+    }
+
+    private sealed class ProductScope(Action restore) : IDisposable
+    {
+        private Action restore = restore;
+        public void Dispose()
+        {
+            restore?.Invoke();
+            restore = null;
+        }
+    }
+
+    /// <summary>The signed-in user's department, for views limited to it.</summary>
+    public Guid? CurrentDepartmentId => currentUserService.DepartmentId;
+
     public bool ShouldNotFilterProducts =>
-        currentUserService.DepartmentType == nameof(DepartmentType.NonProduction)
+        productsOfAllDepartments
+        || currentUserService.DepartmentType == nameof(DepartmentType.NonProduction)
         || currentUserService.DepartmentType == nameof(DepartmentType.RnD);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -2553,6 +2583,22 @@ public partial class ApplicationDbContext(
         #region Production Orders
 
         modelBuilder.Entity<ProductionOrder>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(item => item.GenerationId);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(item => item.DepartmentId);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasOne(item => item.Department).WithMany()
+            .HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.DepartmentProductionOrder).WithMany(item => item.Demands)
+            .HasForeignKey(item => item.DepartmentProductionOrderId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.ProductionOrder).WithMany()
+            .HasForeignKey(item => item.ProductionOrderId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.Product).WithMany()
+            .HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.ProductPacking).WithMany()
+            .HasForeignKey(item => item.ProductPackingId).OnDelete(DeleteBehavior.Restrict);
+        // A customer's demand for a product in one packing style goes to one department order only.
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasIndex(item => new { item.ProductionOrderId, item.ProductId, item.ProductPackingId })
+            .IsUnique().AreNullsDistinct(false);
 
         #endregion
 

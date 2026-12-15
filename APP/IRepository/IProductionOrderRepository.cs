@@ -51,4 +51,9 @@ public interface IProductionOrderRepository
         bool? onlyApproved, int page,
         int pageSize, string searchQuery, Guid? productionOrderId);
     Task<Result<AllocateProductionOrderDto>> GetProductAllocation(Guid id);
+    Task<Result<DepartmentProductionOrderSourcesDto>> GetDepartmentOrderSources();
+    Task<Result<List<DepartmentProductionOrderDto>>> PreviewDepartmentOrders(GenerateDepartmentProductionOrdersRequest request);
+    Task<Result<DepartmentProductionOrderGenerationDto>> GenerateDepartmentOrders(GenerateDepartmentProductionOrdersRequest request, Guid userId);
+    Task<Result<Paginateable<IEnumerable<DepartmentProductionOrderListDto>>>> GetDepartmentOrders(int page, int pageSize, string searchQuery, Guid? departmentId, bool? fulfilled);
+    Task<Result<DepartmentProductionOrderDto>> GetDepartmentOrder(Guid id);
 }

@@ -35,7 +35,7 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     }
 
     /// <summary>
-    /// Retrieves a paginated list of production orders.
+    /// Retrieves a paginated list of customer orders, with every product.
     /// </summary>
     [HttpGet]
     [AnyPermission("CanViewOrder")]

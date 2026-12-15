@@ -99,6 +99,7 @@ public interface IProductionScheduleRepository
         Guid userId);
     Task<decimal> GetRemainderOfFinishedGoodsQuantityFromBmr(Guid batchManufacturingRecordId);
     Task<Result> CreateFinishedGoodsTransferNote(CreateFinishedGoodsTransferNoteRequest request, Guid userId);
+    Task<Result<List<ScheduleBatchPlanLineDto>>> PlanScheduleBatches(ScheduleBatchPlanRequest request);
 
     Task<Result<FinishedGoodsTransferNoteDto>> GetFinishedGoodsTransferNote(Guid id);
     Task<Result<List<FinishedGoodsTransferNoteDto>>> GetFinishedGoodsTransferNotesByBmr(
