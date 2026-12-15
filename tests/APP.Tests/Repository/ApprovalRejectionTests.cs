@@ -220,6 +220,29 @@ public sealed class ApprovalRejectionTests
     }
 
     [Fact]
+    public async Task Whoever_raised_a_stock_requisition_may_approve_it_with_their_own_stage_but_not_a_purchase_requisition()
+    {
+        await using var db = Db();
+        People(db);
+        await Workflow(db, "RawStockRequisition", (1, Raiser, true));
+        await Workflow(db, "PurchaseRequisition", (1, Raiser, true));
+        var stock = new Requisition { Id = Guid.NewGuid(), Code = "RM1", RequisitionType = RequisitionType.Stock, RequestedById = Raiser };
+        var purchase = new Requisition { Id = Guid.NewGuid(), Code = "PR1", RequisitionType = RequisitionType.Purchase, RequestedById = Raiser };
+        await Save(db, stock, Raiser);
+        await Save(db, purchase, Raiser);
+        await Repository(db).CreateInitialApprovalsAsync("RawStockRequisition", stock.Id);
+        await Repository(db).CreateInitialApprovalsAsync("PurchaseRequisition", purchase.Id);
+
+        // Only the stock requisition reaches the raiser's own queue.
+        Assert.Equal(stock.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
+        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem("PurchaseRequisition", purchase.Id, Raiser, [])).Error.Code);
+        var approved = await Repository(db, Raiser).ApproveItem("StockRequisition", stock.Id, Raiser, []);
+        Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
+        Assert.True(stock.Approved);
+        Assert.False(purchase.Approved);
+    }
+
+    [Fact]
     public async Task A_rejected_stock_requisition_is_final()
     {
         await using var db = Db();

@@ -39,10 +39,13 @@ internal static class ApprovalDocumentPolicy
             return [modelType];
         var department = await context.Requisitions.AsNoTracking().Where(row => row.Id == modelId && row.RequisitionType == RequisitionType.Stock)
             .Select(row => (Guid?)row.DepartmentId).SingleOrDefaultAsync();
-        return department.HasValue
-            ? [$"{modelType}:{department.Value:D}", modelType, StockRequisition]
-            : [modelType, StockRequisition];
+        return StockRequisitionTypes(modelType, department);
     }
+
+    /// <summary>The workflows a raw or packaging stock requisition uses, most specific first: its department's, the kind's, then the default.</summary>
+    internal static string[] StockRequisitionTypes(string modelType, Guid? department) => department.HasValue
+        ? [$"{modelType}:{department.Value:D}", modelType, StockRequisition]
+        : [modelType, StockRequisition];
 
     internal static async Task<Result> ValidateDepartmentOverride(ApplicationDbContext context, string itemType)
     {
