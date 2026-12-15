@@ -25,6 +25,7 @@ public partial class ProductionOrderRepository(
 {
     public async Task<Result<Guid>> CreateProductionOrder(CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (
             request
                 .Products.GroupBy(p => new { p.ProductId, p.ProductPackingId })
@@ -88,12 +89,17 @@ public partial class ProductionOrderRepository(
         ProductionOrderStatus? status
     )
     {
+        // CRM works for the whole company and sees every product; departments see their part through department
+        // production orders.
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Customer)
             .Include(p => p.Products)
                 .ThenInclude(p => p.Product)
+                    .ThenInclude(p => p.Department)
             .Include(p => p.Products)
                 .ThenInclude(p => p.ProductPacking)
             // .ThenInclude(p => p.PackingLists)
@@ -123,8 +129,10 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var productionOrder = await context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Products)
                 .ThenInclude(p => p.Product)
@@ -160,6 +168,7 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var productionOrder = await context.ProductionOrders.FirstOrDefaultAsync(p => p.Id == id);
         if (productionOrder is null)
             return Error.NotFound("ProductionOrder.NotFound", "Production Order not found");

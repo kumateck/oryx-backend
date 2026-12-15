@@ -12,6 +12,7 @@ public partial class CustomerRepository
     public async Task<Result<Guid>> CreateQuotation(
         Guid customerId, CreateCustomerQuotationRequest request, Guid userId)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var customer = await context.Customers.AsNoTracking().FirstOrDefaultAsync(item => item.Id == customerId);
         if (customer is null) return Error.NotFound("Customer.NotFound", "Customer not found.");
         if (request.ValidUntil < DateTime.UtcNow)
@@ -32,8 +33,12 @@ public partial class CustomerRepository
             .Where(item => productIds.Contains(item.Id) && !item.DeletedAt.HasValue)
             .ToDictionaryAsync(item => item.Id);
         if (products.Count != productIds.Count) return Error.NotFound("Product.NotFound", "One or more products were not found.");
-        if (await context.ProductPackings.CountAsync(item => productPackingIds.Contains(item.Id)) != productPackingIds.Count)
+        var packingProducts = await context.ProductPackings.Where(item => productPackingIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, item => item.ProductId);
+        if (packingProducts.Count != productPackingIds.Count)
             return Error.NotFound("ProductPacking.NotFound", "One or more packing styles were not found.");
+        if (request.Items.Any(item => packingProducts[item.ProductPackingId] != item.ProductId))
+            return Error.Validation("CustomerQuotation.Packing", "Each packing style must belong to the product on its line.");
 
         var priceDate = DateTime.UtcNow;
         var baseCurrencyId = await CustomerPricingResolver.BaseCurrencyIdAsync(context);
@@ -76,6 +81,7 @@ public partial class CustomerRepository
     public async Task<Result<ResolvedQuotationPriceDto>> ResolveQuotationUnitPrice(
         Guid customerId, Guid productId, Guid productPackingId, DateTime asOf)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var customer = await context.Customers.AsNoTracking().FirstOrDefaultAsync(item => item.Id == customerId);
         if (customer is null) return Error.NotFound("Customer.NotFound", "Customer not found.");
 
@@ -84,7 +90,7 @@ public partial class CustomerRepository
         var product = await context.Products.IgnoreQueryFilters()
             .FirstOrDefaultAsync(item => item.Id == productId && !item.DeletedAt.HasValue);
         if (product is null) return Error.NotFound("Product.NotFound", "Product not found.");
-        if (!await context.ProductPackings.AnyAsync(item => item.Id == productPackingId))
+        if (!await context.ProductPackings.AnyAsync(item => item.Id == productPackingId && item.ProductId == productId))
             return Error.NotFound("ProductPacking.NotFound", "Packing style not found.");
         var baseCurrencyId = await CustomerPricingResolver.BaseCurrencyIdAsync(context);
         return await ResolveUnitPrice(customer, product, productPackingId, baseCurrencyId, asOf);
@@ -126,6 +132,7 @@ public partial class CustomerRepository
 
     public async Task<Result<CustomerQuotationDto>> GetQuotation(Guid quotationId, DateTime? asOf = null)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var quotation = await QuotationQuery().FirstOrDefaultAsync(item => item.Id == quotationId);
         return quotation is null ? Error.NotFound("CustomerQuotation.NotFound", "Quotation not found.")
             : MapQuotation(quotation, asOf ?? DateTime.UtcNow);
@@ -134,6 +141,7 @@ public partial class CustomerRepository
     public async Task<Result<Paginateable<IEnumerable<CustomerQuotationDto>>>> GetActiveQuotations(
         Guid customerId, int page, int pageSize, DateTime? asOf = null)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (!await CustomerExists(customerId)) return Error.NotFound("Customer.NotFound", "Customer not found.");
         var date = asOf ?? DateTime.UtcNow;
         var query = QuotationQuery().Where(item => item.CustomerId == customerId && item.ValidUntil >= date
@@ -147,6 +155,7 @@ public partial class CustomerRepository
     public async Task<Result<List<CustomerQuotationDto>>> GetConvertibleQuotations(
         Guid customerId, DateTime? asOf = null)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (!await CustomerExists(customerId))
             return Error.NotFound("Customer.NotFound", "Customer not found.");
         var date = asOf ?? DateTime.UtcNow;
