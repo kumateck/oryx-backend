@@ -18,6 +18,41 @@ public class CustomerQuotation : BaseEntity, IRequireApproval
     public bool Approved { get; set; }
     public List<CustomerQuotationItem> Items { get; set; } = [];
     public List<CustomerQuotationApproval> Approvals { get; set; } = [];
+
+    /// <summary>For an amendment: the quotation made into the customer order it changes. Null on an ordinary quotation.</summary>
+    public Guid? AmendsQuotationId { get; set; }
+    public CustomerQuotation AmendsQuotation { get; set; }
+    /// <summary>0 for the original quotation; 1, 2, ... for its amendments in order.</summary>
+    public int Revision { get; set; }
+    [StringLength(500)] public string AmendmentReason { get; set; }
+    /// <summary>When the approved amendment changed the customer order.</summary>
+    public DateTime? AmendmentAppliedAt { get; set; }
+    /// <summary>When a later approved amendment replaced this revision on the customer order.</summary>
+    public DateTime? SupersededAt { get; set; }
+}
+
+/// <summary>
+/// The customer's changed order: every line it should now have, with quantities in packs. A product left out is
+/// removed from the order. A price left empty keeps the order line's price, or resolves as on a new quotation.
+/// </summary>
+public class AmendCustomerQuotationRequest
+{
+    public string Reason { get; set; }
+    public DateTime ValidUntil { get; set; }
+    public List<CreateCustomerQuotationItemRequest> Items { get; set; } = [];
+}
+
+public class CustomerQuotationRevisionDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; }
+    public int Revision { get; set; }
+    public CustomerQuotationStatus Status { get; set; }
+    public bool Approved { get; set; }
+    public string AmendmentReason { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? AmendmentAppliedAt { get; set; }
+    public DateTime? SupersededAt { get; set; }
 }
 
 public class CustomerQuotationItem : BaseEntity

@@ -2795,6 +2795,12 @@ public partial class ApplicationDbContext(
             .WithMany().HasForeignKey(item => item.CustomerId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CustomerQuotation>().HasOne(item => item.Currency)
             .WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+        // An amendment points at the quotation made into the customer order; one revision number each.
+        modelBuilder.Entity<CustomerQuotation>().HasOne(item => item.AmendsQuotation)
+            .WithMany().HasForeignKey(item => item.AmendsQuotationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CustomerQuotation>().HasIndex(item => new { item.AmendsQuotationId, item.Revision }).IsUnique()
+            .HasFilter("\"AmendsQuotationId\" IS NOT NULL");
+        modelBuilder.Entity<AllocateProductionOrder>().HasIndex(item => item.RevisionOfId);
         modelBuilder.Entity<CustomerQuotationItem>().HasOne(item => item.ProductPacking)
             .WithMany().HasForeignKey(item => item.ProductPackingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<ProductionOrder>().HasOne(item => item.SourceCustomerQuotation)

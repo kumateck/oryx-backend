@@ -127,6 +127,16 @@ public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
     public string DeliveryCondition { get; set; }
     public List<FinishedGoodsDeliveryLine> DeliveryLines { get; set; } = [];
 
+    /// <summary>When an approved quotation amendment changed the customer order; the list must be revised before it progresses.</summary>
+    public DateTime? RevisionRequiredAt { get; set; }
+    public Guid? RevisionRequiredByQuotationId { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(500)] public string RevisionRequiredReason { get; set; }
+    /// <summary>When the list was retired for revision (it is also cancelled, its stock released).</summary>
+    public DateTime? RevisedAt { get; set; }
+    public Guid? RevisedById { get; set; }
+    /// <summary>The retired list this one replaces, and its revision number (0 for a first list).</summary>
+    public Guid? RevisionOfId { get; set; }
+    public int RevisionNumber { get; set; }
 }
 
 public enum AllocateProductionOrderStatus

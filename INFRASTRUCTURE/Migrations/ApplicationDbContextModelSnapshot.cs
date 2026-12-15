@@ -2641,6 +2641,16 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AmendmentAppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AmendmentReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("AmendsQuotationId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -2670,8 +2680,14 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2694,6 +2710,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("AmendsQuotationId", "Revision")
+                        .IsUnique()
+                        .HasFilter("\"AmendsQuotationId\" IS NOT NULL");
 
                     b.ToTable("CustomerQuotations");
                 });
@@ -17266,6 +17286,28 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("ProductionOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("RevisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevisedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RevisionOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevisionRequiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevisionRequiredByQuotationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RevisionRequiredReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -17284,6 +17326,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.HasIndex("ProductionOrderId");
+
+                    b.HasIndex("RevisionOfId");
 
                     b.ToTable("AllocateProductionOrders");
                 });
@@ -34416,6 +34460,11 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotation", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.Customers.CustomerQuotation", "AmendsQuotation")
+                        .WithMany()
+                        .HasForeignKey("AmendsQuotationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById");
@@ -34439,6 +34488,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("AmendsQuotation");
 
                     b.Navigation("CreatedBy");
 
