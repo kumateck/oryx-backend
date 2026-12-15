@@ -1229,8 +1229,36 @@ public partial class ApplicationDbContext(
         }
     }
 
+    private bool productsOfAllDepartments;
+
+    /// <summary>
+    /// Customer quotations and the production orders made from them cover every product, whatever the department
+    /// of the person preparing them (often the general manager). Inside the returned scope a production user's
+    /// queries are not limited to their own department's products. Dispose it to restore the limit.
+    /// </summary>
+    public IDisposable SeeProductsOfAllDepartments()
+    {
+        var previous = productsOfAllDepartments;
+        productsOfAllDepartments = true;
+        return new ProductScope(() => productsOfAllDepartments = previous);
+    }
+
+    private sealed class ProductScope(Action restore) : IDisposable
+    {
+        private Action restore = restore;
+        public void Dispose()
+        {
+            restore?.Invoke();
+            restore = null;
+        }
+    }
+
+    /// <summary>The signed-in user's department, for views limited to it.</summary>
+    public Guid? CurrentDepartmentId => currentUserService.DepartmentId;
+
     public bool ShouldNotFilterProducts =>
-        currentUserService.DepartmentType == nameof(DepartmentType.NonProduction)
+        productsOfAllDepartments
+        || currentUserService.DepartmentType == nameof(DepartmentType.NonProduction)
         || currentUserService.DepartmentType == nameof(DepartmentType.RnD);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -2170,6 +2198,9 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<FinishedGoodsTransferNote>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().HasOne(note => note.Customer).WithMany()
+            .HasForeignKey(note => note.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().Navigation(note => note.Customer).AutoInclude();
 
         #endregion
 

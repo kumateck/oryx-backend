@@ -57,6 +57,20 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     }
 
     /// <summary>
+    /// Works out how many full batches give at least the packs wanted of each product, for planning a new
+    /// schedule from production orders or a wanted quantity. Saves nothing.
+    /// </summary>
+    [HttpPost("batch-plan")]
+    [Authorize(PermissionKeys.CanCreateProductSchedule)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<ScheduleBatchPlanLineDto>))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> PlanScheduleBatches([FromBody] ScheduleBatchPlanRequest request)
+    {
+        var result = await repository.PlanScheduleBatches(request);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Retrieves a specific Production Schedule by its ID.
     /// </summary>
     /// <param name="scheduleId">The ID of the Production Schedule.</param>

@@ -10,8 +10,8 @@ public interface IProductionOrderRepository
     // Production Orders
     Task<Result<Guid>> CreateProductionOrder(CreateProductionOrderRequest request);
     Task<Result<Paginateable<IEnumerable<ProductionOrderDto>>>>
-        GetProductionOrders(int page, int pageSize, string searchQuery, ProductionOrderStatus? status);
-    Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id);
+        GetProductionOrders(int page, int pageSize, string searchQuery, ProductionOrderStatus? status, bool ownDepartment = false);
+    Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id, bool ownDepartment = false);
     Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request);
     Task<Result> DeleteProductionOrder(Guid id, Guid userId);
 
@@ -46,6 +46,7 @@ public interface IProductionOrderRepository
     Task<Result> MarkAllocationProductionOrderAsDelivered(Guid id);
 
     Task<Result<Guid>> CreateProductOrderAllocation(AllocateProductionOrderRequest request);
+    Task<Result<List<Guid>>> GeneratePackingListsFromTransferNote(Guid transferNoteId, GeneratePackingListFromTransferNoteRequest request);
     Task<Result> UpdateProductOrderAllocation(Guid id, AllocateProductionOrderRequest request, Guid? actorId = null);
     Task<Result<Paginateable<IEnumerable<AllocateProductionOrderDto>>>> GetProductAllocations(
         bool? onlyApproved, int page,

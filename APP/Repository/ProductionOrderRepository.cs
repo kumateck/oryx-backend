@@ -25,6 +25,7 @@ public partial class ProductionOrderRepository(
 {
     public async Task<Result<Guid>> CreateProductionOrder(CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (
             request
                 .Products.GroupBy(p => new { p.ProductId, p.ProductPackingId })
@@ -85,11 +86,19 @@ public partial class ProductionOrderRepository(
         int page,
         int pageSize,
         string searchQuery,
-        ProductionOrderStatus? status
+        ProductionOrderStatus? status,
+        bool ownDepartment = false
     )
     {
+        // CRM works for the whole company and sees every product. Production planning sees only the orders,
+        // and the order lines, for products of the user's own department.
+        using var allProducts = context.SeeProductsOfAllDepartments();
+        var department = context.CurrentDepartmentId;
+        if (ownDepartment && department is null)
+            return new Paginateable<IEnumerable<ProductionOrderDto>> { Data = [], PageIndex = page };
         var query = context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Customer)
             .Include(p => p.Products)
@@ -113,18 +122,32 @@ public partial class ProductionOrderRepository(
             query = query.Where(q => q.Status == status.Value);
         }
 
+        if (ownDepartment)
+            query = query.Where(order =>
+                order.Products.Any(line => line.Product.DepartmentId == department && !line.Product.DeletedAt.HasValue));
+
         return await PaginationHelper.GetPaginatedResultAsync(
             query,
             page,
             pageSize,
-            mapper.Map<ProductionOrderDto>
+            order => mapper.Map<ProductionOrderDto>(ownDepartment ? OnlyDepartmentLines(order, department) : order)
         );
     }
 
-    public async Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id)
+    /// <summary>The order with only the lines for products of the given department (the entity is not tracked).</summary>
+    private static ProductionOrder OnlyDepartmentLines(ProductionOrder order, Guid? department)
     {
+        order.Products = order.Products.Where(line => line.Product != null && line.Product.DepartmentId == department).ToList();
+        return order;
+    }
+
+    public async Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id, bool ownDepartment = false)
+    {
+        using var allProducts = context.SeeProductsOfAllDepartments();
+        var department = context.CurrentDepartmentId;
         var productionOrder = await context
             .ProductionOrders.IgnoreQueryFilters()
+            .AsNoTracking()
             .AsSplitQuery()
             .Include(p => p.Products)
                 .ThenInclude(p => p.Product)
@@ -141,6 +164,13 @@ public partial class ProductionOrderRepository(
 
         if (productionOrder == null)
             return Error.NotFound("ProductionOrder.NotFound", "Production Order not found");
+        if (ownDepartment)
+        {
+            OnlyDepartmentLines(productionOrder, department);
+            // An order with nothing for this department is not one of its orders.
+            if (department is null || productionOrder.Products.Count == 0)
+                return Error.NotFound("ProductionOrder.NotFound", "Production Order not found");
+        }
 
         var productionOrderDto = mapper.Map<ProductionOrderDetailDto>(productionOrder);
 
@@ -160,6 +190,7 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var productionOrder = await context.ProductionOrders.FirstOrDefaultAsync(p => p.Id == id);
         if (productionOrder is null)
             return Error.NotFound("ProductionOrder.NotFound", "Production Order not found");
@@ -1112,6 +1143,11 @@ public partial class ProductionOrderRepository(
                     );
                 var eligibility = FinishedGoodsStock.Eligible(note);
                 if (eligibility is not null) return eligibility;
+                if (note.HeldForCustomerId is { } heldFor && heldFor != productionOrder.CustomerId)
+                    return Error.Validation(
+                        "FinishedGoodsTransferNote.OtherCustomer",
+                        $"Transfer note {note.TransferNoteNumber ?? note.Id.ToString()} is held for another customer."
+                    );
                 if (note.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId != requested.ProductId)
                     return Error.Validation(
                         "FinishedGoodsTransferNote.WrongProduct",
@@ -1147,7 +1183,9 @@ public partial class ProductionOrderRepository(
                 var packingId = chosen.Key;
                 var latestChosenExpiry = chosen.Max(l => notes[l.NoteId].BatchManufacturingRecord.ExpiryDate);
                 var earlier = await context.FinishedGoodsTransferNotes.Include(n => n.BatchManufacturingRecord)
+                    // Goods held for another customer are not this order's to use, so they cannot be "earlier stock".
                     .Where(n => n.IsApproved && n.Approved && !n.IsOnHold && !n.RequiresStockReconciliation && n.ProductPackingId == packingId
+                        && (n.CustomerId == null || n.CustomerHoldReleasedAt != null || n.CustomerId == productionOrder.CustomerId)
                         && n.BatchManufacturingRecord.ProductionScheduleProduct.ProductId == productId
                         && (n.BatchManufacturingRecord.Status == DOMAIN.Entities.Products.Production.BatchManufacturingStatus.Approved
                             || n.BatchManufacturingRecord.Status == DOMAIN.Entities.Products.Production.BatchManufacturingStatus.Available)

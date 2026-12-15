@@ -35,6 +35,42 @@ No return to upstream production redesign. No deployment is implied.
   keeps returns quarantined until authorised disposition. Financial settlement is
   separate from physical recovery. Regulatory classification is a human decision.
 
+## Customer orders, schedules and packing lists (15 December 2026)
+
+- Customer quotations and production orders are a CRM task, usually done by the general manager.
+  They cover every product, whatever the department of the person preparing them: quotation create,
+  read and conversion, and production order create, list, read and update, ignore the production
+  department product limit (`ApplicationDbContext.SeeProductsOfAllDepartments`). A quotation
+  line's packing style must belong to its product.
+- Production plans a schedule from the production orders it received, from a wanted quantity, or by
+  hand as before. `POST /api/v1/production-schedule/batch-plan` (`CanCreateProductSchedule`) works
+  out the full batches that give at least the packs wanted: packs x base units per pack / the
+  packing style's expected yield per batch, rounded up. It saves nothing and says why when a style
+  has no expected yield or unit breakdown. The schedule's market type stays optional.
+- Each FGTN may name the customer the goods were made for (`CustomerId`, nullable). The desktop
+  starts from the market type chosen for the batch on the schedule; Production can change it.
+  An FGTN with no customer is general stock.
+- Goods held for a customer go only to that customer's production orders: a packing list refuses
+  them for another customer, and they do not count as earlier stock in another customer's FEFO check.
+- After receipt, FG generates packing lists from the FGTN instead of choosing batches:
+  `POST /api/v1/production-orders/allocate/from-transfer-note/{id}` (`CanGeneratePackingList`)
+  fills that customer's approved, open production orders for the product and packing style,
+  earliest promised delivery first, one packing list per order, in whole packs, up to what each
+  order still needs. Whatever is left stays held for the customer's next order. Each list passes
+  the same checks as a hand-made one (approval, quality release, expiry, FEFO with an optional
+  exception reason) and starts its own approval. All lists are saved together, or none.
+  The hand-made packing list remains for general stock and older FGTNs without a customer.
+- Migration `AddFinishedGoodsTransferNoteCustomer` adds the nullable column, its index and a
+  restricting foreign key. No key is added; both new endpoints use existing keys.
+
+### Where production orders are seen
+
+CRM works for the whole company: its production order list and detail show every product, and orders are
+created there (from an approved quotation). Production planning reads the same endpoints with
+`ownDepartment=true`: only orders with a product of the user's department, and only those lines. A user with no
+department sees none, and an order with nothing for the department reads as not found. Both views need
+`CanViewOrder`; no key was added.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:
@@ -106,7 +142,8 @@ historical document references and surface unresolved records for review.
    an explicit exception reason. An unapproved packing list can still be corrected
    through the existing review workflow.
 5. **Prepare in parallel:** FG can load a suitable truck and record the driver,
-   contact, inspection and bay while commercial paperwork continues. Finance sends
+   contact and inspection while commercial paperwork continues. All loading happens
+   at Entrance, so the loading location is recorded as Entrance without being asked. Finance sends
    the proforma through the customer's existing communication process, attaches the
    customer's PO, verifies every line's quantity, saved pack price and currency,
    then completes the configured proforma approval before issuing the actual invoice.
@@ -117,8 +154,10 @@ historical document references and surface unresolved records for review.
    calculation and not the selling price. Finance separately records the approved
    payment/credit basis, customer authorisation/licence reference and minimum
    remaining shelf life. These controls can be completed independently of loading.
-7. **Create the waybill** against that actual invoice. Record carrier, actual delivery
-   address, driver/contact, vehicle, storage/transport conditions and seal where used.
+7. **Create the waybill** against that actual invoice. Record the actual delivery
+   address, driver/contact and vehicle. The transporter (when not the company's own
+   vehicle), the goods' storage and transport conditions (pre-filled from the products'
+   label storage conditions) and the seal number are optional.
    The loaded vehicle and waybill vehicle must match. Print the waybill using the
    existing preview and print flow; a prepared document does not itself prove departure.
 8. **Record departure** only when loading, costing, commercial clearance and the

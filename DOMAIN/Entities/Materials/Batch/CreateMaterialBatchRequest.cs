@@ -46,4 +46,13 @@ public class CreateFinishedGoodsTransferNoteRequest
     public Guid? UoMId { get; set; }
     public string QarNumber { get; set; }
     public bool IsPartial { get; set; } = false;
+
+    /// <summary>The customer the goods were made for. The desktop starts from the batch's market.</summary>
+    public Guid? CustomerId { get; set; }
+
+    /// <summary>
+    /// The goods are surplus for general stock, not for a customer. A transfer names either a customer or
+    /// general stock, never neither: production decides where each part of a batch goes.
+    /// </summary>
+    public bool ForGeneralStock { get; set; }
 }

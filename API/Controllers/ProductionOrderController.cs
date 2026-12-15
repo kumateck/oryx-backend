@@ -35,7 +35,8 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     }
 
     /// <summary>
-    /// Retrieves a paginated list of production orders.
+    /// Retrieves a paginated list of production orders. CRM sees every product; with ownDepartment,
+    /// production planning sees only orders, and lines, for products of the user's department.
     /// </summary>
     [HttpGet]
     [AnyPermission("CanViewOrder")]
@@ -47,10 +48,11 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string searchQuery = null,
-        [FromQuery] ProductionOrderStatus? status = null
+        [FromQuery] ProductionOrderStatus? status = null,
+        [FromQuery] bool ownDepartment = false
     )
     {
-        var result = await repository.GetProductionOrders(page, pageSize, searchQuery, status);
+        var result = await repository.GetProductionOrders(page, pageSize, searchQuery, status, ownDepartment);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -61,9 +63,9 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     [AnyPermission("CanViewOrder", "CanViewPayrollRuns", "CanViewPendingApprovals", "CanViewPerformanceReviews", "CanViewShipmentDiscrepancy", "CanViewStockDiscrepancy")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ProductionOrderDetailDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetProductionOrder([FromRoute] Guid id)
+    public async Task<IResult> GetProductionOrder([FromRoute] Guid id, [FromQuery] bool ownDepartment = false)
     {
-        var result = await repository.GetProductionOrder(id);
+        var result = await repository.GetProductionOrder(id, ownDepartment);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -308,6 +310,24 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     )
     {
         var result = await repository.CreateProductOrderAllocation(request);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Builds packing lists from a received transfer note for the customer it was made for, filling that
+    /// customer's open production orders for the product, earliest first. Returns the packing lists made.
+    /// </summary>
+    [HttpPost("allocate/from-transfer-note/{transferNoteId:guid}")]
+    [Authorize(PermissionKeys.CanGeneratePackingList)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<Guid>))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GeneratePackingListsFromTransferNote(
+        [FromRoute] Guid transferNoteId,
+        [FromBody] GeneratePackingListFromTransferNoteRequest request
+    )
+    {
+        var result = await repository.GeneratePackingListsFromTransferNote(transferNoteId, request ?? new());
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

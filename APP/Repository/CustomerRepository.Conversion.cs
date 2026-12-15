@@ -10,6 +10,7 @@ public partial class CustomerRepository
 {
     public async Task<Result<Guid>> ConvertQuotationToProductionOrder(Guid quotationId, Guid userId)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         await using var transaction = context.Database.IsRelational()
             ? await context.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         var quotation = await context.CustomerQuotations

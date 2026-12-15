@@ -1980,6 +1980,9 @@ public partial class ProductionScheduleRepository(
             .Include(b => b.ProductionScheduleProduct)
                 .ThenInclude(b => b.ProductPacking)
                     .ThenInclude(p => p.BasePackingUoM)
+            // The market chosen for the batch is where its transfer note's customer starts.
+            .Include(b => b.ProductionScheduleProduct)
+                .ThenInclude(b => b.MarketType)
             .FirstOrDefaultAsync(b => b.ProductionScheduleProductId == productionScheduleProductId);
 
         return mapper.Map<BatchManufacturingRecordDto>(batchManufacturingRecord);
@@ -2141,6 +2144,13 @@ public partial class ProductionScheduleRepository(
         var unitsPerPack = PackConversion.UnitsPerPack(packing);
         if (unitsPerPack is null)
             return Error.Validation("TransferNote.Packing", PackConversion.CannotConvert(packing));
+
+        if (request.CustomerId is null == !request.ForGeneralStock)
+            return Error.Validation("TransferNote.Customer", request.ForGeneralStock
+                ? "Choose either a customer or general stock, not both."
+                : "Choose the customer these goods are for, or general stock for surplus.");
+        if (request.CustomerId is { } customerId && !await context.Customers.AnyAsync(customer => customer.Id == customerId))
+            return Error.NotFound("TransferNote.Customer", "The customer these goods are for was not found.");
 
         var transferNote = mapper.Map<FinishedGoodsTransferNote>(request);
         transferNote.QuantityPerPack = unitsPerPack.Value;
