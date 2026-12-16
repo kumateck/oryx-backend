@@ -135,6 +135,43 @@ public sealed class StockAdjustmentApprovalTests
         Assert.Equal(2, await db.ApprovalActionLogs.CountAsync());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Submitter_can_approve_a_count_when_their_own_role_or_user_is_assigned(bool byRole)
+    {
+        await using var db = Database();
+        var record = await Seed(db, MaterialKind.Raw, addLaterLevel: false);
+        var submitter = record.Shared;
+        record.Adjustment.CreatedById = submitter.Id;
+        if (!byRole)
+        {
+            var assignment = await db.ApprovalStages.SingleAsync(stage =>
+                stage.ApprovalId == record.VariantWorkflowId && stage.RoleId == submitter.Role);
+            assignment.RoleId = null;
+            assignment.UserId = submitter.Id;
+        }
+        await db.SaveChangesAsync();
+        using var services = Services(db);
+        var repository = Repository(db, services);
+        var model = nameof(StockAdjustment);
+        var id = record.Adjustment.Id;
+        await repository.CreateInitialApprovalsAsync(model, id);
+
+        Assert.Equal(id, Assert.Single((await repository.GetPendingApprovalKeys(submitter.Id, [submitter.Role])),
+            entry => entry.ModelType == model).Id);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter.Id, [submitter.Role], record.Other.Id),
+            entry => entry.Id == id);
+        Assert.Equal("Approval.OwnWork", (await repository.RejectItem(model, id, submitter.Id, [submitter.Role], "Reject")).Error.Code);
+        Assert.Equal(10m, record.Shelf.Quantity);
+        Assert.True((await repository.ApproveItem(model, id, submitter.Id, [submitter.Role], "Count verified")).IsSuccess);
+        Assert.True(record.Adjustment.Approved);
+        Assert.Equal(8m, record.Shelf.Quantity);
+        Assert.Equal(submitter.Id, (await db.ApprovalActionLogs.SingleAsync()).UserId);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter.Id, [submitter.Role]), entry => entry.Id == id);
+        Assert.Equal("StockAdjustment.Decided", (await repository.ApproveItem(model, id, submitter.Id, [submitter.Role])).Error.Code);
+    }
+
     [Fact]
     public async Task Submitting_a_count_assigns_the_workflow_from_the_shelf()
     {

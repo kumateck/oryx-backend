@@ -53,7 +53,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         return departmentScope.Division is null ? query : query.Where(item => documents.Contains(item.Id));
     }
 
-    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.NotOwn(departmentScope.Apply(context.StockDiscrepancies
+    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.DirectAssignmentMayBeOwn(departmentScope.Apply(context.StockDiscrepancies
         .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
             stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
             (stage.UserId == userId ||
@@ -188,7 +188,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         ),
         x => x.DepartmentId));
 
-    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.NotOwn(departmentScope.Apply(context.ProductionExtraPackings
+    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.DirectAssignmentMayBeOwn(departmentScope.Apply(context.ProductionExtraPackings
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -198,7 +198,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         ),
         x => x.ProductionScheduleProduct.ProductionSchedule.DepartmentId));
 
-    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.NotOwn(InDivision(context.FinishedGoodsTransferNotes
+    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.DirectAssignmentMayBeOwn(InDivision(context.FinishedGoodsTransferNotes
         .Where(bs =>
             bs.Approvals.Any(a =>
                 (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
@@ -212,7 +212,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
     {
         get
         {
-            var pending = departmentScope.NotOwn(context.StockAdjustments)
+            var pending = departmentScope.DirectAssignmentMayBeOwn(context.StockAdjustments)
                 .Where(bs =>
             !bs.Approved && !bs.Approvals.Any(stage => stage.Status == ApprovalStatus.Rejected)
             && bs.Approvals.Any(a =>
@@ -241,7 +241,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         }
     }
 
-    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.NotOwn(InDivision(context.AllocateProductionOrders
+    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.DirectAssignmentMayBeOwn(InDivision(context.AllocateProductionOrders
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId
                 || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
@@ -306,7 +306,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
             && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
         x => x.DepartmentId));
 
-    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.NotOwn(InDivision(context.ProductionOrders
+    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.DirectAssignmentMayBeOwn(InDivision(context.ProductionOrders
         .Where(item => item.Approvals.Any(stage =>
             (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
             && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
@@ -314,6 +314,17 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
 
     internal IQueryable<Payment> Payments => departmentScope.Apply(PaymentApprovalQueue.Query(context, userId, roleIds),
         x => x.RecordedBy.DepartmentId);
+
+    /// <summary>Rechecks the active stage and record scope for an assigned submitter before approval.</summary>
+    internal IQueryable<Guid> SubmittedProductionOrWarehouseApprovals(string modelType) => modelType switch
+    {
+        nameof(StockDiscrepancy) => StockDiscrepancies.Select(item => item.Id),
+        nameof(ProductionExtraPacking) => ProductionExtraPackings.Select(item => item.Id),
+        nameof(FinishedGoodsTransferNote) => FinishedGoodsTransferNotes.Select(item => item.Id),
+        nameof(AllocateProductionOrder) => AllocateProductionOrders.Select(item => item.Id),
+        nameof(ProductionOrder) => ProductionOrders.Select(item => item.Id),
+        _ => null,
+    };
 
     internal IEnumerable<IQueryable<PendingApprovalKey>> Keys()
     {

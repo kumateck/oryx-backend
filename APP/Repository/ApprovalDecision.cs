@@ -1,5 +1,8 @@
 using System.Data;
 using APP.Services.Approvals;
+using APP.Services.Authorization;
+using APP.Utils;
+using DOMAIN.Entities.StockAdjustments;
 using APP.Services.NotificationService;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
@@ -36,7 +39,22 @@ internal static class ApprovalDecision
             foreach (var row in document.Stages.ToList()) await context.Entry(row).ReloadAsync();
             if (document.Refused is not null && await document.Refused() is { } refused) return refused;
             if (!document.RaiserMayDecide && !(document.RaiserMayReject && decision == ApprovalStatus.Rejected)
-                && OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId, actorId) is { } own) return own;
+                && OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId, actorId) is { } own)
+            {
+                if (decision != ApprovalStatus.Approved || actorId is { } delegateId && delegateId != userId)
+                    return own;
+                roleIds = await context.UserRoles.Where(role => role.UserId == userId && roleIds.Contains(role.RoleId)
+                    && context.Roles.Any(current => current.Id == role.RoleId)).Select(role => role.RoleId).ToListAsync();
+                var pending = await PendingApprovalQueries.For(context, userId, roleIds);
+                var assigned = pending.SubmittedProductionOrWarehouseApprovals(modelType);
+                if (assigned is null) return own;
+                if (!await assigned.AnyAsync(id => id == modelId))
+                    return Error.Forbidden("Approval.Unauthorized", "You are not assigned to an active approval stage for this document.");
+                var permission = modelType == nameof(StockDiscrepancy)
+                    ? PermissionKeys.CanApproveStockDiscrepancy : PermissionKeys.CanApprovePendingApproval;
+                if (!(await CurrentPermissionSet.Load(context, userId)).Contains(permission))
+                    return Error.Forbidden("Approval.Permission", "You do not have permission to approve this document.");
+            }
             // Withdrawing a stock request uses the person's roles as they are now, not as they were at sign-in.
             if (modelType == "StockRequisition" && decision == ApprovalStatus.Rejected)
                 roleIds = await context.UserRoles.Where(role => role.UserId == userId).Select(role => role.RoleId).ToListAsync();
@@ -76,8 +94,7 @@ internal static class ApprovalDecision
         Error.Conflict("Approval.Closed", "This has already been approved, so it can no longer be rejected.");
 
     /// <summary>
-    /// Nobody approves or rejects what they raised, whether the stage is theirs or was delegated to them. Null when they did not raise it.
-    /// A stock requisition is the exception (<see cref="ApprovalDocument.RaiserMayDecide"/>).
+    /// Identifies when the assignee or delegate raised the document so workflows that need an independent decision can refuse it.
     /// </summary>
     internal static Error OwnWork(IEnumerable<Guid?> raisedBy, Guid userId, Guid? actorId = null) =>
         raisedBy.Any(person => person == userId || (person.HasValue && person == actorId))
