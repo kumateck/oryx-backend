@@ -213,6 +213,8 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
                         SheetExpiryDate = l.SheetExpiryDate,
                         Grn = l.Grn,
                         ArNumber = l.ArNumber,
+                        ManufacturerName = l.ManufacturerName,
+                        SupplierName = l.SupplierName,
                         MaterialCode = l.MaterialCode,
                         MaterialId = l.MaterialId,
                         WarehouseName = l.WarehouseName,

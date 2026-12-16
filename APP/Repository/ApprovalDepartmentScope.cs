@@ -8,7 +8,7 @@ using SHARED;
 namespace APP.Repository;
 
 /// <summary>
-/// Production users may act only on work owned by their own department, and nobody is asked to approve what they raised.
+/// Production users may act only on work owned by their own department.
 /// Finished goods follow the division instead (<see cref="FinishedGoodsDivision"/>).
 /// </summary>
 internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool Denied = false)
@@ -64,6 +64,10 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
         var exempt = new Replace(raiserMayDecide.Parameters[0], notOwn.Parameters[0]).Visit(raiserMayDecide.Body);
         return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(exempt, notOwn.Body), notOwn.Parameters));
     }
+
+    /// <summary>Allows a submitter's own assignment while keeping delegated approvals independent of the submitter.</summary>
+    internal IQueryable<T> DirectAssignmentMayBeOwn<T>(IQueryable<T> query) where T : BaseEntity =>
+        People.Length > 1 ? NotOwn(query) : query;
 
     private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {

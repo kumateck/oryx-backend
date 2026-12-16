@@ -6,6 +6,8 @@ using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.OvertimeRequests;
 using DOMAIN.Entities.Payroll;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.PurchaseOrders;
@@ -17,6 +19,7 @@ using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -92,6 +95,34 @@ public sealed class ApprovalRejectionTests
         Assert.Equal(other.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
         Assert.False(job.Approved || other.Approved);
         Assert.Empty(db.ApprovalActionLogs);
+    }
+
+    [Fact]
+    public async Task Production_order_submitter_needs_the_active_assignment_and_current_approval_grant()
+    {
+        await using var db = Db();
+        People(db);
+        var order = new ProductionOrder { Id = Guid.NewGuid(), Code = "PO-SELF" };
+        await Save(db, order, Raiser);
+        await Workflow(db, nameof(ProductionOrder), (1, Raiser, true));
+        var repository = Repository(db, Raiser);
+        await repository.CreateInitialApprovalsAsync(nameof(ProductionOrder), order.Id);
+        Assert.Contains(await repository.GetPendingApprovalKeys(Raiser, []), entry => entry.Id == order.Id);
+        Assert.Equal("Approval.Permission", (await repository.ApproveItem(nameof(ProductionOrder), order.Id, Raiser, [])).Error.Code);
+        Assert.False(order.Approved);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(Raiser, [], Approver), entry => entry.Id == order.Id);
+
+        var role = new Role { Id = Guid.NewGuid(), Name = "Production approver" };
+        var claim = new IdentityRoleClaim<Guid> { Id = 1, RoleId = role.Id, ClaimType = AppConstants.Permission,
+            ClaimValue = PermissionKeys.CanApprovePendingApproval };
+        db.AddRange(role, claim, new IdentityUserRole<Guid> { UserId = Raiser, RoleId = role.Id },
+            new PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = claim.ClaimValue, Type = "Access" });
+        await db.SaveChangesAsync();
+
+        var approved = await repository.ApproveItem(nameof(ProductionOrder), order.Id, Raiser, []);
+        Assert.True(approved.IsSuccess, approved.Error.Description);
+        Assert.True(order.Approved);
+        Assert.Equal(Raiser, (await db.ApprovalActionLogs.SingleAsync()).UserId);
     }
 
     [Fact]

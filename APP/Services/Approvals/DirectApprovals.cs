@@ -53,7 +53,9 @@ internal static class DirectApprovals
         if (comments?.Length > 1000) return Error.Validation("Approval.Comments", "Keep the comment to 1,000 characters or fewer.");
         var document = await type.Waiting(context, id).AsNoTracking().FirstOrDefaultAsync();
         if (document is null) return Error.Conflict("Approval.Closed", "This is no longer waiting for a decision. Reload it.");
-        if (ApprovalDecision.OwnWork(document.RaisedBy, actorId) is { } own) return own;
+        var own = ApprovalDecision.OwnWork(document.RaisedBy, actorId);
+        if (own is not null && (decision != ApprovalStatus.Approved || !type.Staged || !type.SubmitterMayApprove))
+            return own;
         if (!(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
 
         var now = DateTime.UtcNow;
@@ -67,6 +69,13 @@ internal static class DirectApprovals
             {
                 var (stage, delegator) = await StageOf(context, document, round, actorId, now);
                 if (stage is null) return NotTheirTurn;
+                if (own is not null)
+                {
+                    if (delegator is not null) return own;
+                    var keys = await CurrentPermissionSet.Load(context, actorId);
+                    if (!type.Approve(document.Variant).All(keys.Contains))
+                        return Error.Forbidden("Approval.Permission", "You do not have permission to approve this document.");
+                }
                 if (delegator is not null)
                 {
                     deciderId = delegator.UserId;
@@ -77,6 +86,7 @@ internal static class DirectApprovals
                 apply = ApprovalSteps.Decide(round, stage, decision, deciderId, comments, now) || decision == ApprovalStatus.Rejected;
                 if (!rows.Contains(round[0])) context.DocumentApprovals.AddRange(round);
             }
+            else if (own is not null) return own;
         }
         context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = id, UserId = deciderId, Status = decision, Comments = comments, CreatedAt = now });
         if (decision == ApprovalStatus.Rejected && type.TellsRequester)
@@ -124,12 +134,15 @@ internal static class DirectApprovals
         foreach (var type in DirectApprovalTypes.All)
         {
             if (only is not null && type.Name != only || delegated && !type.Staged) continue;
-            bool Holds(int variant) => type.Approve(variant).All(keys.Contains) || type.Reject(variant).All(keys.Contains);
+            bool CanApprove(int variant) => type.Approve(variant).All(keys.Contains);
+            bool Holds(int variant) => CanApprove(variant) || type.Reject(variant).All(keys.Contains);
+            bool OtherPeopleRaised(DirectDocument document) => ApprovalDecision.OwnWork(document.RaisedBy, userId, actorId) is null;
+            bool CanApproveOwn(DirectDocument document) => !delegated && type.Staged && type.SubmitterMayApprove && CanApprove(document.Variant);
             if (!type.Variants.Any(Holds)) continue;
             var reach = type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
             var documents = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
                 && scope.Covers(document.DepartmentId) && reach(document)
-                && ApprovalDecision.OwnWork(document.RaisedBy, userId, actorId) is null).ToList();
+                && (OtherPeopleRaised(document) || CanApproveOwn(document))).ToList();
             if (documents.Count == 0) continue;
             if (type.Staged)
             {
@@ -138,7 +151,8 @@ internal static class DirectApprovals
                 var rows = (await context.DocumentApprovals.AsNoTracking().Where(row => row.ModelType == type.Name && ids.Contains(row.ModelId)).ToListAsync())
                     .ToLookup(row => row.ModelId);
                 documents = documents.Where(document => Round(type.Name, document.Id, [.. rows[document.Id]], workflow, now) is { } round
-                    ? ApprovalSteps.Current(round, userId, roleIds) is not null : !delegated).ToList();
+                    ? ApprovalSteps.Current(round, userId, roleIds) is not null
+                    : !delegated && OtherPeopleRaised(document)).ToList();
             }
             found.AddRange(documents.Select(document => (type, document)));
         }

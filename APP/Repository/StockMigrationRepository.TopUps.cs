@@ -1,4 +1,6 @@
+using APP.Services.Authorization;
 using APP.Services.Materials;
+using APP.Utils;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Materials.StockMigrations;
 using DOMAIN.Entities.Warehouses;
@@ -59,12 +61,19 @@ public partial class StockMigrationRepository
                 ExpiryDate = Utc(line.ExpiryDate),
                 RetestDate = OpeningBalanceDates.ExpiryMonthEnd(line.RetestDate), ExactDates = false,
                 Grn = line.Grn?.Trim(), ArNumber = line.ArNumber?.Trim(), Excluded = line.Excluded,
+                ManufacturerName = string.IsNullOrWhiteSpace(line.ManufacturerName) ? null : line.ManufacturerName.Trim(),
+                SupplierName = string.IsNullOrWhiteSpace(line.SupplierName) ? null : line.SupplierName.Trim(),
             }).ToList(),
         };
         // Unresolved rows may be corrected in the saved draft, exactly as for workbook uploads.
         await Check(migration);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var grants = await CurrentPermissionSet.Load(context, userId);
+        if (!grants.Contains(PermissionKeys.CanViewOpeningBalances) || !grants.Contains(PermissionKeys.CanUploadOpeningBalances))
+            return Error.Forbidden("StockMigration.UploadPermission", "Opening balance view and upload permissions are required.");
         context.StockMigrations.Add(migration);
         await context.SaveChangesAsync();
+        await transaction.CommitAsync();
         return migration.Id;
     }
 
