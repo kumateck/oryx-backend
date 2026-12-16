@@ -495,7 +495,8 @@ public class ApprovalRepository(
         if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
 
-        if (ApprovalDecision.OwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
+        if ((decision != ApprovalStatus.Approved || actorId != assigneeId)
+            && ApprovalDecision.OwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
         var stage = ApprovalSteps.Current(stockAdjustment.Approvals, assigneeId, currentRoles);
         if (stage is null)
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");

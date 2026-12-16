@@ -2,6 +2,10 @@ using API.Controllers;
 using APP.Repository;
 using APP.Utils;
 using DOMAIN.Entities.Materials.StockMigrations;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
+using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Xunit;
 
@@ -9,6 +13,23 @@ namespace APP.Tests.Repository;
 
 public class StockTopUpTests
 {
+    internal static void GrantDraftPermissions(ApplicationDbContext db, Guid userId)
+    {
+        var role = new Role { Id = Guid.NewGuid(), Name = "Top-up entry", DisplayName = "Top-up entry" };
+        db.Roles.Add(role);
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = role.Id });
+        var keys = new[] { PermissionKeys.CanViewOpeningBalances, PermissionKeys.CanUploadOpeningBalances };
+        for (var index = 0; index < keys.Length; index++)
+        {
+            var claimId = index + 1;
+            db.RoleClaims.Add(new IdentityRoleClaim<Guid>
+            {
+                Id = claimId, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = keys[index],
+            });
+            db.PermissionTypes.Add(new PermissionType { RoleClaimId = claimId, Key = keys[index], Type = "Access" });
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -57,7 +78,10 @@ public class StockTopUpTests
             var info = typeof(StockMigrationController).GetMethod(method);
             Assert.NotNull(info);
             var expected = method == "Approve" ? PermissionKeys.CanApproveOpeningBalances : PermissionKeys.CanUploadOpeningBalances;
-            Assert.Contains(info.GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>(), a => a.Policy == expected);
+            Assert.Equal(expected, Assert.Single(info.GetCustomAttributes(typeof(AuthorizeAttribute), false).Cast<AuthorizeAttribute>()).Policy);
+            Assert.Empty(info.GetCustomAttributes(typeof(AllowAnonymousAttribute), true));
         }
+        foreach (var key in new[] { PermissionKeys.CanUploadOpeningBalances, PermissionKeys.CanViewOpeningBalances })
+            Assert.Single(PermissionUtils.GeneratePermissions(), permission => permission.Key == key);
     }
 }
