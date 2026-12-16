@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.JobRequests;
@@ -76,6 +77,68 @@ public sealed class ApprovalRejectionTests
         await Save(db, job, raiser ?? Raiser);
         await Repository(db).CreateInitialApprovalsAsync(nameof(JobRequest), job.Id);
         return job;
+    }
+
+    [Fact]
+    public async Task Requester_is_told_the_open_role_then_the_next_named_approver()
+    {
+        await using var db = Db();
+        People(db);
+        var role = new Role { Id = Guid.NewGuid(), Name = "qa", DisplayName = "QA Manager" };
+        var configuration = new Approval { Id = Guid.NewGuid(), ItemType = nameof(JobRequest) };
+        db.AddRange(role, configuration);
+        var requesterRole = new Role { Id = Guid.NewGuid(), Name = "Requesters" };
+        const string key = PermissionKeys.CanViewOwnApprovalRouting;
+        db.AddRange(requesterRole,
+            new IdentityUserRole<Guid> { UserId = Raiser, RoleId = requesterRole.Id },
+            new IdentityUserRole<Guid> { UserId = Approver, RoleId = requesterRole.Id },
+            new IdentityRoleClaim<Guid> { Id = 1, RoleId = requesterRole.Id, ClaimType = AppConstants.Permission, ClaimValue = key },
+            new PermissionType { Id = Guid.NewGuid(), RoleClaimId = 1, Key = key, Type = "Access" });
+        db.ApprovalStages.AddRange(
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 1, RoleId = role.Id, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 2, UserId = Approver, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 3, UserId = Optional });
+        await db.SaveChangesAsync();
+
+        var job = await Job(db);
+        var repository = Repository(db);
+        await repository.CreateInitialApprovalsAsync(nameof(JobRequest), job.Id);
+        var initial = await db.Notifications.SingleAsync();
+        Assert.Equal(NotificationType.ApprovalRouted, initial.Type);
+        Assert.Equal("Job request J1 is awaiting approval from QA Manager (role).", initial.Message);
+        Assert.Equal(Raiser, Assert.Single(initial.Recipients));
+        Assert.Equal(job.Id, initial.RelatedEntityId);
+        Assert.Equal(initial.Id, (await db.Set<NotificationDelivery>().SingleAsync()).NotificationId);
+        var routing = new ApprovalRoutingQuery(db);
+        var firstAssignment = await routing.Read(nameof(JobRequest), job.Id, Raiser);
+        Assert.True(firstAssignment.Value.Pending);
+        Assert.Equal("QA Manager (role)", Assert.Single(firstAssignment.Value.Assignees));
+        Assert.Equal("ApprovalRouting.NotFound", (await routing.Read(nameof(JobRequest), job.Id, Approver)).Error.Code);
+        Assert.Equal("ApprovalRouting.Permission", (await routing.Read(nameof(JobRequest), job.Id, Optional)).Error.Code);
+
+        var early = await repository.ApproveItem(nameof(JobRequest), job.Id, Approver, []);
+        Assert.False(early.IsSuccess);
+        Assert.Equal(1, await db.Notifications.CountAsync());
+        var first = await repository.ApproveItem(nameof(JobRequest), job.Id, Optional, [role.Id]);
+        Assert.True(first.IsSuccess, first.Error.Description);
+        var next = await db.Notifications.SingleAsync(item => item.Id != initial.Id);
+        Assert.Equal("Job request J1 is awaiting approval from Ama Mensah.", next.Message);
+        Assert.Equal(Raiser, Assert.Single(next.Recipients));
+        var nextAssignment = await routing.Read(nameof(JobRequest), job.Id, Raiser);
+        Assert.Equal("Ama Mensah", Assert.Single(nextAssignment.Value.Assignees));
+        var done = await repository.ApproveItem(nameof(JobRequest), job.Id, Approver, []);
+        Assert.True(done.IsSuccess, done.Error.Description);
+        Assert.Equal(2, await db.Notifications.CountAsync());
+        Assert.False((await routing.Read(nameof(JobRequest), job.Id, Raiser)).Value.Pending);
+    }
+
+    [Fact]
+    public async Task An_automatically_approved_request_has_no_pending_approver_notice()
+    {
+        await using var db = Db();
+        var job = await Job(db);
+        Assert.True(job.Approved);
+        Assert.Empty(await db.Notifications.ToListAsync());
     }
 
     [Fact]

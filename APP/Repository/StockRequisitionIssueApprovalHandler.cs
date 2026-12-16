@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Requisitions;
 using INFRASTRUCTURE.Context;
@@ -18,8 +19,11 @@ internal static class StockRequisitionIssueApprovalHandler
         IReadOnlyCollection<ApprovalStage> stages, Approval approval)
     {
         if (await context.StockRequisitionIssueApprovals.AnyAsync(stage => stage.StockRequisitionIssueId == id)) return;
-        context.StockRequisitionIssueApprovals.AddRange(APP.Services.Approvals.ApprovalSteps.Start(stages,
-            () => new StockRequisitionIssueApproval { StockRequisitionIssueId = id, ApprovalId = approval.Id }, DateTime.UtcNow));
+        var rows = ApprovalSteps.Start(stages,
+            () => new StockRequisitionIssueApproval { StockRequisitionIssueId = id, ApprovalId = approval.Id }, DateTime.UtcNow);
+        context.StockRequisitionIssueApprovals.AddRange(rows);
+        var requester = await context.StockRequisitionIssues.Where(item => item.Id == id).Select(item => item.IssuedById).SingleAsync();
+        await ApprovalRoutingNotice.Stage(context, ModelType, id, "Stock requisition issue", [requester, context.CurrentActorId], rows);
         await context.SaveChangesAsync();
     }
 
