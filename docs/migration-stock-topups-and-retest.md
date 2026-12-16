@@ -24,7 +24,9 @@ builds, tests or Git merges. Deploy the matching API before the desktop UI.
 `POST /api/v1/stock-migrations/top-ups` saves a manual list; the sibling
 `top-ups/upload` endpoint reads the existing stock workbook format. Both require
 view and upload opening-balance permissions, the actor's department scope and a
-nonempty reason. Neither creates available stock. Existing correction/recheck/
+nonempty reason. Manual lines accept optional manufacturer and supplier names
+from historical stock documents. The names stay on the top-up row for review and
+traceability to the posted batch. Neither endpoint creates available stock. Existing correction/recheck/
 discard actions and the separate approval permission apply to these drafts.
 
 Approval validates the full list and atomically adds to a matching lot or creates

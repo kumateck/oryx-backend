@@ -100,6 +100,10 @@ public class StockMigrationLine : BaseEntity
     [StringLength(500)] public string Grn { get; set; }
     [StringLength(500)] public string ArNumber { get; set; }
 
+    // Names recorded from the historical stock documents at manual top-up entry.
+    [StringLength(500)] public string ManufacturerName { get; set; }
+    [StringLength(500)] public string SupplierName { get; set; }
+
     // The working values, read from the sheet and correctable on the verification page.
     [StringLength(200)] public string MaterialCode { get; set; }
     /// <summary>Set when someone picked the material, overriding the code.</summary>
@@ -217,6 +221,8 @@ public class StockMigrationLineDto
     public string SheetExpiryDate { get; set; }
     public string Grn { get; set; }
     public string ArNumber { get; set; }
+    public string ManufacturerName { get; set; }
+    public string SupplierName { get; set; }
     public string MaterialCode { get; set; }
     public Guid? MaterialId { get; set; }
     public string WarehouseName { get; set; }
@@ -299,6 +305,12 @@ public class UpdateStockMigrationLineRequest
     public bool Excluded { get; set; }
 }
 
+public class CreateStockTopUpLineRequest : UpdateStockMigrationLineRequest
+{
+    [StringLength(500)] public string ManufacturerName { get; set; }
+    [StringLength(500)] public string SupplierName { get; set; }
+}
+
 public class CreateStockTopUpRequest
 {
     [Required] public Guid DepartmentId { get; set; }
@@ -307,7 +319,7 @@ public class CreateStockTopUpRequest
     [Required] public string VolumeUnit { get; set; } = "ml";
     /// <summary>The rows carry full manufacturing, expiry and retest dates rather than months.</summary>
     public bool ExactDates { get; set; }
-    [Required, MinLength(1), MaxLength(1000)] public List<UpdateStockMigrationLineRequest> Lines { get; set; } = [];
+    [Required, MinLength(1), MaxLength(1000)] public List<CreateStockTopUpLineRequest> Lines { get; set; } = [];
 }
 
 /// <summary>A change applied to many rows at once; only the fields given are changed.</summary>

@@ -13877,6 +13877,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ManufacturerName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateTime?>("ManufacturingDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -13960,6 +13964,10 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<Guid>("StockMigrationId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SupplierName")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("UnitSymbol")
                         .HasMaxLength(50)
