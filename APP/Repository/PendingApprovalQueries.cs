@@ -84,6 +84,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         ),
         x => x.DepartmentId ?? x.CreatedBy.DepartmentId));
 
+    // Whoever raised a stock requisition may approve it when their role is on the stage (ApprovalDocument.RaiserMayDecide).
     internal IQueryable<Requisition> Requisitions => departmentScope.NotOwn(departmentScope.Apply(context.Requisitions
         .Where(r => r.RequisitionType != RequisitionType.Stock || APP.Services.Production.StockRequisitionState.Active(context).Any(active => active.Id == r.Id))
         .Where(po =>
@@ -93,7 +94,7 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
                 && a.ActivatedAt.HasValue
             )
         ),
-        x => x.DepartmentId));
+        x => x.DepartmentId), r => r.RequisitionType == RequisitionType.Stock);
 
     internal IQueryable<BillingSheet> BillingSheets => departmentScope.NotOwn(departmentScope.Apply(context.BillingSheets
         .Where(bs =>

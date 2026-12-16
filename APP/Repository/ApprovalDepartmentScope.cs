@@ -56,6 +56,15 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
     internal IQueryable<T> NotOwn<T>(IQueryable<T> query) where T : BaseEntity =>
         People.Length == 0 ? query : query.Where(item => item.CreatedById == null || !People.Contains(item.CreatedById.Value));
 
+    /// <summary>The same, except for documents whose raiser may decide them (<see cref="ApprovalDocument.RaiserMayDecide"/>).</summary>
+    internal IQueryable<T> NotOwn<T>(IQueryable<T> query, Expression<Func<T, bool>> raiserMayDecide) where T : BaseEntity
+    {
+        if (People.Length == 0) return query;
+        Expression<Func<T, bool>> notOwn = item => item.CreatedById == null || !People.Contains(item.CreatedById.Value);
+        var exempt = new Replace(raiserMayDecide.Parameters[0], notOwn.Parameters[0]).Visit(raiserMayDecide.Body);
+        return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(exempt, notOwn.Body), notOwn.Parameters));
+    }
+
     private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {
         public override Expression Visit(Expression node) => node == from ? to : base.Visit(node);
