@@ -10,6 +10,7 @@ using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
+using DOMAIN.Entities.Materials.StockMigrations;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Roles;
@@ -140,7 +141,39 @@ public sealed class DirectApprovalTests
     }
 
     [Fact]
-    public async Task Nobody_decides_their_own_request_even_when_the_workflow_names_them()
+    public async Task Opening_balance_submitter_can_approve_their_own_assigned_stage()
+    {
+        await using var db = Db();
+        var stores = await Department(db, "Stores", DepartmentType.Production);
+        var submitter = await Person(db, stores, PermissionKeys.CanApproveOpeningBalances);
+        var other = await Person(db, stores, PermissionKeys.CanApproveOpeningBalances);
+        var type = DirectApprovalTypes.OpeningBalances;
+        var draft = new StockMigration { Id = Guid.NewGuid(), DepartmentId = stores.Id, FileName = "Count",
+            Lines = [new StockMigrationLine { Status = StockMigrationLineStatus.Ok }] };
+        db.Add(draft);
+        await db.SaveChangesAsync();
+        draft.CreatedById = submitter;
+        await db.SaveChangesAsync();
+        await TestWorkflow.Set(db, type, other, submitter);
+        var repository = Repository(db);
+
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter, []), entry => entry.Id == draft.Id);
+        var early = await DirectApprovals.Decide(db, type, draft.Id, submitter, ApprovalStatus.Approved);
+        Assert.Equal("Approval.Unauthorized", early.Error.Code);
+        var initial = await DirectApprovals.Decide(db, type, draft.Id, other, ApprovalStatus.Approved);
+        Assert.False(initial.Value);
+        await db.SaveChangesAsync();
+
+        Assert.Contains(await repository.GetPendingApprovalKeys(submitter, []), entry => entry.Id == draft.Id);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter, [], other), entry => entry.Id == draft.Id);
+        var last = await DirectApprovals.Decide(db, type, draft.Id, submitter, ApprovalStatus.Approved);
+        Assert.True(last.IsSuccess && last.Value);
+        await db.SaveChangesAsync();
+        Assert.Equal(submitter, (await db.DocumentApprovals.SingleAsync(stage => stage.ModelId == draft.Id && stage.Order == 2)).ApprovedById);
+    }
+
+    [Fact]
+    public async Task A_material_disposal_still_requires_someone_other_than_the_submitter()
     {
         await using var db = Db();
         var quality = await Department(db, "Quality", DepartmentType.NonProduction);

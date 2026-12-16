@@ -14,8 +14,12 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
    review is confirmed.
 3. **Start.** `CreateInitialApprovalsAsync` copies the workflow's stages to the document. The lowest-numbered required
    stage waits for a decision and later required stages wait their turn; optional stages are open from the start. Starting again while a round is waiting changes nothing.
-4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Nobody decides a document
-   they raised, themselves or for somebody else. People in a Production department see only their own department's documents.
+4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Production staff use
+   their department or division scope for the document.
+   An assigned submitter can approve stock adjustments, stock discrepancies, stock transfers, warehouse batch swaps, store
+   receipts, opening balances and top-ups, production orders, packing list allocations, finished goods transfer notes, and
+   production extra packing requests when their own user or current role holds an active stage and they have approval access.
+   Stock requisitions continue to allow decisions by their assigned submitter. Other workflows may require an independent approver.
 5. **Finish.** When the last required stage is approved the document changes once, and optional stages nobody signed are closed.
    A rejection ends the round.
 6. **Record.** Who, when, the decision and the comment (up to 1,000 characters) are kept on the stage and in `ApprovalActionLogs`.
