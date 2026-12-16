@@ -64,16 +64,17 @@ public sealed class StockTopUpExistingBatchPostgresTests
             var shelf = new WarehouseLocationShelf { Id = Guid.NewGuid(), Name = "A1", Code = "RM/A1", WarehouseLocationRack = new WarehouseLocationRack
             { Name = "Rack", WarehouseLocation = new WarehouseLocation { Name = "Room", Warehouse = new Warehouse { Name = "Raw store", Type = WarehouseType.RawMaterialStorage, DepartmentId = department.Id } } } };
             db.WarehouseLocationShelves.Add(shelf);
+            StockTopUpTests.GrantDraftPermissions(db, actor.UserId.Value);
             await db.SaveChangesAsync();
             var repository = new StockMigrationRepository(db);
             var made = Day(2026, 1, 5);
             var expires = Day(2028, 1, 31);
-            UpdateStockMigrationLineRequest Row(string batch, string ar, decimal quantity, DateTime? madeOn = null) => new()
+            CreateStockTopUpLineRequest Row(string batch, string ar, decimal quantity, DateTime? madeOn = null) => new()
             {
                 MaterialId = material.Id, ShelfId = shelf.Id, BatchNumber = batch, UnitSymbol = "mg", QuantityInSheet = quantity,
                 ArNumber = ar, ManufacturingDate = madeOn ?? made, ExpiryDate = expires,
             };
-            async Task<Guid> Draft(params UpdateStockMigrationLineRequest[] rows)
+            async Task<Guid> Draft(params CreateStockTopUpLineRequest[] rows)
             {
                 var draft = await repository.CreateTopUp(new CreateStockTopUpRequest { DepartmentId = department.Id, Reason = "Found after migration", ExactDates = true, Lines = [.. rows] }, actor.UserId.Value);
                 Assert.True(draft.IsSuccess, draft.Error?.Description);

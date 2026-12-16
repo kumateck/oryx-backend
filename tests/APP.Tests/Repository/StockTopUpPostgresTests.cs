@@ -62,6 +62,7 @@ public sealed class StockTopUpPostgresTests
             db.MaterialBatches.Add(existing);
             var stored = new ShelfMaterialBatch { Id = Guid.NewGuid(), MaterialBatchId = existing.Id, WarehouseLocationShelfId = shelf.Id, UoMId = unit.Id, Quantity = 100 };
             db.ShelfMaterialBatches.Add(stored);
+            StockTopUpTests.GrantDraftPermissions(db, actor.UserId.Value);
             await db.SaveChangesAsync();
             var repository = new StockMigrationRepository(db);
             var request = new CreateStockTopUpRequest { DepartmentId = department.Id, Reason = "Discovered after migration", Lines = [
