@@ -181,6 +181,7 @@ public partial class ApplicationDbContext(
     public DbSet<MaterialSpecification> MaterialSpecifications { get; set; }
     public DbSet<SpecificationMicrobialLimit> SpecificationMicrobialLimits { get; set; }
     public DbSet<SpecificationCoaReporting> SpecificationCoaReportings { get; set; }
+    public DbSet<SpecificationCoaOutput> SpecificationCoaOutputs { get; set; }
 
     public DbSet<MaterialReject> MaterialRejects { get; set; }
     public DbSet<DistributeMaterial> DistributeMaterials { get; set; }
@@ -251,6 +252,7 @@ public partial class ApplicationDbContext(
     public DbSet<StockTransfer> StockTransfers { get; set; }
     public DbSet<StockTransferSource> StockTransferSources { get; set; }
 
+    public DbSet<PackingDeviation> PackingDeviations { get; set; }
     public DbSet<FinalPacking> FinalPackings { get; set; }
     public DbSet<FinalPackingMaterial> FinalPackingMaterials { get; set; }
     public DbSet<ProductionExtraPacking> ProductionExtraPackings { get; set; }
@@ -1798,6 +1800,13 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<ProductionScheduleItem>()
             .HasQueryFilter(mps => !mps.ProductionSchedule.DeletedAt.HasValue);
+        modelBuilder.Entity<PackingDeviation>(entity =>
+        {
+            entity.HasIndex(row => new { row.BatchId, row.RequestedAt });
+            entity.HasOne(row => row.Batch).WithMany().HasForeignKey(row => row.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Step).WithMany().HasForeignKey(row => row.StepId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         // modelBuilder.Entity<FinalPacking>()
         //     .HasQueryFilter(mps => mps.Product != null && !mps.ProductionSchedule.DeletedAt.HasValue);
         modelBuilder
@@ -2728,6 +2737,16 @@ public partial class ApplicationDbContext(
             .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<SpecificationCoaReporting>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
         modelBuilder.Entity<SpecificationCoaReporting>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaReportings_OneSpecification",
+            "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.FormField)
+            .WithMany().HasForeignKey(item => item.FormFieldId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.ProductSpecification)
+            .WithMany().HasForeignKey(item => item.ProductSpecificationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasIndex(item => new { item.ProductSpecificationId, item.FormFieldId }).IsUnique();
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.MaterialSpecification)
+            .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
+        modelBuilder.Entity<SpecificationCoaOutput>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaOutputs_OneSpecification",
             "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<DOMAIN.Entities.RndProjects.RndProject>().HasOne(item => item.QtppForm)
             .WithMany().HasForeignKey(item => item.QtppFormId).OnDelete(DeleteBehavior.Restrict);

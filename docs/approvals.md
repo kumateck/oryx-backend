@@ -44,7 +44,13 @@ checks still run first: a roster with conflicts is not published, and a receipt 
 the receiving area. A document submitted while there was a workflow, or before this rule, is not approved later by itself: it waits,
 and if its workflow is gone anybody who holds its permission decides it.
 
-These are never approved by the system: payroll, test results, costing price lists, shipment and stock discrepancies, stock issue
+A document decided on its own page (stock transfers and the others under "Decided on the document's own page") stores no stages until its
+first signature. One still waiting therefore follows the workflow as it is when someone opens their queue: a workflow set up after
+the document was raised puts it in the new approvers' queue, and people outside the workflow can no longer decide it. A document the
+system already approved, issued or rejected is not reopened. Approvers are not notified of these older documents; they find them in
+My Pending Approvals.
+
+These are never approved by the system: packing yield deviations, payroll, test results, costing price lists, shipment and stock discrepancies, stock issue
 checks and QC documents (except a material retest).
 
 Until Settings has an approval document with a required approver for payroll, price lists, shipment or stock discrepancies and test
@@ -55,6 +61,16 @@ one document is enough for all of them. QC documents refuse the same way on thei
 document: it is a review, and with no reviewers in Settings, Document reviews anybody who holds its key confirms it.
 
 A type with no review set up in Settings, Document reviews goes straight on to its approval.
+
+### Packing yield deviations
+
+Production records its observations at an absolute variance of 2% or more. The server compares the gross packed count with the expected whole-unit yield before rounding the percentage for display. Only a variance strictly beyond ±2% creates a QA investigation. The packing record, step completion and deviation are saved together. Production, material returns and the normal finished-goods transfer process continue independently of the investigation.
+
+Apply `AddPackingDeviations` and `GrantPackingDeviationReporting` before enabling the desktop workflow. Existing final packing roles receive `CanViewPackingDeviationStatus` with their existing access types. Assign `CanViewPendingApprovals`, `CanViewQaPackingDeviations` and the appropriate decision keys to QA reviewers. No new QA rights are granted automatically. QA opens **My pending approvals → Packing yield deviation** and records findings before approving or rejecting the deviation. A configured workflow limits decisions to current assignees. Without stages, an independent reviewer with the QA permissions must still sign.
+
+### Returning a pending COA
+
+**Request review** and **Request correction** send the certificate to its preparer. **Return to worksheet** sends a copy of the readings to the assigned analysts, preserves the original COA and signatures, and retires its pending stages. See [worksheet corrections](test-correction-return.md) for permissions and resubmission.
 
 ## Where the code is
 
@@ -144,6 +160,7 @@ a person named in the workflow who lacks it does not see the document and cannot
 | --- | --- | --- | --- | --- |
 | Shift roster (`ShiftSchedule`) | `CanApproveShiftRoster` | Submitted, if the roster rule asks for approval | Published | Back to draft |
 | Shift swap (`ShiftSwapRequest`) | `CanApproveShiftSwap` | The colleague agrees | The shifts change hands | Rejected |
+| Packing yield deviation (`PackingDeviation`) | `CanApproveQaPackingDeviation` / `CanRejectQaPackingDeviation` | Final packing records a gain or loss strictly beyond ±2% | QA findings recorded with approval | QA findings recorded with rejection |
 | Batch step exception (`StepException`) | `CanApproveStepException` | Asked for | The person may sign the step once | Refused |
 | Raw material disposal (`RawMaterialDisposal`) | `CanApproveRawMaterialDisposal` / `CanRejectRawMaterialDisposal` | Requested | May be disposed of; stock leaves only when that is recorded | Rejected |
 | Packaging material disposal (`PackagingMaterialDisposal`) | `CanApprovePackagingMaterialDisposal` / `CanRejectPackagingMaterialDisposal` | Requested | Same | Same |

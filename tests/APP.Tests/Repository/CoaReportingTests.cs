@@ -9,6 +9,7 @@ using APP.Services.Forms.CoaReporting;
 using APP.Utils;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Forms;
+using DOMAIN.Entities.Formulas;
 using DOMAIN.Entities.MaterialARD;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
@@ -200,6 +201,59 @@ public sealed class CoaReportingTests
         Assert.Equal([f.ConclusionField], await CoaReportingRuntime.HiddenFields(f.Db, f.Response));
     }
 
+    [Fact]
+    public async Task A_chemical_formula_test_lists_its_outputs_and_saves_which_print_and_which_is_compared()
+    {
+        var f = new Fixture(PermissionKeys.CanEditProductCoaReportedTests);
+        var (field, response) = f.AddUniformity();
+        var service = new SpecificationCoaReportingService(f.Db);
+        var listed = (await service.Get(f.Spec.Id, AnalysisType.Chemical)).Value.Fields.Single(item => item.FormFieldId == field);
+        Assert.Equal(["contentWeight", "averageContentWeight", "averageCapsuleWeight", "plusDeviation", "minusDeviation"], listed.Outputs.Select(output => output.Key));
+        Assert.Null(listed.OutputChoice);
+
+        var saved = await service.Save(f.Spec.Id, AnalysisType.Chemical, f.AverageContentInMilligrams(field), f.User);
+
+        Assert.True(saved.IsSuccess, string.Join("; ", saved.Errors.Select(error => error.Description)));
+        Assert.Equal(2, await f.Db.SpecificationCoaOutputs.CountAsync());
+        Assert.All(await f.Db.ProductSpecifications.ToListAsync(), spec => Assert.False(spec.IsVerified));
+        var choice = saved.Value.Fields.Single(item => item.FormFieldId == field).OutputChoice!;
+        Assert.Equal(["averageContentWeight", "plusDeviation", "minusDeviation"], choice.ReportedOutputKeys);
+        Assert.Equal(("averageContentWeight", CoaUnitConversion.GramsToMilligrams), (choice.ComparedOutputKey, choice.ComparedUnit));
+        Assert.Equal("Report average content in mg as the specification states", saved.Value.Reason);
+
+        var applied = Assert.Single(await CoaReportingRuntime.OutputChoices(f.Db, response));
+        Assert.Equal(field, applied.Key);
+        Assert.Equal("averageContentWeight", applied.Value.ComparedOutputKey);
+    }
+
+    [Theory]
+    [InlineData("averageCapsuleWeight", "averageContentWeight", CoaUnitConversion.AsRecorded, "CoaReporting.Compared")]
+    [InlineData("averageContentWeight", "massBalance", CoaUnitConversion.AsRecorded, "CoaReporting.Compared")]
+    [InlineData("massBalance", null, CoaUnitConversion.AsRecorded, "CoaReporting.Outputs")]
+    [InlineData("averageContentWeight", null, CoaUnitConversion.GramsToMilligrams, "CoaReporting.Unit")]
+    public async Task An_output_choice_that_does_not_match_the_formula_is_refused(string printed, string? compared, CoaUnitConversion unit, string code)
+    {
+        var f = new Fixture(PermissionKeys.CanEditProductCoaReportedTests);
+        var (field, _) = f.AddUniformity();
+        var request = new SaveCoaReportingRequest { Reason = "Report average content in mg as the specification states",
+            Outputs = [new() { FormFieldId = field, ReportedOutputKeys = [printed], ComparedOutputKey = compared!, ComparedUnit = unit }] };
+        var refused = await new SpecificationCoaReportingService(f.Db).Save(f.Spec.Id, AnalysisType.Chemical, request, f.User);
+        Assert.Equal(code, Assert.Single(refused.Errors).Code);
+        Assert.Empty(f.Db.SpecificationCoaOutputs);
+    }
+
+    [Fact]
+    public async Task Printing_every_output_with_the_usual_comparison_stores_nothing()
+    {
+        var f = new Fixture(PermissionKeys.CanEditProductCoaReportedTests);
+        var (field, _) = f.AddUniformity();
+        var request = new SaveCoaReportingRequest { Reason = "Back to the template's outputs for every test",
+            Outputs = [new() { FormFieldId = field, ReportedOutputKeys = ["contentWeight", "averageContentWeight", "averageCapsuleWeight", "plusDeviation", "minusDeviation"] }] };
+        var saved = await new SpecificationCoaReportingService(f.Db).Save(f.Spec.Id, AnalysisType.Chemical, request, f.User);
+        Assert.True(saved.IsSuccess);
+        Assert.Empty(f.Db.SpecificationCoaOutputs);
+    }
+
     private static FormField Field(Form form, string label, bool reportOnCoa)
     {
         var section = new FormSection { Id = Guid.NewGuid(), FormId = form.Id, Form = form, Name = label, Fields = [] };
@@ -272,6 +326,40 @@ public sealed class CoaReportingTests
             Db.SaveChanges();
             return (spec, response);
         }
+
+        /// <summary>The chemical template, with a capsule Uniformity of Weight formula whose revision is approved, and a response to it.</summary>
+        public (Guid Field, Response Response) AddUniformity()
+        {
+            const string authoring = "{\"mode\":\"capsule\",\"sampleCount\":20,\"nominal\":0.6225}";
+            var question = new Question { Id = Guid.NewGuid(), Label = "Uniformity of content weight", Type = QuestionType.Formula,
+                Options = [new QuestionOption { Id = Guid.NewGuid(), Name = authoring }] };
+            var section = Guid.NewGuid();
+            Db.Forms.Add(new Form { Id = Spec.FormId, Name = "Capsules chemical" });
+            Db.FormSections.Add(new FormSection { Id = section, FormId = Spec.FormId, Name = "Uniformity of content weight", AnalysisType = AnalysisType.Chemical });
+            var field = new FormField { Id = Guid.NewGuid(), FormSectionId = section, ReportOnCoa = true, QuestionId = question.Id, Question = question };
+            Db.FormFields.Add(field);
+            var definition = new FormulaDefinition { Id = Guid.NewGuid(), Key = "uniformity", Name = "Uniformity" };
+            Db.FormulaDefinitions.Add(definition);
+            Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = question.Id, FormulaDefinitionId = definition.Id });
+            var results = new[] { "contentWeight", "averageContentWeight", "averageCapsuleWeight", "plusDeviation", "minusDeviation" }
+                .Select(key => new { key, label = key, expression = ":capsulesWeight", unit = key.EndsWith("Deviation") ? "%" : null });
+            Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = definition.Id, Revision = 1,
+                ApprovedAt = DateTime.UtcNow, AuthoringPayloadJson = authoring, DefinitionHash = "hash", FormulaLanguageVersion = "oryx-formula-v1",
+                NumericPolicyVersion = "oryx-decimal-v1-half-up", ReleaseEvidenceHash = "evidence", TestCasesJson = "[]", AuthoringPayloadHash = "authoring",
+                DefinitionJson = JsonSerializer.Serialize(new { variables = Array.Empty<object>(), results }) });
+            var response = new Response { Id = Guid.NewGuid(), FormId = Spec.FormId,
+                BatchManufacturingRecordId = Response.BatchManufacturingRecordId, ProductionActivityStepId = Response.ProductionActivityStepId };
+            Db.Responses.Add(response);
+            Db.SaveChanges();
+            return (field.Id, response);
+        }
+
+        public SaveCoaReportingRequest AverageContentInMilligrams(Guid field) => new()
+        {
+            Reason = "Report average content in mg as the specification states",
+            Outputs = [new CoaOutputChoiceRequest { FormFieldId = field, ReportedOutputKeys = ["averageContentWeight", "plusDeviation", "minusDeviation"],
+                ComparedOutputKey = "averageContentWeight", ComparedUnit = CoaUnitConversion.GramsToMilligrams }],
+        };
 
         public SaveCoaReportingRequest HideTamc() => new()
         {

@@ -2822,6 +2822,34 @@
   },
   {
     "module": "Production",
+    "submodule": "Packing deviations",
+    "key": "CanViewPackingDeviationStatus",
+    "name": "Can View Packing Deviation Status",
+    "description": "Allows the user to  view packing deviation status."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Packing deviations",
+    "key": "CanViewQaPackingDeviations",
+    "name": "Can View Qa Packing Deviations",
+    "description": "Allows the user to  view qa packing deviations."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Packing deviations",
+    "key": "CanApproveQaPackingDeviation",
+    "name": "Can Approve Qa Packing Deviation",
+    "description": "Allows the user to  approve qa packing deviation."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Packing deviations",
+    "key": "CanRejectQaPackingDeviation",
+    "name": "Can Reject Qa Packing Deviation",
+    "description": "Allows the user to  reject qa packing deviation."
+  },
+  {
+    "module": "Production",
     "submodule": "Products",
     "key": "CanReturnProductionMaterials",
     "name": "Can Return Production Materials",
@@ -3885,6 +3913,13 @@
     "description": "Allows the user to  request product certificate correction."
   },
   {
+    "module": "Quality Assurance",
+    "submodule": "Pending Approvals",
+    "key": "CanReturnProductCertificateToWorksheet",
+    "name": "Can Return Product Certificate To Worksheet",
+    "description": "Allows the user to  return product certificate to worksheet."
+  },
+  {
     "module": "Quality Control",
     "submodule": "Goods Receipt Note (GRN)",
     "key": "CanEditRawMaterialCertificateOfAnalysis",
@@ -3906,6 +3941,13 @@
     "description": "Allows the user to  request raw material certificate correction."
   },
   {
+    "module": "Quality Assurance",
+    "submodule": "Pending Approvals",
+    "key": "CanReturnRawMaterialCertificateToWorksheet",
+    "name": "Can Return Raw Material Certificate To Worksheet",
+    "description": "Allows the user to  return raw material certificate to worksheet."
+  },
+  {
     "module": "Quality Control",
     "submodule": "Goods Receipt Note (GRN)",
     "key": "CanEditPackagingMaterialCertificateOfAnalysis",
@@ -3925,6 +3967,13 @@
     "key": "CanRequestPackagingMaterialCertificateCorrection",
     "name": "Can Request Packaging Material Certificate Correction",
     "description": "Allows the user to  request packaging material certificate correction."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Pending Approvals",
+    "key": "CanReturnPackagingMaterialCertificateToWorksheet",
+    "name": "Can Return Packaging Material Certificate To Worksheet",
+    "description": "Allows the user to  return packaging material certificate to worksheet."
   },
   {
     "module": "Quality Assurance",

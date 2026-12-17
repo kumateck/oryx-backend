@@ -5,6 +5,7 @@ using APP.Services.Forms;
 using APP.Utils;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Formulas;
 using APP.Services.Formulas;
@@ -91,6 +92,96 @@ public sealed class TestCorrectionTests
         }
         public ValueTask DisposeAsync() => Db.DisposeAsync();
     }
+    [Theory]
+    [InlineData(TemplateRepairTestKind.Product, false)]
+    [InlineData(TemplateRepairTestKind.RawMaterial, false)]
+    [InlineData(TemplateRepairTestKind.PackagingMaterial, false)]
+    [InlineData(TemplateRepairTestKind.RawMaterial, true)]
+    public async Task Assigned_QA_can_return_a_pending_certificate_and_restart_approval_without_rejection(TemplateRepairTestKind kind, bool retest)
+    {
+        await using var f = new Fixture();
+        await f.Seed(kind, retest);
+        var qa = new Actor();
+        var reviewer = qa.UserId.Value;
+        var db = f.Db;
+        var source = f.Response;
+        db.Users.Add(new User { Id = reviewer, FirstName = "QA", LastName = "Reviewer" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = reviewer, RoleId = f.Role });
+        var service = new TestCorrectionService(db, qa);
+        var approval = new Approval { Id = Guid.NewGuid(), ItemType = nameof(Response) };
+        db.Approvals.Add(approval);
+        var signed = new ResponseApproval { Id = Guid.NewGuid(), ApprovalId = approval.Id, ResponseId = source.Id,
+            Required = true, ApprovalRound = 1, Order = 1, Status = ApprovalStatus.Approved, ApprovedById = Guid.NewGuid(), Comments = "Signed" };
+        var active = new ResponseApproval { Id = Guid.NewGuid(), ApprovalId = approval.Id, ResponseId = source.Id,
+            Required = true, ApprovalRound = 1, Order = 2, ActivatedAt = DateTime.UtcNow, UserId = Guid.NewGuid() };
+        db.ResponseApprovals.AddRange(signed, active);
+        source.CheckedAt = DateTime.UtcNow;
+        source.CheckedById = f.Actor.UserId;
+        source.CoaVersion = 3;
+        if (kind == TemplateRepairTestKind.Product) (await db.BatchManufacturingRecords.SingleAsync()).Status = BatchManufacturingStatus.Checked;
+        else if (retest) (await db.MaterialRetestRequests.SingleAsync()).Status = MaterialRetestStatus.Checked;
+        else (await db.MaterialBatches.SingleAsync()).Status = BatchStatus.Checked;
+        await db.SaveChangesAsync();
+        var request = new RequestCertificateChange(3, "  Verify the original reading  ");
+        var other = kind == TemplateRepairTestKind.Product ? TemplateRepairTestKind.RawMaterial : TemplateRepairTestKind.Product;
+        await f.Grant(TestCorrectionService.WorksheetKey(other), PendingCertificateService.ReturnKey(kind, CertificateReturnKind.Correction));
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request)).IsFailure);
+        await f.Grant(TestCorrectionService.WorksheetKey(kind));
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request)).IsFailure);
+        active.UserId = reviewer;
+        await db.SaveChangesAsync();
+        Assert.True((await service.ReturnFromCertificate(source.Id, other, request)).IsFailure);
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request with { Reason = "  " })).IsFailure);
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request with { Version = 2 })).IsFailure);
+        source.CoaReturnKind = CertificateReturnKind.Review;
+        await db.SaveChangesAsync();
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request)).IsFailure);
+        source.CoaReturnKind = null;
+        await db.SaveChangesAsync();
+        var pending = (await PendingApprovalQueries.For(db, reviewer, [])).Responses;
+        Assert.Equal(source.Id, (await pending.SingleAsync()).Id);
+        var result = await service.ReturnFromCertificate(source.Id, kind, request);
+        Assert.True(result.IsSuccess, result.Error?.Description);
+        Assert.False(await pending.AnyAsync());
+        Assert.False(source.Rejected || source.Approved);
+        Assert.NotNull(source.CheckedAt);
+        Assert.Null(active.ActivatedAt);
+        Assert.Equal(ApprovalStatus.Approved, signed.Status);
+        Assert.Equal("Signed", signed.Comments);
+        Assert.Empty(await db.ResponseReworkTasks.ToListAsync());
+        Assert.Equal("Verify the original reading", (await db.TestCorrectionReturns.SingleAsync()).Reason);
+        Assert.Contains(source.CheckedById.Value, (await db.Notifications.SingleAsync()).Recipients);
+        Assert.True((await service.ReturnFromCertificate(source.Id, kind, request)).IsFailure);
+        var draft = await db.Responses.Include(r => r.FormResponses).SingleAsync(r => r.Id == result.Value);
+        Assert.Null(draft.CheckedAt);
+        Assert.Empty(draft.Approvals);
+        Assert.Equal("61.0224", Assert.Single(draft.FormResponses).Value);
+        Assert.True((await TestCorrectionGuard.CanGenerate(db, draft)).IsFailure);
+        Assert.True((await TestCorrectionGuard.CanGenerate(db, source)).IsFailure);
+        if (kind == TemplateRepairTestKind.Product)
+        {
+            var atr = await db.AnalyticalTestRequests.SingleAsync();
+            Assert.Equal(AnalyticalTestStatus.Testing, atr.Status);
+            atr.Status = AnalyticalTestStatus.TestTaken;
+            (await db.BatchManufacturingRecords.SingleAsync()).Status = BatchManufacturingStatus.TestTaken;
+        }
+        else if (retest)
+        {
+            Assert.Equal(BatchStatus.Frozen, (await db.MaterialBatches.SingleAsync()).Status);
+            (await db.MaterialRetestRequests.SingleAsync()).Status = MaterialRetestStatus.TestTaken;
+        }
+        else (await db.MaterialBatches.SingleAsync()).Status = BatchStatus.TestTaken;
+        draft.FormResponses.Single().Value = "61.0225";
+        await db.SaveChangesAsync();
+        Assert.True((await TestCorrectionGuard.CanGenerate(db, draft)).IsSuccess);
+        draft.CheckedAt = DateTime.UtcNow;
+        draft.CheckedById = f.Actor.UserId;
+        Assert.True(await ResponseApprovalRoundManager.StartAsync(db, draft.Id,
+            [new ApprovalStage { Order = 1, Required = true, UserId = reviewer }], approval));
+        Assert.Equal(draft.Id, (await pending.SingleAsync()).Id);
+        Assert.Equal("61.0224", Assert.Single(source.FormResponses).Value);
+    }
+
     [Theory]
     [InlineData(TemplateRepairTestKind.Product, false)]
     [InlineData(TemplateRepairTestKind.RawMaterial, false)]
