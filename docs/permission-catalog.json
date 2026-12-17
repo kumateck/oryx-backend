@@ -3852,6 +3852,13 @@
   {
     "module": "Quality Assurance",
     "submodule": "Pending Approvals",
+    "key": "CanViewOwnApprovalRouting",
+    "name": "Can View Own Approval Routing",
+    "description": "Allows the user to  view own approval routing."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Pending Approvals",
     "key": "CanApprovePendingApproval",
     "name": "Can Approve Pending Approval",
     "description": "Allows the user to  approve pending approval."

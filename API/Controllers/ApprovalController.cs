@@ -150,6 +150,20 @@ public class ApprovalController(IApprovalRepository repository, IApprovalDelegat
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Who is currently assigned to a request raised or prepared by the caller.</summary>
+    [HttpGet("requests/{modelType}/{modelId:guid}/routing", Name = "GetOwnApprovalRouting")]
+    [Authorize(PermissionKeys.CanViewOwnApprovalRouting)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ApprovalRoutingDto))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetOwnApprovalRouting(string modelType, Guid modelId, [FromServices] ApprovalRoutingQuery routing)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await routing.Read(modelType, modelId, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>The document types a person always approves, and whether Settings has an approval document for each.</summary>
     [HttpGet("required-documents")]
     [SignedInUser("The notice on the pages of these documents, and in Settings, when nobody is set up to approve them. It names no person.")]

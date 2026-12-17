@@ -8,6 +8,17 @@ public class NotificationService(ApplicationDbContext context) : INotificationSe
 {
     public async Task SendNotification(NotificationDto notification, List<AlertType> alertTypes)
     {
+        if (Stage(notification, alertTypes) is not { } sendAt) return;
+        // Notification and channel work are committed together. Neither RabbitMQ nor SMTP runs here.
+        await context.SaveChangesAsync();
+        notification.SentAt = sendAt;
+    }
+
+    /// <summary>Adds an in-app notification to the same save as the action that caused it.</summary>
+    internal void StageInApp(NotificationDto notification) => Stage(notification, [AlertType.InApp]);
+
+    private DateTime? Stage(NotificationDto notification, List<AlertType> alertTypes)
+    {
         ArgumentNullException.ThrowIfNull(notification);
         ArgumentNullException.ThrowIfNull(alertTypes);
         if (string.IsNullOrWhiteSpace(notification.Message)) throw new ArgumentException("A notification requires a message.");
@@ -15,7 +26,7 @@ public class NotificationService(ApplicationDbContext context) : INotificationSe
         { notification.RelatedEntityType = "ShipmentDocument"; notification.RelatedEntityId = notification.ShipmentDocumentId; }
         ValidateRelatedEntity(notification);
         var recipients = notification.Recipients.Where(user => user.Id != Guid.Empty).DistinctBy(user => user.Id).Select(user => user.Id).ToList();
-        if (recipients.Count == 0) return;
+        if (recipients.Count == 0) return null;
         var channels = alertTypes.Distinct().ToList();
         if (channels.Any(channel => !Enum.IsDefined(channel))) throw new ArgumentException("Invalid alert channel.");
         var now = DateTime.UtcNow;
@@ -33,9 +44,7 @@ public class NotificationService(ApplicationDbContext context) : INotificationSe
             });
             if (channel == AlertType.InApp || !channels.Contains(AlertType.InApp)) notification.Id = stored.Id;
         }
-        // Notification and channel work are committed together. Neither RabbitMQ nor SMTP runs here.
-        await context.SaveChangesAsync();
-        notification.SentAt = sendAt;
+        return sendAt;
     }
 
     private static void ValidateRelatedEntity(NotificationDto notification)

@@ -1,6 +1,7 @@
 using APP.Services.Documents;
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Approvals;
 using APP.Services.Email;
 using APP.Services.Pdf;
 using APP.Utils;
@@ -495,8 +496,10 @@ public partial class InventoryProcurementRepository(
         }
 
         await context.StockEntries.AddRangeAsync(stockEntries);
+        var ids = stockEntries.Select(entry => entry.Id).ToList();
+        var awaitingApproval = await DirectApprovals.AnnounceSubmissions(context, DirectApprovalTypes.StoreReceipt, ids, context.CurrentActorId);
         await context.SaveChangesAsync();
-        await ReceiveAutomatically(stockEntries.Select(entry => entry.Id).ToList(), stockEntries[0].CreatedById);
+        if (!awaitingApproval) await ReceiveAutomatically(ids, stockEntries[0].CreatedById);
 
         return Result.Success();
     }

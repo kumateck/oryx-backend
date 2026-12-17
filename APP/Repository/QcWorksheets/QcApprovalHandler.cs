@@ -59,10 +59,13 @@ internal static class QcApprovalHandler
         }
 
         // ReauthConfirmedAt stays empty: nobody has re-authenticated yet. It is stamped when they sign.
-        context.QcApprovals.AddRange(ApprovalSteps.Start(stages, () => new QcApproval
+        var rows = ApprovalSteps.Start(stages, () => new QcApproval
         {
             Id = Guid.NewGuid(), EntityType = entityType, EntityId = entityId, ApprovalId = approval.Id, ApprovalRound = round,
-        }, DateTime.UtcNow));
+        }, DateTime.UtcNow);
+        context.QcApprovals.AddRange(rows);
+        var raisedBy = await RaisedByAsync(context, entityType, entityId);
+        await ApprovalRoutingNotice.Stage(context, modelType, entityId, "QC document", [.. raisedBy, context.CurrentActorId], rows);
 
         await context.SaveChangesAsync();
     }
@@ -179,12 +182,14 @@ internal static class QcApprovalHandler
                 "QcApproval.Unauthorized",
                 "You are not authorized to approve this document at this time.");
 
-        var completes = ApprovalSteps.Decide(roundStages, stage, outcome, userId, comments, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var completes = ApprovalSteps.Decide(roundStages, stage, outcome, userId, comments, now);
         stage.ReauthConfirmedAt = reauth.ConfirmedAt;
 
         if (outcome == ApprovalStatus.Approved)
         {
             if (completes) await MarkEntityApprovedAsync(context, entityType, entityId);
+            else await ApprovalRoutingNotice.Stage(context, modelType, entityId, "QC document", raisedBy, roundStages, now);
         }
         else
         {
@@ -199,7 +204,7 @@ internal static class QcApprovalHandler
     }
 
     /// <summary>Who prepared the document, so they do not also sign for it.</summary>
-    private static async Task<Guid?[]> RaisedByAsync(ApplicationDbContext context, string entityType, Guid id)
+    internal static async Task<Guid?[]> RaisedByAsync(ApplicationDbContext context, string entityType, Guid id)
     {
         IQueryable<BaseEntity> documents = entityType switch
         {
