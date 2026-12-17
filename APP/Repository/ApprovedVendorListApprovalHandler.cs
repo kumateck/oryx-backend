@@ -22,8 +22,13 @@ internal static class ApprovedVendorListApprovalHandler
         var submission = review?.Submission ?? 1;
         if (await context.ApprovedVendorListApprovals.AnyAsync(item => item.ApprovedVendorListId == listId
                 && item.ApprovalId == approval.Id && item.ReviewSubmission == submission)) return;
-        context.ApprovedVendorListApprovals.AddRange(ApprovalSteps.Start(stages, () => new ApprovedVendorListApproval
-            { Id = Guid.NewGuid(), ApprovedVendorListId = listId, ApprovalId = approval.Id, ReviewSubmission = submission }, DateTime.UtcNow));
+        var rows = ApprovalSteps.Start(stages, () => new ApprovedVendorListApproval
+            { Id = Guid.NewGuid(), ApprovedVendorListId = listId, ApprovalId = approval.Id, ReviewSubmission = submission }, DateTime.UtcNow);
+        context.ApprovedVendorListApprovals.AddRange(rows);
+        var list = await context.ApprovedVendorLists.Where(item => item.Id == listId)
+            .Select(item => new { item.CreatedById, item.RevisionNumber }).SingleAsync();
+        await ApprovalRoutingNotice.Stage(context, ModelType, listId, $"Approved vendor list revision {list.RevisionNumber}",
+            [list.CreatedById, review?.PreparedById, context.CurrentActorId], rows);
         await context.SaveChangesAsync();
     }
 

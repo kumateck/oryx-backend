@@ -24,6 +24,18 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
    A rejection ends the round.
 6. **Record.** Who, when, the decision and the comment (up to 1,000 characters) are kept on the stage and in `ApprovalActionLogs`.
 
+When a document enters a configured approval workflow, the requester receives an **Approval assigned** notification.
+It names the person or role on the open required step, including each alternative when several roles can sign the same
+level. If the workflow has only optional steps, it names the open optional assignees. A signature that opens the next
+required step queues another confirmation. The confirmation is saved with the document or signature and appears in the
+notification bell. Automatically approved documents have no pending approval assignment.
+
+Request detail pages can also show the live assignment beside the pending status. The read at
+`GET approval/requests/{modelType}/{modelId}/routing` requires `CanViewOwnApprovalRouting` and checks that the caller
+raised or prepared the stored request. Existing active roles receive this personal read key. The response uses the active
+step from the current round and has no pending assignment once approval finishes, the request is rejected, or it goes
+back for review or correction.
+
 ### When Settings has no document for it
 
 The system approves the document as soon as it is submitted, and it moves to its next stage. The log row names no person and its

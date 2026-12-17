@@ -78,6 +78,9 @@ internal static class ApprovalDecision
             }
             if (decision == ApprovalStatus.Rejected)
                 TellRequester(context, modelType, modelId, document.Name, [document.Entity.CreatedById, .. document.RaisedBy], actorId ?? userId, comments);
+            else if (!completes)
+                await ApprovalRoutingNotice.Stage(context, modelType, modelId, document.Name,
+                    [document.Entity.CreatedById, .. document.RaisedBy], document.Stages, now);
             await context.SaveChangesAsync();
             if (document.Recheck is not null && await document.Recheck() is { } changed) { Abandon(context, owned); return changed; }
             if (transaction is not null) await transaction.CommitAsync();

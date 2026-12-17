@@ -1074,6 +1074,8 @@ public static class PermissionKeys
         "CanViewAnalyticalTestRequestsForSampling";
     public const string CanTakeSamples = "CanTakeSamples";
     public const string CanViewPendingApprovals = "CanViewPendingApprovals";
+    /// <summary>See who is assigned to the current approval step on requests the caller raised or prepared.</summary>
+    public const string CanViewOwnApprovalRouting = "CanViewOwnApprovalRouting";
     public const string CanApprovePendingApproval = "CanApprovePendingApproval";
     /// <summary>Reject an unissued raw material stock requisition and allow production to request it again.</summary>
     public const string CanRejectRawMaterialStockRequisition = "CanRejectRawMaterialStockRequisition";
@@ -3786,6 +3788,7 @@ public static class PermissionUtils
             PermissionSubmodules.PendingApprovals,
             PermissionKeys.CanViewPendingApprovals
         );
+        addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanViewOwnApprovalRouting);
         addPermission(
             PermissionModules.QualityAssurance,
             PermissionSubmodules.PendingApprovals,
