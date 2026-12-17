@@ -18,6 +18,19 @@ internal static class DirectApprovals
 
     private static DirectType Type(string name) => DirectApprovalTypes.All.Single(type => type.Name == name);
 
+    internal static async Task<IReadOnlyCollection<ResponsibleApprovalStage>> RequesterStages(
+        ApplicationDbContext context, string modelType, Guid id, Guid requester)
+    {
+        var type = Type(modelType);
+        var document = await type.Waiting(context, id).AsNoTracking().FirstOrDefaultAsync();
+        if (document is null || (document.RequestedById != requester && !document.RaisedBy.Contains(requester))) return null;
+        if (!type.Staged) return [];
+        var rows = await context.DocumentApprovals.AsNoTracking()
+            .Where(row => row.ModelType == modelType && row.ModelId == id).ToListAsync();
+        var workflow = await Workflow(context, modelType);
+        return Round(modelType, id, rows, workflow, DateTime.UtcNow) ?? [];
+    }
+
     /// <summary>What a document approved by the system shows in place of an approver's comment.</summary>
     internal const string SystemReason = "Approved by the system, because no approval document is set up for this in Settings.";
 
@@ -29,14 +42,29 @@ internal static class DirectApprovals
     /// Call this when a document is submitted. True when no workflow is set up, so the system approves it: the caller makes the
     /// change now, and this log row, which names no person, is saved with it. False when it waits for the people in the workflow.
     /// </summary>
-    internal static async Task<bool> Automatic(ApplicationDbContext context, string modelType, Guid id, Guid? submittedBy)
+    internal static async Task<bool> Automatic(ApplicationDbContext context, string modelType, Guid id, Guid? submittedBy, bool announce = true)
     {
-        if (await Configured(context, modelType)) return false;
+        if (announce
+            ? await AnnounceSubmission(context, modelType, id, submittedBy)
+            : await Configured(context, modelType)) return false;
         context.ApprovalActionLogs.Add(new ApprovalActionLog
         {
             ModelId = id, Status = ApprovalStatus.Approved, CreatedAt = DateTime.UtcNow,
             Comments = $"SystemAutoApproved: No {modelType} workflow configured; TriggeredBy={submittedBy?.ToString() ?? "unknown"}.",
         });
+        return true;
+    }
+
+    /// <summary>Direct documents use the current workflow until the first signature stores their approval stages.</summary>
+    private static Task<bool> AnnounceSubmission(ApplicationDbContext context, string modelType, Guid id, Guid? submittedBy) =>
+        AnnounceSubmissions(context, modelType, [id], submittedBy);
+
+    internal static async Task<bool> AnnounceSubmissions(ApplicationDbContext context, string modelType, IEnumerable<Guid> ids, Guid? submittedBy)
+    {
+        if (await Workflow(context, modelType) is not { } workflow) return false;
+        if ((submittedBy ?? context.CurrentActorId) is not { } requester) return true;
+        var open = ApprovalSteps.Start(workflow.Stages, () => new DocumentApproval(), DateTime.UtcNow);
+        await ApprovalRoutingNotice.StageDocuments(context, modelType, ids, Type(modelType).Label, [requester], open);
         return true;
     }
 
@@ -48,7 +76,7 @@ internal static class DirectApprovals
     internal static async Task<Result<bool>> Decide(ApplicationDbContext context, string modelType, Guid id, Guid actorId, ApprovalStatus decision, string comments = null)
     {
         var type = Type(modelType);
-        if (type.HandedInByApproving && await Automatic(context, modelType, id, actorId)) return true;
+        if (type.HandedInByApproving && await Automatic(context, modelType, id, actorId, announce: false)) return true;
         comments = string.IsNullOrWhiteSpace(comments) ? null : comments.Trim();
         if (comments?.Length > 1000) return Error.Validation("Approval.Comments", "Keep the comment to 1,000 characters or fewer.");
         var document = await type.Waiting(context, id).AsNoTracking().FirstOrDefaultAsync();
@@ -85,6 +113,9 @@ internal static class DirectApprovals
                 }
                 apply = ApprovalSteps.Decide(round, stage, decision, deciderId, comments, now) || decision == ApprovalStatus.Rejected;
                 if (!rows.Contains(round[0])) context.DocumentApprovals.AddRange(round);
+                if (!apply)
+                    await ApprovalRoutingNotice.Stage(context, modelType, id, $"{type.Label} {document.Code}".Trim(),
+                        document.RaisedBy, round, now);
             }
             else if (own is not null) return own;
         }

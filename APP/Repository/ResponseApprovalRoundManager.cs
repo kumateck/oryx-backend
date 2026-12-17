@@ -1,5 +1,6 @@
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Forms;
+using APP.Services.Approvals;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,6 +49,8 @@ internal static class ResponseApprovalRoundManager
         response.Approved = false;
         response.Rejected = false;
         await context.ResponseApprovals.AddRangeAsync(rows);
+        await ApprovalRoutingNotice.Stage(context, nameof(Response), responseId, "Test result",
+            [response.CheckedById, response.CreatedById], rows);
         await context.SaveChangesAsync();
         return true;
     }

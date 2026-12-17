@@ -250,8 +250,9 @@ public class ApprovalRepository(
                 if (!(await APP.Services.Authorization.CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanApproveResponse))
                     return Error.Forbidden("Response.Permission", "Your certificate approval permission changed. Reload before approving.");
 
+                var now = DateTime.UtcNow;
                 var allRequiredReApproved = ApprovalSteps.Decide(currentResponseApprovals, stageToApproveRe, ApprovalStatus.Approved,
-                    userId, comments, DateTime.UtcNow);
+                    userId, comments, now);
 
                 if (allRequiredReApproved)
                 {
@@ -260,6 +261,9 @@ public class ApprovalRepository(
                     if (!finalApproval.IsSuccess)
                         return finalApproval;
                 }
+                else
+                    await ApprovalRoutingNotice.Stage(context, nameof(Response), response.Id, "Test result",
+                        [response.CheckedById, response.CreatedById], currentResponseApprovals, now);
                 if (!(await APP.Services.Authorization.CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanApproveResponse))
                     return Error.Forbidden("Response.Permission", "Your certificate approval permission changed. Reload before approving.");
                 await context.SaveChangesAsync();
@@ -520,6 +524,9 @@ public class ApprovalRepository(
         if (decision == ApprovalStatus.Rejected)
             ApprovalDecision.TellRequester(context, nameof(StockAdjustment), modelId, $"Stock adjustment {stockAdjustment.AdjustmentNumber}",
                 [stockAdjustment.CreatedById], actorId, comments);
+        else
+            await ApprovalRoutingNotice.Stage(context, nameof(StockAdjustment), modelId, $"Stock adjustment {stockAdjustment.AdjustmentNumber}",
+                [stockAdjustment.CreatedById], stockAdjustment.Approvals, now);
 
         await context.SaveChangesAsync();
         return Result.Success();
@@ -1946,11 +1953,11 @@ public class ApprovalRepository(
         switch (modelType)
         {
             case nameof(StockDiscrepancy):
-                await StartRound(row => row.StockDiscrepancyId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.StockDiscrepancyId == modelId, stages,
                     () => new StockDiscrepancyApproval { StockDiscrepancyId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ShipmentDiscrepancy):
-                await StartRound(row => row.ShipmentDiscrepancyId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.ShipmentDiscrepancyId == modelId, stages,
                     () => new ShipmentDiscrepancyApproval { ShipmentDiscrepancyId = modelId, ApprovalId = approval.Id });
                 break;
             case StockRequisitionIssueApprovalHandler.ModelType:
@@ -1961,76 +1968,76 @@ public class ApprovalRepository(
             case "PurchaseRequisition":
             case "TrialRequisition":
             case "Requisition":
-                await StartRequisitionRound(modelId, stages, approval);
+                await StartRequisitionRound(modelId, stages, approval, triggeringActorId);
                 break;
             case nameof(BillingSheet):
-                await StartRound(row => row.BillingSheetId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.BillingSheetId == modelId, stages,
                     () => new BillingSheetApproval { BillingSheetId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PurchaseOrder):
-                await StartPurchaseOrderRound(modelId, stages, approval);
+                await StartPurchaseOrderRound(modelId, stages, approval, triggeringActorId);
                 break;
             case nameof(LeaveRequest):
-                await StartRound(row => row.LeaveRequestId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.LeaveRequestId == modelId, stages,
                     () => new LeaveRequestApproval { LeaveRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(OvertimeRequest):
-                await StartRound(row => row.OvertimeRequestId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.OvertimeRequestId == modelId, stages,
                     () => new OvertimeRequestApproval { OvertimeRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PayrollRun):
-                await StartRound(row => row.PayrollRunId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.PayrollRunId == modelId, stages,
                     () => new PayrollRunApproval { PayrollRunId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(PerformanceReview):
-                await StartRound(row => row.PerformanceReviewId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.PerformanceReviewId == modelId, stages,
                     () => new PerformanceReviewApproval { PerformanceReviewId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(Response):
                 await ResponseApprovalRoundManager.StartAsync(context, modelId, stages, approval);
                 break;
             case nameof(ProformaInvoice):
-                await StartRound(row => row.ProformaInvoiceId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.ProformaInvoiceId == modelId, stages,
                     () => new ProformaInvoiceApproval { ProformaInvoiceId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ShipmentDocument):
-                await StartRound(row => row.ShipmentDocumentId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.ShipmentDocumentId == modelId, stages,
                     () => new ShipmentDocumentApproval { ShipmentDocumentId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(JobRequest):
-                await StartRound(row => row.JobRequestId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.JobRequestId == modelId, stages,
                     () => new JobRequestApproval { JobRequestId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ProductionExtraPacking):
-                await StartRound(row => row.ProductionExtraPackingId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.ProductionExtraPackingId == modelId, stages,
                     () => new ProductionExtraPackingApproval { ProductionExtraPackingId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(FinishedGoodsTransferNote):
-                await StartRound(row => row.FinishedGoodsTransferNoteId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.FinishedGoodsTransferNoteId == modelId, stages,
                     () => new FinishedGoodsTransferNoteApproval { FinishedGoodsTransferNoteId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(StockAdjustment):
-                await StartRound(row => row.StockAdjustmentId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.StockAdjustmentId == modelId, stages,
                     () => new StockAdjustmentApproval { StockAdjustmentId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(AllocateProductionOrder):
-                await StartRound(row => row.AllocateProductionOrderId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.AllocateProductionOrderId == modelId, stages,
                     () => new AllocateProductionOrderApprovals { AllocateProductionOrderId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(StaffRequisition):
-                await StartRound(row => row.StaffRequisitionId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.StaffRequisitionId == modelId, stages,
                     () => new StaffRequisitionApproval { StaffRequisitionId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(ProductionOrder):
-                await StartRound(row => row.ProductionOrderId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.ProductionOrderId == modelId, stages,
                     () => new ProductionOrderApprovals { ProductionOrderId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(CustomerQuotation):
-                await StartRound(row => row.CustomerQuotationId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.CustomerQuotationId == modelId, stages,
                     () => new CustomerQuotationApproval { CustomerQuotationId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(SupplierPricingAgreement):
-                await StartRound(row => row.SupplierPricingAgreementId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.SupplierPricingAgreementId == modelId, stages,
                     () => new SupplierPricingAgreementApproval { SupplierPricingAgreementId = modelId, ApprovalId = approval.Id });
                 break;
             case CostingPriceListApprovalHandler.ModelType:
@@ -2043,11 +2050,11 @@ public class ApprovalRepository(
                 await StpRevisionApprovalHandler.CreateAsync(context, modelId, stages, approval);
                 break;
             case nameof(RndProject):
-                await StartRound(row => row.RndProjectId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.RndProjectId == modelId, stages,
                     () => new RndProjectApprovals { RndProjectId = modelId, ApprovalId = approval.Id });
                 break;
             case nameof(RndFormulation):
-                await StartRound(row => row.RndFormulationId == modelId, stages,
+                await StartRound(modelType, modelId, triggeringActorId, row => row.RndFormulationId == modelId, stages,
                     () => new RndFormulationApprovals { RndFormulationId = modelId, ApprovalId = approval.Id });
                 break;
             case QcWorksheetModelTypes.StandardTestProcedure:
@@ -2070,7 +2077,8 @@ public class ApprovalRepository(
     /// A rejected round is replaced, so a document submitted again waits for its approvers again; its decisions stay in
     /// <see cref="ApprovalActionLog"/>.
     /// </summary>
-    private async Task StartRound<T>(Expression<Func<T, bool>> ofDocument, List<ApprovalStage> workflow, Func<T> row, Func<List<T>, bool> replaces = null)
+    private async Task StartRound<T>(string modelType, Guid modelId, Guid? actor, Expression<Func<T, bool>> ofDocument,
+        List<ApprovalStage> workflow, Func<T> row, Func<List<T>, bool> replaces = null)
         where T : ResponsibleApprovalStage
     {
         var previous = await context.Set<T>().Where(ofDocument).ToListAsync();
@@ -2080,27 +2088,47 @@ public class ApprovalRepository(
             if (!(replaces?.Invoke(previous) ?? previous.Any(stage => stage.Status == ApprovalStatus.Rejected))) return;
             context.Set<T>().RemoveRange(previous);
         }
-        context.Set<T>().AddRange(ApprovalSteps.Start(workflow, row, DateTime.UtcNow));
+        var stages = ApprovalSteps.Start(workflow, row, DateTime.UtcNow);
+        context.Set<T>().AddRange(stages);
+        await StageInitialRoutingNotice(modelType, modelId, actor ?? context.CurrentActorId, stages);
         await context.SaveChangesAsync();
+    }
+
+    private async Task StageInitialRoutingNotice(string modelType, Guid modelId, Guid? actor,
+        IReadOnlyCollection<ResponsibleApprovalStage> stages)
+    {
+        if (modelType == nameof(StockAdjustment))
+        {
+            var stock = await context.StockAdjustments.Where(item => item.Id == modelId)
+                .Select(item => new { item.AdjustmentNumber, item.CreatedById }).SingleOrDefaultAsync();
+            if (stock is not null)
+                await ApprovalRoutingNotice.Stage(context, modelType, modelId, $"Stock adjustment {stock.AdjustmentNumber}", [stock.CreatedById, actor], stages);
+            return;
+        }
+
+        var document = await ApprovalDocument.Load(context, modelType, modelId, actor ?? Guid.Empty, null, ApprovalStatus.Pending);
+        if (document.IsSuccess)
+            await ApprovalRoutingNotice.Stage(context, modelType, modelId, document.Value.Name,
+                [document.Value.Entity.CreatedById, .. document.Value.RaisedBy, actor], stages);
     }
 
     /// <summary>
     /// A repaired requisition gets a new content revision, and the rows of earlier revisions stay as history. A rejected stock
     /// requisition is final, because its stock was released; the others may be sent again.
     /// </summary>
-    private async Task StartRequisitionRound(Guid id, List<ApprovalStage> workflow, Approval approval)
+    private async Task StartRequisitionRound(Guid id, List<ApprovalStage> workflow, Approval approval, Guid? actor)
     {
         var requisition = await context.Requisitions.Where(item => item.Id == id).Select(item => new { item.ContentRevision, item.RequisitionType }).SingleAsync();
-        await StartRound(row => row.RequisitionId == id, workflow,
+        await StartRound($"{requisition.RequisitionType}Requisition", id, actor, row => row.RequisitionId == id, workflow,
             () => new RequisitionApproval { RequisitionId = id, ApprovalId = approval.Id, ContentRevision = requisition.ContentRevision },
             previous => requisition.RequisitionType != RequisitionType.Stock && previous.Any(stage => stage.Status == ApprovalStatus.Rejected));
     }
 
     /// <summary>A revised order is checked and approved again, so any decided round is replaced, approved or not.</summary>
-    private async Task StartPurchaseOrderRound(Guid id, List<ApprovalStage> workflow, Approval approval)
+    private async Task StartPurchaseOrderRound(Guid id, List<ApprovalStage> workflow, Approval approval, Guid? actor)
     {
         var order = await context.PurchaseOrders.FirstOrDefaultAsync(item => item.Id == id);
-        await StartRound(row => row.PurchaseOrderId == id, workflow, () => new PurchaseOrderApproval { PurchaseOrderId = id, ApprovalId = approval.Id }, _ =>
+        await StartRound(nameof(PurchaseOrder), id, actor, row => row.PurchaseOrderId == id, workflow, () => new PurchaseOrderApproval { PurchaseOrderId = id, ApprovalId = approval.Id }, _ =>
         {
             if (order is not null) order.Approved = false;
             return true;

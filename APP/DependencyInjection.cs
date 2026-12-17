@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Materials.MaterialPurchaseUnitsReader>();
         services.AddScoped<IRequisitionRepository, RequisitionRepository>();
         services.AddScoped<IApprovalRepository, ApprovalRepository>();
+        services.AddScoped<APP.Services.Approvals.ApprovalRoutingQuery>();
         services.AddScoped<APP.Services.Approvals.IApprovalDelegationService, APP.Services.Approvals.ApprovalDelegationService>();
         services.AddScoped<IProcurementRepository, ProcurementRepository>();
         services.AddScoped<APP.Services.Reviews.IDocumentReviewService, APP.Services.Reviews.DocumentReviewService>();

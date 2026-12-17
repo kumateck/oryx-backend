@@ -85,6 +85,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         };
 
         await context.Payments.AddAsync(payment);
+        await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}", [userId], payment.Approvals);
 
         if (isAutoApproved)
         {
@@ -155,7 +156,11 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
                 return Error.Validation("Payment.Overpayment", "Outstanding balance changed; approving this payment would overpay the payable.");
         }
 
-        var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, now);
+        if (!completes && request.Status == ApprovalStatus.Approved)
+            await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}",
+                [payment.RecordedById], payment.Approvals, now);
 
         await context.ApprovalActionLogs.AddAsync(new ApprovalActionLog
         {

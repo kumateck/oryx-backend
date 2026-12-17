@@ -1,5 +1,6 @@
 using System.Text.Json;
 using APP.Repository;
+using APP.Services.Approvals;
 using APP.Services.Authorization;
 using APP.Services.Formulas;
 using APP.Services.NotificationService;
@@ -126,6 +127,7 @@ public sealed class PendingCertificateService(
             APP.Services.Approvals.ApprovalSteps.Activate(newRound, now);
             db.ResponseApprovals.AddRange(newRound);
             Record(response, actor, null, reason, previous, Snapshot(response, answers));
+            await ApprovalRoutingNotice.Stage(db, nameof(Response), id, "Certificate of analysis", [actor], newRound);
             if (!await Allowed(actor, key)) return Denied();
             await db.SaveChangesAsync();
             return Result.Success();

@@ -2083,10 +2083,10 @@ public class WarehouseRepository(
             return Error.Forbidden("Swap.Permission", "You do not have permission to swap this material.");
 
         await context.SwapRequests.AddAsync(swapRequest);
+        var awaitingApproval = await DirectApprovals.AnnounceSubmissions(context, DirectApprovalTypes.BatchSwap, [swapRequest.Id], userId);
         await context.SaveChangesAsync();
 
-        return await DirectApprovals.Configured(context, DirectApprovalTypes.BatchSwap)
-            ? Result.Success() : await ApproveSwap(swapRequest.Id, userId, bySystem: true);
+        return awaitingApproval ? Result.Success() : await ApproveSwap(swapRequest.Id, userId, bySystem: true);
     }
 
     public async Task<Result<Paginateable<IEnumerable<SwapRequestDto>>>> GetSwapRequests(

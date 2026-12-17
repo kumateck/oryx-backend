@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using DOMAIN.Entities.Memos;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.StockEntries;
@@ -145,8 +146,9 @@ public partial class InventoryProcurementRepository
         context.StockEntries.Add(receipt);
         if (await context.MemoItems.Where(mi => mi.MemoId == memoItem.MemoId && mi.Id != memoItemId).AllAsync(mi => mi.PurchasedAt.HasValue))
             memoItem.Memo.Paid = true;
+        var awaitingApproval = await DirectApprovals.AnnounceSubmissions(context, DirectApprovalTypes.StoreReceipt, [receipt.Id], userId);
         var saved = await APP.Services.Inventory.InventoryCommit.Save(context);
-        if (saved.IsSuccess) await ReceiveAutomatically([receipt.Id], userId);
+        if (saved.IsSuccess && !awaitingApproval) await ReceiveAutomatically([receipt.Id], userId);
         return saved;
     }
 
