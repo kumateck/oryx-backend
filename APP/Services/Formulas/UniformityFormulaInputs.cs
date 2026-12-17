@@ -23,7 +23,9 @@ internal static class UniformityFormulaInputs
                 ["capsulesWeight"] = Format(Weight(inputs?["bulkCapsules"])),
                 ["shellsWeight"] = Format(Weight(inputs?["bulkShells"])),
                 ["minimumContentWeight"] = Format(contents?.Min()),
-                ["maximumContentWeight"] = Format(contents?.Max())
+                ["maximumContentWeight"] = Format(contents?.Max()),
+                ["minimumCapsuleWeight"] = Format(capsules?.Min()),
+                ["maximumCapsuleWeight"] = Format(capsules?.Max())
             };
         }
 
