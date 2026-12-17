@@ -1039,6 +1039,46 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
 
     #region Final Packing
 
+    [HttpGet("packing-deviations/batch/{batchId:guid}", Name = "GetPackingDeviationStatus")]
+    [Authorize(PermissionKeys.CanViewPackingDeviationStatus)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PackingDeviationDto))]
+    public async Task<IResult> GetPackingDeviationStatus(Guid batchId)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.GetPackingDeviationStatus(batchId, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpGet("packing-deviations/{id:guid}", Name = "GetQaPackingDeviation")]
+    [Authorize(PermissionKeys.CanViewQaPackingDeviations)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PackingDeviationDto))]
+    public async Task<IResult> GetQaPackingDeviation(Guid id)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.GetQaPackingDeviation(id, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpPost("packing-deviations/{id:guid}/approve", Name = "ApprovePackingDeviation")]
+    [Authorize(PermissionKeys.CanApproveQaPackingDeviation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> ApprovePackingDeviation(Guid id, [FromBody] PackingDeviationDecision request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.DecidePackingDeviation(id, actor, true, request.Comments);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    [HttpPost("packing-deviations/{id:guid}/reject", Name = "RejectPackingDeviation")]
+    [Authorize(PermissionKeys.CanRejectQaPackingDeviation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> RejectPackingDeviation(Guid id, [FromBody] PackingDeviationDecision request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.DecidePackingDeviation(id, actor, false, request.Comments);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     /// <summary>
     /// Creates a new Final Packing entry.
     /// </summary>

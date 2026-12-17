@@ -45,13 +45,8 @@ public sealed class PendingCertificateService(
             var key = ReturnKey(kind, requestKind);
             if (!await Allowed(actor, key)) return Denied();
             var response = await Load(id);
-            var error = await Validate(response, kind, request.Version);
+            var error = await ValidateRequest(db, response, kind, request.Version, actor);
             if (error is not null) return error;
-            if (response.CoaReturnKind.HasValue) return Error.Conflict("COA.ChangesRequested", "The preparer already has an open request.");
-            var roles = await db.UserRoles.Where(role => role.UserId == actor && db.Roles.Any(active => active.Id == role.RoleId))
-                .Select(role => role.RoleId).ToListAsync();
-            if (!await (await PendingApprovalQueries.For(db, actor, roles)).Responses.AnyAsync(item => item.Id == id))
-                return Denied();
             var reason = request.Reason?.Trim();
             if (!ValidReason(reason)) return ReasonError();
             var previous = Snapshot(response, []);
@@ -81,7 +76,7 @@ public sealed class PendingCertificateService(
             var key = EditKey(kind);
             if (!await Allowed(actor, key)) return Denied();
             var response = await Load(id);
-            var error = await Validate(response, kind, request.Version);
+            var error = await Validate(db, response, kind, request.Version);
             if (error is not null) return error;
             if (response.CheckedById != actor) return Denied();
             var reason = request.Reason?.Trim();
@@ -144,12 +139,25 @@ public sealed class PendingCertificateService(
 
     private Task<Response> Load(Guid id) => db.Responses.Include(item => item.Approvals).SingleOrDefaultAsync(item => item.Id == id);
 
-    private async Task<Error?> Validate(Response response, TemplateRepairTestKind kind, int version)
+    internal static async Task<Error?> ValidateRequest(ApplicationDbContext db, Response response, TemplateRepairTestKind kind, int version, Guid actor)
+    {
+        var error = await Validate(db, response, kind, version);
+        if (error is not null) return error;
+        if (response.CoaReturnKind.HasValue) return Error.Conflict("COA.ChangesRequested", "The preparer already has an open request.");
+        var roles = await db.UserRoles.Where(role => role.UserId == actor && db.Roles.Any(active => active.Id == role.RoleId))
+            .Select(role => role.RoleId).ToListAsync();
+        if (!await (await PendingApprovalQueries.For(db, actor, roles)).Responses.AnyAsync(item => item.Id == response.Id))
+            return Denied();
+        return null;
+    }
+
+    private static async Task<Error?> Validate(ApplicationDbContext db, Response response, TemplateRepairTestKind kind, int version)
     {
         if (response is null) return Error.NotFound("COA.NotFound", "The certificate could not be found.");
         var actualKind = await SubjectKind(db, response);
         if (actualKind != kind) return Denied();
-        if (response.Approved || response.Rejected || !response.CheckedAt.HasValue || !response.CheckedById.HasValue
+        if (response.Approved || response.Rejected || await TestCorrectionGuard.IsReturned(db, response.Id)
+            || !response.CheckedAt.HasValue || !response.CheckedById.HasValue
             || !ResponseApprovalRoundManager.Current(response.Approvals).Any(item => item.Required && item.Status == ApprovalStatus.Pending))
             return Error.Conflict("COA.Closed", "Only a certificate awaiting approval can be changed.");
         if (response.CoaVersion != version)

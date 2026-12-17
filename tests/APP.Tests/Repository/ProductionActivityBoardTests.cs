@@ -1,3 +1,9 @@
+using APP.Utils;
+using APP.Services.Approvals;
+using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
+using Microsoft.AspNetCore.Identity;
 using APP.Mapper;
 using APP.Repository;
 using AutoMapper;
@@ -33,7 +39,7 @@ public class ProductionActivityBoardTests
         var result = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
         {
             ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = run.Steps[0].Id,
-            AverageVolumeFilledPerBottle = 999, BatchSize = 1, TotalWeightReceived = 999,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, AverageVolumeFilledPerBottle = 999, BatchSize = 1, TotalWeightReceived = 999,
             YieldTotalQuantityPacked = 20_025, QualityControlAnalyticalSample = 3, RetainedSamples = 12,
             TotalNumberOfBottles = 20_010, TotalQuantityPacked = 20_010, TotalGainOrLoss = 25,
             NumberOfBottlesPerShipper = 30, NUmberOfFullShipperPacked = 667,
@@ -63,14 +69,14 @@ public class ProductionActivityBoardTests
         await fixture.Context.SaveChangesAsync();
 
         var completed = await fixture.Repository.UpdateStatusOfProductionActivityStep(step.Id, ProductionStatus.Completed, Guid.NewGuid());
-        Assert.Equal("ProductionStep.ExceptionNeeded", completed.Error.Code);
+        Assert.Equal("FinalPacking.RecordRequired", completed.Error.Code);
         Assert.Equal(ProductionStatus.InProgress, step.Status);
 
         var packed = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
         {
             ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = step.Id,
-            YieldTotalQuantityPacked = 20_025, TotalNumberOfBottles = 20_010, TotalQuantityPacked = 20_010,
-        }, Guid.NewGuid());
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, YieldTotalQuantityPacked = 20_025, TotalNumberOfBottles = 20_010, TotalQuantityPacked = 20_010,
+        }, fixture.Operator);
         Assert.Equal("ProductionStep.ExceptionNeeded", packed.Error.Code);
         Assert.Empty(await fixture.Context.FinalPackings.ToListAsync());
     }
@@ -90,10 +96,115 @@ public class ProductionActivityBoardTests
         var result = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
         {
             ProductionScheduleProductId = run.ProductionScheduleProductId,
-            TotalWeightReceived = 120, AverageVolumeFilledPerBottle = 500,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, ProductionActivityStepId = run.Steps[0].Id,
+            YieldTotalQuantityPacked = 240_000, TotalWeightReceived = 120, AverageVolumeFilledPerBottle = 500,
         });
         Assert.True(result.IsSuccess);
         Assert.Equal(240_000m, Assert.Single(await fixture.Context.FinalPackings.ToListAsync()).ExpectedYield);
+    }
+
+    [Fact]
+    public async Task Capsule_yield_discards_partial_units_on_create_and_update()
+    {
+        await using var fixture = await Fixture.Create();
+        var run = fixture.Run("capsule-yield", fixture.Tablet, fixture.Secondary);
+        fixture.Packing(run, "capsules");
+        await fixture.Context.SaveChangesAsync();
+        var request = new CreateFinalPacking
+        {
+            ProductionScheduleProductId = run.ProductionScheduleProductId,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, ProductionActivityStepId = run.Steps[0].Id,
+            YieldTotalQuantityPacked = 500_540, TotalWeightReceived = 357.9m, AverageVolumeFilledPerBottle = 720.23m,
+        };
+        var created = await fixture.Repository.CreateFinalPacking(request);
+        Assert.True(created.IsSuccess);
+        var stored = Assert.Single(await fixture.Context.FinalPackings.ToListAsync());
+        Assert.Equal(496_924m, stored.ExpectedYield);
+
+        request.YieldTotalQuantityPacked = 1_234;
+        request.TotalWeightReceived = 1.2349m;
+        request.AverageVolumeFilledPerBottle = 1_000m;
+        Assert.True((await fixture.Repository.UpdateFinalPacking(request, created.Value)).IsSuccess);
+        Assert.Equal(1_234m, stored.ExpectedYield);
+    }
+
+    [Theory]
+    [InlineData(19_600)]
+    [InlineData(20_400)]
+    public async Task Exact_two_percent_with_reason_needs_no_qa_decision(int packed)
+    {
+        await using var fixture = await Fixture.Create();
+        var request = fixture.Deviation(packed);
+        await fixture.Context.SaveChangesAsync();
+        Assert.True((await fixture.Repository.CreateFinalPacking(request)).IsSuccess);
+        Assert.Empty(fixture.Context.PackingDeviations);
+    }
+
+    [Theory]
+    [InlineData(19_599, false)]
+    [InlineData(20_401, true)]
+    public async Task Packing_finishes_and_reports_to_qa_without_waiting_for_a_decision(int packed, bool approve)
+    {
+        await using var fixture = await Fixture.Create();
+        var request = fixture.Deviation(packed);
+        var db = fixture.Context;
+        var reviewer = fixture.Grant(fixture.SyrupDepartment.Id, PermissionKeys.CanViewPendingApprovals,
+            PermissionKeys.CanViewQaPackingDeviations, approve ? PermissionKeys.CanApproveQaPackingDeviation : PermissionKeys.CanRejectQaPackingDeviation);
+        var denied = fixture.Grant(fixture.SyrupDepartment.Id, PermissionKeys.CanRecordFinalPacking);
+        await db.SaveChangesAsync();
+        var repo = fixture.Repository;
+        var saved = await repo.CreateFinalPacking(request);
+        Assert.True(saved.IsSuccess);
+        var report = Assert.Single(db.PackingDeviations);
+        var id = report.Id;
+        Assert.Equal(saved.Value, report.FinalPackingId);
+        Assert.Equal(packed - 20_000m, db.FinalPackings.Single().TotalGainOrLoss);
+        Assert.Equal(ProductionStatus.Completed, db.ProductionActivitySteps.Single().Status);
+        Assert.Empty(db.ApprovalActionLogs);
+        Assert.True((await repo.GetPackingDeviationStatus(request.ProductionScheduleProductId, denied)).IsFailure);
+        Assert.Equal("Pending", (await repo.GetPackingDeviationStatus(request.ProductionScheduleProductId, fixture.Operator)).Value.Status);
+        Assert.Equal(id, Assert.Single(await DirectApprovals.Waiting(db, reviewer, [], only: DirectApprovalTypes.PackingYield)).Document.Id);
+        Assert.True((await repo.GetQaPackingDeviation(id, denied)).IsFailure);
+        Assert.True((await repo.GetQaPackingDeviation(id, reviewer)).IsSuccess);
+        Assert.True((await repo.DecidePackingDeviation(id, denied, approve, "Findings")).IsFailure);
+        Assert.True((await repo.DecidePackingDeviation(id, reviewer, !approve, "Findings")).IsFailure);
+        Assert.True((await repo.DecidePackingDeviation(id, reviewer, approve, " ")).IsFailure);
+        Assert.True((await repo.DecidePackingDeviation(id, reviewer, approve, "Rechecked the fill weights")).IsSuccess);
+        Assert.True((await repo.DecidePackingDeviation(id, reviewer, approve, "Checked again")).IsFailure);
+        Assert.Equal(approve ? ApprovalStatus.Approved : ApprovalStatus.Rejected, report.Status);
+        Assert.Equal("Rechecked the fill weights", report.Comments);
+        Assert.Equal(ProductionStatus.Completed, db.ProductionActivitySteps.Single().Status);
+        Assert.Equal(packed, db.FinalPackings.Single().YieldTotalQuantityPacked);
+        Assert.True((await repo.CreateFinalPacking(request)).IsFailure);
+        Assert.True((await repo.UpdateFinalPacking(request, saved.Value)).IsSuccess);
+        Assert.Single(db.PackingDeviations);
+        request.YieldTotalQuantityPacked = 22_000;
+        Assert.True((await repo.UpdateFinalPacking(request, saved.Value)).IsSuccess);
+        Assert.Equal(2, db.PackingDeviations.Count());
+        Assert.Equal(packed, report.Submission().YieldTotalQuantityPacked);
+    }
+
+    [Fact]
+    public async Task Every_required_qa_stage_must_sign_and_the_submitter_cannot_approve()
+    {
+        await using var fixture = await Fixture.Create();
+        var request = fixture.Deviation(21_000);
+        var db = fixture.Context;
+        string[] keys = [PermissionKeys.CanViewPendingApprovals, PermissionKeys.CanViewQaPackingDeviations,
+            PermissionKeys.CanApproveQaPackingDeviation];
+        var first = fixture.Grant(fixture.SyrupDepartment.Id, keys);
+        var second = fixture.Grant(fixture.SyrupDepartment.Id, keys);
+        await TestWorkflow.Set(db, DirectApprovalTypes.PackingYield, first, second);
+        var repo = fixture.Repository;
+        Assert.True((await repo.CreateFinalPacking(request)).IsSuccess);
+        var id = Assert.Single(db.PackingDeviations).Id;
+        Assert.True((await DirectApprovals.Decide(db, DirectApprovalTypes.PackingYield, id, fixture.Operator, ApprovalStatus.Approved)).IsFailure);
+        Assert.True((await repo.DecidePackingDeviation(id, second, true, "Review")).IsFailure);
+        Assert.True((await repo.DecidePackingDeviation(id, first, true, "Checked weights")).IsSuccess);
+        Assert.Equal(ApprovalStatus.Pending, db.PackingDeviations.Single().Status);
+        Assert.Equal(ProductionStatus.Completed, db.ProductionActivitySteps.Single().Status);
+        Assert.True((await repo.DecidePackingDeviation(id, second, true, "Confirmed the cause")).IsSuccess);
+        Assert.Equal(ApprovalStatus.Approved, db.PackingDeviations.Single().Status);
     }
 
     [Fact]
@@ -107,7 +218,7 @@ public class ProductionActivityBoardTests
         var result = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
         {
             ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = run.Steps[0].Id,
-            AverageVolumeFilledPerBottle = 0,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, AverageVolumeFilledPerBottle = 0,
         });
         Assert.True(result.IsFailure);
         Assert.Empty(await fixture.Context.FinalPackings.ToListAsync());
@@ -123,7 +234,9 @@ public class ProductionActivityBoardTests
         run.ProductionScheduleProduct.ProductPacking.ExpectedYield = 20_000;
         run.ProductionScheduleProduct.Quantity = 1_500_000;
         await fixture.Context.SaveChangesAsync();
-        var request = new CreateFinalPacking { ProductionScheduleProductId = run.ProductionScheduleProductId, AverageVolumeFilledPerBottle = 75 };
+        var request = new CreateFinalPacking { ProductionScheduleProductId = run.ProductionScheduleProductId,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, ProductionActivityStepId = run.Steps[0].Id,
+            YieldTotalQuantityPacked = 20_000, AverageVolumeFilledPerBottle = 75 };
         var created = await fixture.Repository.CreateFinalPacking(request);
         Assert.True(created.IsSuccess);
         var stored = Assert.Single(await fixture.Context.FinalPackings.ToListAsync());
@@ -304,7 +417,8 @@ public class ProductionActivityBoardTests
 
         var result = await fixture.Repository.CreateFinalPacking(new CreateFinalPacking
         {
-            ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = run.Steps[0].Id
+            ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = run.Steps[0].Id,
+            ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, YieldTotalQuantityPacked = 20_000,
         });
 
         Assert.True(result.IsSuccess);
@@ -481,14 +595,14 @@ public class ProductionActivityBoardTests
         Assert.DoesNotContain("ProductionActivityLogs", sql);
     }
 
-    private sealed record BoardUser(Guid Department, string DepartmentType) : ICurrentUserService
+    private sealed record BoardUser(Guid Department, string DepartmentType, Guid? UserId = null) : ICurrentUserService
     {
-        public Guid? UserId => null;
         public Guid? DepartmentId => Department;
     }
 
     private sealed class Fixture : IAsyncDisposable
     {
+        public Guid Operator { get; } = Guid.NewGuid();
         public ApplicationDbContext Context { get; }
         private ServiceProvider Services { get; }
         public Department SyrupDepartment { get; } = new() { Id = Guid.NewGuid(), Name = "Syrup" };
@@ -505,7 +619,7 @@ public class ProductionActivityBoardTests
         {
             Context = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
-                new BoardUser(SyrupDepartment.Id, productionUser ? nameof(DepartmentType.Production) : nameof(DepartmentType.NonProduction)));
+                new BoardUser(SyrupDepartment.Id, productionUser ? nameof(DepartmentType.Production) : nameof(DepartmentType.NonProduction), Operator));
             var services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton(Context);
@@ -579,8 +693,41 @@ public class ProductionActivityBoardTests
             });
         }
 
+        public CreateFinalPacking Deviation(int count)
+        {
+            var run = Run("yield-qa", Syrup, Secondary);
+            Packing(run, "syrup");
+            return new CreateFinalPacking
+            {
+                ProductionScheduleProductId = run.ProductionScheduleProductId, ProductionActivityStepId = run.Steps[0].Id,
+                ProductPackingId = run.ProductionScheduleProduct.ProductPackingId, AverageVolumeFilledPerBottle = 150,
+                YieldTotalQuantityPacked = count, TotalGainOrLoss = 0, TotalQuantityPacked = count,
+                PercentageVarianceDescription = "Checked the fill weights",
+            };
+        }
+
+        public Guid Grant(Guid department, params string[] keys) => GrantTo(Guid.NewGuid(), department, keys);
+
+        private Guid GrantTo(Guid user, Guid department, params string[] keys)
+        {
+            var role = new Role { Id = Guid.NewGuid(), Name = Guid.NewGuid().ToString() };
+            Context.AddRange(new User { Id = user, UserName = user.ToString(), DepartmentId = department }, role,
+                new IdentityUserRole<Guid> { UserId = user, RoleId = role.Id });
+            foreach (var key in keys)
+            {
+                var claim = new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = key };
+                Context.Add(claim);
+                Context.Add(new PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = key, Type = "Access" });
+            }
+            return user;
+        }
+
         public void Packing(ProductionActivity run, string category)
         {
+            GrantTo(Operator, run.ProductionScheduleProduct.Product.DepartmentId!.Value,
+                PermissionKeys.CanRecordFinalPacking, PermissionKeys.CanViewPackingDeviationStatus);
+            run.Steps[0].Operation.Name = "Final Packing";
+            run.Steps[0].IsCritical = false;
             var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Name = category, Symbol = category };
             var packing = new ProductPacking { Id = Guid.NewGuid(), Name = "Yield test style", Product = run.ProductionScheduleProduct.Product,
                 ProductId = run.ProductionScheduleProduct.ProductId, BasePackingUoM = unit, BasePackingUomId = unit.Id, ExpectedYield = category == "syrup" ? 20_000 : 1 };

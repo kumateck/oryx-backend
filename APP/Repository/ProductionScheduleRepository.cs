@@ -616,6 +616,9 @@ public partial class ProductionScheduleRepository(
 
         if (status == ProductionStatus.Completed)
         {
+            if (activityStep.ResponsibleUsers.Any(person => person.Action == OperationAction.FinalPackingAndPartialReturn)
+                || activityStep.Operation?.Name?.StartsWith("Final Packing") == true)
+                return Error.Conflict("FinalPacking.RecordRequired", "Record final packing to complete this step.");
             var packaging = await StockRequisitionRules.CanCompleteStep(context, activityStep.Id,
                 activityStep.ProductionActivityId, activityStep.Order, activityStep.ProductionActivity.ProductionScheduleProductId);
             if (packaging.IsFailure) return packaging;
@@ -3657,30 +3660,28 @@ public partial class ProductionScheduleRepository(
 
         var expected = await CalculateFinalPackingExpectedYield(request);
         if (expected.IsFailure) return expected.Error;
-        if (activityStep is not null && signedBy is { } signer
-            && await StepSigningCheck.Check(context, activityStep, StepSigningAction.FinalPacking, signer, request.SigningReason, DateTime.UtcNow) is { } refused)
+        if (CheckYield(request, expected.Value.Expected) is { } invalid) return invalid;
+        if (await context.FinalPackings.AnyAsync(item => item.ProductionScheduleProductId == request.ProductionScheduleProductId))
+            return Error.Conflict("FinalPacking.Recorded", "Final packing has already been recorded for this batch.");
+        signedBy ??= context.CurrentActorId;
+        if (activityStep is null || signedBy is not { } actor || !await PackingDepartment(request.ProductionScheduleProductId, actor)
+            || !await CurrentPackingStep(request, actor)) return PackingDenied;
+        if (await StepSigningCheck.Check(context, activityStep, StepSigningAction.FinalPacking, actor, request.SigningReason, DateTime.UtcNow) is { } refused)
             return refused;
         var finalPacking = mapper.Map<FinalPacking>(request);
         ApplyFinalPackingYield(finalPacking, expected.Value);
 
+        if (!(await CurrentPermissionSet.Load(context, actor)).Contains(PermissionKeys.CanRecordFinalPacking)) return PackingDenied;
         await context.FinalPackings.AddAsync(finalPacking);
+        await ReportYieldDeviation(request, finalPacking, actor);
+
+        activityStep.Status = ProductionStatus.Completed;
+        activityStep.StartedAt ??= DateTime.UtcNow;
+        activityStep.CompletedAt = DateTime.UtcNow;
+        if (!(await CurrentPermissionSet.Load(context, actor)).Contains(PermissionKeys.CanRecordFinalPacking)) return PackingDenied;
         await context.SaveChangesAsync();
-
-        if (activityStep is not null)
-        {
-            activityStep.Status = ProductionStatus.Completed;
-            activityStep.StartedAt = DateTime.UtcNow;
-            activityStep.CompletedAt = DateTime.UtcNow;
-            context.ProductionActivitySteps.Update(activityStep);
-            await context.SaveChangesAsync();
-
-            await stepEventPublisher.PublishStatusChanged(
-                activityStep.Id,
-                ProductionStatus.Completed,
-                null
-            );
-        }
-
+        Task Publish() => stepEventPublisher.PublishStatusChanged(activityStep.Id, ProductionStatus.Completed, null);
+        if (!ProductionMaterialTransaction.DeferUntilCommit(context, Publish)) await Publish();
         return finalPacking.Id;
     }
 
@@ -3693,6 +3694,7 @@ public partial class ProductionScheduleRepository(
     private static void ApplyFinalPackingYield(FinalPacking packing, FinalPackingYield basis)
     {
         packing.ExpectedYield = basis.Expected;
+        packing.TotalGainOrLoss = packing.YieldTotalQuantityPacked - basis.Expected;
         if (basis.CompositionVolume is not { } composition) return;
         packing.BatchSize = basis.FullBatchLitres.GetValueOrDefault();
         packing.AverageVolumeFilledPerBottle = composition;
@@ -3708,19 +3710,24 @@ public partial class ProductionScheduleRepository(
             .Include(product => product.Product).ThenInclude(product => product.Category)
             .Include(product => product.ProductPacking).ThenInclude(packing => packing.BasePackingUoM)
             .FirstOrDefaultAsync(product => product.Id == request.ProductionScheduleProductId);
+        if (batch == null || batch.Cancelled || batch.ProductPackingId == null || batch.ProductPackingId != request.ProductPackingId)
+            return Error.Validation("FinalPacking.Batch", "Select the active batch and its current packing style.");
         var recognized = new[] { "syrup", "tube", "capsules", "tablet", "dry powder", "sachet" };
         var category = new[] { batch?.Product?.Category?.Name, batch?.ProductPacking?.BasePackingUoM?.Name }
             .Select(name => name?.Trim().ToLowerInvariant()).FirstOrDefault(name => recognized.Contains(name));
         var unit = batch?.Product?.BaseUoM?.Symbol?.Trim().ToLowerInvariant();
         if (category is null && unit is "ml" or "l") category = "syrup";
-        if (category is null) return new FinalPackingYield(0m);
+        if (category is null) return Error.Validation("FinalPacking.Category", "Configure a supported packing category to verify the yield.");
         if (category == "syrup")
         {
             var product = batch.Product;
             var expected = batch.ProductPacking?.ExpectedYield ?? 0;
             if (unit is not ("ml" or "l") || product.FullBatchSize <= 0 || product.BaseQuantity <= 0 || expected <= 0)
                 return Error.Validation("FinalPacking.SyrupSetup", "Configure the syrup product's full batch size, composition volume, and packing-style expected yield.");
-            return new FinalPackingYield(expected, product.FullBatchSize / 1_000m, product.BaseQuantity);
+            request.TotalWeightReceived = 0;
+            request.AverageVolumeFilledPerBottle = product.BaseQuantity;
+            request.BatchSize = product.FullBatchSize / 1_000m;
+            return new FinalPackingYield(expected, request.BatchSize, product.BaseQuantity);
         }
         if (request.AverageVolumeFilledPerBottle <= 0)
             return Error.Validation("FinalPacking.AverageFill", "The average fill must be greater than zero.");
@@ -3729,7 +3736,7 @@ public partial class ProductionScheduleRepository(
         try
         {
             var bulk = UomConverter.Convert(request.TotalWeightReceived, "kg", "mg").GetValueOrDefault();
-            var expected = decimal.Round(bulk / request.AverageVolumeFilledPerBottle, 0, MidpointRounding.AwayFromZero);
+            var expected = decimal.Truncate(bulk / request.AverageVolumeFilledPerBottle);
             return expected > 0 ? new FinalPackingYield(expected) : Error.Validation("FinalPacking.ExpectedYield", "The measurements must produce a positive expected yield.");
         }
         catch (OverflowException)
@@ -3815,6 +3822,8 @@ public partial class ProductionScheduleRepository(
 
     public async Task<Result> UpdateFinalPacking(CreateFinalPacking request, Guid finalPackingId)
     {
+        if (context.Database.IsRelational() && context.Database.CurrentTransaction is null)
+            return await ProductionMaterialTransaction.Run(context, () => UpdateFinalPacking(request, finalPackingId));
         var existingFinalPacking = await context
             .FinalPackings.Include(f => f.Materials)
             .FirstOrDefaultAsync(fp => fp.Id == finalPackingId);
@@ -3826,11 +3835,21 @@ public partial class ProductionScheduleRepository(
 
         var expected = await CalculateFinalPackingExpectedYield(request);
         if (expected.IsFailure) return expected.Error;
+        if (existingFinalPacking.ProductionScheduleProductId != request.ProductionScheduleProductId ||
+            existingFinalPacking.ProductionActivityStepId != request.ProductionActivityStepId)
+            return Error.Validation("FinalPacking.BatchMismatch", "The batch and packing step cannot be changed.");
+        if (CheckYield(request, expected.Value.Expected) is { } invalid) return invalid;
+        if (request.ProductionActivityStepId is null && OutsideTolerance(expected.Value.Expected, request.YieldTotalQuantityPacked))
+            return Error.Validation("FinalPacking.Step", "The packing step is required to report a deviation.");
+        if (context.CurrentActorId is not { } actor || !await PackingDepartment(request.ProductionScheduleProductId, actor)
+            || !(await CurrentPermissionSet.Load(context, actor)).Contains(PermissionKeys.CanRecordFinalPacking)) return PackingDenied;
         context.FinalPackingMaterials.RemoveRange(existingFinalPacking.Materials);
 
         mapper.Map(request, existingFinalPacking);
         ApplyFinalPackingYield(existingFinalPacking, expected.Value);
 
+        await ReportYieldDeviation(request, existingFinalPacking, actor);
+        if (!(await CurrentPermissionSet.Load(context, actor)).Contains(PermissionKeys.CanRecordFinalPacking)) return PackingDenied;
         context.FinalPackings.Update(existingFinalPacking);
         await context.SaveChangesAsync();
         return Result.Success();

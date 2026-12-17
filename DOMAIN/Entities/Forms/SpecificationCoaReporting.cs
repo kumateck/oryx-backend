@@ -25,6 +25,57 @@ public class SpecificationCoaReporting : BaseEntity
     public DateTime SavedAt { get; set; }
 }
 
+/// <summary>How a compared formula output is converted to the specification's unit before it is shown and checked.</summary>
+public enum CoaUnitConversion { AsRecorded = 0, GramsToMilligrams = 1, MilligramsToGrams = 2 }
+
+/// <summary>
+/// A product or material specification's choice of which outputs of a formula test print on the certificate, and which output
+/// is compared with the specification. No row means every output prints and the usual result is compared.
+/// </summary>
+public class SpecificationCoaOutput : BaseEntity
+{
+    public Guid? ProductSpecificationId { get; set; }
+    public ProductSpecification ProductSpecification { get; set; }
+    public Guid? MaterialSpecificationId { get; set; }
+    public DOMAIN.Entities.MaterialSpecifications.MaterialSpecification MaterialSpecification { get; set; }
+    public Guid FormFieldId { get; set; }
+    public FormField FormField { get; set; }
+    /// <summary>The formula result keys that print, as a JSON array; null prints every output.</summary>
+    [StringLength(4000)] public string ReportedOutputKeysJson { get; set; }
+    /// <summary>The result key compared with the specification; null keeps the usual comparison.</summary>
+    [StringLength(100)] public string ComparedOutputKey { get; set; }
+    public CoaUnitConversion ComparedUnit { get; set; }
+    [StringLength(1000)] public string Reason { get; set; }
+    public Guid SavedById { get; set; }
+    public DateTime SavedAt { get; set; }
+}
+
+public class CoaOutputChoiceRequest
+{
+    [Required] public Guid FormFieldId { get; set; }
+    /// <summary>The outputs that print; null or empty prints every output.</summary>
+    public List<string> ReportedOutputKeys { get; set; }
+    /// <summary>The output compared with the specification; it must be one that prints.</summary>
+    [StringLength(100)] public string ComparedOutputKey { get; set; }
+    public CoaUnitConversion ComparedUnit { get; set; }
+}
+
+/// <summary>What a certificate does with one formula test's outputs.</summary>
+public class CoaOutputChoiceDto
+{
+    /// <summary>The outputs that print; null prints every output.</summary>
+    public List<string> ReportedOutputKeys { get; set; }
+    public string ComparedOutputKey { get; set; }
+    public CoaUnitConversion ComparedUnit { get; set; }
+}
+
+public class CoaOutputOptionDto
+{
+    public string Key { get; set; }
+    public string Label { get; set; }
+    public string Unit { get; set; }
+}
+
 public class CoaReportingOverrideRequest
 {
     [Required] public Guid FormFieldId { get; set; }
@@ -37,6 +88,8 @@ public class SaveCoaReportingRequest
     [Required, StringLength(1000)] public string Reason { get; set; }
     /// <summary>Only fields whose choice differs from the template. A field left out follows the template.</summary>
     public List<CoaReportingOverrideRequest> Overrides { get; set; } = [];
+    /// <summary>Output choices for formula tests. A formula test left out prints every output and keeps the usual comparison.</summary>
+    public List<CoaOutputChoiceRequest> Outputs { get; set; } = [];
 }
 
 public class CoaReportingFieldDto
@@ -52,6 +105,12 @@ public class CoaReportingFieldDto
     public bool? Override { get; set; }
     /// <summary>What the certificate uses: the override when set, else the template's choice.</summary>
     public bool ReportOnCoa { get; set; }
+    /// <summary>The formula's outputs, in formula order; empty for a test that is not a formula.</summary>
+    public List<CoaOutputOptionDto> Outputs { get; set; } = [];
+    /// <summary>Why a formula test's outputs cannot be listed, such as a formula awaiting approval.</summary>
+    public string OutputsError { get; set; }
+    /// <summary>The specification's output choice, or null when every output prints and the usual result is compared.</summary>
+    public CoaOutputChoiceDto OutputChoice { get; set; }
 }
 
 public class SpecificationCoaReportingDto

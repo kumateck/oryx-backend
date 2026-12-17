@@ -111,6 +111,9 @@ public interface IProductionScheduleRepository
         Guid departmentId);
     Task<Result<ApprovedProductDetailDto>> GetApprovedProduct(Guid productId);
     Task<Result<IEnumerable<FinishedGoodsTransferNoteDto>>> GetApprovedProductDetails(Guid productId);
+    Task<Result<PackingDeviationDto>> GetPackingDeviationStatus(Guid batchId, Guid actor);
+    Task<Result<PackingDeviationDto>> GetQaPackingDeviation(Guid id, Guid actor);
+    Task<Result> DecidePackingDeviation(Guid id, Guid actor, bool approve, string comments);
     Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request, Guid? signedBy = null);
     Task<Result<FinalPackingDto>> GetFinalPacking(Guid finalPackingId);
     Task<Result<FinalPackingDto>> GetFinalPackingByScheduleProduct(Guid productionScheduleProductId);
