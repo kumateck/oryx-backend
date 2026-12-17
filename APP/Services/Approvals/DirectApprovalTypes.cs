@@ -1,3 +1,4 @@
+using DOMAIN.Entities.ProductionSchedules.Packing;
 using DOMAIN.Entities.Materials.Batch;
 using APP.Repository;
 using APP.Services.Authorization;
@@ -69,6 +70,7 @@ internal static class DirectApprovalTypes
 {
     internal const string Roster = nameof(ShiftSchedule);
     internal const string ShiftSwap = nameof(ShiftSwapRequest);
+    internal const string PackingYield = nameof(PackingDeviation);
     internal const string StepExceptions = nameof(StepException);
     internal const string RawDisposal = "RawMaterialDisposal";
     internal const string PackagingDisposal = "PackagingMaterialDisposal";
@@ -108,6 +110,17 @@ internal static class DirectApprovalTypes
                     DepartmentId = item.ShiftSchedule.DepartmentId, RaisedBy = new List<Guid?> { item.Requester.UserId, item.Colleague.UserId },
                     RequestedById = item.Requester.UserId, RaisedAt = item.CreatedAt,
                 })) with { Reach = Planner },
+        new(PackingYield, "Packing yield deviation", (context, id) =>
+            context.PackingDeviations.Where(item => (id == null || item.Id == id) && item.Status == ApprovalStatus.Pending)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.ProductName + " · batch " + item.BatchNumber,
+                    DepartmentId = item.DepartmentId, RaisedBy = new List<Guid?> { item.RequestedById },
+                    RequestedById = item.RequestedById, RaisedAt = item.RequestedAt,
+                }),
+            _ => [PermissionKeys.CanViewQaPackingDeviations, PermissionKeys.CanApproveQaPackingDeviation],
+            _ => [PermissionKeys.CanViewQaPackingDeviations, PermissionKeys.CanRejectQaPackingDeviation])
+            { TellsRequester = true },
         Same(StepExceptions, "Batch step exception", [PermissionKeys.CanApproveStepException], (context, id) =>
             context.StepExceptions.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Status == StepExceptionStatus.Waiting)
                 .Select(item => new DirectDocument

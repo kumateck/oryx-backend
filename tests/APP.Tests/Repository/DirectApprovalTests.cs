@@ -97,7 +97,7 @@ public sealed class DirectApprovalTests
         (await Repository(db).GetPendingApprovalKeys(person, await db.UserRoles.Where(link => link.UserId == person).Select(link => link.RoleId).ToListAsync(), viewer))
             .Where(item => item.ModelType == Raw).Select(item => item.Id).ToList();
 
-    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged).Select(type => type.Name)];
+    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged && type.Name != DirectApprovalTypes.PackingYield).Select(type => type.Name)];
 
     [Theory]
     [MemberData(nameof(Staged))]
@@ -270,6 +270,40 @@ public sealed class DirectApprovalTests
         Assert.Empty(await Queue(db, without));
         Assert.Empty(await Queue(db, raiser));
         Assert.Equal(("", true), await Decide(db, id, approver));
+    }
+
+    [Fact]
+    public async Task A_transfer_raised_before_its_workflow_waits_for_the_workflow_set_up_later()
+    {
+        await using var db = Db();
+        var stores = await Department(db, "Stores", DepartmentType.NonProduction);
+        var production = await Department(db, "Production", DepartmentType.NonProduction);
+        string[] keys = [PermissionKeys.CanApproveIncomingStockTransferRequest, PermissionKeys.CanRejectIncomingStockTransferRequest];
+        var (raiser, named, other) = (await Person(db, production, keys), await Person(db, stores, keys), await Person(db, stores, keys));
+        var material = new Material { Id = Guid.NewGuid(), Name = "Lactose", Kind = MaterialKind.Raw };
+        var transfer = new DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransfer { Id = Guid.NewGuid(), Code = "ST-001", MaterialId = material.Id, Material = material, CreatedById = raiser };
+        var source = new DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransferSource { Id = Guid.NewGuid(), StockTransferId = transfer.Id,
+            FromDepartmentId = stores.Id, ToDepartmentId = production.Id, Quantity = 5, Status = DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransferStatus.InProgress };
+        db.AddRange(transfer, source);
+        await db.SaveChangesAsync();
+        async Task<List<Guid>> Transfers(Guid person) =>
+            (await Repository(db).GetPendingApprovalKeys(person, await db.UserRoles.Where(link => link.UserId == person).Select(link => link.RoleId).ToListAsync(), null))
+                .Where(item => item.ModelType == DirectApprovalTypes.Transfer).Select(item => item.Id).ToList();
+
+        // Waiting with no workflow: anyone in the supplying store with the keys may decide.
+        Assert.Equal([source.Id], await Transfers(named));
+        Assert.Equal([source.Id], await Transfers(other));
+
+        // The workflow set up afterwards applies at once, because no stages are stored before the first signature.
+        await TestWorkflow.Set(db, DirectApprovalTypes.Transfer, named);
+        Assert.Equal([source.Id], await Transfers(named));
+        Assert.Empty(await Transfers(other));
+        var refused = await DirectApprovals.Decide(db, DirectApprovalTypes.Transfer, source.Id, other, ApprovalStatus.Approved);
+        Assert.Equal("Approval.Unauthorized", refused.Error.Code);
+        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.Transfer, source.Id, named, ApprovalStatus.Approved);
+        Assert.True(decided.IsSuccess && decided.Value);
+        await db.SaveChangesAsync();
+        Assert.Equal(named, (await db.DocumentApprovals.SingleAsync(row => row.ModelId == source.Id)).ApprovedById);
     }
 
     [Fact]

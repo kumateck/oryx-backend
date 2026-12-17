@@ -44,6 +44,12 @@ internal static class DirectApprovals
     /// </summary>
     internal static async Task<bool> Automatic(ApplicationDbContext context, string modelType, Guid id, Guid? submittedBy, bool announce = true)
     {
+        // A packing deviation always waits for a QA signature, even without configured stages.
+        if (modelType == DirectApprovalTypes.PackingYield)
+        {
+            if (announce) await AnnounceSubmission(context, modelType, id, submittedBy);
+            return false;
+        }
         if (announce
             ? await AnnounceSubmission(context, modelType, id, submittedBy)
             : await Configured(context, modelType)) return false;

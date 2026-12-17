@@ -32,6 +32,7 @@ public sealed class PendingCertificateTests
         var controller = typeof(PendingCertificateController);
         var actions = new[]
         {
+            ($"Return{kind}ToWorksheet", TestCorrectionService.WorksheetKey(kind)),
             ($"Save{kind}", PendingCertificateService.EditKey(kind)),
             ($"Request{kind}Review", PendingCertificateService.ReturnKey(kind, CertificateReturnKind.Review)),
             ($"Request{kind}Correction", PendingCertificateService.ReturnKey(kind, CertificateReturnKind.Correction))

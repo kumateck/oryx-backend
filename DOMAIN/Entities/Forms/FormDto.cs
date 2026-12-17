@@ -82,6 +82,8 @@ public class FormResponseDto : WithAttachment
 {
     public List<DOMAIN.Entities.ProductSpecifications.AssayReportedResultDto> CoaReportedResults { get; set; } = [];
     public string CoaReportingError { get; set; }
+    /// <summary>The specification's choice of which formula outputs print on the certificate and which is compared; null keeps every output.</summary>
+    public CoaOutputChoiceDto CoaOutputChoice { get; set; }
     public Guid ResponseId { get; set; }
     public Guid? ProductionActivityStepId { get; set; }
     public FormFieldDto FormField { get; set; }

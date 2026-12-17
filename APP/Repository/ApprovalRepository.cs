@@ -1340,6 +1340,19 @@ public class ApprovalRepository(
         Guid modelId
     )
     {
+        if (modelType == DirectApprovalTypes.PackingYield)
+        {
+            var grants = await CurrentPermissionSet.Load(context, context.CurrentActorId);
+            if (context.CurrentActorId is not { } viewer || !grants.Contains(PermissionKeys.CanViewPendingApprovals)
+                || !grants.Contains(PermissionKeys.CanViewQaPackingDeviations))
+                return Error.Forbidden("PackingDeviation.Access", "QA packing review access is required.");
+            var type = DirectApprovalTypes.All.Single(item => item.Name == modelType);
+            var report = await type.Waiting(context, modelId).AsNoTracking().SingleOrDefaultAsync();
+            if (report is null) return Error.NotFound("PackingDeviation.Closed", "This deviation is no longer pending.");
+            if (report.RequestedById == viewer || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
+                return Error.Forbidden("PackingDeviation.Access", "You cannot review this packing report.");
+            return (await DirectEntities([(type, report)])).Single();
+        }
         if (modelType == nameof(StockDiscrepancy))
         {
             var report = await context.StockDiscrepancies
