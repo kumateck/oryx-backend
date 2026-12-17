@@ -1053,6 +1053,14 @@ public static class PermissionKeys
     public const string CanReturnProductionMaterials = "CanReturnProductionMaterials";
     /// <summary>Record, change or remove a batch's final packing.</summary>
     public const string CanRecordFinalPacking = "CanRecordFinalPacking";
+    /// <summary>Read the latest deviation for a production batch.</summary>
+    public const string CanViewPackingDeviationStatus = "CanViewPackingDeviationStatus";
+    /// <summary>Review reported packing yields in the QA queue.</summary>
+    public const string CanViewQaPackingDeviations = "CanViewQaPackingDeviations";
+    /// <summary>Approve a reported packing yield deviation for QA.</summary>
+    public const string CanApproveQaPackingDeviation = "CanApproveQaPackingDeviation";
+    /// <summary>Reject a reported packing yield deviation for QA.</summary>
+    public const string CanRejectQaPackingDeviation = "CanRejectQaPackingDeviation";
     /// <summary>Raise or change a finished goods transfer note.</summary>
     public const string CanCreateFgtn = "CanCreateFgtn";
     /// <summary>Request extra packing material for a batch.</summary>
@@ -1088,18 +1096,24 @@ public static class PermissionKeys
     public const string CanRequestProductCertificateReview = "CanRequestProductCertificateReview";
     /// <summary>Request a correction of a product certificate assigned for approval.</summary>
     public const string CanRequestProductCertificateCorrection = "CanRequestProductCertificateCorrection";
+    /// <summary>Return an assigned product certificate to its worksheet for correction.</summary>
+    public const string CanReturnProductCertificateToWorksheet = "CanReturnProductCertificateToWorksheet";
     /// <summary>Edit a raw material certificate before approval and resubmit it.</summary>
     public const string CanEditRawMaterialCertificateOfAnalysis = "CanEditRawMaterialCertificateOfAnalysis";
     /// <summary>Request review of a raw material certificate assigned for approval.</summary>
     public const string CanRequestRawMaterialCertificateReview = "CanRequestRawMaterialCertificateReview";
     /// <summary>Request a correction of a raw material certificate assigned for approval.</summary>
     public const string CanRequestRawMaterialCertificateCorrection = "CanRequestRawMaterialCertificateCorrection";
+    /// <summary>Return an assigned raw material certificate to its worksheet for correction.</summary>
+    public const string CanReturnRawMaterialCertificateToWorksheet = "CanReturnRawMaterialCertificateToWorksheet";
     /// <summary>Edit a packaging material certificate before approval and resubmit it.</summary>
     public const string CanEditPackagingMaterialCertificateOfAnalysis = "CanEditPackagingMaterialCertificateOfAnalysis";
     /// <summary>Request review of a packaging material certificate assigned for approval.</summary>
     public const string CanRequestPackagingMaterialCertificateReview = "CanRequestPackagingMaterialCertificateReview";
     /// <summary>Request a correction of a packaging material certificate assigned for approval.</summary>
     public const string CanRequestPackagingMaterialCertificateCorrection = "CanRequestPackagingMaterialCertificateCorrection";
+    /// <summary>Return an assigned packaging material certificate to its worksheet for correction.</summary>
+    public const string CanReturnPackagingMaterialCertificateToWorksheet = "CanReturnPackagingMaterialCertificateToWorksheet";
     public const string CanApproveResponse = "CanApproveResponse";
     public const string CanRejectResponse = "CanRejectResponse";
     public const string CanTransferApprovalRights = "CanTransferApprovalRights";
@@ -3261,6 +3275,10 @@ public static class PermissionUtils
             PermissionSubmodules.Products,
             PermissionKeys.CanRecordFinalPacking
         );
+        addPermission(PermissionModules.Production, "Packing deviations", PermissionKeys.CanViewPackingDeviationStatus);
+        addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanViewQaPackingDeviations);
+        addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanApproveQaPackingDeviation);
+        addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanRejectQaPackingDeviation);
         addPermission(
             PermissionModules.Production,
             PermissionSubmodules.Products,
@@ -3797,12 +3815,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.AnalyticalTestRequestProducts, PermissionKeys.CanEditProductCertificateOfAnalysis);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestProductCertificateReview);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestProductCertificateCorrection);
+        addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanReturnProductCertificateToWorksheet);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.GoodsReceiptNote, PermissionKeys.CanEditRawMaterialCertificateOfAnalysis);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestRawMaterialCertificateReview);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestRawMaterialCertificateCorrection);
+        addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanReturnRawMaterialCertificateToWorksheet);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.GoodsReceiptNote, PermissionKeys.CanEditPackagingMaterialCertificateOfAnalysis);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestPackagingMaterialCertificateReview);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRequestPackagingMaterialCertificateCorrection);
+        addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanReturnPackagingMaterialCertificateToWorksheet);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRejectRawMaterialStockRequisition);
         addPermission(PermissionModules.QualityAssurance, PermissionSubmodules.PendingApprovals, PermissionKeys.CanRejectPackagingMaterialStockRequisition);
         addPermission(

@@ -1,4 +1,8 @@
-using System.Data;
+using APP.Repository;
+using APP.Services.Transactions;
+using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.Notifications;
+using DOMAIN.Entities.Users;
 using System.Text.Json;
 using APP.Services.Authorization;
 using APP.Services.Formulas;
@@ -22,6 +26,11 @@ public sealed class TestCorrectionService(ApplicationDbContext db, ICurrentUserS
         TemplateRepairTestKind.Product => PermissionKeys.CanReturnProductTestForCorrection,
         TemplateRepairTestKind.RawMaterial => PermissionKeys.CanReturnRawMaterialTestForCorrection,
         _ => PermissionKeys.CanReturnPackagingMaterialTestForCorrection };
+    public static string WorksheetKey(TemplateRepairTestKind kind) => kind switch {
+        TemplateRepairTestKind.Product => PermissionKeys.CanReturnProductCertificateToWorksheet,
+        TemplateRepairTestKind.RawMaterial => PermissionKeys.CanReturnRawMaterialCertificateToWorksheet,
+        TemplateRepairTestKind.PackagingMaterial => PermissionKeys.CanReturnPackagingMaterialCertificateToWorksheet,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)) };
     public static string HistoryKey(TemplateRepairTestKind kind) => kind switch {
         TemplateRepairTestKind.Product => PermissionKeys.CanViewProductTestCorrectionHistory,
         TemplateRepairTestKind.RawMaterial => PermissionKeys.CanViewRawMaterialTestCorrectionHistory,
@@ -63,11 +72,11 @@ public sealed class TestCorrectionService(ApplicationDbContext db, ICurrentUserS
         return new TestCorrectionStateDto(responseId, grants.Contains(ReturnKey(kind)) && problem == null, problem, history);
     }
 
-    private async Task<string> Problem(Response response, TemplateRepairTestKind kind)
+    private async Task<string> Problem(Response response, TemplateRepairTestKind kind, bool fromCertificate = false)
     {
-        if (response.CheckedAt != null || response.Approved || response.Rejected
-            || await db.ResponseApprovals.AnyAsync(a => a.ResponseId == response.Id))
-            return "A certificate or approval already exists. Use the formal rework workflow instead.";
+        if (!fromCertificate && (response.CheckedAt != null || response.Approved || response.Rejected
+            || await db.ResponseApprovals.AnyAsync(a => a.ResponseId == response.Id)))
+            return "A certificate or approval already exists. Return a pending certificate from its approval page.";
         if (await db.ResponseReworkTasks.AnyAsync(t => t.NewResponseId == response.Id || t.SourceResponseId == response.Id))
             return "This worksheet belongs to a formal QA rework cycle.";
         var latest = await Cycle(response).OrderByDescending(r => r.ReworkSequence).ThenByDescending(r => r.CreatedAt).Select(r => r.Id).FirstAsync();
@@ -79,8 +88,8 @@ public sealed class TestCorrectionService(ApplicationDbContext db, ICurrentUserS
                 && a.ProductionActivityStepId == response.ProductionActivityStepId).ToListAsync();
             var bmr = await db.BatchManufacturingRecords.SingleOrDefaultAsync(b => b.Id == response.BatchManufacturingRecordId);
             if (tests.Count != 1 || tests[0].Status != AnalyticalTestStatus.TestTaken || tests[0].ReleasedAt != null
-                || bmr?.Status != BatchManufacturingStatus.TestTaken)
-                return "Only submitted results awaiting their first certificate can be returned.";
+                || bmr?.Status != (fromCertificate ? BatchManufacturingStatus.Checked : BatchManufacturingStatus.TestTaken))
+                return "The test is no longer at the expected stage. Reload the current results.";
         }
         else
         {
@@ -88,27 +97,40 @@ public sealed class TestCorrectionService(ApplicationDbContext db, ICurrentUserS
             var retest = await APP.Services.Materials.MaterialRetestTesting.ActiveAsync(db, batch.Id);
             if (retest != null)
             {
-                if (retest.Status != MaterialRetestStatus.TestTaken || retest.CoaId != null
+                if (retest.Status != (fromCertificate ? MaterialRetestStatus.Checked : MaterialRetestStatus.TestTaken) || retest.CoaId != null
                     || !await db.MaterialSamplings.AnyAsync(s => s.Id == response.MaterialSamplingId && s.MaterialRetestRequestId == retest.Id))
-                    return "Only the current submitted retest can be returned before its certificate is generated.";
+                    return "Only the current retest at this stage can be returned.";
             }
-            else if (batch.Status != BatchStatus.TestTaken)
-                return "Only submitted results awaiting their first certificate can be returned.";
+            else if (batch.Status != (fromCertificate ? BatchStatus.Checked : BatchStatus.TestTaken))
+                return "The test is no longer at the expected stage. Reload the current results.";
         }
         return null;
     }
 
-    public async Task<Result<Guid>> Return(Guid responseId, TemplateRepairTestKind kind, ReturnTestForCorrectionRequest request)
+    public Task<Result<Guid>> Return(Guid responseId, TemplateRepairTestKind kind, ReturnTestForCorrectionRequest request) =>
+        ReferenceMaintenanceTransaction.Run<Guid>(db, () => ReturnCore(responseId, kind, request.Reason, null));
+
+    public Task<Result<Guid>> ReturnFromCertificate(Guid responseId, TemplateRepairTestKind kind, RequestCertificateChange request) =>
+        ReferenceMaintenanceTransaction.Run<Guid>(db, () => ReturnCore(responseId, kind, request.Reason, request.Version));
+
+    private async Task<Result<Guid>> ReturnCore(Guid responseId, TemplateRepairTestKind kind, string reason, int? certificateVersion)
     {
-        if (!(await CurrentPermissionSet.Load(db, actor.UserId)).Contains(ReturnKey(kind))) return Denied();
-        var reason = request.Reason?.Trim() ?? "";
+        var key = certificateVersion.HasValue ? WorksheetKey(kind) : ReturnKey(kind);
+        if (!(await CurrentPermissionSet.Load(db, actor.UserId)).Contains(key)) return Denied();
+        reason = reason?.Trim() ?? "";
         if (reason.Length is < 1 or > 2000) return Error.Validation("TestCorrection.Reason", "Enter a reason of 1–2000 characters.");
-        await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
-        var source = await db.Responses.Include(r => r.FormResponses).SingleOrDefaultAsync(r => r.Id == responseId);
+        var query = db.Responses.Include(r => r.FormResponses).AsSplitQuery();
+        if (certificateVersion.HasValue) query = query.Include(r => r.Approvals);
+        var source = await query.SingleOrDefaultAsync(r => r.Id == responseId);
         if (source == null) return Error.NotFound("TestCorrection.Response", "The worksheet was not found.");
         if (!await Matches(source, kind)) return Denied();
         await TestCorrectionGuard.Lock(db, source.MaterialBatchId, source.BatchManufacturingRecordId, source.ProductionActivityStepId);
-        var problem = await Problem(source, kind);
+        if (certificateVersion is int version)
+        {
+            var error = await PendingCertificateService.ValidateRequest(db, source, kind, version, actor.UserId.Value);
+            if (error != null) return error;
+        }
+        var problem = await Problem(source, kind, certificateVersion.HasValue);
         if (problem != null) return Blocked(problem);
         var next = new Response {
             Id = Guid.NewGuid(), FormId = source.FormId, FormRevisionId = source.FormRevisionId,
@@ -147,9 +169,27 @@ public sealed class TestCorrectionService(ApplicationDbContext db, ICurrentUserS
         db.TestCorrectionReturns.Add(new TestCorrectionReturn {
             Id = Guid.NewGuid(), SourceResponseId = source.Id, CorrectionResponseId = next.Id,
             ReturnedById = actor.UserId.Value, ReturnedAt = DateTime.UtcNow, Reason = reason, PreviousState = previous });
-        if (!(await CurrentPermissionSet.Load(db, actor.UserId)).Contains(ReturnKey(kind))) { db.ChangeTracker.Clear(); return Denied(); }
+        if (certificateVersion.HasValue)
+        {
+            // Retire only undecided stages. Keep the checked response and all signatures as submitted.
+            foreach (var stage in ResponseApprovalRoundManager.Current(source.Approvals).Where(s => s.Status == ApprovalStatus.Pending))
+                stage.ActivatedAt = null;
+            var analysts = await db.FormFieldAssignees.Where(a => a.AssigneeId.HasValue && a.FormAssignee.FormId == source.FormId
+                && a.FormAssignee.MaterialBatchId == source.MaterialBatchId && a.FormAssignee.MaterialSamplingId == source.MaterialSamplingId
+                && a.FormAssignee.BatchManufacturingRecordId == source.BatchManufacturingRecordId
+                && a.FormAssignee.ProductionActivityStepId == source.ProductionActivityStepId)
+                .Select(a => a.AssigneeId.Value).Distinct().ToListAsync();
+            var recipients = analysts.Append(source.CheckedById.Value).Distinct().Select(id => new UserDto { Id = id }).ToList();
+            var number = kind == TemplateRepairTestKind.Product
+                ? await db.BatchManufacturingRecords.Where(b => b.Id == source.BatchManufacturingRecordId).Select(b => b.BatchNumber).SingleAsync()
+                : await db.MaterialBatches.Where(b => b.Id == source.MaterialBatchId).Select(b => b.BatchNumber).SingleAsync();
+            new APP.Services.NotificationService.NotificationService(db).StageInApp(new NotificationDto {
+                Type = NotificationType.CertificateChangeRequested, Recipients = recipients,
+                Message = $"QA returned the worksheet for batch {number} for correction. Open the worksheet to review the reason and resubmit."
+            });
+        }
+        if (!(await CurrentPermissionSet.Load(db, actor.UserId)).Contains(key)) { db.ChangeTracker.Clear(); return Denied(); }
         await db.SaveChangesAsync();
-        if (tx != null) await tx.CommitAsync();
         return next.Id;
     }
 }

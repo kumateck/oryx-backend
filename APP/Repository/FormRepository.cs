@@ -1736,12 +1736,16 @@ public class FormRepository(
         if (effective.IsFailure) return effective.Errors;
         detail.EffectiveForm = effective.Value;
         detail.CoaHiddenFieldIds = (await APP.Services.Forms.CoaReporting.CoaReportingRuntime.HiddenFields(context, formResponse)).ToList();
+        var outputChoices = await APP.Services.Forms.CoaReporting.CoaReportingRuntime.OutputChoices(context, formResponse);
+        foreach (var answer in detail.FormResponses)
+            if (answer.FormField?.Id is { } fieldId && outputChoices.TryGetValue(fieldId, out var outputChoice)) answer.CoaOutputChoice = outputChoice;
         var reportingTokens = await FormulaResultProjectionService.AttachAsync(
             context, formResponse.FormResponses, detail.FormResponses, calculationClient: calculationClient);
         detail.CoaReportingToken = reportingTokens.GetValueOrDefault(formResponse.Id);
-        if (formResponse.CheckedAt.HasValue && !formResponse.Approved && !formResponse.Rejected)
+        var open = !formResponse.Approved && !formResponse.Rejected && !await APP.Services.Forms.TestCorrectionGuard.IsReturned(context, formResponse.Id);
+        if (formResponse.CheckedAt.HasValue && open)
             detail.CoaSubjectKind = (int?)await APP.Services.Forms.PendingCertificateService.SubjectKind(context, formResponse);
-        detail.HasPendingApproval = !formResponse.Approved && !formResponse.Rejected
+        detail.HasPendingApproval = open
             && ResponseApprovalRoundManager.Current(formResponse.Approvals)
             .Any(item => item.Status == ApprovalStatus.Pending);
         return detail;
