@@ -381,7 +381,6 @@ public class UserRepository(ApplicationDbContext context, UserManager<User> user
         context.Users.Update(user);
         await context.SaveChangesAsync();
 
-        // Invalidate the cache for this token to force reload in JwtMiddleware
         cache.Remove(token);
 
         return Result.Success();

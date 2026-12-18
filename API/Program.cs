@@ -346,8 +346,6 @@ app.UseAuthorization();
 
 app.UseStaticFiles();
 
-app.UseMiddleware<JwtMiddleware>();
-
 app.MapControllers();
 
 app.Run();
