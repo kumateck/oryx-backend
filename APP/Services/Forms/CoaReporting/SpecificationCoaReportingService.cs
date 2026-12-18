@@ -125,33 +125,55 @@ public sealed class SpecificationCoaReportingService(ApplicationDbContext db)
         var rows = subject == Subject.Product ? await ProductRows(target, analysisType, formId) : await MaterialRows(target, analysisType, formId);
         if (rows is null)
             return Error.Conflict("CoaReporting.Template", "Specification rows sharing this number name different templates. Save the specification first.");
-        db.SpecificationCoaReportings.RemoveRange(await db.SpecificationCoaReportings
-            .Where(item => (subject == Subject.Product ? item.ProductSpecificationId.HasValue && rows.Contains(item.ProductSpecificationId.Value)
-                    : item.MaterialSpecificationId.HasValue && rows.Contains(item.MaterialSpecificationId.Value))
-                && templateFieldIds.Contains(item.FormFieldId)).ToListAsync());
-        db.SpecificationCoaOutputs.RemoveRange(await db.SpecificationCoaOutputs
-            .Where(item => (subject == Subject.Product ? item.ProductSpecificationId.HasValue && rows.Contains(item.ProductSpecificationId.Value)
-                    : item.MaterialSpecificationId.HasValue && rows.Contains(item.MaterialSpecificationId.Value))
-                && templateFieldIds.Contains(item.FormFieldId)).ToListAsync());
+        // Deleting only marks a row deleted, and the unique index on (specification, field) still counts it. So each pair keeps one
+        // row for good: it is updated in place (and restored if it was deleted), and a new row is added only where the pair has none.
         var now = DateTime.UtcNow;
+        var reportings = await db.SpecificationCoaReportings.IgnoreQueryFilters()
+            .Where(item => (subject == Subject.Product ? item.ProductSpecificationId.HasValue && rows.Contains(item.ProductSpecificationId.Value)
+                    : item.MaterialSpecificationId.HasValue && rows.Contains(item.MaterialSpecificationId.Value))
+                && templateFieldIds.Contains(item.FormFieldId)).ToListAsync();
+        var outputRows = await db.SpecificationCoaOutputs.IgnoreQueryFilters()
+            .Where(item => (subject == Subject.Product ? item.ProductSpecificationId.HasValue && rows.Contains(item.ProductSpecificationId.Value)
+                    : item.MaterialSpecificationId.HasValue && rows.Contains(item.MaterialSpecificationId.Value))
+                && templateFieldIds.Contains(item.FormFieldId)).ToListAsync();
+        var wantedReporting = stored.ToDictionary(item => item.FormFieldId);
+        var wantedOutputs = outputs.Value.ToDictionary(item => item.FormFieldId);
         foreach (var row in rows)
-            db.SpecificationCoaReportings.AddRange(stored.Select(item => new SpecificationCoaReporting
+            foreach (var fieldId in templateFieldIds)
             {
-                ProductSpecificationId = subject == Subject.Product ? row : null,
-                MaterialSpecificationId = subject == Subject.Material ? row : null,
-                FormFieldId = item.FormFieldId, ReportOnCoa = item.ReportOnCoa,
-                Reason = reason, SavedById = actorId, SavedAt = now, CreatedById = actorId,
-            }));
-        foreach (var row in rows)
-            db.SpecificationCoaOutputs.AddRange(outputs.Value.Select(item => new SpecificationCoaOutput
-            {
-                ProductSpecificationId = subject == Subject.Product ? row : null,
-                MaterialSpecificationId = subject == Subject.Material ? row : null,
-                FormFieldId = item.FormFieldId,
-                ReportedOutputKeysJson = item.ReportedOutputKeys is { Count: > 0 } keys ? JsonSerializer.Serialize(keys) : null,
-                ComparedOutputKey = item.ComparedOutputKey, ComparedUnit = item.ComparedUnit,
-                Reason = reason, SavedById = actorId, SavedAt = now, CreatedById = actorId,
-            }));
+                var reporting = reportings.SingleOrDefault(item => Owner(item.ProductSpecificationId, item.MaterialSpecificationId) == row && item.FormFieldId == fieldId);
+                if (wantedReporting.TryGetValue(fieldId, out var choice))
+                {
+                    if (reporting is null)
+                        db.SpecificationCoaReportings.Add(reporting = new SpecificationCoaReporting
+                        {
+                            ProductSpecificationId = subject == Subject.Product ? row : null,
+                            MaterialSpecificationId = subject == Subject.Material ? row : null,
+                            FormFieldId = fieldId, CreatedById = actorId,
+                        });
+                    reporting.ReportOnCoa = choice.ReportOnCoa;
+                    reporting.Reason = reason; reporting.SavedById = actorId; reporting.SavedAt = now;
+                    Restore(reporting);
+                }
+                else if (reporting is { DeletedAt: null }) db.SpecificationCoaReportings.Remove(reporting);
+
+                var output = outputRows.SingleOrDefault(item => Owner(item.ProductSpecificationId, item.MaterialSpecificationId) == row && item.FormFieldId == fieldId);
+                if (wantedOutputs.TryGetValue(fieldId, out var wanted))
+                {
+                    if (output is null)
+                        db.SpecificationCoaOutputs.Add(output = new SpecificationCoaOutput
+                        {
+                            ProductSpecificationId = subject == Subject.Product ? row : null,
+                            MaterialSpecificationId = subject == Subject.Material ? row : null,
+                            FormFieldId = fieldId, CreatedById = actorId,
+                        });
+                    output.ReportedOutputKeysJson = wanted.ReportedOutputKeys is { Count: > 0 } keys ? JsonSerializer.Serialize(keys) : null;
+                    output.ComparedOutputKey = wanted.ComparedOutputKey; output.ComparedUnit = wanted.ComparedUnit;
+                    output.Reason = reason; output.SavedById = actorId; output.SavedAt = now;
+                    Restore(output);
+                }
+                else if (output is { DeletedAt: null }) db.SpecificationCoaOutputs.Remove(output);
+            }
         if (!(await CurrentPermissionSet.Load(db, actorId)).Contains(key)) return Denied(subject, key);
         await db.SaveChangesAsync();
         if (transaction is not null) await transaction.CommitAsync();
@@ -160,6 +182,15 @@ public sealed class SpecificationCoaReportingService(ApplicationDbContext db)
         // Record the reason even when the new choice matches the template and nothing is stored.
         if (stored.Count == 0 && outputs.Value.Count == 0) { result.Reason = reason; result.SavedAt = now; }
         return result;
+    }
+
+    private static Guid? Owner(Guid? product, Guid? material) => product ?? material;
+
+    /// <summary>Brings a deleted choice back into use; a live one is unchanged.</summary>
+    private static void Restore(DOMAIN.Entities.Base.BaseEntity entity)
+    {
+        entity.DeletedAt = null;
+        entity.LastDeletedById = null;
     }
 
     /// <summary>The product specification rows saved together, with their approval cleared; null when they name different templates.</summary>
