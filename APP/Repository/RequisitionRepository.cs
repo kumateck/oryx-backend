@@ -968,7 +968,7 @@ public class RequisitionRepository(
         {
             var shelf = shelfMaterialBatches.SingleOrDefault(item => item.MaterialBatchId == reservation.MaterialBatchId
                 && item.WarehouseLocationShelfId == reservation.WarehouseLocationShelfId);
-            if (shelf is null || shelf.UoMId != reservation.UoMId || shelf.Quantity < reservation.Quantity
+            if (shelf is null || shelf.UoMId != reservation.UoMId || !StockIssueQuantityValidator.ShelfCovers(shelf.Quantity, reservation.Quantity)
                 || reservation.MaterialBatch.Status != BatchStatus.Available
                 || MaterialValidity.IsExpired(reservation.MaterialBatch, DateTime.UtcNow))
                 return Error.Conflict("Stock.AllocationChanged", "An allocated shelf, batch status, expiry or quantity changed. Reconcile allocations before issuing.");
@@ -991,7 +991,7 @@ public class RequisitionRepository(
                 .GetValueOrDefault(reservedBatch.Key.MaterialBatchId, [])
                 .Where(shelf => shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.WarehouseId == sourceWarehouseId)
                 .Sum(shelf => shelf.Quantity);
-            if (availableOnShelf < reservedBatch.Sum(reservation => reservation.Quantity))
+            if (!StockIssueQuantityValidator.ShelfCovers(availableOnShelf, reservedBatch.Sum(reservation => reservation.Quantity)))
                 return Error.Validation(
                     "Stock.InsufficientShelfQuantity",
                     $"The source shelf no longer has the reserved quantity for {reservedBatch.First().MaterialBatch.BatchNumber}."
