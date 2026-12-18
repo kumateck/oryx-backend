@@ -8,13 +8,15 @@ using SHARED;
 namespace APP.Repository;
 
 /// <summary>
-/// Production users may act only on work owned by their own department.
+/// Production users normally act on work owned by their own department.
+/// Certificates assigned directly to non-production roles follow the role across departments.
 /// Finished goods follow the division instead (<see cref="FinishedGoodsDivision"/>).
 /// </summary>
 internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool Denied = false)
 {
     /// <summary>The approver, and whoever is looking at the queue for them.</summary>
     private Guid[] People { get; init; } = [];
+    internal bool IsDelegated => People.Length > 1;
 
     internal static async Task<ApprovalDepartmentScope> For(ApplicationDbContext context, Guid assigneeId, Guid? viewerId = null)
     {
@@ -67,7 +69,7 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
 
     /// <summary>Allows a submitter's own assignment while keeping delegated approvals independent of the submitter.</summary>
     internal IQueryable<T> DirectAssignmentMayBeOwn<T>(IQueryable<T> query) where T : BaseEntity =>
-        People.Length > 1 ? NotOwn(query) : query;
+        IsDelegated ? NotOwn(query) : query;
 
     private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {

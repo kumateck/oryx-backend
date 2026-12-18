@@ -1,6 +1,6 @@
 # Approvals
 
-Updated 2026-12-13. This is the reference for every approval in Oryx: how one works, which documents use it, what a
+Updated 2026-12-18. This is the reference for every approval in Oryx: how one works, which documents use it, what a
 rejection does, and what is still separate. Change it in the same pull request as any approval rule.
 
 Related: [delegation](approval-delegation.md), [production department scope](production-department-scoping.md),
@@ -15,7 +15,10 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
 3. **Start.** `CreateInitialApprovalsAsync` copies the workflow's stages to the document. The lowest-numbered required
    stage waits for a decision and later required stages wait their turn; optional stages are open from the start. Starting again while a round is waiting changes nothing.
 4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Production staff use
-   their department or division scope for the document.
+   their department or division scope for the document. On a certificate of analysis, an open
+   stage assigned to a non-production role reaches its current members across departments.
+   This exception applies only to the role's own members. Named and delegated assignments
+   remain subject to the department checks.
    An assigned submitter can approve stock adjustments, stock discrepancies, stock transfers, warehouse batch swaps, store
    receipts, opening balances and top-ups, production orders, packing list allocations, finished goods transfer notes, and
    production extra packing requests when their own user or current role holds an active stage and they have approval access.

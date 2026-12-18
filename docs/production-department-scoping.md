@@ -5,9 +5,15 @@ do the warehouses inside them. A role of the **Production** type is held by peop
 those departments (for example nine General Manager Production users across four departments),
 so anything assigned to that role is meant for the holders in the record's own department.
 
-My Pending Approvals uses the approver's current department type. A Production user
-only sees approvals for their own department, including named and delegated
-assignments. Users outside Production see their assigned approvals across departments.
+My Pending Approvals uses the approver's current department type. Production users
+normally see work from their own department. Users outside Production see their
+assigned approvals across departments.
+
+**Certificates of analysis.** Quality Control can prepare certificates for several production
+departments. When an open stage in the current round names a non-production role, its
+current members can see that certificate across departments. A named user, a production
+role or a delegate still follows the department rule. The preparer cannot decide their own
+certificate. Approving and rejecting still require the respective certificate permissions.
 
 Finished goods are approved by **division**, not by department (2026-12-14). Beta work goes to the
 Beta department, and non-Beta work to every non-Beta production department together. A Production
