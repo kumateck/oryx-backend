@@ -85,3 +85,17 @@ Deploy the updated backend through the normal pipeline. No schema migration or f
 service release is needed for this change. On an affected open ATR, reload the test and
 save/recalculate its readings before submitting again. Do not repair the field again
 solely to clear this unit mismatch, because applying a repair clears its previous readings.
+
+## Recalculating with a newly approved formula — 18 December 2026
+
+A repaired result records the formula it was calculated with (`BasisHash`): the approved revision's definition hash, or the
+pin's own definition hash when no approved revision matches it. Recalculating the same readings reuses a result only when it
+was made with the formula approved now. After a new revision of the question is approved, an open worksheet counts as needing
+recalculation (`Pending`), and recalculating it uses the new revision. A submitted worksheet keeps the result it was made final
+with; return it for correction, or return its pending certificate to the worksheet, to calculate it with the new revision.
+
+Earlier results recorded no basis. Recalculation always used the newest approved revision of its time, so such a result counts
+as current when it was calculated after the current revision was approved. Every result stays on record; nothing is updated.
+
+Apply the `RecalculateWithApprovedFormula` migration: it adds the nullable column and makes results unique per pin, readings
+and basis instead of per pin and readings. Rolling it back fails once a worksheet holds two results for the same readings.

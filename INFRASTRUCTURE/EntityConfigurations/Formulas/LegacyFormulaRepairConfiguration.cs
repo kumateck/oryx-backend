@@ -39,8 +39,10 @@ public sealed class LegacyFormulaEvaluationConfiguration : IEntityTypeConfigurat
     public void Configure(EntityTypeBuilder<LegacyFormulaRepairEvaluation> b)
     {
         b.ToTable("LegacyFormulaRepairEvaluations"); b.HasKey(x => x.Id);
-        b.HasIndex(x => new { x.PinId, x.InputHash }).IsUnique();
+        // One result per readings and formula: a newly approved revision is calculated again for the same readings.
+        b.HasIndex(x => new { x.PinId, x.InputHash, x.BasisHash }).IsUnique();
         b.Property(x => x.InputHash).HasMaxLength(64).IsRequired();
+        b.Property(x => x.BasisHash).HasMaxLength(128);
         b.Property(x => x.EngineBuildHash).HasMaxLength(64).IsRequired();
         b.Property(x => x.ResultsJson).HasColumnType("jsonb").IsRequired();
         b.Property(x => x.EvidenceJson).HasColumnType("jsonb").IsRequired();

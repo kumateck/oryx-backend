@@ -5815,6 +5815,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("ActorId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BasisHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("EngineBuildHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -5843,7 +5847,7 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("ActorId");
 
-                    b.HasIndex("PinId", "InputHash")
+                    b.HasIndex("PinId", "InputHash", "BasisHash")
                         .IsUnique();
 
                     b.ToTable("LegacyFormulaRepairEvaluations", (string)null);

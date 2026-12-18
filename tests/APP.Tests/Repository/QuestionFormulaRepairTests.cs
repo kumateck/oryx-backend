@@ -2,10 +2,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Controllers;
 using APP.Repository;
+using APP.Services.Forms;
 using APP.Services.Formulas;
 using AutoMapper;
 using APP.Utils;
 using DOMAIN.Entities.AnalyticalTestRequests;
+using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Forms.Request;
@@ -667,6 +669,96 @@ public sealed class QuestionFormulaRepairTests
     }
 
     [Fact]
+    public async Task Recalculation_follows_correction_returns_and_preserves_each_submitted_worksheet()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        var db = f.Db;
+        var second = await f.SecondField();
+        var candidate = new FormulaRepairCandidate(After, false, [new(f.Atr, f.Field), new(f.Atr, second)]);
+        Assert.True((await f.Service.Apply(f.Question, await f.Request(candidate))).IsSuccess);
+        foreach (var field in new[] { f.Field, second })
+            db.FormResponses.Add(new FormResponse { Id = Guid.NewGuid(), ResponseId = f.Response,
+                FormFieldId = field, Value = "{\"a\":2,\"b\":4}" });
+        var key = PermissionKeys.CanReturnProductTestForCorrection;
+        db.RoleClaims.Add(new IdentityRoleClaim<Guid> { Id = 250, RoleId = (await db.UserRoles.SingleAsync()).RoleId,
+            ClaimType = AppConstants.Permission, ClaimValue = key });
+        db.PermissionTypes.Add(new PermissionType { Id = Guid.NewGuid(), RoleClaimId = 250, Key = key, Type = "Action" });
+        db.RoleClaims.RemoveRange(db.RoleClaims.Where(c => c.ClaimValue == PermissionKeys.CanRepairQuestionFormula
+            || c.ClaimValue == PermissionKeys.CanRepairTestFormula));
+        await db.SaveChangesAsync();
+        // Submission looks the step up through its query filter, which needs a live activity and operation.
+        var step = await db.ProductionActivitySteps.IgnoreQueryFilters().SingleAsync();
+        var activity = new ProductionActivity { Id = Guid.NewGuid() }; var operation = new Operation { Id = Guid.NewGuid(), Name = "Assay" };
+        db.AddRange(activity, operation);
+        step.ProductionActivityId = activity.Id; step.OperationId = operation.Id;
+        await db.SaveChangesAsync();
+        var corrections = new TestCorrectionService(db, f.Actor);
+        var forms = new FormRepository(db, null!, null!, null!, new FormulaSubmissionService(db, null!, f.Calculation));
+        var source = f.Response;
+        Assert.Empty(await f.Service.RecalculatePending(source));
+        var first = await forms.SubmitFormResponseFinal(source, f.Actor.UserId!.Value);
+        Assert.True(first.IsSuccess, string.Join(" ", first.Errors.Select(e => e.Description)));
+        for (var cycle = 1; cycle <= 2; cycle++)
+        {
+            var returned = await corrections.Return(source, TemplateRepairTestKind.Product, new("Check the readings again."));
+            Assert.True(returned.IsSuccess, returned.Error?.Description);
+            var draft = await db.Responses.SingleAsync(r => r.Id == returned.Value);
+            Assert.NotEmpty(await f.Service.RecalculatePending(source));
+            Assert.True(await LegacyFormulaConfigurationReader.Pending(db, draft));
+            Assert.Empty(await f.Service.RecalculatePending(draft.Id, f.Field));
+            Assert.Empty(await f.Service.RecalculatePending(draft.Id));
+            Assert.False(await LegacyFormulaConfigurationReader.Pending(db, draft));
+            var submitted = await forms.SubmitFormResponseFinal(draft.Id, f.Actor.UserId.Value);
+            Assert.True(submitted.IsSuccess, string.Join(" ", submitted.Errors.Select(e => e.Description)));
+            Assert.Equal(AnalyticalTestStatus.TestTaken, (await db.AnalyticalTestRequests.SingleAsync()).Status);
+            Assert.Equal(2, await db.LegacyFormulaRepairFinalizations.CountAsync(item => item.ResponseId == draft.Id));
+            var pins = await LegacyFormulaConfigurationReader.Latest(db, [draft.Id]);
+            var evaluations = await db.LegacyFormulaRepairEvaluations.ToListAsync();
+            Assert.Equal(2 * (cycle + 1), evaluations.Count);
+            Assert.All(pins, pin => Assert.Single(evaluations, evaluation => evaluation.PinId == pin.Id));
+            source = draft.Id;
+        }
+    }
+
+    [Fact]
+    public async Task Recalculation_requires_the_execution_permission_even_for_the_assigned_analyst()
+    {
+        const string key = PermissionKeys.CanExecuteFormulaResponse;
+        var action = typeof(FormulaRepairController).GetMethod(nameof(FormulaRepairController.Evaluate))!;
+        Assert.Equal(key, Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Empty(action.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Single(PermissionUtils.GeneratePermissions(), entry => entry.Key == key);
+        await using var f = new Fixture();
+        await f.Seed();
+        f.Db.RoleClaims.RemoveRange(f.Db.RoleClaims.Where(c => c.ClaimValue == key));
+        await f.Db.SaveChangesAsync();
+        var result = await f.Service.Evaluate(new(f.Atr, f.Field), LegacyFormulaRepairDefinition.Hash(After));
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Empty(f.Db.LegacyFormulaRepairEvaluations);
+    }
+
+    [Fact]
+    public async Task Unrelated_duplicate_responses_are_a_conflict_only_after_assignment_is_verified()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        var source = await f.Db.Responses.SingleAsync(r => r.Id == f.Response);
+        f.Db.Responses.Add(new Response { Id = Guid.NewGuid(), FormId = source.FormId,
+            BatchManufacturingRecordId = source.BatchManufacturingRecordId,
+            ProductionActivityStepId = source.ProductionActivityStepId, ReworkSequence = 1 });
+        await f.Db.SaveChangesAsync();
+        var target = new FormulaRepairTarget(f.Atr, f.Field);
+        var conflict = await f.Service.Evaluate(target, LegacyFormulaRepairDefinition.Hash(After));
+        Assert.Equal(ErrorType.Conflict, conflict.Error.Type);
+        Assert.Contains("more than one", conflict.Error.Description);
+        (await f.Db.FormFieldAssignees.SingleAsync()).AssigneeId = Guid.NewGuid();
+        await f.Db.SaveChangesAsync();
+        Assert.Equal(ErrorType.Forbidden, (await f.Service.Evaluate(target, LegacyFormulaRepairDefinition.Hash(After))).Error.Type);
+        Assert.Empty(f.Db.LegacyFormulaRepairEvaluations);
+    }
+
+    [Fact]
     public async Task Saving_readings_writes_the_newest_answer_and_recalculation_needs_no_separate_step()
     {
         await using var f = new Fixture(); await f.Seed();
@@ -1150,6 +1242,46 @@ public sealed class QuestionFormulaRepairTests
         var record = Assert.Single(f.Db.LegacyFormulaRepairFinalizations);
         Assert.Equal(f.Response, record.ResponseId);
         Assert.Equal((await f.Db.LegacyFormulaRepairEvaluations.SingleAsync()).Id, record.EvaluationId);
+    }
+
+    [Fact]
+    public async Task A_newly_approved_formula_is_used_when_the_same_readings_are_recalculated()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        const string definition = """{"type":2,"expression":"{\"mode\":\"capsule\",\"sampleCount\":2,\"nominal\":6}"}""";
+        const string fourResults = """
+            {"variables":[{"key":"capsulesWeight"},{"key":"shellsWeight"},{"key":"minimumContentWeight"},{"key":"maximumContentWeight"}],
+             "results":[{"key":"contentWeight","expression":":capsulesWeight - :shellsWeight"}]}
+            """;
+        const string withAverage = """
+            {"variables":[{"key":"capsulesWeight"},{"key":"shellsWeight"},{"key":"minimumContentWeight"},{"key":"maximumContentWeight"}],
+             "results":[{"key":"contentWeight","expression":":capsulesWeight - :shellsWeight"},
+             {"key":"averageContentWeight","expression":"(:capsulesWeight - :shellsWeight) / 2"}]}
+            """;
+        await f.Approve(definition, compiled: fourResults, definitionHash: new string('a', 64));
+        var candidate = new FormulaRepairCandidate(definition, false, [new(f.Atr, f.Field)]);
+        Assert.True((await f.Service.Apply(f.Question, await f.Request(candidate))).IsSuccess);
+        f.Db.FormResponses.Add(new FormResponse { Id = Guid.NewGuid(), ResponseId = f.Response, FormFieldId = f.Field,
+            Value = """{"inputs":{"bulkCapsules":"17","bulkShells":"4","capsWts":["8","9"],"shellWts":["1","3"]}}""" });
+        await f.Db.SaveChangesAsync();
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        var response = await f.Db.Responses.SingleAsync(item => item.Id == f.Response);
+        Assert.False(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+
+        // A revision approved afterwards makes the same readings stale until they are calculated with it.
+        await f.Approve(definition, revision: 3, compiled: withAverage, definitionHash: new string('b', 64));
+        Assert.True(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        Assert.False(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+
+        var evaluations = await f.Db.LegacyFormulaRepairEvaluations.OrderBy(item => item.EvaluatedAt).ToListAsync();
+        Assert.Equal([new string('a', 64), new string('b', 64)], evaluations.Select(item => item.BasisHash));
+        Assert.Contains("averageContentWeight", evaluations[1].ResultsJson);
+        Assert.DoesNotContain("averageContentWeight", evaluations[0].ResultsJson);
+        // Recalculating again reuses the result made with the current revision.
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        Assert.Equal(2, await f.Db.LegacyFormulaRepairEvaluations.CountAsync());
     }
 
     [Fact]
