@@ -38,6 +38,11 @@ public sealed class LegacyFormulaRepairEvaluation
     public string ResultsJson { get; set; } = "[]";
     public string EvidenceJson { get; set; } = "{}";
     public string EngineBuildHash { get; set; } = "";
+    /// <summary>
+    /// The formula the result was calculated with: the approved revision's definition hash, or the pin's own definition hash when
+    /// no approved revision matches the pin. Null for results recorded before it was kept; their basis follows from when they ran.
+    /// </summary>
+    public string? BasisHash { get; set; }
     public DateTime EvaluatedAt { get; set; }
 }
 
