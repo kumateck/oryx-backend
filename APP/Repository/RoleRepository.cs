@@ -1,5 +1,6 @@
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Authorization;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Roles;
@@ -89,18 +90,28 @@ public class RoleRepository(ApplicationDbContext context, IMapper mapper, UserMa
 
     public async Task<Result> UpdateRole(UpdateRoleRequest request, Guid id, Guid userid)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync();
         var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == id);
         if (role == null) return RoleErrors.NotFound(id);
-
         if (role.IsManager) return RoleErrors.IsManager;
 
-        role.Name = request.Name;
+        var name = request.Name.Trim();
+        var normalized = roleManager.NormalizeKey(name);
+        if (await context.Roles.IgnoreQueryFilters().AnyAsync(other =>
+                other.Id != id && (other.NormalizedName == normalized || other.Name == name)))
+            return RoleErrors.InvalidRoleName(name);
+
+        var actor = await CurrentPermissionSet.Load(context, userid);
+        if (AccessGuard.Missing(actor, PermissionKeys.CanEditRole, "edit roles") is { } denied) return denied;
+
+        role.Name = name;
         role.DisplayName = request.DisplayName;
-        role.NormalizedName = request.Name.Normalize();
+        role.NormalizedName = normalized;
         role.Type = request.Type;
         role.LastUpdatedById = userid;
-        context.Roles.Update(role);
+        role.UpdatedAt = DateTime.UtcNow;
         await context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Result.Success();
     }
