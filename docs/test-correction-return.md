@@ -4,6 +4,8 @@
 
 QC checking can return the current submitted product, raw material, or packaging worksheet to **Under test**. A nonblank reason (at most 2000 characters) is required. The original submitted response, formula evidence and authors remain immutable. A linked correction draft retains its answers, question/revision identities, repaired formula configuration, sample and field assignments. Governed formula execution and repaired results must be recalculated in the new cycle; previous finalization evidence is never reused.
 
+When recalculating a repaired field, Oryx follows the recorded returns for the same test and form to identify the current draft. A request for a previous response cannot recalculate the new draft. If multiple worksheets remain without a return linking them, Oryx reports a worksheet conflict and leaves the results unchanged.
+
 Only assigned analysts with current testing permission may edit or resubmit a correction. A certificate is blocked until it is resubmitted. Product analysis actor/date are recorded on resubmission. Material retests reopen their own testing progress and leave the batch frozen. Checked, approved, rejected, superseded, and formal QA rework records cannot use this pre-COA action. Existing post-approval rework remains separate.
 
 The history shows every return's actor, time and reason on both the checking and analyst entry/progress pages. Product history is under Quality Control / Analytical Test Request Products; raw/packaging history is under Quality Control / Goods Receipt Note. Administrators explicitly assign the six new permissions; none are automatically granted:
