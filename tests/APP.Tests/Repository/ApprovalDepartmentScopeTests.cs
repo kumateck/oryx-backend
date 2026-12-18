@@ -5,6 +5,7 @@ using APP.Services.Approvals;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.ProductionSchedules;
@@ -93,6 +94,65 @@ public class ApprovalDepartmentScopeTests
         db.UserRoles.Remove(membership);
         await db.SaveChangesAsync();
         Assert.Empty(await Waiting());
+    }
+
+    [Fact]
+    public async Task Certificate_assigned_to_a_nonproduction_role_reaches_its_members_in_production()
+    {
+        await using var db = Context();
+        var quality = new Department { Id = Guid.NewGuid(), Name = "Quality control", Type = DepartmentType.NonProduction };
+        var signer = new Role { Id = Guid.NewGuid(), Name = "Certificate signers", Type = DepartmentType.NonProduction };
+        var reviewer = User(syrup);
+        var colleague = User(quality);
+        var analyst = User(quality);
+        db.AddRange(quality, syrup, signer, manager, reviewer, colleague, analyst);
+        db.UserRoles.AddRange(new IdentityUserRole<Guid> { UserId = colleague.Id, RoleId = signer.Id },
+            new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id });
+
+        var form = new Form { Id = Guid.NewGuid(), Name = "Test result" };
+        Response Certificate(Guid? role, Guid? person = null) => new()
+        {
+            Id = Guid.NewGuid(), Form = form, FormId = form.Id,
+            Approvals = [new ResponseApproval {
+                Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = role, UserId = person,
+                Order = 1, Required = true, ActivatedAt = DateTime.UtcNow
+            }]
+        };
+
+        var shared = Certificate(signer.Id);
+        var personal = Certificate(null, reviewer.Id);
+        var production = Certificate(manager.Id);
+        var own = Certificate(signer.Id);
+        var held = Certificate(signer.Id);
+        held.Approvals[0].ActivatedAt = null;
+        var returned = Certificate(signer.Id);
+        returned.CoaReturnKind = CertificateReturnKind.Review;
+        var stale = Certificate(signer.Id);
+        stale.Approvals.Add(new ResponseApproval {
+            Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), ApprovalRound = 2,
+            UserId = reviewer.Id, ActivatedAt = DateTime.UtcNow
+        });
+        db.AddRange(shared, personal, production, own, held, returned, stale);
+        await Save(db, (shared, analyst), (personal, analyst), (production, analyst),
+            (own, reviewer), (held, analyst), (returned, analyst), (stale, analyst));
+
+        var repository = Repository(db);
+        List<Guid> roles = [manager.Id, signer.Id];
+        async Task<List<ApprovalEntity>> Queue() =>
+            await repository.GetEntitiesRequiringApproval(reviewer.Id, roles, nameof(Response));
+
+        Assert.Empty(await Queue());
+        var membership = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = signer.Id };
+        db.UserRoles.Add(membership);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(shared.Id, Assert.Single(await Queue()).Id);
+        Assert.Equal(1, (await repository.GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, roles))[nameof(Response)]);
+        Assert.Empty(await repository.GetEntitiesRequiringApproval(colleague.Id, [signer.Id], nameof(Response), viewerId: reviewer.Id));
+
+        db.UserRoles.Remove(membership);
+        await db.SaveChangesAsync();
+        Assert.Empty(await Queue());
     }
 
     [Fact]

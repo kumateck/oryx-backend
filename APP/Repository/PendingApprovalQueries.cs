@@ -23,6 +23,7 @@ using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
+using SHARED;
 
 namespace APP.Repository;
 
@@ -146,17 +147,30 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         ),
         x => x.Employee.DepartmentId));
 
-    internal IQueryable<Response> Responses => departmentScope.NotOwn(departmentScope.Apply(context.Responses
-        .Where(bs =>
-            !bs.Approved && !bs.Rejected && bs.CoaReturnKind == null && bs.Approvals.Any(a =>
-                a.ApprovalRound == bs.Approvals.Max(item => item.ApprovalRound)
-                &&
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<Response> Responses
+    {
+        get
+        {
+            if (departmentScope.Denied) return context.Responses.Where(_ => false);
+            var home = departmentScope.DepartmentId;
+            // QC may prepare certificates for a different department. Only a current member of
+            // the non-production role assigned to this open stage may cross that boundary.
+            var sharedRoles = from link in context.UserRoles
+                              join role in context.Roles on link.RoleId equals role.Id
+                              where link.UserId == userId && role.Type == DepartmentType.NonProduction
+                              select role.Id;
+
+            return departmentScope.NotOwn(context.Responses.Where(response =>
+                !response.Approved && !response.Rejected && response.CoaReturnKind == null &&
+                response.Approvals.Any(stage =>
+                    stage.ApprovalRound == response.Approvals.Max(item => item.ApprovalRound)
+                    && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue
+                    && (stage.UserId == userId || (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))
+                    && (home == null || response.CreatedBy.DepartmentId == home
+                        || (!departmentScope.IsDelegated && stage.UserId == null && stage.RoleId.HasValue
+                            && sharedRoles.Contains(stage.RoleId.Value))))));
+        }
+    }
 
     internal IQueryable<ProformaInvoice> ProformaInvoices => departmentScope.NotOwn(InDivision(context.ProformaInvoices
         .Where(bs =>
