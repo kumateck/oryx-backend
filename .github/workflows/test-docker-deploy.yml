@@ -41,25 +41,46 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     needs: build
+    outputs:
+      pending: ${{ steps.pending.outputs.pending }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
 
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.5.4
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Check for pending migrations
+        id: pending
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: bash .github/scripts/pending-migrations.sh oryxtestdb
+
       - name: Set up .NET
+        if: steps.pending.outputs.pending == 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
 
       - name: Install dotnet-ef
+        if: steps.pending.outputs.pending == 'true'
         run: |
           dotnet tool install -g dotnet-ef --version 9.0.3
           echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
 
       - name: Restore
+        if: steps.pending.outputs.pending == 'true'
         run: dotnet restore Oryx.sln
 
       - name: Generate idempotent migration script
+        if: steps.pending.outputs.pending == 'true'
         run: |
           dotnet ef migrations script --idempotent \
             --project INFRASTRUCTURE/INFRASTRUCTURE.csproj \
@@ -67,6 +88,7 @@ jobs:
             -o migration.sql
 
       - name: Upload migration script
+        if: steps.pending.outputs.pending == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: migration-script
@@ -79,6 +101,7 @@ jobs:
 
     steps:
       - name: Download migration script
+        if: needs.migrate.outputs.pending == 'true'
         uses: actions/download-artifact@v4
         with:
           name: migration-script
@@ -92,11 +115,13 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Copy migration script to server
+        if: needs.migrate.outputs.pending == 'true'
         run: |
           scp -o StrictHostKeyChecking=no -P "${{ secrets.SSH_PORT }}" migration.sql \
             "${{ secrets.SSH_USERNAME }}"@"${{ secrets.SSH_HOST }}":/tmp/migration_${{ github.run_id }}.sql
 
       - name: Apply database migration
+        if: needs.migrate.outputs.pending == 'true'
         run: |
           ssh -o StrictHostKeyChecking=no "${{ secrets.SSH_USERNAME }}"@"${{ secrets.SSH_HOST }}" -p "${{ secrets.SSH_PORT }}" << EOF
             set -e
