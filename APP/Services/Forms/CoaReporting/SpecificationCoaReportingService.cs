@@ -31,7 +31,7 @@ public sealed class SpecificationCoaReportingService(ApplicationDbContext db)
     }
 
     private sealed record Field(Guid FormFieldId, Guid FormSectionId, string SectionName, string QuestionLabel, QuestionType QuestionType, bool TemplateReportOnCoa,
-        List<AssayOutputDto> Outputs, string? OutputsError);
+        List<AssayOutputDto> Outputs, string? OutputsError, int? OutputsRevision = null, CoaPendingFormulaRevisionDto? PendingRevision = null);
 
     /// <summary>The stored choice as the certificate reads it.</summary>
     internal static CoaOutputChoiceDto Choice(SpecificationCoaOutput row) => new()
@@ -219,6 +219,8 @@ public sealed class SpecificationCoaReportingService(ApplicationDbContext db)
                 Outputs = field.Outputs.Select(output => new CoaOutputOptionDto { Key = output.Key, Label = output.Label, Unit = output.Unit }).ToList(),
                 OutputsError = field.OutputsError,
                 OutputChoice = choiceByField.GetValueOrDefault(field.FormFieldId),
+                OutputsRevision = field.OutputsRevision,
+                PendingRevision = field.PendingRevision,
             }).ToList(),
             Reason = latest?.Reason,
             SavedAt = latest?.SavedAt,
@@ -238,16 +240,30 @@ public sealed class SpecificationCoaReportingService(ApplicationDbContext db)
         {
             List<AssayOutputDto> outputs = [];
             string? error = null;
+            int? revision = null;
+            CoaPendingFormulaRevisionDto? pending = null;
             if (row.Question.Type == QuestionType.Formula)
             {
-                try { outputs = (await AssayFormulaSource.Load(db, row)).Outputs; }
+                try { var source = await AssayFormulaSource.Load(db, row); outputs = source.Outputs; revision = source.Revision; }
                 catch (Exception failure) when (failure is ArgumentException or JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
                 { error = failure.Message; }
+                pending = await PendingRevision(row.QuestionId, revision);
             }
-            result.Add(new Field(row.Id, row.FormSectionId, FormErrors.PlainName(row.FormSection.Name), row.Question.Label, row.Question.Type, row.ReportOnCoa, outputs, error));
+            result.Add(new Field(row.Id, row.FormSectionId, FormErrors.PlainName(row.FormSection.Name), row.Question.Label, row.Question.Type, row.ReportOnCoa,
+                outputs, error, revision, pending));
         }
         return result;
     }
+
+    /// <summary>A draft or in-review revision of the question's formula newer than the one whose outputs are listed.</summary>
+    private async Task<CoaPendingFormulaRevisionDto?> PendingRevision(Guid questionId, int? listed) =>
+        await db.QuestionFormulaDefinitions.AsNoTracking().Where(link => link.QuestionId == questionId)
+            .SelectMany(link => db.FormulaRevisions.Where(item => item.FormulaDefinitionId == link.FormulaDefinitionId
+                && (item.Status == DOMAIN.Entities.Formulas.FormulaRevisionStatus.Draft || item.Status == DOMAIN.Entities.Formulas.FormulaRevisionStatus.InReview)
+                && (listed == null || item.Revision > listed)))
+            .OrderByDescending(item => item.Revision)
+            .Select(item => new CoaPendingFormulaRevisionDto { Revision = item.Revision, Status = item.Status })
+            .FirstOrDefaultAsync();
 
     private static Error Denied(Subject subject, string? key) => Error.Forbidden("CoaReporting.Permission", key is null
         ? "This specification's material kind has no certificate reporting permission."

@@ -111,6 +111,17 @@ public class CoaReportingFieldDto
     public string OutputsError { get; set; }
     /// <summary>The specification's output choice, or null when every output prints and the usual result is compared.</summary>
     public CoaOutputChoiceDto OutputChoice { get; set; }
+    /// <summary>The approved formula revision the outputs come from; null for a test that is not a governed formula.</summary>
+    public int? OutputsRevision { get; set; }
+    /// <summary>A newer revision of the test's formula that is not approved yet, so its outputs are not listed; null when there is none.</summary>
+    public CoaPendingFormulaRevisionDto PendingRevision { get; set; }
+}
+
+public class CoaPendingFormulaRevisionDto
+{
+    public int Revision { get; set; }
+    /// <summary>Draft or in review.</summary>
+    public DOMAIN.Entities.Formulas.FormulaRevisionStatus Status { get; set; }
 }
 
 public class SpecificationCoaReportingDto
