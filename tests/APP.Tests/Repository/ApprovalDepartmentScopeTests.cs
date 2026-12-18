@@ -1,4 +1,7 @@
+using System.Security.Claims;
+using API.Authorization;
 using APP.Repository;
+using APP.Services.Approvals;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
@@ -13,7 +16,12 @@ using DOMAIN.Entities.Users;
 using DOMAIN.Entities.StockAdjustments;
 using DOMAIN.Entities.Warehouses;
 using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SHARED;
 using SHARED.Services.Identity;
@@ -30,6 +38,62 @@ public class ApprovalDepartmentScopeTests
     private readonly Department sales = new() { Id = Guid.NewGuid(), Name = "Sales", Type = DepartmentType.NonProduction };
     private readonly Role manager = new() { Id = Guid.NewGuid(), Name = "General Manager Production", Type = DepartmentType.Production };
     private readonly Role procurement = new() { Id = Guid.NewGuid(), Name = "Procurement Manager", Type = DepartmentType.NonProduction };
+
+    [Fact]
+    public async Task Existing_role_work_follows_membership_on_the_next_request_with_the_same_sign_in()
+    {
+        await using var db = Context();
+        var reviewer = User(beta);
+        var colleague = User(beta);
+        var author = User(beta);
+        var otherAuthor = User(syrup);
+        var shared = Order(author, role: manager.Id);
+        var personal = Order(author, user: colleague.Id);
+        var outside = Order(otherAuthor, role: manager.Id);
+        var previous = Order(author, role: procurement.Id);
+        db.AddRange(beta, syrup, manager, procurement, reviewer, colleague, author, otherAuthor,
+            shared, personal, outside, previous);
+        db.UserRoles.AddRange(new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = procurement.Id },
+            new IdentityUserRole<Guid> { UserId = colleague.Id, RoleId = manager.Id });
+        await Save(db, (shared, author), (personal, author), (outside, otherAuthor), (previous, author));
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, reviewer.Id.ToString()),
+            new Claim(ClaimTypes.Role, procurement.Name!)
+        ], "Bearer"));
+        await using var services = new ServiceCollection().AddSingleton(db).BuildServiceProvider();
+        var repository = Repository(db);
+        var queue = new ApprovalDelegationService(db);
+
+        async Task<Guid[]> Waiting()
+        {
+            var http = new DefaultHttpContext { RequestServices = services };
+            var validation = new TokenValidatedContext(http,
+                new AuthenticationScheme("Bearer", null, typeof(JwtBearerHandler)), new JwtBearerOptions())
+                { Principal = principal };
+            await ActiveAccount.Require(validation);
+            Assert.Null(validation.Result?.Failure);
+            Assert.Equal(reviewer.Id.ToString(), http.Items["Sub"]);
+            Assert.Equal(beta.Id.ToString(), http.Items["Department"]);
+            var roles = Assert.IsType<List<Guid>>(http.Items["Roles"]);
+            var rows = await queue.Pending(repository, reviewer.Id, roles, nameof(BillingSheet), DateTime.UtcNow);
+            var counts = await queue.Statistics(repository, reviewer.Id, roles, DateTime.UtcNow);
+            Assert.Equal(rows.Count, counts.GetValueOrDefault(nameof(BillingSheet)));
+            return rows.Select(row => row.Entity.Id).ToArray();
+        }
+
+        Assert.Equal(previous.Id, Assert.Single(await Waiting()));
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync(link => link.UserId == reviewer.Id));
+        var membership = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id };
+        db.UserRoles.Add(membership);
+        await db.SaveChangesAsync();
+        Assert.Equal(shared.Id, Assert.Single(await Waiting()));
+        Assert.True(await db.UserRoles.AnyAsync(link => link.UserId == colleague.Id && link.RoleId == manager.Id));
+
+        db.UserRoles.Remove(membership);
+        await db.SaveChangesAsync();
+        Assert.Empty(await Waiting());
+    }
 
     [Fact]
     public async Task Production_users_only_see_their_departments_approvals_regardless_of_role_assignment()
