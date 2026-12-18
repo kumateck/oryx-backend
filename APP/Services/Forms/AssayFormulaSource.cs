@@ -13,7 +13,7 @@ namespace APP.Services.Forms;
 
 /// <summary>Reuses the server formula engine; reporting never trusts a result posted by the browser.</summary>
 internal sealed record AssayFormulaSource(string Authoring, string Hash, JsonElement Definition, string DefinitionHash,
-    bool Legacy, bool Percentage, bool Average, List<AssayOutputDto> Outputs)
+    bool Legacy, bool Percentage, bool Average, List<AssayOutputDto> Outputs, int? Revision = null)
 {
     internal static async Task<AssayFormulaSource> Load(ApplicationDbContext db, FormField field, string? authoring = null)
     {
@@ -49,7 +49,7 @@ internal sealed record AssayFormulaSource(string Authoring, string Hash, JsonEle
         if (average) outputs.Insert(0, new("average", "Average content"));
         if (outputs.Count is 0 or > 100) throw new ArgumentException("This formula has no supported reportable outputs.");
         return new(raw, LegacyFormulaRepairDefinition.Hash(raw), definition, definitionHash, approved is null,
-            config["percentageResults"]?.ToString() == "true" || config["percent"]?.ToString() == "true", average, outputs);
+            config["percentageResults"]?.ToString() == "true" || config["percent"]?.ToString() == "true", average, outputs, approved?.Revision);
     }
 
     internal async Task<Result<Dictionary<string, decimal>>> Evaluate(ApplicationDbContext db, IFormulaCalculationClient? client, string answer)

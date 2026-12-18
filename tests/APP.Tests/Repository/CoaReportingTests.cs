@@ -226,6 +226,29 @@ public sealed class CoaReportingTests
         Assert.Equal("averageContentWeight", applied.Value.ComparedOutputKey);
     }
 
+    [Fact]
+    public async Task A_formula_test_names_its_approved_revision_and_a_newer_one_awaiting_approval()
+    {
+        var f = new Fixture(PermissionKeys.CanEditProductCoaReportedTests);
+        var (field, _) = f.AddUniformity();
+        var service = new SpecificationCoaReportingService(f.Db);
+        var listed = (await service.Get(f.Spec.Id, AnalysisType.Chemical)).Value.Fields.Single(item => item.FormFieldId == field);
+        Assert.Equal(1, listed.OutputsRevision);
+        Assert.Null(listed.PendingRevision);
+
+        var approved = await f.Db.FormulaRevisions.SingleAsync();
+        // Revisions can only be created as drafts; the fixture's approved revision is the one with an approval date.
+        f.Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = approved.FormulaDefinitionId,
+                Revision = 2, AuthoringPayloadJson = approved.AuthoringPayloadJson, DefinitionHash = "next", FormulaLanguageVersion = "oryx-formula-v1",
+                NumericPolicyVersion = approved.NumericPolicyVersion, ReleaseEvidenceHash = "evidence", TestCasesJson = "[]", AuthoringPayloadHash = "authoring",
+                DefinitionJson = approved.DefinitionJson });
+        await f.Db.SaveChangesAsync();
+
+        listed = (await service.Get(f.Spec.Id, AnalysisType.Chemical)).Value.Fields.Single(item => item.FormFieldId == field);
+        Assert.Equal(1, listed.OutputsRevision);
+        Assert.Equal((2, DOMAIN.Entities.Formulas.FormulaRevisionStatus.Draft), (listed.PendingRevision!.Revision, listed.PendingRevision.Status));
+    }
+
     [Theory]
     [InlineData("averageCapsuleWeight", "averageContentWeight", CoaUnitConversion.AsRecorded, "CoaReporting.Compared")]
     [InlineData("averageContentWeight", "massBalance", CoaUnitConversion.AsRecorded, "CoaReporting.Compared")]
@@ -343,8 +366,7 @@ public sealed class CoaReportingTests
             Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = question.Id, FormulaDefinitionId = definition.Id });
             var results = new[] { "contentWeight", "averageContentWeight", "averageCapsuleWeight", "plusDeviation", "minusDeviation" }
                 .Select(key => new { key, label = key, expression = ":capsulesWeight", unit = key.EndsWith("Deviation") ? "%" : null });
-            Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = definition.Id, Revision = 1,
-                ApprovedAt = DateTime.UtcNow, AuthoringPayloadJson = authoring, DefinitionHash = "hash", FormulaLanguageVersion = "oryx-formula-v1",
+            Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = definition.Id, Revision = 1, ApprovedAt = DateTime.UtcNow, AuthoringPayloadJson = authoring, DefinitionHash = "hash", FormulaLanguageVersion = "oryx-formula-v1",
                 NumericPolicyVersion = "oryx-decimal-v1-half-up", ReleaseEvidenceHash = "evidence", TestCasesJson = "[]", AuthoringPayloadHash = "authoring",
                 DefinitionJson = JsonSerializer.Serialize(new { variables = Array.Empty<object>(), results }) });
             var response = new Response { Id = Guid.NewGuid(), FormId = Spec.FormId,
