@@ -32,7 +32,7 @@ public sealed partial class QuestionFormulaRepairService
         var problems = new List<string>();
         foreach (var pin in pins)
         {
-            var result = await Evaluate(new(atr, pin.FormFieldId), pin.DefinitionHash);
+            var result = await Evaluate(new(atr, pin.FormFieldId), pin.DefinitionHash, response.Id);
             if (result.IsFailure)
                 problems.Add($"{labels.GetValueOrDefault(pin.FormFieldId) ?? "Formula"}: {string.Join(" ", result.Errors.Select(e => e.Description))}");
         }

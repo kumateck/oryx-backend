@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using APP.Services.Forms;
 using APP.Utils;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Formulas;
@@ -15,17 +16,22 @@ public sealed partial class QuestionFormulaRepairService
     /// Recalculates a repaired field from its saved readings on the server. Reads and the engine call run without locks;
     /// a short transaction then rechecks permission, record state, the pin and the readings before recording the result.
     /// </summary>
-    public async Task<Result<Guid>> Evaluate(FormulaRepairTarget target, string expectedConfigurationHash)
+    public Task<Result<Guid>> Evaluate(FormulaRepairTarget target, string expectedConfigurationHash) =>
+        Evaluate(target, expectedConfigurationHash, null);
+
+    private async Task<Result<Guid>> Evaluate(FormulaRepairTarget target, string expectedConfigurationHash, Guid? expectedResponseId)
     {
         var grants = await Grants();
         if (!grants.Contains(PermissionKeys.CanExecuteFormulaResponse)) return Denied();
         var field = await db.FormFields.AsNoTracking().SingleOrDefaultAsync(f => f.Id == target.FormFieldId);
         if (field is null) return Conflict("Formula field not found.");
         var impact = await Load(field.QuestionId); if (impact is null) return Conflict("Formula question unavailable.");
-        var selected = await Resolve(impact, target, grants);
-        if (selected is null) return Denied();
+        var (selected, problem) = await Locate(impact, target, grants);
+        if (selected is null) return problem ?? Denied();
         var closed = await Closed(selected); if (closed is not null) return Conflict(closed);
         if (selected.Response is not { } response) return Conflict("No readings are saved for this test yet. Enter the readings, save, then recalculate.");
+        if (expectedResponseId.HasValue && expectedResponseId != response.Id)
+            return Conflict("The worksheet changed. Reload the current worksheet before recalculating.");
         var pin = impact.Pins.SingleOrDefault(p => p.ResponseId == response.Id && p.FormFieldId == field.Id);
         if (pin is null || !pin.RequiresRecalculation || pin.DefinitionHash != expectedConfigurationHash)
             return Error.Conflict("FormulaRepair.StaleConfiguration", "The repair configuration changed. Reload the test.");
@@ -42,12 +48,11 @@ public sealed partial class QuestionFormulaRepairService
         var calculated = await Calculate(field.QuestionId, pin, answer);
         if (calculated.IsFailure) return Failed<Guid>(calculated);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted) : null;
+        await TestCorrectionGuard.Lock(db, response.MaterialBatchId, response.BatchManufacturingRecordId, response.ProductionActivityStepId);
         // Recheck everything the result depends on; any change means the analyst must reload and retry.
-        grants = await Grants();
-        if (!grants.Contains(PermissionKeys.CanExecuteFormulaResponse)) return Denied();
         var freshResponse = await db.Responses.AsNoTracking().SingleAsync(r => r.Id == response.Id);
         var freshAtr = await LoadTest(selected.Atr.Id);
-        if (freshAtr is null || !await CanAccess(freshAtr, selected.Field, grants)) return Denied();
+        if (freshAtr is null) return Denied();
         closed = await Closed(selected with { Atr = freshAtr, Response = freshResponse });
         if (closed is not null) return Conflict(closed);
         var latestPin = (await LegacyFormulaConfigurationReader.RecalculationPins(db, freshResponse, field.Id)).SingleOrDefault();
@@ -57,6 +62,9 @@ public sealed partial class QuestionFormulaRepairService
             return Error.Conflict("FormulaRepair.StaleConfiguration", "The readings or formula changed during recalculation. Reload the test and recalculate again.");
         var duplicate = await db.LegacyFormulaRepairEvaluations.AsNoTracking()
             .Where(e => e.PinId == pin.Id && e.InputHash == inputHash && e.BasisHash == calculated.Value.BasisHash).Select(e => (Guid?)e.Id).SingleOrDefaultAsync();
+        grants = await Grants();
+        if (!grants.Contains(PermissionKeys.CanExecuteFormulaResponse) || !await CanAccess(freshAtr, selected.Field, grants))
+            return Denied();
         if (duplicate is { } done) return done;
         var execution = new LegacyFormulaRepairEvaluation { Id = Guid.NewGuid(), PinId = pin.Id, ActorId = identity.UserId!.Value,
             InputHash = inputHash, ResultsJson = calculated.Value.ResultsJson, EngineBuildHash = calculated.Value.EngineBuildHash, BasisHash = calculated.Value.BasisHash,

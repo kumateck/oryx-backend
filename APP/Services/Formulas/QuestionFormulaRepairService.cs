@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using APP.Services.Authorization;
+using APP.Services.Forms;
 using APP.Utils;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.Forms;
@@ -89,6 +90,8 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         }
         if (response.DeletedAt.HasValue || response.CheckedAt.HasValue || response.Approved || response.Rejected || response.FormRevisionId.HasValue)
             return "The response is closed, deleted or governed.";
+        if (await TestCorrectionGuard.IsReturned(db, response.Id))
+            return "This worksheet was returned for correction. Reload the current worksheet.";
         if (await db.ResponseApprovals.AnyAsync(a => a.ResponseId == response.Id) ||
             await db.ResponseFormulaSubmissionSets.AnyAsync(s => s.ResponseId == response.Id) ||
             await db.ResponseFormulaSnapshots.AnyAsync(s => s.ResponseId == response.Id))
@@ -96,28 +99,32 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         return null;
     }
 
-    /// <summary>Resolves ATR, response and placement on the server; a browser-supplied response ID is never trusted.</summary>
-    private async Task<Selected?> Resolve(Impact impact, FormulaRepairTarget target, HashSet<string> grants, RepairTest? known = null) =>
-        (await Locate(impact, target, grants, known)).Selected;
-
-    /// <summary>
-    /// Like <see cref="Resolve"/>, but says why a field on the test's own form cannot be repaired. <c>OnForm</c> is false when the
-    /// field is not on the test's raw data form at all, so it is not one of the test's fields.
-    /// </summary>
-    private async Task<(Selected? Selected, bool OnForm, string? Problem)> Locate(Impact impact, FormulaRepairTarget target, HashSet<string> grants,
+    /// <summary>Resolve the test and field server-side. Only report problems for fields on the test's own form.</summary>
+    private async Task<(Selected? Selected, Error? Problem)> Locate(Impact impact, FormulaRepairTarget target, HashSet<string> grants,
         RepairTest? known = null)
     {
         var field = impact.Fields.SingleOrDefault(f => f.Id == target.FormFieldId && !f.DeletedAt.HasValue && !f.FormSection.DeletedAt.HasValue);
         var test = known ?? await LoadTest(target.AtrId);
-        if (field is null || test is null) return (null, false, null);
+        if (field is null || test is null) return (null, null);
         var formIds = await TestForms(test);
-        if (!formIds.Contains(field.FormSection.FormId)) return (null, false, null);
+        if (!formIds.Contains(field.FormSection.FormId)) return (null, null);
+        if (await AccessProblem(test, field, grants) is { } problem)
+            return (null, Error.Forbidden("FormulaRepair.Permission", problem));
         var responses = impact.Responses.Where(r => r.FormId == field.FormSection.FormId && !r.DeletedAt.HasValue && test.Owns(r)).ToList();
-        if (responses.Count > 1) return (null, true, test.IsMaterial
-            ? "This material test has more than one worksheet response for its sample. Reconcile them before repairing."
-            : "This test has more than one worksheet response for its production step. Reconcile them before repairing.");
-        var problem = await AccessProblem(test, field, grants);
-        return problem is null ? (new(target, test, responses.SingleOrDefault(), field), true, null) : (null, true, problem);
+        if (responses.Count > 1)
+        {
+            // A return preserves the submitted worksheet alongside its correction. Only follow
+            // audited links within this test and form. Unrelated duplicates remain ambiguous.
+            var ids = responses.Select(r => r.Id).ToList();
+            var returned = await db.TestCorrectionReturns
+                .Where(h => ids.Contains(h.SourceResponseId) && ids.Contains(h.CorrectionResponseId))
+                .Select(h => h.SourceResponseId).ToListAsync();
+            responses.RemoveAll(r => returned.Contains(r.Id));
+            if (responses.Count != 1) return (null, Conflict(test.IsMaterial
+                ? "This material test has more than one worksheet response for its sample. Reconcile them before recalculating or repairing."
+                : "This test has more than one worksheet response for its production step. Reconcile them before recalculating or repairing."));
+        }
+        return (new(target, test, responses.SingleOrDefault(), field), null);
     }
 
     /// <summary>
@@ -166,7 +173,7 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
             if (located.Selected is not { } found)
             {
                 // Only the opened test explains a refusal; other tests the user cannot reach stay out of the list.
-                if (located.OnForm && atr.Id == atrId) tests.Add(new(atr.Id, null, field.Id, label, false, located.Problem));
+                if (located.Problem is { } problem && atr.Id == atrId) tests.Add(new(atr.Id, null, field.Id, label, false, problem.Description));
                 continue;
             }
             var blocker = await Closed(found);
@@ -267,7 +274,8 @@ public sealed partial class QuestionFormulaRepairService(ApplicationDbContext db
         var selected = new List<Selected>(); var missing = new List<string>(); var labels = new List<FormulaRepairPreviewTestDto>();
         foreach (var target in candidate.Targets)
         {
-            var row = await Resolve(impact, target, grants); if (row is null) return Denied();
+            var (row, problem) = await Locate(impact, target, grants);
+            if (row is null) return problem ?? Denied();
             var closed = await Closed(row); if (closed is not null) blockers.Add(closed);
             var captured = row.Response is { } response ? CapturedDefinition(impact, response, row.Field) : UnansweredDefinition(impact, row);
             if (StartedFormula(row) is not null && captured == candidate.Definition)
