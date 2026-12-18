@@ -9,12 +9,16 @@ using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
+using INFRASTRUCTURE.Migrations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using SHARED.Requests;
 using SHARED.Services.Identity;
 using IDatabase = StackExchange.Redis.IDatabase;
@@ -87,6 +91,7 @@ public sealed class AccessControlTests
         Assert.Null(Policy(typeof(UserController), nameof(UserController.DisableUser)));
         Assert.Equal(PermissionKeys.CanUpdateExistingPermission, Policy(typeof(PermissionController), nameof(PermissionController.UpdateRolePermissions)));
         Assert.Equal(PermissionKeys.CanViewPermissions, Policy(typeof(PermissionController), nameof(PermissionController.GetPermissionsByRole)));
+        Assert.Equal(PermissionKeys.CanEditRole, Policy(typeof(RoleController), nameof(RoleController.UpdateRole)));
         Assert.Equal(PermissionKeys.CanCreateRole, Policy(typeof(RoleController), nameof(RoleController.CreateRole)));
         Assert.Equal(PermissionKeys.CanCreateNewApproval, Policy(typeof(ApprovalController), nameof(ApprovalController.CreateApproval)));
         // One's own approvals (QA) or anyone's (IT): the repository checks which key applies.
@@ -103,7 +108,7 @@ public sealed class AccessControlTests
             Assert.Empty(upload.GetCustomAttributes<AllowAnonymousAttribute>());
 
         var catalog = PermissionUtils.GeneratePermissions().ToList();
-        foreach (var key in new[] { PermissionKeys.CanAssignUserRole, PermissionKeys.CanDeleteUser, PermissionKeys.CanApproveMaterialBatch,
+        foreach (var key in new[] { PermissionKeys.CanAssignUserRole, PermissionKeys.CanEditRole, PermissionKeys.CanEditUser, PermissionKeys.CanDeleteUser, PermissionKeys.CanApproveMaterialBatch,
                      PermissionKeys.CanRequestRetestProductTest, PermissionKeys.CanCompleteRetestProductTest })
             Assert.Single(catalog, permission => permission.Key == key);
     }
@@ -175,6 +180,143 @@ public sealed class AccessControlTests
     }
 
     private static UserRepository Users(ApplicationDbContext db) => new(db, null!, null!, null!, null!, null!);
+
+    [Fact]
+    public async Task Changing_role_uses_the_checked_role_even_when_its_lookup_name_is_mixed_case()
+    {
+        await using var db = Context(Guid.NewGuid());
+        var actor = AddUser(db, AddRole(db, "editors", PermissionKeys.CanAssignUserRole));
+        var target = AddUser(db, AddRole(db, "previous"));
+        target.SecurityStamp = Guid.NewGuid().ToString();
+        var role = AddRole(db, "Deputy QA Manager");
+        role.NormalizedName = role.Name;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        using var manager = new UserManager<User>(
+            new UserStore<User, Role, ApplicationDbContext, Guid>(db), Options.Create(new IdentityOptions()),
+            new PasswordHasher<User>(), [], [], new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(),
+            null!, NullLogger<UserManager<User>>.Instance);
+        var repository = new UserRepository(db, manager, null!, null!, null!, null!);
+        var result = await repository.UpdateRolesOfUser(new() { RoleNames = [role.Name!] }, target.Id, actor.Id);
+
+        Assert.True(result.IsSuccess);
+        db.ChangeTracker.Clear();
+        Assert.Equal(role.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+    }
+
+    [Fact]
+    public async Task Both_role_change_paths_require_assignment_and_profile_edits_also_require_edit()
+    {
+        await using var db = Context(Guid.NewGuid());
+        var editOnly = AddUser(db, AddRole(db, "editors", PermissionKeys.CanEditUser));
+        var assignOnly = AddUser(db, AddRole(db, "assigners", PermissionKeys.CanAssignUserRole));
+        var both = AddUser(db, AddRole(db, "both", PermissionKeys.CanEditUser, PermissionKeys.CanAssignUserRole));
+        var previous = AddRole(db, "previous");
+        previous.NormalizedName = previous.Name;
+        var target = AddUser(db, previous);
+        var role = AddRole(db, "New Role");
+        role.NormalizedName = role.Name;
+        await db.SaveChangesAsync();
+
+        var repository = Users(db);
+        var change = new UpdateUserRoleRequest { RoleNames = [role.Name!] };
+        var edit = new DOMAIN.Entities.Users.Request.UpdateUserRequest { FirstName = "New", LastName = "User", RoleName = role.Name };
+        Assert.Equal("Access.Permission", (await repository.UpdateRolesOfUser(change, target.Id, editOnly.Id)).Error.Code);
+        Assert.Equal("Access.Permission", (await repository.UpdateUser(edit, target.Id, editOnly.Id)).Error.Code);
+        Assert.Equal("Access.Permission", (await repository.UpdateUser(edit, target.Id, assignOnly.Id)).Error.Code);
+        Assert.Equal(previous.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+        Assert.Equal("Test", target.FirstName);
+
+        Assert.True((await repository.UpdateUser(edit, target.Id, both.Id)).IsSuccess);
+        Assert.True((await repository.UpdateRolesOfUser(change, target.Id, assignOnly.Id)).IsSuccess);
+        db.ChangeTracker.Clear();
+        Assert.Equal(role.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+        Assert.Equal("New", (await db.Users.SingleAsync(user => user.Id == target.Id)).FirstName);
+    }
+
+    [Fact]
+    public async Task Editing_a_role_requires_edit_permission_and_stores_the_Identity_lookup_name()
+    {
+        await using var db = Context(Guid.NewGuid());
+        var actor = AddUser(db, AddRole(db, "editors", PermissionKeys.CanEditRole));
+        var other = AddUser(db, AddRole(db, "assigners", PermissionKeys.CanAssignUserRole));
+        var role = AddRole(db, "previous");
+        await db.SaveChangesAsync();
+        using var manager = new RoleManager<Role>(new RoleStore<Role, ApplicationDbContext, Guid>(db),
+            [], new UpperInvariantLookupNormalizer(), new IdentityErrorDescriber(), NullLogger<RoleManager<Role>>.Instance);
+        var repository = new RoleRepository(db, null!, null!, manager, null!);
+        var edit = new UpdateRoleRequest { Name = "Deputy QA Manager", DisplayName = "Deputy QA Manager" };
+
+        Assert.Equal("Access.Permission", (await repository.UpdateRole(edit, role.Id, other.Id)).Error.Code);
+        Assert.Equal("previous", role.Name);
+        Assert.True((await repository.UpdateRole(edit, role.Id, actor.Id)).IsSuccess);
+        db.ChangeTracker.Clear();
+        Assert.Equal(role.Id, (await manager.FindByNameAsync(edit.Name))!.Id);
+        edit.Name = "EDITORS";
+        Assert.Equal("Roles.InvalidName", (await repository.UpdateRole(edit, role.Id, actor.Id)).Error.Code);
+    }
+
+    private sealed class RolePostgresFactAttribute : FactAttribute
+    {
+        public RolePostgresFactAttribute()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ORYX_ROLE_TEST_CONNECTION")))
+                Skip = "Set ORYX_ROLE_TEST_CONNECTION to a local PostgreSQL server that allows test databases.";
+        }
+    }
+
+    [RolePostgresFact]
+    public async Task Concurrent_user_edit_rolls_back_the_role_replacement_and_retry_succeeds()
+    {
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORYX_ROLE_TEST_CONNECTION"))
+        {
+            Database = $"oryx_role_test_{Guid.NewGuid():N}"
+        };
+        Assert.True(connection.Host is "localhost" or "127.0.0.1" || connection.Host!.StartsWith('/'));
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection.ConnectionString).Options;
+        await using var db = new ApplicationDbContext(options, new Actor(Guid.NewGuid()));
+        await db.Database.EnsureCreatedAsync();
+        try
+        {
+            var actor = AddUser(db, AddRole(db, "assigners", PermissionKeys.CanAssignUserRole));
+            var previous = AddRole(db, "previous");
+            var target = AddUser(db, previous);
+            var next = AddRole(db, "Mixed Case");
+            next.NormalizedName = next.Name;
+            await db.SaveChangesAsync();
+
+            // Simulate a concurrent write after this request loaded the target.
+            await db.Users.Where(user => user.Id == target.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(user => user.ConcurrencyStamp, "concurrent"));
+            var request = new UpdateUserRoleRequest { RoleNames = [next.Name!] };
+            var result = await Users(db).UpdateRolesOfUser(request, target.Id, actor.Id);
+            Assert.Equal("User.Changed", result.Error.Code);
+            db.ChangeTracker.Clear();
+            Assert.Equal(previous.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+
+            Assert.True((await Users(db).UpdateRolesOfUser(request, target.Id, actor.Id)).IsSuccess);
+            db.ChangeTracker.Clear();
+            Assert.Equal(next.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+            Assert.Equal(actor.Id, (await db.Users.SingleAsync(user => user.Id == target.Id)).LastUpdatedById);
+
+            var duplicate = AddRole(db, "Duplicate");
+            duplicate.NormalizedName = duplicate.Name;
+            AddRole(db, "DUPLICATE");
+            await db.SaveChangesAsync();
+            var sql = Assert.Single(new NormalizeRoleLookupNames().UpOperations.OfType<SqlOperation>()).Sql;
+            Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(sql));
+            Assert.Equal(0, await db.Database.ExecuteSqlRawAsync(sql));
+            db.ChangeTracker.Clear();
+            Assert.Equal("MIXED CASE", (await db.Roles.SingleAsync(role => role.Id == next.Id)).NormalizedName);
+            Assert.Equal("Duplicate", (await db.Roles.SingleAsync(role => role.Id == duplicate.Id)).NormalizedName);
+            Assert.Equal(next.Id, (await db.UserRoles.SingleAsync(link => link.UserId == target.Id)).RoleId);
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
 
     [Fact]
     public async Task Nobody_changes_their_own_role_or_hands_out_permissions_they_do_not_hold()
