@@ -1153,6 +1153,46 @@ public sealed class QuestionFormulaRepairTests
     }
 
     [Fact]
+    public async Task A_newly_approved_formula_is_used_when_the_same_readings_are_recalculated()
+    {
+        await using var f = new Fixture();
+        await f.Seed();
+        const string definition = """{"type":2,"expression":"{\"mode\":\"capsule\",\"sampleCount\":2,\"nominal\":6}"}""";
+        const string fourResults = """
+            {"variables":[{"key":"capsulesWeight"},{"key":"shellsWeight"},{"key":"minimumContentWeight"},{"key":"maximumContentWeight"}],
+             "results":[{"key":"contentWeight","expression":":capsulesWeight - :shellsWeight"}]}
+            """;
+        const string withAverage = """
+            {"variables":[{"key":"capsulesWeight"},{"key":"shellsWeight"},{"key":"minimumContentWeight"},{"key":"maximumContentWeight"}],
+             "results":[{"key":"contentWeight","expression":":capsulesWeight - :shellsWeight"},
+             {"key":"averageContentWeight","expression":"(:capsulesWeight - :shellsWeight) / 2"}]}
+            """;
+        await f.Approve(definition, compiled: fourResults, definitionHash: new string('a', 64));
+        var candidate = new FormulaRepairCandidate(definition, false, [new(f.Atr, f.Field)]);
+        Assert.True((await f.Service.Apply(f.Question, await f.Request(candidate))).IsSuccess);
+        f.Db.FormResponses.Add(new FormResponse { Id = Guid.NewGuid(), ResponseId = f.Response, FormFieldId = f.Field,
+            Value = """{"inputs":{"bulkCapsules":"17","bulkShells":"4","capsWts":["8","9"],"shellWts":["1","3"]}}""" });
+        await f.Db.SaveChangesAsync();
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        var response = await f.Db.Responses.SingleAsync(item => item.Id == f.Response);
+        Assert.False(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+
+        // A revision approved afterwards makes the same readings stale until they are calculated with it.
+        await f.Approve(definition, revision: 3, compiled: withAverage, definitionHash: new string('b', 64));
+        Assert.True(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        Assert.False(await LegacyFormulaConfigurationReader.Pending(f.Db, response));
+
+        var evaluations = await f.Db.LegacyFormulaRepairEvaluations.OrderBy(item => item.EvaluatedAt).ToListAsync();
+        Assert.Equal([new string('a', 64), new string('b', 64)], evaluations.Select(item => item.BasisHash));
+        Assert.Contains("averageContentWeight", evaluations[1].ResultsJson);
+        Assert.DoesNotContain("averageContentWeight", evaluations[0].ResultsJson);
+        // Recalculating again reuses the result made with the current revision.
+        Assert.Empty(await f.Service.RecalculatePending(f.Response));
+        Assert.Equal(2, await f.Db.LegacyFormulaRepairEvaluations.CountAsync());
+    }
+
+    [Fact]
     public async Task An_approved_capsule_repair_recalculates_saved_weights_and_ignores_archived_placements()
     {
         await using var f = new Fixture();

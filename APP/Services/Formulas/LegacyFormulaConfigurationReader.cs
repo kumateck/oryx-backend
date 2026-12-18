@@ -51,6 +51,7 @@ public static class LegacyFormulaConfigurationReader
         var evaluationIds = evaluations.Select(e => e.Id).ToList();
         var finalized = (await db.LegacyFormulaRepairFinalizations.AsNoTracking().Where(f => evaluationIds.Contains(f.EvaluationId))
             .Select(f => f.EvaluationId).ToListAsync()).ToHashSet();
+        var bases = await Bases(db, pins.Where(pin => pin.RequiresRecalculation).ToList());
         foreach (var dto in destinations)
         {
             if (!sourceById.TryGetValue(dto.Id, out var answer)) continue;
@@ -62,7 +63,9 @@ public static class LegacyFormulaConfigurationReader
             }
             SetDefinition(dto.FormField, pin.Definition, pin.DefinitionHash);
             var inputHash = SafeInputHash(answer.Value);
-            var execution = evaluations.FirstOrDefault(e => e.PinId == pin.Id && e.InputHash == inputHash);
+            // A submitted result keeps the formula it was made final with; any other must use the current approved formula.
+            var execution = evaluations.Where(e => e.PinId == pin.Id && e.InputHash == inputHash && finalized.Contains(e.Id)).MaxBy(e => e.EvaluatedAt)
+                ?? (bases.TryGetValue(pin.Id, out var basis) ? CurrentEvaluation(evaluations, pin, inputHash, basis) : null);
             dto.FormulaRepairPending = pin.RequiresRecalculation && execution is null;
             dto.FormulaRepairEvaluated = pin.RequiresRecalculation && execution is not null;
             if (pin.RequiresRecalculation) dto.FormulaResultFinalized = execution is not null && finalized.Contains(execution.Id);
@@ -81,6 +84,41 @@ public static class LegacyFormulaConfigurationReader
             }
         }
     }
+
+    /// <summary>The formula a pin is calculated with now: the newest approved revision matching its definition, else the pin itself.</summary>
+    internal sealed record FormulaBasis(string Hash, DateTime? ApprovedAt);
+
+    internal static async Task<Dictionary<Guid, FormulaBasis>> Bases(ApplicationDbContext db, IReadOnlyCollection<LegacyFormulaConfigurationPin> pins)
+    {
+        var fieldIds = pins.Select(pin => pin.FormFieldId).Distinct().ToList();
+        var questions = await db.FormFields.IgnoreQueryFilters().AsNoTracking().Where(field => fieldIds.Contains(field.Id))
+            .Select(field => new { field.Id, field.QuestionId }).ToDictionaryAsync(field => field.Id, field => field.QuestionId);
+        var questionIds = questions.Values.Distinct().ToList();
+        var approved = await db.QuestionFormulaDefinitions.AsNoTracking().Where(link => questionIds.Contains(link.QuestionId))
+            .SelectMany(link => db.FormulaRevisions.Where(revision => revision.FormulaDefinitionId == link.FormulaDefinitionId
+                    && revision.ApprovedAt != null && revision.DefinitionJson != null && revision.DefinitionHash != null)
+                .Select(revision => new { link.QuestionId, revision.AuthoringPayloadJson, revision.Revision, revision.DefinitionHash, revision.ApprovedAt }))
+            .ToListAsync();
+        return pins.ToDictionary(pin => pin.Id, pin =>
+        {
+            var revision = questions.TryGetValue(pin.FormFieldId, out var questionId)
+                ? approved.Where(item => item.QuestionId == questionId && item.AuthoringPayloadJson == pin.Definition).MaxBy(item => item.Revision) : null;
+            return revision is null ? new FormulaBasis(pin.DefinitionHash, null) : new FormulaBasis(revision.DefinitionHash, revision.ApprovedAt);
+        });
+    }
+
+    /// <summary>
+    /// Whether a result was calculated with the pin's current formula. Results recorded before the basis was kept were always
+    /// calculated with the newest approved revision of their time, so one made after the current revision's approval used it.
+    /// </summary>
+    internal static bool Current(LegacyFormulaRepairEvaluation evaluation, FormulaBasis basis) => evaluation.BasisHash is null
+        ? basis.ApprovedAt is null || evaluation.EvaluatedAt >= basis.ApprovedAt
+        : evaluation.BasisHash == basis.Hash;
+
+    /// <summary>The newest result for these readings that was calculated with the pin's current formula.</summary>
+    internal static LegacyFormulaRepairEvaluation? CurrentEvaluation(IEnumerable<LegacyFormulaRepairEvaluation> evaluations,
+        LegacyFormulaConfigurationPin pin, string? inputHash, FormulaBasis basis) =>
+        evaluations.Where(item => item.PinId == pin.Id && item.InputHash == inputHash && Current(item, basis)).MaxBy(item => item.EvaluatedAt);
 
     public static string? SafeInputHash(string? value)
     {
@@ -113,8 +151,9 @@ public static class LegacyFormulaConfigurationReader
         var ids = pins.Select(p => p.Id).ToList();
         var evaluations = await db.LegacyFormulaRepairEvaluations.AsNoTracking().Where(e => ids.Contains(e.PinId)).ToListAsync();
         var answers = await db.FormResponses.AsNoTracking().Where(a => a.ResponseId == response.Id).ToListAsync();
-        var used = pins.Select(pin => evaluations.FirstOrDefault(e => e.PinId == pin.Id && e.InputHash == SafeInputHash(answers
-            .Where(a => a.FormFieldId == pin.FormFieldId).OrderByDescending(a => a.CreatedAt).FirstOrDefault()?.Value)))
+        var bases = await Bases(db, pins);
+        var used = pins.Select(pin => CurrentEvaluation(evaluations, pin, SafeInputHash(answers
+            .Where(a => a.FormFieldId == pin.FormFieldId).OrderByDescending(a => a.CreatedAt).FirstOrDefault()?.Value), bases[pin.Id]))
             .OfType<LegacyFormulaRepairEvaluation>().Select(e => e.Id).ToList();
         var already = await db.LegacyFormulaRepairFinalizations.Where(f => used.Contains(f.EvaluationId)).Select(f => f.EvaluationId).ToListAsync();
         var now = DateTime.UtcNow;
@@ -129,8 +168,10 @@ public static class LegacyFormulaConfigurationReader
         var ids = pins.Select(p => p.Id).ToList();
         var evaluations = await db.LegacyFormulaRepairEvaluations.AsNoTracking().Where(e => ids.Contains(e.PinId)).ToListAsync();
         var answers = await db.FormResponses.AsNoTracking().Where(a => a.ResponseId == response.Id).ToListAsync();
-        return pins.Any(pin => !evaluations.Any(e => e.PinId == pin.Id && e.InputHash == SafeInputHash(answers
-            .Where(a => a.FormFieldId == pin.FormFieldId).OrderByDescending(a => a.CreatedAt).FirstOrDefault()?.Value)));
+        var bases = await Bases(db, pins);
+        // A result calculated with a formula revision approved since then must be calculated again.
+        return pins.Any(pin => CurrentEvaluation(evaluations, pin, SafeInputHash(answers
+            .Where(a => a.FormFieldId == pin.FormFieldId).OrderByDescending(a => a.CreatedAt).FirstOrDefault()?.Value), bases[pin.Id]) is null);
     }
 
     /// <summary>
