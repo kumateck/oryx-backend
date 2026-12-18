@@ -2736,6 +2736,8 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<SpecificationCoaReporting>().HasOne(item => item.MaterialSpecification)
             .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<SpecificationCoaReporting>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
+        // A cleared choice is only marked deleted; readers must not apply it.
+        modelBuilder.Entity<SpecificationCoaReporting>().HasQueryFilter(item => item.DeletedAt == null);
         modelBuilder.Entity<SpecificationCoaReporting>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaReportings_OneSpecification",
             "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.FormField)
@@ -2746,6 +2748,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.MaterialSpecification)
             .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<SpecificationCoaOutput>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
+        modelBuilder.Entity<SpecificationCoaOutput>().HasQueryFilter(item => item.DeletedAt == null);
         modelBuilder.Entity<SpecificationCoaOutput>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaOutputs_OneSpecification",
             "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<DOMAIN.Entities.RndProjects.RndProject>().HasOne(item => item.QtppForm)
