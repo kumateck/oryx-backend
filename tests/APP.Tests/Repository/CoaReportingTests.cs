@@ -277,6 +277,77 @@ public sealed class CoaReportingTests
         Assert.Empty(f.Db.SpecificationCoaOutputs);
     }
 
+    private sealed class CoaPostgresFactAttribute : FactAttribute
+    {
+        public CoaPostgresFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("ORYX_TEMPLATE_REPAIR_TEST_CONNECTION") == null)
+                Skip = "Set ORYX_TEMPLATE_REPAIR_TEST_CONNECTION to a disposable PostgreSQL server.";
+        }
+    }
+
+    /// <summary>
+    /// Deleting a choice only marks it deleted, and the unique index on (specification, field) still counts it. Saving a field
+    /// again, clearing it and choosing it again must reuse that row; before, the second save broke the index and returned 409.
+    /// </summary>
+    [CoaPostgresFact]
+    public async Task Postgres_saves_the_same_choices_again_after_changing_and_clearing_them()
+    {
+        var admin = new Npgsql.NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("ORYX_TEMPLATE_REPAIR_TEST_CONNECTION"));
+        var database = "oryx_test_coa_reporting_" + Guid.NewGuid().ToString("N");
+        await using var connection = new Npgsql.NpgsqlConnection(admin.ConnectionString); await connection.OpenAsync();
+        await using (var command = new Npgsql.NpgsqlCommand($"CREATE DATABASE \"{database}\"", connection)) await command.ExecuteNonQueryAsync();
+        var target = new Npgsql.NpgsqlConnectionStringBuilder(admin.ConnectionString) { Database = database }.ConnectionString;
+        try
+        {
+            var f = new Fixture(target, [PermissionKeys.CanEditProductCoaReportedTests]);
+            var (field, _) = f.AddUniformity(withResponse: false);
+            await f.Db.Database.ExecuteSqlRawAsync("RESET session_replication_role");
+            f.Db.ChangeTracker.Clear();
+            var service = new SpecificationCoaReportingService(f.Db);
+            async Task<SpecificationCoaReportingDto> Save(AnalysisType type, SaveCoaReportingRequest request)
+            {
+                var saved = await service.Save(f.Spec.Id, type, request, f.User);
+                Assert.True(saved.IsSuccess, string.Join("; ", saved.Errors.Select(error => error.Description)));
+                f.Db.ChangeTracker.Clear();
+                return saved.Value;
+            }
+            SaveCoaReportingRequest Unit(CoaUnitConversion unit, string reason)
+            {
+                var request = f.AverageContentInMilligrams(field);
+                request.Reason = reason; request.Outputs[0].ComparedUnit = unit;
+                return request;
+            }
+
+            await Save(AnalysisType.Chemical, Unit(CoaUnitConversion.AsRecorded, "complies with specs as recorded"));
+            var changed = await Save(AnalysisType.Chemical, Unit(CoaUnitConversion.GramsToMilligrams, "recorded in g, the specification is in mg"));
+            Assert.Equal(CoaUnitConversion.GramsToMilligrams, changed.Fields.Single(item => item.FormFieldId == field).OutputChoice!.ComparedUnit);
+            var cleared = await Save(AnalysisType.Chemical, new SaveCoaReportingRequest { Reason = "Back to every output and the usual result" });
+            Assert.Null(cleared.Fields.Single(item => item.FormFieldId == field).OutputChoice);
+            var again = await Save(AnalysisType.Chemical, Unit(CoaUnitConversion.MilligramsToGrams, "recorded in mg, the specification is in g"));
+            Assert.Equal(CoaUnitConversion.MilligramsToGrams, again.Fields.Single(item => item.FormFieldId == field).OutputChoice!.ComparedUnit);
+            // One row per specification row and field, live, carrying the latest choice and reason.
+            var outputs = await f.Db.SpecificationCoaOutputs.IgnoreQueryFilters().ToListAsync();
+            Assert.Equal(2, outputs.Count);
+            Assert.All(outputs, row => Assert.Equal((null, CoaUnitConversion.MilligramsToGrams, "recorded in mg, the specification is in g"),
+                (row.DeletedAt, row.ComparedUnit, row.Reason)));
+
+            await Save(AnalysisType.Microbial, f.HideTamc());
+            await Save(AnalysisType.Microbial, f.HideTamc());
+            await Save(AnalysisType.Microbial, new SaveCoaReportingRequest { Reason = "Every microbial test follows the template" });
+            Assert.Empty(await f.Db.SpecificationCoaReportings.ToListAsync());
+            await Save(AnalysisType.Microbial, f.HideTamc());
+            var reportings = await f.Db.SpecificationCoaReportings.IgnoreQueryFilters().ToListAsync();
+            Assert.Equal(2, reportings.Count);
+            Assert.All(reportings, row => Assert.Equal((null, f.TamcField, false), (row.DeletedAt, row.FormFieldId, row.ReportOnCoa)));
+        }
+        finally
+        {
+            Npgsql.NpgsqlConnection.ClearAllPools();
+            await using var drop = new Npgsql.NpgsqlCommand($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)", connection); await drop.ExecuteNonQueryAsync();
+        }
+    }
+
     private static FormField Field(Form form, string label, bool reportOnCoa)
     {
         var section = new FormSection { Id = Guid.NewGuid(), FormId = form.Id, Form = form, Name = label, Fields = [] };
@@ -295,9 +366,21 @@ public sealed class CoaReportingTests
         public ProductSpecification Spec = null!;
         public Response Response = null!;
 
-        public Fixture(params string[] grants)
+        public Fixture(params string[] grants) : this(null, grants) { }
+
+        /// <summary>With a connection, the fixture migrates that empty database and seeds it with foreign key triggers off.</summary>
+        public Fixture(string? connection, string[] grants)
         {
-            Db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, new CoaReportingActor(User));
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>();
+            if (connection is null) options.UseInMemoryDatabase(Guid.NewGuid().ToString());
+            else options.UseNpgsql(connection);
+            Db = new ApplicationDbContext(options.Options, new CoaReportingActor(User));
+            if (connection is not null)
+            {
+                Db.Database.Migrate();
+                Db.Database.OpenConnection();
+                Db.Database.ExecuteSqlRaw("SET session_replication_role = replica");
+            }
             var role = new Role { Id = Guid.NewGuid(), Name = "qc", NormalizedName = "QC", DisplayName = "qc" };
             Db.Roles.Add(role);
             Db.Users.Add(new User { Id = User, UserName = "qc", Email = "qc@example.com", FirstName = "Q", LastName = "C" });
@@ -351,7 +434,7 @@ public sealed class CoaReportingTests
         }
 
         /// <summary>The chemical template, with a capsule Uniformity of Weight formula whose revision is approved, and a response to it.</summary>
-        public (Guid Field, Response Response) AddUniformity()
+        public (Guid Field, Response Response) AddUniformity(bool withResponse = true)
         {
             const string authoring = "{\"mode\":\"capsule\",\"sampleCount\":20,\"nominal\":0.6225}";
             var question = new Question { Id = Guid.NewGuid(), Label = "Uniformity of content weight", Type = QuestionType.Formula,
@@ -366,12 +449,12 @@ public sealed class CoaReportingTests
             Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = question.Id, FormulaDefinitionId = definition.Id });
             var results = new[] { "contentWeight", "averageContentWeight", "averageCapsuleWeight", "plusDeviation", "minusDeviation" }
                 .Select(key => new { key, label = key, expression = ":capsulesWeight", unit = key.EndsWith("Deviation") ? "%" : null });
-            Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = definition.Id, Revision = 1, ApprovedAt = DateTime.UtcNow, AuthoringPayloadJson = authoring, DefinitionHash = "hash", FormulaLanguageVersion = "oryx-formula-v1",
-                NumericPolicyVersion = "oryx-decimal-v1-half-up", ReleaseEvidenceHash = "evidence", TestCasesJson = "[]", AuthoringPayloadHash = "authoring",
+            Db.FormulaRevisions.Add(new DOMAIN.Entities.Formulas.FormulaRevision { Id = Guid.NewGuid(), FormulaDefinitionId = definition.Id, Revision = 1, ApprovedAt = DateTime.UtcNow, AuthoringPayloadJson = authoring, DefinitionHash = new string('b', 64), FormulaLanguageVersion = "oryx-formula-v1",
+                NumericPolicyVersion = "oryx-decimal-v1-half-up", ReleaseEvidenceHash = new string('c', 64), TestCasesJson = "[]", AuthoringPayloadHash = new string('a', 64),
                 DefinitionJson = JsonSerializer.Serialize(new { variables = Array.Empty<object>(), results }) });
             var response = new Response { Id = Guid.NewGuid(), FormId = Spec.FormId,
                 BatchManufacturingRecordId = Response.BatchManufacturingRecordId, ProductionActivityStepId = Response.ProductionActivityStepId };
-            Db.Responses.Add(response);
+            if (withResponse) Db.Responses.Add(response);
             Db.SaveChanges();
             return (field.Id, response);
         }
