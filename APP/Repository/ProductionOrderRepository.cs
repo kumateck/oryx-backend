@@ -580,6 +580,7 @@ public partial class ProductionOrderRepository(
         string searchQuery
     )
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = context
             .Invoices.AsSplitQuery()
             .Include(i => i.ProformaInvoice)
@@ -614,6 +615,7 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result<InvoiceDto>> GetInvoice(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var invoice = await context
             .Invoices.AsSplitQuery()
             .Include(i => i.ProformaInvoice)
@@ -665,6 +667,7 @@ public partial class ProductionOrderRepository(
         Guid? allocateProductionOrderId = null
     )
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = context
             .ProductionOrderWaybills.AsSplitQuery()
             .Include(w => w.AllocateProductionOrder)
@@ -694,6 +697,7 @@ public partial class ProductionOrderRepository(
 
     public async Task<Result<ProductionOrderWaybillDto>> GetProductionOrderWaybill(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         return mapper.Map<ProductionOrderWaybillDto>(
             await context
                 .ProductionOrderWaybills.AsSplitQuery()
@@ -1036,6 +1040,7 @@ public partial class ProductionOrderRepository(
     /// <summary>Checks a packing list without saving anything. Returns the problem, or success.</summary>
     public async Task<Result> ValidateProductAllocation(AllocateProductionOrderRequest request)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var plan = await PlanProductAllocation(request);
         return plan.IsFailure ? Result.Failure(plan.Error) : Result.Success();
     }
