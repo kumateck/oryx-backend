@@ -18,9 +18,12 @@ ENV PATH=$PATH:/root/.dotnet/tools
 
 RUN dotnet restore API/API.csproj
 
-# Compile one project at a time to leave memory for the EF migration history.
-RUN dotnet publish API/API.csproj -c Release -o /app/out --no-restore \
-    --disable-build-servers -m:1 -p:UseSharedCompilation=false
+# The EF migration history is over 300 MB of generated code, enough to exhaust the CI runner.
+# Compile one project at a time, skip code analyzers and use the smaller workstation GC,
+# because the compiler's default server GC trades memory for speed.
+RUN DOTNET_gcServer=0 DOTNET_gcConcurrent=0 DOTNET_GCConserveMemory=5 \
+    dotnet publish API/API.csproj -c Release -o /app/out --no-restore \
+    --disable-build-servers -m:1 -p:UseSharedCompilation=false -p:RunAnalyzers=false
 
 # --------
 # Stage 2: Runtime
