@@ -14,6 +14,8 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
    review is confirmed.
 3. **Start.** `CreateInitialApprovalsAsync` copies the workflow's stages to the document. The lowest-numbered required
    stage waits for a decision and later required stages wait their turn; optional stages are open from the start. Starting again while a round is waiting changes nothing.
+   When the workflow's person or role is later changed in Settings, the undecided stages of documents still waiting move to the new
+   one. Signed stages and decided documents stay as they are, and added or removed stages apply only to documents submitted afterwards.
 4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Production staff use
    their department or division scope for the document. On a certificate of analysis, an open
    stage assigned to a non-production role reaches its current members across departments.
