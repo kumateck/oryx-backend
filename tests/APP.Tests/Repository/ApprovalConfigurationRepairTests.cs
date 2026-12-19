@@ -4,11 +4,13 @@ using APP.Repository;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Requisitions;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SHARED.Services.Identity;
@@ -36,6 +38,9 @@ public class ApprovalConfigurationRepairTests
         var active = new Approval { Id = Guid.NewGuid(), ItemType = "StockRequisition", ApprovalStages = [new() { Id = Guid.NewGuid(), Order = 1, Required = true, UserId = actor }] };
         var pending = new RequisitionApproval { Id = Guid.NewGuid(), ApprovalId = legacy.Id, RequisitionId = Guid.NewGuid(), Order = 0, Required = true, Status = ApprovalStatus.Pending };
         context.AddRange(new User { Id = actor, FirstName = "Test", LastName = "Operator" }, role, legacy, active, pending);
+        var claim = new IdentityRoleClaim<Guid> { Id = 1, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = PermissionKeys.CanEditApprovalWorkflow };
+        context.AddRange(claim, new PermissionType { Id = Guid.NewGuid(), Key = PermissionKeys.CanEditApprovalWorkflow, RoleClaimId = claim.Id, Type = "Access" },
+            new IdentityUserRole<Guid> { UserId = actor, RoleId = role.Id });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 

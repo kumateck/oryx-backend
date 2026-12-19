@@ -143,21 +143,40 @@ public class ApprovalRepository(
         var assignees = await ApprovalConfigurationValidator.ValidateAssignees(context, request);
         if (assignees.IsFailure) return assignees;
 
-        var existingApproval = await context.Approvals.FirstOrDefaultAsync(a => a.Id == approvalId);
-        if (existingApproval is null)
+        try
         {
-            return Error.NotFound("Approval.NotFound", "Approval was not found");
+            // A signature made while this runs stops the save, so a signed stage never shows an approver who did not hold it.
+            await using var transaction = context.Database.IsRelational() && context.Database.CurrentTransaction is null
+                ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead) : null;
+            if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanEditApprovalWorkflow))
+                return Error.Forbidden("Approval.Permission", "You do not have permission to edit approval workflows.");
+            var existingApproval = await context.Approvals.FirstOrDefaultAsync(a => a.Id == approvalId);
+            if (existingApproval is null)
+            {
+                return Error.NotFound("Approval.NotFound", "Approval was not found");
+            }
+
+            if (await context.Approvals.AnyAsync(item => item.Id != approvalId && item.ItemType == request.ItemType))
+                return Error.Validation("Approval", "Approval for this type already exists");
+
+            var sameDocuments = existingApproval.ItemType == request.ItemType;
+            mapper.Map(request, existingApproval);
+            existingApproval.LastUpdatedById = userId;
+
+            context.Approvals.Update(existingApproval);
+            var reassigned = sameDocuments
+                ? await PendingApprovalAssignees.Update(context, approvalId, request.ApprovalStages) : 0;
+            await context.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
+            logger.LogInformation("Approval workflow {ItemType} was updated by {UserId}; {Count} waiting documents have new approvers.",
+                request.ItemType, userId, reassigned);
+            return Result.Success();
         }
-
-        if (await context.Approvals.AnyAsync(item => item.Id != approvalId && item.ItemType == request.ItemType))
-            return Error.Validation("Approval", "Approval for this type already exists");
-
-        mapper.Map(request, existingApproval);
-        existingApproval.LastUpdatedById = userId;
-
-        context.Approvals.Update(existingApproval);
-        await context.SaveChangesAsync();
-        return Result.Success();
+        catch (Exception error) when (ApprovalDecision.IsConflict(error))
+        {
+            context.ChangeTracker.Clear();
+            return Error.Conflict("Approval.Changed", "Someone decided a waiting document while you were saving. Save the approval again.");
+        }
     }
 
     public Task<List<RequiredApprovalDto>> GetRequiredDocuments() => APP.Services.Approvals.RequiredApprovals.Status(context);
