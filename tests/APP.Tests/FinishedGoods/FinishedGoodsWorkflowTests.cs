@@ -199,6 +199,52 @@ public sealed class FinishedGoodsWorkflowTests
         Assert.Equal(actor.UserId, f.Note.AcceptedById);
     }
     [Fact]
+    public async Task The_store_receives_goods_made_by_another_production_department()
+    {
+        var f = await Seed(All); var productId = await MoveStoreUserToAnotherDepartment(f.Note);
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { QuantityReceived = 9000, Notes = "Ten packs short" });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        Assert.Equal(9000, (await db.FinishedGoodsTransferNotes.SingleAsync()).PhysicalQuantity);
+        Assert.Equal(productId, (await db.FinishedProductBatchMovements.SingleAsync()).ProductId);
+        Assert.Empty(await db.Products.ToListAsync());
+    }
+    [Fact]
+    public async Task Receiving_another_departments_goods_still_checks_whole_packs_of_the_current_style()
+    {
+        var f = await Seed(All);
+        var shipper = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Shipper", Symbol = "shipper" };
+        var box = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Box", Symbol = "box" };
+        db.AddRange(shipper, box);
+        f.Note.ProductPacking.PackingLists = [new() { UomId = shipper.Id, Quantity = 80 }, new() { UomId = box.Id, Quantity = 100 }];
+        f.Note.QuantityPerPack = 1;
+        await MoveStoreUserToAnotherDepartment(f.Note);
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { QuantityReceived = 9050, Notes = "Short" });
+        Assert.Equal("TransferNote.Received", result.Error.Code);
+        Assert.Empty(await db.InventoryLedgers.ToListAsync());
+    }
+    [Fact]
+    public async Task Any_stock_movement_posts_for_a_product_of_another_department()
+    {
+        var f = await Seed(All); var productId = await MoveStoreUserToAnotherDepartment(f.Note);
+        var note = await db.FinishedGoodsTransferNotes.SingleAsync();
+        await APP.Services.Production.FinishedGoodsStock.Post(db, note, -100, "FgDispatch", "D-1", actor.UserId!.Value, "Dispatch");
+        await db.SaveChangesAsync();
+        Assert.Equal(productId, (await db.FinishedProductBatchMovements.SingleAsync()).ProductId);
+    }
+    /// <summary>An unreceived note, and a signed-in store user whose department did not make the product.</summary>
+    private async Task<Guid> MoveStoreUserToAnotherDepartment(FinishedGoodsTransferNote note)
+    {
+        var productId = note.BatchManufacturingRecord.ProductionScheduleProduct.ProductId;
+        note.IsApproved = false; note.QuantityReceived = 0; note.AllocatedQuantity = 0;
+        var other = new Department { Id = Guid.NewGuid(), Name = "Oral Liquid", Type = DepartmentType.Production, Division = (Division)2 };
+        db.Departments.Add(other);
+        (await db.Users.SingleAsync()).DepartmentId = other.Id;
+        await db.SaveChangesAsync();
+        actor.DepartmentId = other.Id;
+        db.ChangeTracker.Clear();
+        return productId;
+    }
+    [Fact]
     public async Task Recall_blocks_loading_and_dispatch_and_returns_stay_quarantined()
     {
         var f = await Seed(All);
