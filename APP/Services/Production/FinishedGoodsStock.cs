@@ -14,8 +14,14 @@ namespace APP.Services.Production;
 /// <summary>One stock basis for receipt, adjustment and departure. All quantities are yield.</summary>
 public static class FinishedGoodsStock
 {
-    public static async Task<Result> Write(ApplicationDbContext db, string key, Guid? actor, Func<Task<Result>> action)
+    /// <summary>
+    /// Runs a finished goods task in one transaction. The store, sales and dispatch handle every department's
+    /// products, so queries inside are not limited to the actor's own department. Pass
+    /// <paramref name="ownDepartmentOnly"/> for a task that belongs to the department that made the product.
+    /// </summary>
+    public static async Task<Result> Write(ApplicationDbContext db, string key, Guid? actor, Func<Task<Result>> action, bool ownDepartmentOnly = false)
     {
+        using var allProducts = ownDepartmentOnly ? null : db.SeeProductsOfAllDepartments();
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         try

@@ -65,6 +65,7 @@ public sealed partial class FinishedGoodsWorkflow
 
     public async Task<Paginateable<IEnumerable<FinishedGoodsRecallSummaryDto>>> Recalls(string search, int page = 1, int pageSize = 30, DOMAIN.Entities.Products.Division? division = null)
     {
+        using var allProducts = db.SeeProductsOfAllDepartments();
         var query = db.FinishedGoodsRecalls.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search)) query = query.WhereSearch(search, r => r.Code, r => r.Reason, r => r.BatchManufacturingRecord.BatchNumber);
         if (division.HasValue) query = query.Where(r => r.BatchManufacturingRecord.ProductionScheduleProduct.Product.Division == division.Value);
