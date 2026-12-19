@@ -83,7 +83,8 @@ public static class FinishedGoodsStock
             Notes = description.Length <= 1000 ? description : description[..1000], CreatedById = actor, CreatedAt = DateTime.UtcNow,
         });
         var productId = note.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId
-            ?? await db.BatchManufacturingRecords.Where(b => b.Id == note.BatchManufacturingRecordId)
+            // The person moving stock is often outside the department that made the product.
+            ?? await db.BatchManufacturingRecords.IgnoreQueryFilters().Where(b => b.Id == note.BatchManufacturingRecordId)
                 .Select(b => b.ProductionScheduleProduct.ProductId).SingleAsync();
         if (change != 0) db.FinishedProductBatchMovements.Add(new FinishedProductBatchMovement
         {

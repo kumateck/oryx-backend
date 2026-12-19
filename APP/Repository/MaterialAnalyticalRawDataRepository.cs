@@ -273,13 +273,14 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
             WorksheetFormId = worksheet?.FormId,
             MaterialBatch = mapper.Map<MaterialBatchReducedDto>(materialBatch),
             ArNumber = materialSampling?.ArNumber,
-            GrnNumber = materialBatch.Grn.GrnNumber,
+            // Migrated opening stock has no receipt note or checklist; it keeps the note number it came with.
+            GrnNumber = materialBatch.Grn is null ? materialBatch.MigrationGrnNumber : materialBatch.Grn.GrnNumber,
             SpecNumber = materialArd?.SpecNumber ?? materialSpec?.SpecificationNumber,
             StpNumber =
                 materialArd?.MaterialStandardTestProcedure?.StpNumber ?? materialStp?.StpNumber,
             SampledDate = materialSampling?.SampleDate,
-            Supplier = mapper.Map<CollectionItemDto>(checkList.Supplier),
-            Manufacturer = mapper.Map<CollectionItemDto>(checkList.Manufacturer),
+            Supplier = mapper.Map<CollectionItemDto>(checkList?.Supplier),
+            Manufacturer = mapper.Map<CollectionItemDto>(checkList?.Manufacturer),
             SampledBy = mapper.Map<UserDto>(materialSampling?.CreatedBy),
             QuantitySampled = materialSampling?.SampleQuantity ?? 0,
             QuantityReceived = materialBatch.TotalQuantity,
