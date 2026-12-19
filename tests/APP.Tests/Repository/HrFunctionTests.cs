@@ -518,13 +518,12 @@ public sealed class HrFunctionTests
     }
 
     [Fact]
-    public void Nobody_decides_their_own_leave_or_a_request_that_is_closed()
+    public void Nobody_decides_a_leave_request_that_is_closed()
     {
-        var me = Guid.NewGuid();
-        LeaveRequest Request(LeaveStatus status) => new() { LeaveStatus = status, Employee = new Employee { UserId = me } };
-        Assert.Equal("LeaveRequest.Own", LeaveDecision.Refused(Request(LeaveStatus.Pending), me)!.Code);
-        Assert.Null(LeaveDecision.Refused(Request(LeaveStatus.Reapplied), Guid.NewGuid()));
-        Assert.Equal("LeaveRequest.Closed", LeaveDecision.Refused(Request(LeaveStatus.Cancelled), Guid.NewGuid())!.Code);
+        LeaveRequest Request(LeaveStatus status) => new() { LeaveStatus = status };
+        Assert.Null(LeaveDecision.Refused(Request(LeaveStatus.Pending)));
+        Assert.Null(LeaveDecision.Refused(Request(LeaveStatus.Reapplied)));
+        Assert.Equal("LeaveRequest.Closed", LeaveDecision.Refused(Request(LeaveStatus.Cancelled))!.Code);
     }
 
     private sealed class As(Guid user) : SHARED.Services.Identity.ICurrentUserService

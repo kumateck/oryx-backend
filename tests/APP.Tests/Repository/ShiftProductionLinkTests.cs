@@ -322,6 +322,22 @@ public sealed partial class ShiftRosterTests
     }
 
     [Fact]
+    public async Task Whoever_asked_for_an_exception_decides_it_when_the_workflow_names_them()
+    {
+        await using var w = await World.Create();
+        var ama = await w.Login(w.Ama);
+        var step = await Step(w);
+        await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), ama);
+        await SharedDensityTransferTests.Grant(w.Db, ama, PermissionKeys.CanApproveStepException);
+        w.Actor.UserId = ama;
+        var id = (await Signing(w).RequestException(new() { ProductionActivityStepId = step.Id, Action = StepSigningAction.Start, Reason = "Called in" })).Value;
+        Assert.False(Assert.Single((await Signing(w).GetExceptions(1, 10, null)).Value.Data).IsOwn);
+        var approved = await Signing(w).ApproveException(id, null);
+        Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
+    }
+
+    [Fact]
     public async Task An_exception_for_the_shift_does_not_excuse_missing_training()
     {
         await using var w = await World.Create();

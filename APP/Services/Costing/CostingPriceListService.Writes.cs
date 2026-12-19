@@ -1,3 +1,4 @@
+using APP.Repository;
 using APP.Services.Approvals;
 using System.Data;
 using APP.Services.Authorization;
@@ -252,6 +253,58 @@ public sealed partial class CostingPriceListService
         await context.SaveChangesAsync();
         denied = await Require(actor, PermissionKeys.CanSubmitCostingPriceList); if (denied is not null) return denied;
         await approvals.CreateInitialApprovalsAsync(ModelType, id, actor);
+        return id;
+    });
+
+    private static bool AtApproval(CostingPriceListStatus status, DocumentReview review) =>
+        status == CostingPriceListStatus.Pending && review?.Status == DocumentReviewStatus.Confirmed;
+
+    /// <summary>Whether the revision waits for this person, or for somebody who delegated their approvals to them.</summary>
+    private async Task<(bool Assigned, ActingIdentity Delegator)> ApproverFor(Guid id, Guid actor)
+    {
+        var roles = await context.UserRoles.Where(link => link.UserId == actor).Select(link => link.RoleId).ToListAsync();
+        if (await (await PendingApprovalQueries.For(context, actor, roles)).CostingPriceLists.AnyAsync(list => list.Id == id)) return (true, null);
+        foreach (var delegator in await new ApprovalDelegationService(context).ActiveDelegators(actor, Now))
+            if (await (await PendingApprovalQueries.For(context, delegator.UserId, delegator.RoleIds, actor)).CostingPriceLists.AnyAsync(list => list.Id == id))
+                return (true, delegator);
+        return (false, null);
+    }
+
+    /// <summary>
+    /// The approver sends the revision back to whoever prepared it, with its prices kept. It is checked again and every
+    /// approver decides again, because what they signed may change. The review history keeps the check and this return.
+    /// </summary>
+    public Task<Result<Guid>> ReturnFromApproval(Guid id, ReturnCostingPriceListRequest request, Guid actor) => Write(async () =>
+    {
+        const string key = PermissionKeys.CanReturnCostingPriceListApproval;
+        var denied = await Require(actor, key); if (denied is not null) return denied;
+        var comments = request.Comments?.Trim();
+        if (string.IsNullOrEmpty(comments)) return Error.Validation("CostingPriceList.Comments", "Say what needs correcting.");
+        if (comments.Length > 1000) return Error.Validation("CostingPriceList.Comments", "Keep the comment to 1,000 characters or fewer.");
+        var list = await context.CostingPriceLists.Include(item => item.Approvals).FirstOrDefaultAsync(item => item.Id == id);
+        if (list is null) return Missing;
+        if (list.Version != request.Version) return Conflict;
+        var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
+        if (!AtApproval(list.Status, review))
+            return Error.Conflict("CostingPriceList.Status", "Only a revision waiting for approval can be returned here.");
+        var (assigned, delegator) = await ApproverFor(id, actor);
+        if (!assigned) return Error.Forbidden("Approval.Unauthorized", "This revision is not waiting for your approval.");
+        if (delegator is not null)
+        {
+            var name = await new ApprovalDelegationService(context).NameOf(actor);
+            comments = ApprovalDelegationService.OnBehalfComment(name, delegator, comments);
+            if (comments.Length > 1000) comments = comments[..1000];
+        }
+
+        // Without stages the next confirmed check opens a new round from the workflow.
+        context.CostingPriceListApprovals.RemoveRange(list.Approvals);
+        (review.Status, review.ReviewedById, review.ReviewedAt, review.Comments, review.ApprovalsStartedAt) =
+            (DocumentReviewStatus.Returned, actor, Now, comments, null);
+        DocumentReviewGate.Record(context, review, DocumentReviewAction.Returned, actor, comments);
+        ReviewAlerts.TellReturned(context, await ReviewDocumentTypes.LoadAsync(context, ModelType, id), review.PreparedById, actor, comments);
+        Changed(list, actor);
+        denied = await Require(actor, key); if (denied is not null) return denied;
+        await context.SaveChangesAsync();
         return id;
     });
 }

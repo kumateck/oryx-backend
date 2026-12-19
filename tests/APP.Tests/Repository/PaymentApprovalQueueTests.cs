@@ -14,7 +14,7 @@ namespace APP.Tests.Repository;
 public class PaymentApprovalQueueTests
 {
     [Fact]
-    public async Task Queue_ReturnsOnlyActiveAssignedPendingPaymentsFromOtherRecorders()
+    public async Task Queue_ReturnsActiveAssignedPendingPayments_IncludingTheRecordersOwn()
     {
         await using var context = CreateContext();
         var approverId = Guid.NewGuid();
@@ -43,7 +43,7 @@ public class PaymentApprovalQueueTests
 
         var results = await PaymentApprovalQueue.GetAsync(context, approverId, [roleId]);
 
-        Assert.Equal(["ROLE-ACTIVE", "USER-ACTIVE"], results.Select(item => item.Reference).Order());
+        Assert.Equal(["OWN", "ROLE-ACTIVE", "USER-ACTIVE"], results.Select(item => item.Reference).Order());
     }
 
     private static void AddPayment(

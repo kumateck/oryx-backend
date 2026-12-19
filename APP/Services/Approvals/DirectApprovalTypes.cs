@@ -51,8 +51,6 @@ internal sealed record DirectType(string Name, string Label, Func<ApplicationDbC
     public int[] Variants { get; init; } = [0];
     /// <summary>False when one named person decides, so a workflow has no meaning.</summary>
     public bool Staged { get; init; } = true;
-    /// <summary>Allows the submitter to approve if their own user or role has an active stage.</summary>
-    public bool SubmitterMayApprove { get; init; }
     /// <summary>The document has no submit step: pressing approve hands it in, and with no workflow that is enough.</summary>
     public bool HandedInByApproving { get; init; }
     /// <summary>True when nothing else tells the requester about a rejection.</summary>
@@ -148,7 +146,7 @@ internal static class DirectApprovalTypes
                     RaisedBy = new List<Guid?> { item.StockTransfer.CreatedById }, RequestedById = item.StockTransfer.CreatedById, RaisedAt = item.CreatedAt,
                 }),
             _ => [PermissionKeys.CanApproveIncomingStockTransferRequest], _ => [PermissionKeys.CanRejectIncomingStockTransferRequest])
-            { TellsRequester = true, Reach = OwnDepartment, SubmitterMayApprove = true },
+            { TellsRequester = true, Reach = OwnDepartment },
         new(BatchSwap, "Warehouse batch swap", (context, id) =>
             context.SwapRequests.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Status == SwapRequestStatus.Pending)
                 .Select(item => new DirectDocument
@@ -156,7 +154,7 @@ internal static class DirectApprovalTypes
                     Id = item.Id, Code = item.FirstWarehouse.Name + " with " + item.SecondWarehouse.Name, DepartmentId = item.SecondWarehouse.DepartmentId,
                     RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
                     Variant = item.FirstSwapShelfMaterialBatches.Any(line => line.MaterialBatch.Material.Kind == MaterialKind.Package) ? 1 : 0,
-                }), IssueKey, IssueKey) { Variants = [0, 1], TellsRequester = true, SubmitterMayApprove = true },
+                }), IssueKey, IssueKey) { Variants = [0, 1], TellsRequester = true },
         new(StoreReceipt, "Store receipt", (context, id) =>
             context.StockEntries.Where(item => (id == null || item.Id == id) && item.Status == ApprovalStatus.Pending && item.CreatedById != null)
                 .Select(item => new DirectDocument
@@ -165,7 +163,7 @@ internal static class DirectApprovalTypes
                     RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
                 }),
             store => ReceiptKeys(store, "Approve"), store => ReceiptKeys(store, "Reject"))
-            { Variants = [.. StoreWorkflowAccess.Stores.Select(store => (int)store)], TellsRequester = true, SubmitterMayApprove = true },
+            { Variants = [.. StoreWorkflowAccess.Stores.Select(store => (int)store)], TellsRequester = true },
         Same(OpeningBalances, "Opening balances", [PermissionKeys.CanApproveOpeningBalances], (context, id) =>
             context.StockMigrations.Where(item => (id == null || item.Id == id) && item.Status == StockMigrationStatus.Draft
                     // A sheet with rows still to fix is not ready for anybody.
@@ -175,7 +173,7 @@ internal static class DirectApprovalTypes
                 {
                     Id = item.Id, Code = item.FileName, DepartmentId = item.DepartmentId, RaisedBy = new List<Guid?> { item.CreatedById },
                     RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
-                })) with { Reach = OwnDepartmentOrNone, HandedInByApproving = true, SubmitterMayApprove = true },
+                })) with { Reach = OwnDepartmentOrNone, HandedInByApproving = true },
         Same(ServiceInvoice, "Service provider's proforma invoice", [ServiceKeys.ViewPurchaseOrders, ServiceKeys.ApproveProformaInvoice], (context, id) =>
             context.ServiceProformaInvoices.Where(item => (id == null || item.Id == id) && item.Status == ServiceProformaInvoiceStatus.ResponseReceived)
                 .Select(item => new DirectDocument

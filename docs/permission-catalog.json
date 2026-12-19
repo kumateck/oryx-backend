@@ -2018,6 +2018,13 @@
   {
     "module": "Finance",
     "submodule": "Costing",
+    "key": "CanReturnCostingPriceListApproval",
+    "name": "Can Return Costing Price List Approval",
+    "description": "Allows the user to  return costing price list approval."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
     "key": "CanPrintCostingPriceList",
     "name": "Can Print Costing Price List",
     "description": "Allows the user to  print costing price list."

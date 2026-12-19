@@ -31,6 +31,13 @@ public class SaveCostingPriceListLineRequest
 
 public class SubmitCostingPriceListRequest { public int Version { get; set; } }
 
+public class ReturnCostingPriceListRequest
+{
+    public int Version { get; set; }
+    /// <summary>What needs correcting. Required.</summary>
+    public string Comments { get; set; }
+}
+
 public class CostingPackingOptionDto
 {
     public Guid ProductId { get; set; }
@@ -72,6 +79,8 @@ public class CostingPriceListDetailDto : CostingPriceListSummaryDto
 {
     public Guid? CorrectionOfId { get; set; }
     public Guid? OpenCorrectionId { get; set; }
+    /// <summary>Whether it waits for this caller's approval and they may return it for correction.</summary>
+    public bool CanReturnFromApproval { get; set; }
     public CostingPriceListSignatoryDto PreparedBySignatory { get; set; }
     public CostingPriceListSignatoryDto CheckedBy { get; set; }
     public CostingPriceListSignatoryDto ApprovedBy { get; set; }
