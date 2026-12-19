@@ -117,7 +117,7 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
         _ => "Awaiting approval",
     };
 
-    public async Task<Result<CostingPriceListDetailDto>> Get(Guid id)
+    public async Task<Result<CostingPriceListDetailDto>> Get(Guid id, Guid? actor = null)
     {
         var now = Now;
         var revision = await ActiveRevisions.Where(list => list.Id == id)
@@ -143,6 +143,9 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             ReviewStatus = row.ReviewStatus,
             Stage = revision.CorrectionOfId.HasValue && row.Status == CostingPriceListStatus.Approved ? "Correction approved" : Stage(row, current, now),
             CorrectionOfId = revision.CorrectionOfId,
+            CanReturnFromApproval = actor.HasValue && AtApproval(row.Status, review)
+                && await Require(actor.Value, PermissionKeys.CanReturnCostingPriceListApproval) is null
+                && (await ApproverFor(id, actor.Value)).Assigned,
             OpenCorrectionId = await OpenRevisions(row.Division).Where(item => item.CorrectionOfId == id)
                 .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(),
             PreparedBySignatory = await Sign(prepared?.CreatedById, prepared?.CreatedAt),

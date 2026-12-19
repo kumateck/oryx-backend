@@ -71,6 +71,7 @@ public class CostingPriceListTests
             ["GetPriceListPrint"] = PermissionKeys.CanPrintCostingPriceList, ["PreparePriceList"] = PermissionKeys.CanCreateCostingPriceList,
             ["RevisePriceList"] = PermissionKeys.CanReviseCostingPriceList, ["UpdatePriceList"] = PermissionKeys.CanEditCostingPriceList,
             ["SavePriceListLine"] = PermissionKeys.CanEditCostingPriceList, ["SubmitPriceList"] = PermissionKeys.CanSubmitCostingPriceList,
+            ["ReturnPriceListFromApproval"] = PermissionKeys.CanReturnCostingPriceListApproval,
             ["DeletePriceList"] = PermissionKeys.CanDeleteCostingPriceList, ["CorrectPriceList"] = PermissionKeys.CanCorrectCostingPriceList };
         foreach (var (name,key) in expected) {
             var method = typeof(CostingPriceListController).GetMethod(name)!;
@@ -80,6 +81,151 @@ public class CostingPriceListTests
         var catalog = PermissionUtils.GeneratePermissions().Select(item => item.Key).ToList();
         foreach (var key in typeof(PermissionKeys).GetFields().Where(field => field.Name.EndsWith("CostingPriceList")).Select(field => (string)field.GetRawConstantValue()!))
             Assert.Single(catalog, key);
+        Assert.Single(catalog, PermissionKeys.CanReturnCostingPriceListApproval);
+    }
+
+    [Fact]
+    public async Task An_approver_returns_a_revision_for_correction_and_it_is_checked_and_approved_again()
+    {
+        const string type = CostingPriceListService.ModelType;
+        var f = await Masters();
+        var author = await Person(PermissionKeys.CanCreateCostingPriceList, PermissionKeys.CanEditCostingPriceList, PermissionKeys.CanSubmitCostingPriceList);
+        var checker = await Person(PermissionKeys.CanReviewCostingPriceList, PermissionKeys.CanReturnCostingPriceList);
+        var first = await Person(PermissionKeys.CanApproveCostingPriceList);
+        var second = await Person(PermissionKeys.CanApproveCostingPriceList, PermissionKeys.CanReturnCostingPriceListApproval);
+        var unassigned = await Person(PermissionKeys.CanReturnCostingPriceListApproval);
+        db.Approvals.Add(new Approval { Id = Guid.NewGuid(), ItemType = type, ApprovalStages = [
+            new ApprovalStage { Id = Guid.NewGuid(), UserId = first, Order = 1, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), UserId = second, Order = 2, Required = true }] });
+        await db.SaveChangesAsync();
+        actor.Current = author;
+        var id = await Draft(author);
+        SaveCostingPriceListLineRequest Line(int version, decimal price) => new()
+            { Version = version, ProductId = f.Product.Id, ProductPackingId = f.A.Id, Price = price, CurrencyId = f.Currency };
+        Assert.True((await Lists().SaveLine(id, Line(1, 12m), author)).IsSuccess);
+        Assert.True((await Lists().Submit(id, new() { Version = 2 }, author)).IsSuccess);
+        async Task<Error> Return(Guid user, string comments = "Price the carton in dollars", int? version = null)
+        {
+            actor.Current = user;
+            var result = await Lists().ReturnFromApproval(id, new() { Version = version ?? (await Lists().Get(id)).Value.Version, Comments = comments }, user);
+            return result.IsFailure ? result.Errors[0] : null;
+        }
+
+        // Before the check it is the checker who returns it.
+        Assert.Equal(ErrorType.Conflict, (await Return(second)).Type);
+        actor.Current = checker;
+        Assert.True((await Reviews().Confirm(type, id, new(), checker)).IsSuccess);
+
+        // Only the approver whose turn it is, with the permission.
+        Assert.Equal("Approval.Unauthorized", (await Return(second)).Code);
+        Assert.Equal("Approval.Unauthorized", (await Return(unassigned)).Code);
+        Assert.Equal("CostingPriceList.Permission", (await Return(first)).Code);
+        actor.Current = first;
+        Assert.True((await Approvals().ApproveItem(type, id, first, [], "OK", null)).IsSuccess);
+        Assert.True((await Lists().Get(id, second)).Value.CanReturnFromApproval);
+        Assert.False((await Lists().Get(id, unassigned)).Value.CanReturnFromApproval);
+        Assert.False((await Lists().Get(id, first)).Value.CanReturnFromApproval);
+        Assert.Equal(ErrorType.Validation, (await Return(second, "  ")).Type);
+        Assert.Equal("CostingPriceList.Stale", (await Return(second, version: 1)).Code);
+        Assert.Null(await Return(second));
+
+        db.ChangeTracker.Clear();
+        var returned = (await Lists().Get(id, second)).Value;
+        Assert.Equal("Returned for correction", returned.Stage);
+        Assert.False(returned.CanReturnFromApproval);
+        Assert.Null(returned.CheckedBy);
+        Assert.Empty(await db.CostingPriceListApprovals.ToListAsync());
+        Assert.Equal(12m, (await Lists().Lines(id, 1, 30, null)).Value.Data.Single(line => line.ProductPackingId == f.A.Id).Price);
+        Assert.Equal(ErrorType.Conflict, (await Return(second)).Type);
+        actor.Current = second;
+        Assert.Equal("CostingPriceList.Review", (await Approvals().ApproveItem(type, id, second, [], "OK", null)).Errors[0].Code);
+
+        // The preparer corrects it and sends it back; nobody's earlier signature carries over.
+        actor.Current = author;
+        Assert.True((await Lists().SaveLine(id, Line(returned.Version, 15m), author)).IsSuccess);
+        Assert.True((await Reviews().Resubmit(type, id, new(), author)).IsSuccess);
+        actor.Current = checker;
+        Assert.True((await Reviews().Confirm(type, id, new(), checker)).IsSuccess);
+        Assert.Equal("Awaiting approval", (await Lists().Get(id)).Value.Stage);
+        actor.Current = second;
+        Assert.True((await Approvals().ApproveItem(type, id, second, [], "OK", null)).IsFailure);
+        foreach (var person in new[] { first, second })
+        {
+            actor.Current = person;
+            Assert.True((await Approvals().ApproveItem(type, id, person, [], "OK", null)).IsSuccess);
+        }
+        db.ChangeTracker.Clear();
+        Assert.Equal("Current", (await Lists().Get(id)).Value.Stage);
+        Assert.Equal(15m, (await EffectiveCostingPrice.Resolve(db, f.Product.Id, f.A.Id, DateTime.UtcNow)).Price);
+        Assert.Equal([DOMAIN.Entities.Reviews.DocumentReviewAction.Submitted, DOMAIN.Entities.Reviews.DocumentReviewAction.Confirmed,
+            DOMAIN.Entities.Reviews.DocumentReviewAction.Returned, DOMAIN.Entities.Reviews.DocumentReviewAction.Edited,
+            DOMAIN.Entities.Reviews.DocumentReviewAction.Resubmitted, DOMAIN.Entities.Reviews.DocumentReviewAction.Confirmed],
+            await db.DocumentReviewEvents.OrderBy(item => item.At).Select(item => item.Action).ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_price_list_reaches_its_checker_and_approver_whatever_department_prepared_it()
+    {
+        const string type = CostingPriceListService.ModelType;
+        var f = await Masters();
+        var author = await Person(PermissionKeys.CanCreateCostingPriceList, PermissionKeys.CanEditCostingPriceList, PermissionKeys.CanSubmitCostingPriceList);
+        var checker = await Person(PermissionKeys.CanViewCostingPriceList, PermissionKeys.CanReviewCostingPriceList);
+        var approver = await Person(PermissionKeys.CanApproveCostingPriceList);
+        var syrup = new DOMAIN.Entities.Departments.Department { Id = Guid.NewGuid(), Name = "Syrup", Type = DepartmentType.Production, Division = Division.NonBetaLactam };
+        var beta = new DOMAIN.Entities.Departments.Department { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production, Division = Division.BetaLactam };
+        db.AddRange(syrup, beta);
+        (await db.Users.SingleAsync(user => user.Id == author)).DepartmentId = syrup.Id;
+        (await db.Users.SingleAsync(user => user.Id == checker)).DepartmentId = beta.Id;
+        (await db.Users.SingleAsync(user => user.Id == approver)).DepartmentId = beta.Id;
+        await SharedDensityTransferTests.Grant(db, author, PermissionKeys.CanApproveCostingPriceList);
+        db.Approvals.Add(new Approval { Id = Guid.NewGuid(), ItemType = type, ApprovalStages = [
+            new ApprovalStage { Id = Guid.NewGuid(), UserId = approver, Order = 1, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), UserId = author, Order = 2, Required = true }] });
+        await db.SaveChangesAsync();
+        actor.Current = author;
+        var id = await Draft(author);
+        await Lists().SaveLine(id, new() { Version = 1, ProductId = f.Product.Id, ProductPackingId = f.A.Id, Price = 12m, CurrencyId = f.Currency }, author);
+        Assert.True((await Lists().Submit(id, new() { Version = 2 }, author)).IsSuccess);
+        actor.Current = checker;
+        var confirmed = await Reviews().Confirm(type, id, new(), checker);
+        Assert.True(confirmed.IsSuccess, confirmed.IsSuccess ? "" : confirmed.Errors[0].ToString());
+
+        actor.Current = approver;
+        Assert.Equal(id, Assert.Single(await Approvals().GetEntitiesRequiringApproval(approver, [], type)).Id);
+        Assert.True((await Approvals().ApproveItem(type, id, approver, [], "OK", null)).IsSuccess);
+        // The preparer is named on the next stage, so it waits for them too and they may approve it.
+        Assert.Equal(id, Assert.Single(await Approvals().GetEntitiesRequiringApproval(author, [], type)).Id);
+        actor.Current = author;
+        Assert.True((await Approvals().ApproveItem(type, id, author, [], "OK", null)).IsSuccess);
+        Assert.Equal(CostingPriceListStatus.Approved, (await db.CostingPriceLists.AsNoTracking().SingleAsync(list => list.Id == id)).Status);
+    }
+
+    [Fact]
+    public async Task A_delegate_returns_a_revision_for_the_approver_and_the_reason_says_so()
+    {
+        const string type = CostingPriceListService.ModelType;
+        var f = await Masters();
+        var author = await Person(PermissionKeys.CanCreateCostingPriceList, PermissionKeys.CanEditCostingPriceList, PermissionKeys.CanSubmitCostingPriceList);
+        var checker = await Person(PermissionKeys.CanReviewCostingPriceList);
+        var approver = await Person(PermissionKeys.CanApproveCostingPriceList);
+        var deputy = await Person(PermissionKeys.CanReturnCostingPriceListApproval);
+        db.Approvals.Add(new Approval { Id = Guid.NewGuid(), ItemType = type,
+            ApprovalStages = [new ApprovalStage { Id = Guid.NewGuid(), UserId = approver, Order = 1, Required = true }] });
+        db.ApprovalDelegations.Add(new ApprovalDelegation { Id = Guid.NewGuid(), DelegatorId = approver, DelegateId = deputy,
+            StartsAt = DateTime.UtcNow.AddDays(-1), EndsAt = DateTime.UtcNow.AddDays(1) });
+        await db.SaveChangesAsync();
+        actor.Current = author;
+        var id = await Draft(author);
+        await Lists().SaveLine(id, new() { Version = 1, ProductId = f.Product.Id, ProductPackingId = f.A.Id, Price = 12m, CurrencyId = f.Currency }, author);
+        Assert.True((await Lists().Submit(id, new() { Version = 2 }, author)).IsSuccess);
+        actor.Current = checker;
+        Assert.True((await Reviews().Confirm(type, id, new(), checker)).IsSuccess);
+        actor.Current = deputy;
+        Assert.True((await Lists().ReturnFromApproval(id, new() { Version = (await Lists().Get(id)).Value.Version, Comments = "Wrong currency" }, deputy)).IsSuccess);
+        var review = await db.DocumentReviews.SingleAsync(item => item.ModelId == id);
+        Assert.Equal(deputy, review.ReviewedById);
+        Assert.Contains("on behalf of", review.Comments);
+        Assert.EndsWith("Wrong currency", review.Comments);
     }
 
     [Fact]

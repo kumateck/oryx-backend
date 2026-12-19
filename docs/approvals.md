@@ -19,10 +19,7 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
    stage assigned to a non-production role reaches its current members across departments.
    This exception applies only to the role's own members. Named and delegated assignments
    remain subject to the department checks.
-   An assigned submitter can approve stock adjustments, stock discrepancies, stock transfers, warehouse batch swaps, store
-   receipts, opening balances and top-ups, production orders, packing list allocations, finished goods transfer notes, and
-   production extra packing requests when their own user or current role holds an active stage and they have approval access.
-   Stock requisitions continue to allow decisions by their assigned submitter. Other workflows may require an independent approver.
+   Whoever raised the document decides it too when their own name or a role they hold is on the open stage (see **Own work**).
 5. **Finish.** When the last required stage is approved the document changes once, and optional stages nobody signed are closed.
    A rejection ends the round.
 6. **Record.** Who, when, the decision and the comment (up to 1,000 characters) are kept on the stage and in `ApprovalActionLogs`.
@@ -99,10 +96,21 @@ and add it to `ApprovalResubmission`. Do not write another copy of the stage rul
 
 ## Three rules for every document with stages
 
-**Own work.** Whoever raised a document cannot approve or reject it, and it is not in their queue. This holds when
-somebody else delegated their approvals to them, too. The person who prepared payroll may still send it back to draft. Before turning this on, check each workflow: where the only
-approver also raises the documents, name another approver or a role, otherwise those documents wait until the approver's
-right is delegated or transferred to somebody else.
+**Own work** (owner's decision, 2026-12-19). A person named on the open stage, by name or through a role they hold, sees the document
+in their queue and may approve or reject it even when they raised it. They still need the permission and must be in the document's
+department scope. To have a second person decide, name somebody else in the workflow.
+
+Whoever raised a document may not decide it when the workflow does not name them:
+
+- through somebody else's delegation, or when they are the delegate's assignee: neither of the two may have raised it;
+- when the document has no stages and is decided with a permission alone.
+
+These rules are not about who raised a document, and they stay:
+
+- an employee never signs their own performance review;
+- nobody approves a payroll that uses pay they changed, and nobody changes their own pay;
+- an analyst never signs off a QC worksheet they worked on;
+- the types under "Decided by one named person" and "Kept in their own places" keep their own checks.
 
 **Optional stages.** They are open from the start, beside the required ones, and never hold a document up. Once the last required stage is
 approved they close and can no longer be signed. A workflow with only optional stages finishes on the first signature.
@@ -144,7 +152,7 @@ first, when it has one.
 | Customer quotation | General | Accepted | Rejected |
 | Supplier pricing agreement | General | Active, and prices updated | Rejected |
 | R&D formulation | General | Approved | Back to draft |
-| Costing price list, approved vendor list, STP revision | Their own keys (STP by material kind) | Approved or in force | Rejected; a vendor list correction is dropped |
+| Costing price list, approved vendor list, STP revision | Their own keys (STP by material kind) | Approved or in force | Rejected; a vendor list correction is dropped. An approver may instead return a price list to its preparer for correction (`CanReturnCostingPriceListApproval`) |
 | Shipment, stock discrepancy | Their own keys | Approved | Rejected |
 | Stock adjustment | General | Posted to stock | Closed |
 | Test results (COA) | `CanApproveResponse` / `CanRejectResponse` | Released | Rework or disposal |
@@ -206,8 +214,9 @@ form, question, activity, workflow), QC worksheets, uploaded STP documents, issu
 
 Rules:
 
-- The person who prepared a record may confirm its review (owner's decision, 2026-11-16). They may not approve it.
-- People in a Production department review only their own department's records, and what they prepared themselves.
+- The person who prepared a record may confirm its review (owner's decision, 2026-11-16). They approve it only when the approval workflow names them.
+- People in a Production department review only their own department's records, and what they prepared themselves. A costing price
+  list belongs to a division, not a department, so its named checkers and approvers see it whatever department prepared it.
 - When a record is sent for review, everyone who could confirm it now gets an in-app alert (type 31), except its preparer and whoever
   sent it. When it is returned, its preparer gets one with the reason (type 32).
 - A reviewer's approval delegation does not cover their reviews.

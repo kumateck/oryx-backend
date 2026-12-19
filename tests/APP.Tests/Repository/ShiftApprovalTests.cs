@@ -61,6 +61,27 @@ public sealed partial class ShiftRosterTests
     }
 
     [Fact]
+    public async Task Whoever_prepared_a_roster_publishes_it_when_the_workflow_names_them()
+    {
+        await using var w = await World.Create();
+        await TestWorkflow.Set(w.Db, nameof(ShiftSchedule), w.Actor.UserId!.Value);
+        var schedule = await w.Schedule(ScheduleFrequency.Week, w.Morning);
+        Assert.True((await w.Assign(schedule, w.Morning, w.Ama)).IsSuccess);
+        Assert.True((await w.Repo.SubmitRoster(schedule, NoComment)).IsSuccess);
+        Assert.Null((await w.Repo.GetRoster(schedule)).Value.ApprovalBlock);
+        // The stage is theirs, but the permission is still needed.
+        var keys = await APP.Services.Authorization.CurrentPermissionSet.Load(w.Db, w.Actor.UserId.Value);
+        if (!keys.Contains(PermissionKeys.CanApproveShiftRoster))
+        {
+            Assert.Equal("Approval.Permission", (await w.Repo.ApproveRoster(schedule, NoComment)).Error.Code);
+            await SharedDensityTransferTests.Grant(w.Db, w.Actor.UserId.Value, PermissionKeys.CanApproveShiftRoster);
+        }
+        var approved = await w.Repo.ApproveRoster(schedule, NoComment);
+        Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
+        Assert.Equal(RosterStatus.Published, (await w.Repo.GetRoster(schedule)).Value.Status);
+    }
+
+    [Fact]
     public async Task With_no_approval_document_the_system_publishes_the_roster()
     {
         await using var w = await World.Create();

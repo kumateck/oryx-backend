@@ -118,7 +118,7 @@ public sealed class PayrollControlTests
     }
 
     [Fact]
-    public async Task The_preparer_and_anyone_who_changed_pay_cannot_approve()
+    public async Task The_preparer_may_approve_when_named_but_nobody_who_changed_pay()
     {
         await using var w = new HrTestWorld();
         await Salary(w, w.Person("Ama"));
@@ -126,7 +126,7 @@ public sealed class PayrollControlTests
         Assert.Equal("PayrollRun.InvalidStatus", (await PayrollControls.MayNotApprove(w.Db, run, Manager)).Code);
         Assert.True((await Payroll(w).SubmitPayrollRunForApproval(run.Id, Preparer)).IsSuccess);
 
-        Assert.Equal("PayrollRun.OwnRun", (await PayrollControls.MayNotApprove(w.Db, run, Preparer)).Code);
+        Assert.Null(await PayrollControls.MayNotApprove(w.Db, run, Preparer));
         Assert.Equal("PayrollRun.OwnPayChange", (await PayrollControls.MayNotApprove(w.Db, run, Clerk)).Code);
         Assert.Null(await PayrollControls.MayNotApprove(w.Db, run, Manager));
 

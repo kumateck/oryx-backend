@@ -141,18 +141,19 @@ public class ApprovalDepartmentScopeTests
         async Task<List<ApprovalEntity>> Queue() =>
             await repository.GetEntitiesRequiringApproval(reviewer.Id, roles, nameof(Response));
 
-        Assert.Empty(await Queue());
+        // Their own certificate is in their department. The others follow the role, so they wait for its current members.
+        Assert.Equal(own.Id, Assert.Single(await Queue()).Id);
         var membership = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = signer.Id };
         db.UserRoles.Add(membership);
         await db.SaveChangesAsync();
 
-        Assert.Equal(shared.Id, Assert.Single(await Queue()).Id);
-        Assert.Equal(1, (await repository.GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, roles))[nameof(Response)]);
+        Assert.Equal(new[] { shared.Id, own.Id }.Order(), (await Queue()).Select(item => item.Id).Order());
+        Assert.Equal(2, (await repository.GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, roles))[nameof(Response)]);
         Assert.Empty(await repository.GetEntitiesRequiringApproval(colleague.Id, [signer.Id], nameof(Response), viewerId: reviewer.Id));
 
         db.UserRoles.Remove(membership);
         await db.SaveChangesAsync();
-        Assert.Empty(await Queue());
+        Assert.Equal(own.Id, Assert.Single(await Queue()).Id);
     }
 
     [Fact]
