@@ -268,6 +268,51 @@ public class CustomerQuotationPricingTests
         Assert.Equal("CustomerQuotation.Packing", result.Error.Code);
     }
 
+    [Fact]
+    public async Task A_pricing_agreement_covers_products_of_any_department()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        TestIds ids;
+        await using (var seed = new ApplicationDbContext(options, new TestCurrentUser()))
+        {
+            ids = Seed(seed, listPrice: 10m);
+            await seed.SaveChangesAsync();
+        }
+        await using var context = new ApplicationDbContext(options, new ProductionUser());
+        Assert.Empty(await context.Products.ToListAsync());
+        var repository = CreateRepository(context);
+        var request = new CustomerPricingAgreementRequest
+        {
+            ProductId = ids.ProductId, ProductPackingId = ids.ProductPackingId, AgreedPrice = 3m,
+            CurrencyId = ids.CurrencyId, EffectiveFrom = AsOf.AddDays(-1), EffectiveTo = AsOf.AddDays(1),
+        };
+
+        var created = await repository.CreatePricingAgreement(ids.CustomerId, request, Guid.NewGuid());
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
+        request.AgreedPrice = 4m;
+        var updated = await repository.UpdatePricingAgreement(ids.CustomerId, created.Value, request, Guid.NewGuid());
+        Assert.True(updated.IsSuccess, updated.IsFailure ? updated.Error.Description : null);
+        context.ChangeTracker.Clear();
+
+        // Every reader shows the agreement with its product and packing style.
+        var costing = new CostingRepository(context);
+        CustomerPricingAgreementDto[] reads =
+        [
+            (await repository.GetPricingAgreements(ids.CustomerId)).Value.Single(),
+            (await repository.GetActivePricingAgreement(ids.CustomerId, ids.ProductId, ids.ProductPackingId, AsOf)).Value,
+            (await costing.GetPricingAgreements(1, 10, null, ids.CustomerId, null, null)).Value.Data.Single(),
+            (await costing.GetPricingAgreement(created.Value)).Value,
+        ];
+        Assert.All(reads, read =>
+        {
+            Assert.Equal(4m, read.AgreedPrice);
+            Assert.Equal("WOR-4", read.ProductCode);
+            Assert.Equal("150 X 20ml", read.ProductPackingName);
+        });
+        Assert.Empty(await context.Products.ToListAsync());
+    }
+
     private sealed class ProductionUser : ICurrentUserService
     {
         public Guid? UserId => null;

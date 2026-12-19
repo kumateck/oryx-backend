@@ -100,6 +100,7 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
     public async Task<Result<Paginateable<IEnumerable<CustomerPricingAgreementDto>>>> GetPricingAgreements(
         int page, int pageSize, string searchQuery, Guid? customerId, Guid? productId, DateTime? activeOn)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = AgreementQuery();
         if (customerId.HasValue) query = query.Where(item => item.CustomerId == customerId);
         if (productId.HasValue) query = query.Where(item => item.ProductId == productId);
@@ -116,6 +117,7 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
 
     public async Task<Result<CustomerPricingAgreementDto>> GetPricingAgreement(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var agreement = await AgreementQuery().FirstOrDefaultAsync(item => item.Id == id);
         return agreement is null
             ? Error.NotFound("CustomerPricing.NotFound", "Pricing agreement not found.")

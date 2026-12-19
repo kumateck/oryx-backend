@@ -2426,6 +2426,9 @@ public partial class ProductionScheduleRepository(
 
     private async Task<Result> ReceiveFinishedGoods(Guid id, ApproveTransferNoteRequest request)
     {
+        // The finished goods store receives from every production department, so the note's packing style
+        // must load whatever department the receiver belongs to.
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (request.Notes?.Length > 500)
             return Error.Validation("TransferNote.Notes", "Keep the receipt notes within 500 characters and cite any supporting discrepancy report.");
         var transferNote = await context.FinishedGoodsTransferNotes.AsSplitQuery()

@@ -8,6 +8,7 @@ public partial class CustomerRepository
 {
     public async Task<Result<List<CustomerPricingAgreementDto>>> GetPricingAgreements(Guid customerId)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         if (!await CustomerExists(customerId))
             return Error.NotFound("Customer.NotFound", "Customer not found.");
         var entities = await PricingQuery(customerId).OrderByDescending(item => item.EffectiveFrom).ToListAsync();
@@ -17,6 +18,7 @@ public partial class CustomerRepository
     public async Task<Result<Guid>> CreatePricingAgreement(
         Guid customerId, CustomerPricingAgreementRequest request, Guid userId)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var validation = await ValidatePricing(customerId, request, null);
         if (!validation.IsSuccess) return validation.Error;
         var entity = new CustomerPricingAgreement { CustomerId = customerId, CreatedById = userId };
@@ -29,6 +31,7 @@ public partial class CustomerRepository
     public async Task<Result> UpdatePricingAgreement(
         Guid customerId, Guid id, CustomerPricingAgreementRequest request, Guid userId)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var entity = await context.CustomerPricingAgreements.FirstOrDefaultAsync(item =>
             item.Id == id && item.CustomerId == customerId);
         if (entity is null) return Error.NotFound("CustomerPricing.NotFound", "Pricing agreement not found.");
@@ -54,6 +57,7 @@ public partial class CustomerRepository
     public async Task<Result<CustomerPricingAgreementDto>> GetActivePricingAgreement(
         Guid customerId, Guid productId, Guid productPackingId, DateTime asOf)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var matches = await PricingQuery(customerId).Where(item => item.ProductId == productId
             && item.ProductPackingId == productPackingId && item.EffectiveFrom <= asOf
             && (!item.EffectiveTo.HasValue || item.EffectiveTo.Value >= asOf)).Take(2).ToListAsync();
