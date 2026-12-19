@@ -9,8 +9,8 @@ using SHARED;
 namespace APP.Services;
 
 /// <summary>
-/// Keeps pay in two pairs of hands: nobody sets their own pay, and nobody approves a payroll they prepared or whose pay
-/// they changed. Every salary change is therefore seen by a second person before it is paid.
+/// Keeps pay in two pairs of hands: nobody sets their own pay, and nobody approves a payroll whose pay they changed.
+/// Whoever prepared the run may approve it when the workflow names them. Every salary change is therefore seen by a second person before it is paid.
 /// </summary>
 public static class PayrollControls
 {
@@ -31,11 +31,6 @@ public static class PayrollControls
     {
         if (run.Status != PayrollRunStatus.PendingApproval)
             return Error.Conflict("PayrollRun.InvalidStatus", "Only a payroll run waiting for approval can be approved.");
-
-        // Payslips carry the account that generated them, which may differ from the one that opened the run.
-        if (run.CreatedById == actorId
-            || await context.Payslips.AnyAsync(p => p.PayrollRunId == run.Id && p.CreatedById == actorId))
-            return Error.Forbidden("PayrollRun.OwnRun", "You prepared this payroll, so another person must approve it.");
 
         if ((await PayChanges(context, run)).Any(change => change.ChangedById == actorId))
             return Error.Forbidden("PayrollRun.OwnPayChange", "You changed pay that this payroll uses, so another person must approve it.");

@@ -39,7 +39,7 @@ Overtime pay is taxed as described in [payroll](payroll.md) and is not counted f
 - A payroll is never approved automatically. It needs a workflow with at least one required stage before it can be submitted.
 - Submission covers everyone employed during the period, as described in [payroll](payroll.md). If one has no salary, or the tax bands or pension rates are missing, nothing is submitted and the answer says who or what.
 - Submitting again after a rejection replaces the earlier payslips and stages.
-- The person who prepared a run, and anyone who entered or removed pay it is the first to use, cannot approve it. `GET payroll/runs/{id}/pay-changes` (`CanViewCompensation`) lists those changes for the approver. For the first payroll this means everyone who entered salaries.
+- The person who prepared a run may approve it when the workflow names them. Anyone who entered or removed pay it is the first to use cannot approve it. `GET payroll/runs/{id}/pay-changes` (`CanViewCompensation`) lists those changes for the approver. For the first payroll this means everyone who entered salaries.
 - Nobody can change their own pay.
 - A run whose people, dates or unpaid leave changed after it was submitted cannot be approved. Reject it and submit it again.
 - Bank advice needs an approved or processed run, no negative net pay, and a bank name and account for everyone.

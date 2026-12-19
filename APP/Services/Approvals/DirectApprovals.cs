@@ -88,8 +88,8 @@ internal static class DirectApprovals
         var document = await type.Waiting(context, id).AsNoTracking().FirstOrDefaultAsync();
         if (document is null) return Error.Conflict("Approval.Closed", "This is no longer waiting for a decision. Reload it.");
         var own = ApprovalDecision.OwnWork(document.RaisedBy, actorId);
-        if (own is not null && (decision != ApprovalStatus.Approved || !type.Staged || !type.SubmitterMayApprove))
-            return own;
+        // Whoever raised it decides only with their own open stage, so never a type or a document without stages.
+        if (own is not null && !type.Staged) return own;
         if (!(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
 
         var now = DateTime.UtcNow;
@@ -107,8 +107,9 @@ internal static class DirectApprovals
                 {
                     if (delegator is not null) return own;
                     var keys = await CurrentPermissionSet.Load(context, actorId);
-                    if (!type.Approve(document.Variant).All(keys.Contains))
-                        return Error.Forbidden("Approval.Permission", "You do not have permission to approve this document.");
+                    var needed = decision == ApprovalStatus.Approved ? type.Approve(document.Variant) : type.Reject(document.Variant);
+                    if (!needed.All(keys.Contains))
+                        return Error.Forbidden("Approval.Permission", "You do not have permission to decide this document.");
                 }
                 if (delegator is not null)
                 {
@@ -171,15 +172,13 @@ internal static class DirectApprovals
         foreach (var type in DirectApprovalTypes.All)
         {
             if (only is not null && type.Name != only || delegated && !type.Staged) continue;
-            bool CanApprove(int variant) => type.Approve(variant).All(keys.Contains);
-            bool Holds(int variant) => CanApprove(variant) || type.Reject(variant).All(keys.Contains);
+            bool Holds(int variant) => type.Approve(variant).All(keys.Contains) || type.Reject(variant).All(keys.Contains);
             bool OtherPeopleRaised(DirectDocument document) => ApprovalDecision.OwnWork(document.RaisedBy, userId, actorId) is null;
-            bool CanApproveOwn(DirectDocument document) => !delegated && type.Staged && type.SubmitterMayApprove && CanApprove(document.Variant);
             if (!type.Variants.Any(Holds)) continue;
             var reach = type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
             var documents = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
                 && scope.Covers(document.DepartmentId) && reach(document)
-                && (OtherPeopleRaised(document) || CanApproveOwn(document))).ToList();
+                && (!delegated && type.Staged || OtherPeopleRaised(document))).ToList();
             if (documents.Count == 0) continue;
             if (type.Staged)
             {
@@ -195,6 +194,24 @@ internal static class DirectApprovals
         }
         return found;
     }
+
+    /// <summary>
+    /// The waiting documents whose open stage is this person's own, by name or role. They may decide those even when they raised them.
+    /// Pass only documents still waiting for a decision.
+    /// </summary>
+    internal static async Task<HashSet<Guid>> Named(ApplicationDbContext context, string modelType, IReadOnlyCollection<Guid> ids, Guid actorId)
+    {
+        if (ids.Count == 0 || !Type(modelType).Staged) return [];
+        var roles = await context.UserRoles.Where(link => link.UserId == actorId).Select(link => link.RoleId).ToListAsync();
+        var workflow = await Workflow(context, modelType);
+        var rows = (await context.DocumentApprovals.AsNoTracking().Where(row => row.ModelType == modelType && ids.Contains(row.ModelId)).ToListAsync())
+            .ToLookup(row => row.ModelId);
+        return ids.Where(id => Round(modelType, id, [.. rows[id]], workflow, DateTime.UtcNow) is { } round
+            && ApprovalSteps.Current(round, actorId, roles) is not null).ToHashSet();
+    }
+
+    internal static async Task<bool> Named(ApplicationDbContext context, string modelType, Guid id, Guid actorId) =>
+        (await Named(context, modelType, [id], actorId)).Count > 0;
 
     /// <summary>The people and roles whose stage is open now, over every document waiting here.</summary>
     internal static async Task<List<ResponsibleApprovalStage>> OpenStages(ApplicationDbContext context)

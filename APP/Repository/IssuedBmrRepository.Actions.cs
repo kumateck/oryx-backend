@@ -73,7 +73,8 @@ public sealed partial class IssuedBmrRepository
         var revision = await context.IssuedBmrRevisions.SingleOrDefaultAsync(revision => revision.Id == revisionId && revision.BatchManufacturingRecordId == id);
         if (revision is null) return Error.NotFound("IssuedBmr.Revision", "The revision was not found.");
         if (revision.Status != IssuedBmrRevisionStatus.Pending) return Error.Conflict("IssuedBmr.Reviewed", "This revision has already been reviewed.");
-        if (revision.RequestedById == actor) return Error.Forbidden("IssuedBmr.SelfApproval", "Someone else with revision approval permission must review this request.");
+        if (revision.RequestedById == actor && !await DirectApprovals.Named(context, DirectApprovalTypes.BmrChange, revisionId, actor))
+            return Error.Forbidden("IssuedBmr.SelfApproval", "Someone else with revision approval permission must review this request.");
         if (!Reason(request.Reason)) return Error.Validation("IssuedBmr.Reason", "Record a review reason of 3–1000 characters.");
         var record = loaded.Value;
         if (request.Approve && (record.ManufacturingDate != revision.PreviousManufacturingDate || record.ExpiryDate != revision.PreviousExpiryDate)) return Stale();

@@ -54,22 +54,21 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
     /// <summary>The same rule for one record that is already loaded.</summary>
     internal bool Covers(Guid? department) => !Denied && (DepartmentId is not { } home || department == home);
 
-    /// <summary>Leaves out what these people raised. The decision itself checks this again, with everyone who raised the document.</summary>
+    /// <summary>
+    /// An approver named on the open stage sees a document they raised. When somebody looks at the queue for them, what either of
+    /// the two raised is left out. The decision itself checks this again, with everyone who raised the document.
+    /// </summary>
     internal IQueryable<T> NotOwn<T>(IQueryable<T> query) where T : BaseEntity =>
-        People.Length == 0 ? query : query.Where(item => item.CreatedById == null || !People.Contains(item.CreatedById.Value));
+        !IsDelegated ? query : query.Where(item => item.CreatedById == null || !People.Contains(item.CreatedById.Value));
 
     /// <summary>The same, except for documents whose raiser may decide them (<see cref="ApprovalDocument.RaiserMayDecide"/>).</summary>
     internal IQueryable<T> NotOwn<T>(IQueryable<T> query, Expression<Func<T, bool>> raiserMayDecide) where T : BaseEntity
     {
-        if (People.Length == 0) return query;
+        if (!IsDelegated) return query;
         Expression<Func<T, bool>> notOwn = item => item.CreatedById == null || !People.Contains(item.CreatedById.Value);
         var exempt = new Replace(raiserMayDecide.Parameters[0], notOwn.Parameters[0]).Visit(raiserMayDecide.Body);
         return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(exempt, notOwn.Body), notOwn.Parameters));
     }
-
-    /// <summary>Allows a submitter's own assignment while keeping delegated approvals independent of the submitter.</summary>
-    internal IQueryable<T> DirectAssignmentMayBeOwn<T>(IQueryable<T> query) where T : BaseEntity =>
-        IsDelegated ? NotOwn(query) : query;
 
     private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {

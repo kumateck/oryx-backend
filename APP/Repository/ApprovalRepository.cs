@@ -239,7 +239,7 @@ public class ApprovalRepository(
                     return Error.Conflict("Response.RequiredApproval",
                         "This response round has no required approver. Configure the Response workflow and use the audited revision process.");
 
-                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
                 var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
@@ -373,7 +373,7 @@ public class ApprovalRepository(
                 var currentResponseApprovals = ResponseApprovalRoundManager.Current(
                     response.Approvals
                 );
-                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
                 var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
@@ -499,8 +499,7 @@ public class ApprovalRepository(
         if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
 
-        if ((decision != ApprovalStatus.Approved || actorId != assigneeId)
-            && ApprovalDecision.OwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
+        if (ApprovalDecision.DelegatedOwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
         var stage = ApprovalSteps.Current(stockAdjustment.Approvals, assigneeId, currentRoles);
         if (stage is null)
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");
@@ -1349,7 +1348,8 @@ public class ApprovalRepository(
             var type = DirectApprovalTypes.All.Single(item => item.Name == modelType);
             var report = await type.Waiting(context, modelId).AsNoTracking().SingleOrDefaultAsync();
             if (report is null) return Error.NotFound("PackingDeviation.Closed", "This deviation is no longer pending.");
-            if (report.RequestedById == viewer || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
+            if (report.RequestedById == viewer && !await DirectApprovals.Named(context, modelType, modelId, viewer)
+                || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
                 return Error.Forbidden("PackingDeviation.Access", "You cannot review this packing report.");
             return (await DirectEntities([(type, report)])).Single();
         }

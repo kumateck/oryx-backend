@@ -279,8 +279,9 @@ public static class ReviewDocumentTypes
             case CostingPriceList:
             {
                 var row = await context.CostingPriceLists.AsNoTracking().Where(item => item.Id == id && item.Status != DOMAIN.Entities.Costing.CostingPriceListStatus.Draft)
-                    .Select(item => new { item.DocumentNumber, item.RevisionNumber, item.CreatedById, item.CreatedBy.DepartmentId }).FirstOrDefaultAsync(cancellationToken);
-                return row is null ? null : ($"Price list {row.DocumentNumber} · revision {row.RevisionNumber}", row.CreatedById, row.DepartmentId);
+                    .Select(item => new { item.DocumentNumber, item.RevisionNumber, item.CreatedById }).FirstOrDefaultAsync(cancellationToken);
+                // No department: prices are not one department's work, whoever prepared them.
+                return row is null ? null : ($"Price list {row.DocumentNumber} · revision {row.RevisionNumber}", row.CreatedById, null);
             }
             case ApprovedVendorList:
             {

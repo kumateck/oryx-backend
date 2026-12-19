@@ -23,7 +23,6 @@ internal static class PaymentApprovalQueue
         ApplicationDbContext context, Guid userId, IReadOnlyCollection<Guid> roleIds
     ) => context.Payments.Where(payment =>
             payment.Status == PaymentStatus.Pending
-            && payment.RecordedById != userId
             && payment.Approvals.Any(stage =>
                 stage.ActivatedAt.HasValue
                 && stage.Status == ApprovalStatus.Pending

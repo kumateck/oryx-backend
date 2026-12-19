@@ -34,7 +34,7 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetPriceList(Guid id)
     {
-        var result = await lists.Get(id);
+        var result = await lists.Get(id, Actor);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -142,6 +142,21 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     {
         if (Actor is not { } actor) return TypedResults.Unauthorized();
         var result = await lists.Submit(id, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>The approver returns a revision waiting for their approval to its preparer for correction.</summary>
+    [HttpPost("{id:guid}/return")]
+    [Authorize(PermissionKeys.CanReturnCostingPriceListApproval)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnPriceListFromApproval(Guid id, [FromBody] ReturnCostingPriceListRequest request)
+    {
+        if (Actor is not { } actor) return TypedResults.Unauthorized();
+        var result = await lists.ReturnFromApproval(id, request, actor);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 }

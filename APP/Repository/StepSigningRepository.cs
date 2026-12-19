@@ -60,6 +60,10 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
         var me = currentUser.UserId;
         var query = context.StepExceptions.AsNoTracking();
         if (status is { } wanted) query = query.Where(item => item.Status == wanted);
+        // Their own request offers no decision, unless the workflow's open stage is theirs.
+        var mine = me is null ? [] : await context.StepExceptions.Where(item => item.UserId == me && item.Status == StepExceptionStatus.Waiting)
+            .Select(item => item.Id).ToListAsync();
+        var named = me is { } person ? await DirectApprovals.Named(context, DirectApprovalTypes.StepExceptions, mine, person) : [];
         return await PaginationHelper.GetPaginatedResultAsync(
             query.OrderByDescending(item => item.Status == StepExceptionStatus.Waiting).ThenByDescending(item => item.CreatedAt).Select(item => new StepExceptionDto
             {
@@ -68,7 +72,7 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
                 ProductName = item.ProductionActivityStep.ProductionActivity.ProductionScheduleProduct.Product.Name,
                 StepName = item.ProductionActivityStep.Operation.Name, Action = item.Action, Person = item.User.FirstName + " " + item.User.LastName,
                 Problems = item.Problems, Reason = item.Reason, Status = item.Status, CreatedAt = item.CreatedAt, DecidedAt = item.DecidedAt, Comment = item.Comment,
-                DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, IsOwn = item.UserId == me,
+                DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, IsOwn = item.UserId == me && !named.Contains(item.Id),
             }), page, pageSize, item => item);
     }
 
@@ -125,7 +129,7 @@ public class StepSigningRepository(ApplicationDbContext context, IBackgroundWork
         var asked = await context.StepExceptions.Include(item => item.User).Include(item => item.ProductionActivityStep).ThenInclude(item => item.Operation)
             .FirstOrDefaultAsync(item => item.Id == id);
         if (asked is null) return Error.NotFound("StepException.NotFound", "The request was not found.");
-        if (asked.UserId == currentUser.UserId) return Error.Forbidden("StepException.Own", "You asked for this exception, so someone else must decide.");
+        if (asked.UserId == currentUser.UserId && !await DirectApprovals.Named(context, DirectApprovalTypes.StepExceptions, id, asked.UserId)) return Error.Forbidden("StepException.Own", "You asked for this exception, so someone else must decide.");
         if (asked.Status != StepExceptionStatus.Waiting) return Error.Conflict("StepException.Decided", "This request was already decided.");
         var approval = await DirectApprovals.Decide(context, DirectApprovalTypes.StepExceptions, id, currentUser.UserId.GetValueOrDefault(),
             decision == StepExceptionStatus.Approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected, comment);

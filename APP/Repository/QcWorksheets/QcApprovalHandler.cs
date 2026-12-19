@@ -175,7 +175,8 @@ internal static class QcApprovalHandler
         var roundStages = stages.Where(item => item.ApprovalRound == currentRound).ToList();
 
         var raisedBy = await RaisedByAsync(context, entityType, entityId);
-        if (ApprovalDecision.OwnWork(raisedBy, userId) is { } own) return own;
+        // An author named in the workflow may sign their document. Test results are different: an analyst never signs off their own work.
+        if (entityType == QcApprovalEntityTypes.WorksheetInstance && ApprovalDecision.OwnWork(raisedBy, userId) is { } own) return own;
         var stage = ApprovalSteps.Current(roundStages, userId, roleIds);
         if (stage is null)
             return Error.Forbidden(
@@ -203,7 +204,7 @@ internal static class QcApprovalHandler
         return Result.Success();
     }
 
-    /// <summary>Who prepared the document, so they do not also sign for it.</summary>
+    /// <summary>Who prepared the document, to tell them where it is and why it was rejected.</summary>
     internal static async Task<Guid?[]> RaisedByAsync(ApplicationDbContext context, string entityType, Guid id)
     {
         IQueryable<BaseEntity> documents = entityType switch

@@ -61,6 +61,9 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
         var count = await query.CountAsync();
         var rows = await query.OrderByDescending(row => row.DisposedAt ?? row.ReviewedAt ?? row.RequestedAt).ThenBy(row => row.Id)
             .Skip((page - 1) * 50).Take(50).ToListAsync();
+        // Their own request offers no decision, unless the workflow's open stage is theirs.
+        var named = await DirectApprovals.Named(context, DirectApprovalTypes.DisposalType(kind),
+            rows.Where(row => row.Status == MaterialDisposalStatus.Pending && row.RequestedById == actor).Select(row => row.Id).ToList(), actor);
         var ids = rows.SelectMany(row => new Guid?[] { row.RequestedById, row.ReviewedById, row.DisposedById }).OfType<Guid>().Distinct().ToArray();
         var people = await context.Users.IgnoreQueryFilters().AsNoTracking().Where(user => ids.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.FirstName + " " + user.LastName);
@@ -70,7 +73,7 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             return Error.Forbidden("MaterialDisposal.Permission", "Your disposal access changed. Reload the register.");
         return new MaterialDisposalPage(rows.Select(row => new MaterialDisposalRow(row.Id, row.Status, row.MaterialName,
             row.MaterialCode, row.BatchNumber, row.ArNumber, row.WarehouseName, row.ShelfName, row.Quantity, row.Unit,
-            row.ExpiredAt, row.RequestedAt, row.RequestReason, row.RequestedById == actor, Person(row.RequestedById),
+            row.ExpiredAt, row.RequestedAt, row.RequestReason, row.RequestedById == actor && !named.Contains(row.Id), Person(row.RequestedById),
             row.ReviewedAt, Person(row.ReviewedById), row.ReviewReason, row.DisposedAt, Person(row.DisposedById), row.DisposalReference)).ToArray(), count);
     }
 
@@ -121,7 +124,7 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             var completing = next == MaterialDisposalStatus.Disposed;
             var row = await context.MaterialDisposals.SingleOrDefaultAsync(item => item.Id == id && item.Kind == kind);
             if (row is null || !CanActIn(access.Value, row, completing)) return Missing;
-            if (!completing && row.RequestedById == actor)
+            if (!completing && row.RequestedById == actor && !await DirectApprovals.Named(context, DirectApprovalTypes.DisposalType(kind), id, actor))
                 return Error.Forbidden("MaterialDisposal.SelfReview", "Someone else must review this disposal request.");
             var expected = completing ? MaterialDisposalStatus.Approved : MaterialDisposalStatus.Pending;
             if (row.Status != expected)
