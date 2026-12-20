@@ -182,11 +182,11 @@ public class CommercialTransactionTests
         Assert.Equal("CommercialTransaction.Invoice", (await service.GenerateInvoice(id, new() { Version = 0 })).Error.Code);
         Assert.Equal("FinishedGoods.Changed", (await service.GeneratePfi(id, new() { Version = 4 })).Error.Code);
         var pfi = await service.GeneratePfi(id, new() { Version = 0 });
-        Assert.Matches(@"^PFI-\d{6}-001$", pfi.Value.Code);
+        Assert.Equal("PFI-0001", pfi.Value.Code);
         Assert.Equal("CommercialTransaction.Pfi", (await service.GeneratePfi(id, new() { Version = 1 })).Error.Code);
         Assert.Equal("CommercialTransaction.Send", (await service.SendPfi(id, new() { Version = 1 })).Error.Code);
         var invoice = await service.GenerateInvoice(id, new() { Version = 1 });
-        Assert.Matches(@"^INV-\d{6}-001$", invoice.Value.Code);
+        Assert.Equal("INV-0001", invoice.Value.Code);
         var documented = (await service.Get(id)).Value;
         Assert.Equal((CommercialTransactionStatus.Documented, "Costing Officer"), (documented.Status, documented.InvoiceGeneratedBy));
         Assert.Contains((await service.CustomerOrders(false, null, 1, 20, null)).Data, row => row.Id == id && row.PfiCode == pfi.Value.Code);
@@ -200,7 +200,7 @@ public class CommercialTransactionTests
     }
 
     [Fact]
-    public async Task The_customer_PO_must_match_the_PFI_and_without_a_workflow_the_system_approves_it()
+    public async Task The_customer_PO_must_match_the_PFI_and_always_waits_for_approval()
     {
         await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
         var (service, id) = await SentPfi(context, data);
@@ -215,13 +215,17 @@ public class CommercialTransactionTests
         Assert.Equal("CommercialTransaction.PoNumber", (await service.RecordCustomerPo(id, new RecordCustomerPoRequest
             { Version = 3, CustomerPoNumber = "PO-1", CustomerPoDate = DateTime.UtcNow.Date.AddDays(2), AttachmentId = po.AttachmentId, Lines = po.Lines })).Error.Code);
         Assert.True((await service.RecordCustomerPo(id, po)).IsSuccess);
-        var approved = (await service.Get(id)).Value;
-        Assert.Equal((CommercialTransactionStatus.Approved, "PO-7781", "Deliver to Kumasi"), (approved.Status, approved.CustomerPoNumber, approved.CustomerPoNotes));
-        Assert.Equal($"/api/v1/file/commercialtransaction/{id}/po.pdf", approved.CustomerPoAttachmentLink);
-        Assert.Equal(po.AttachmentId, Assert.Single(approved.Attachments).Id);
-        Assert.Contains((await service.CustomerOrders(true, null, 1, 20, null)).Data, row => row.Id == id);
-        Assert.Empty((await service.CustomerOrders(false, null, 1, 20, null)).Data);
-        Assert.Equal("CommercialTransaction.Status", (await service.Cancel(id, new CancelCommercialTransactionRequest { Version = approved.Version, Reason = "Late" })).Error.Code);
+        var waiting = (await service.Get(id)).Value;
+        Assert.Equal((CommercialTransactionStatus.AwaitingApproval, "PO-7781", "Deliver to Kumasi"), (waiting.Status, waiting.CustomerPoNumber, waiting.CustomerPoNotes));
+        Assert.Equal($"/api/v1/file/commercialtransaction/{id}/po.pdf", waiting.CustomerPoAttachmentLink);
+        Assert.Equal(po.AttachmentId, Assert.Single(waiting.Attachments).Id);
+        Assert.DoesNotContain(context.ApprovalActionLogs, log => log.ModelId == id && log.Status == DOMAIN.Entities.Approvals.ApprovalStatus.Approved);
+        Assert.Contains((await service.CustomerOrders(false, null, 1, 20, null)).Data, row => row.Id == id);
+        Assert.Empty((await service.CustomerOrders(true, null, 1, 20, null)).Data);
+        // Without approval stages, whoever reconciled the PO cannot approve it themselves.
+        Assert.True((await service.Approve(id, new() { Version = waiting.Version })).IsFailure);
+        Assert.Equal(CommercialTransactionStatus.AwaitingApproval, (await service.Get(id)).Value.Status);
+        Assert.Equal("CommercialTransaction.Status", (await service.Cancel(id, new CancelCommercialTransactionRequest { Version = waiting.Version, Reason = "Late" })).Error.Code);
     }
 
     [Fact]
