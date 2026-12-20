@@ -312,7 +312,7 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     }
 
     /// <summary>
-    /// Changes a draft packing list, or one still waiting for approval; submitting starts approval again
+    /// Changes a packing list until it is in a commercial transaction; changing a submitted list starts its approval again
     /// </summary>
     [HttpPut("allocate/{allocateProductionOrderId:guid}")]
     [Authorize(PermissionKeys.CanEditPackingList)]
