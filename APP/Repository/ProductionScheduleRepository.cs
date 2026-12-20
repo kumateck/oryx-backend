@@ -2251,14 +2251,8 @@ public partial class ProductionScheduleRepository(
                 .ThenInclude(p => p.BasePackingUoM)
             .AsQueryable();
 
-        if (role.Type == DepartmentType.Production)
-        {
-            query = query.Where(q =>
-                q.BatchManufacturingRecord.ProductionScheduleProduct.Product.Department.Division
-                == department.Division
-            );
-        }
-
+        // The FG store lists both divisions; the page's Beta / Non-Beta tab chooses one with `division`,
+        // whatever department the person signed in with.
         if (!string.IsNullOrEmpty(searchQuery))
         {
             query = query.WhereSearch(searchQuery, b => b.QarNumber);
@@ -2467,14 +2461,8 @@ public partial class ProductionScheduleRepository(
             .Where(p => p.IsApproved && p.DeletedAt == null && p.BatchManufacturingRecord.DeletedAt == null && p.BatchManufacturingRecord.ProductionScheduleProduct.Product.DeletedAt == null)
             .AsQueryable();
 
-        if (role.Type == DepartmentType.Production)
-        {
-            productsQuery = productsQuery.Where(q =>
-                q.BatchManufacturingRecord.ProductionScheduleProduct.Product.Department.Division
-                == department.Division
-            );
-        }
-
+        // Every approved product of both divisions; the page's Beta / Non-Beta tab narrows them by the product's
+        // division, not by the department the person signed in with.
         var products = await productsQuery.ToListAsync();
 
         return products
