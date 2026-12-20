@@ -143,6 +143,124 @@ public class CommercialTransactionTests
         Assert.Equal("ProformaInvoice.CommercialTransaction", proforma.Error.Code);
     }
 
+    private static readonly string[] CustomerOrderKeys =
+    [
+        PermissionKeys.CanViewCommercialTransactions, PermissionKeys.CanCreateCommercialTransaction, PermissionKeys.CanCancelCommercialTransaction,
+        PermissionKeys.CanGenerateProformaInvoice, PermissionKeys.CanCreateInvoice, PermissionKeys.CanSendProformaInvoice,
+        PermissionKeys.CanVerifyFinishedGoodsCustomerPo, PermissionKeys.CanApproveCommercialTransaction, PermissionKeys.CanRejectCommercialTransaction,
+    ];
+
+    private static async Task<(CommercialTransactionService Service, Guid Id)> SentPfi(ApplicationDbContext context, Data data)
+    {
+        var service = Service(context);
+        var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
+        var pfi = await service.GeneratePfi(id, new() { Version = 0 });
+        Assert.True(pfi.IsSuccess, pfi.IsFailure ? pfi.Error.Code + " " + pfi.Error.Description : null);
+        Assert.True((await service.GenerateInvoice(id, new() { Version = 1 })).IsSuccess);
+        Assert.True((await service.SendPfi(id, new() { Version = 2 })).IsSuccess);
+        return (service, id);
+    }
+
+    private static async Task<RecordCustomerPoRequest> MatchingPo(ApplicationDbContext context, Guid id, int version)
+    {
+        var file = new DOMAIN.Entities.Attachments.Attachment { Id = Guid.NewGuid(), ModelId = id, ModelType = CommercialTransactionService.ModelType, Reference = "po.pdf", Name = "po.pdf" };
+        context.Attachments.Add(file); await context.SaveChangesAsync();
+        var lines = await context.CommercialTransactionLines.Where(line => line.CommercialTransactionId == id).ToListAsync();
+        return new RecordCustomerPoRequest
+        {
+            Version = version, CustomerPoNumber = " PO-7781 ", CustomerPoDate = DateTime.UtcNow.Date, AttachmentId = file.Id, Notes = "Deliver to Kumasi",
+            Lines = lines.Select(line => new CustomerPoLineRequest { LineId = line.Id, Packs = line.Quantity, UnitPrice = line.UnitPrice, CurrencyId = line.CurrencyId }).ToList(),
+        };
+    }
+
+    [Fact]
+    public async Task The_PFI_then_the_invoice_come_from_the_transaction_and_the_PFI_is_sent_before_any_PO()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        var service = Service(context);
+        var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
+        Assert.Equal("CommercialTransaction.Invoice", (await service.GenerateInvoice(id, new() { Version = 0 })).Error.Code);
+        Assert.Equal("FinishedGoods.Changed", (await service.GeneratePfi(id, new() { Version = 4 })).Error.Code);
+        var pfi = await service.GeneratePfi(id, new() { Version = 0 });
+        Assert.Matches(@"^PFI-\d{6}-001$", pfi.Value.Code);
+        Assert.Equal("CommercialTransaction.Pfi", (await service.GeneratePfi(id, new() { Version = 1 })).Error.Code);
+        Assert.Equal("CommercialTransaction.Send", (await service.SendPfi(id, new() { Version = 1 })).Error.Code);
+        var invoice = await service.GenerateInvoice(id, new() { Version = 1 });
+        Assert.Matches(@"^INV-\d{6}-001$", invoice.Value.Code);
+        var documented = (await service.Get(id)).Value;
+        Assert.Equal((CommercialTransactionStatus.Documented, "Costing Officer"), (documented.Status, documented.InvoiceGeneratedBy));
+        Assert.Contains((await service.CustomerOrders(false, null, 1, 20, null)).Data, row => row.Id == id && row.PfiCode == pfi.Value.Code);
+        Assert.True((await service.SendPfi(id, new() { Version = 2 })).IsSuccess);
+        Assert.Equal(CommercialTransactionStatus.PfiSent, (await service.Get(id)).Value.Status);
+        // The documents stop if a packing list changes underneath them.
+        (await context.AllocateProductionOrders.SingleAsync(item => item.Id == data.SyrupList)).RevisionRequiredAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        Assert.Equal("CommercialTransaction.ListChanged", (await service.RecordCustomerPo(id, await MatchingPo(context, id, 3))).Error.Code);
+        Assert.True((await service.Get(id)).Value.PackingLists.Single(list => list.Id == data.SyrupList).Changed);
+    }
+
+    [Fact]
+    public async Task The_customer_PO_must_match_the_PFI_and_without_a_workflow_the_system_approves_it()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        var (service, id) = await SentPfi(context, data);
+        var po = await MatchingPo(context, id, 3);
+        Assert.Equal("CommercialTransaction.PoFile", (await service.RecordCustomerPo(id, new RecordCustomerPoRequest
+            { Version = 3, CustomerPoNumber = "PO-1", CustomerPoDate = DateTime.UtcNow.Date, AttachmentId = Guid.NewGuid(), Lines = po.Lines })).Error.Code);
+        var wrong = new RecordCustomerPoRequest { Version = 3, CustomerPoNumber = "PO-1", CustomerPoDate = DateTime.UtcNow.Date, AttachmentId = po.AttachmentId,
+            Lines = po.Lines.Select((line, index) => index == 0 ? new CustomerPoLineRequest { LineId = line.LineId, Packs = line.Packs + 1, UnitPrice = line.UnitPrice, CurrencyId = line.CurrencyId } : line).ToList() };
+        Assert.Equal("CommercialTransaction.PoMatch", (await service.RecordCustomerPo(id, wrong)).Error.Code);
+        Assert.Equal("CommercialTransaction.PoMatch", (await service.RecordCustomerPo(id, new RecordCustomerPoRequest
+            { Version = 3, CustomerPoNumber = "PO-1", CustomerPoDate = DateTime.UtcNow.Date, AttachmentId = po.AttachmentId, Lines = [po.Lines[0]] })).Error.Code);
+        Assert.Equal("CommercialTransaction.PoNumber", (await service.RecordCustomerPo(id, new RecordCustomerPoRequest
+            { Version = 3, CustomerPoNumber = "PO-1", CustomerPoDate = DateTime.UtcNow.Date.AddDays(2), AttachmentId = po.AttachmentId, Lines = po.Lines })).Error.Code);
+        Assert.True((await service.RecordCustomerPo(id, po)).IsSuccess);
+        var approved = (await service.Get(id)).Value;
+        Assert.Equal((CommercialTransactionStatus.Approved, "PO-7781", "Deliver to Kumasi"), (approved.Status, approved.CustomerPoNumber, approved.CustomerPoNotes));
+        Assert.Equal($"/api/v1/file/commercialtransaction/{id}/po.pdf", approved.CustomerPoAttachmentLink);
+        Assert.Equal(po.AttachmentId, Assert.Single(approved.Attachments).Id);
+        Assert.Contains((await service.CustomerOrders(true, null, 1, 20, null)).Data, row => row.Id == id);
+        Assert.Empty((await service.CustomerOrders(false, null, 1, 20, null)).Data);
+        Assert.Equal("CommercialTransaction.Status", (await service.Cancel(id, new CancelCommercialTransactionRequest { Version = approved.Version, Reason = "Late" })).Error.Code);
+    }
+
+    [Fact]
+    public async Task With_a_workflow_one_approval_covers_the_documents_and_a_rejection_reopens_the_PO()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        context.Approvals.Add(new DOMAIN.Entities.Approvals.Approval { Id = Guid.NewGuid(), ItemType = CommercialTransactionService.ModelType,
+            ApprovalStages = [new DOMAIN.Entities.Approvals.ApprovalStage { Id = Guid.NewGuid(), UserId = ActorId, Order = 1, Required = true }] });
+        await context.SaveChangesAsync();
+        var (service, id) = await SentPfi(context, data);
+        Assert.True((await service.RecordCustomerPo(id, await MatchingPo(context, id, 3))).IsSuccess);
+        Assert.Equal(CommercialTransactionStatus.AwaitingApproval, (await service.Get(id)).Value.Status);
+        Assert.Equal("CommercialTransaction.Reason", (await service.Reject(id, new() { Version = 4 })).Error.Code);
+        Assert.True((await service.Reject(id, new() { Version = 4, Comments = "PO date is wrong" })).IsSuccess);
+        var rejected = (await service.Get(id)).Value;
+        Assert.Equal((CommercialTransactionStatus.PfiSent, "PO date is wrong"), (rejected.Status, rejected.RejectionReason));
+        Assert.True((await service.RecordCustomerPo(id, await MatchingPo(context, id, 5))).IsSuccess);
+        Assert.Equal("FinishedGoods.Changed", (await service.Approve(id, new() { Version = 1 })).Error.Code);
+        Assert.True((await service.Approve(id, new() { Version = 6, Comments = "Checked" })).IsSuccess);
+        var approved = (await service.Get(id)).Value;
+        Assert.Equal(CommercialTransactionStatus.Approved, approved.Status); Assert.NotNull(approved.ApprovedAt);
+        Assert.Equal("CommercialTransaction.Approval", (await service.Approve(id, new() { Version = 7 })).Error.Code);
+    }
+
+    [Fact]
+    public async Task Each_customer_order_step_needs_its_own_key()
+    {
+        await using var context = Context();
+        var data = Seed(context, PermissionKeys.CanViewCommercialTransactions, PermissionKeys.CanCreateCommercialTransaction, PermissionKeys.CanGenerateProformaInvoice);
+        var service = Service(context);
+        var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList] })).Value.Id;
+        Assert.True((await service.GeneratePfi(id, new() { Version = 0 })).IsSuccess);
+        Assert.Equal("FinishedGoods.Permission", (await service.GenerateInvoice(id, new() { Version = 1 })).Error.Code);
+        Assert.Null((await service.Get(id)).Value.InvoiceCode);
+        Assert.Equal("FinishedGoods.Permission", (await service.SendPfi(id, new() { Version = 1 })).Error.Code);
+        Assert.Equal("FinishedGoods.Permission", (await service.Approve(id, new() { Version = 1 })).Error.Code);
+        Assert.Equal("FinishedGoods.Permission", (await service.Reject(id, new() { Version = 1, Comments = "No" })).Error.Code);
+    }
+
     private sealed record Data(Guid Tobinco, Guid Cedi, Guid Dollar, Guid BetaProduct, Guid BetaPack, Guid SyrupPack,
         Guid BetaList, Guid SyrupList, Guid Agreement, Guid Revision, Guid Order);
 

@@ -21,6 +21,8 @@ public sealed class AttachmentPermissionAttribute : Attribute, IAsyncActionFilte
     public static readonly IReadOnlyDictionary<string, string[]> Keys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         ["BillingSheet"] = ["CanCreateBillingSheet", "CanEditBillingSheet"],
+        // The customer's purchase order, attached when it is recorded against a commercial transaction's PFI.
+        ["CommercialTransaction"] = ["CanVerifyFinishedGoodsCustomerPo"],
         ["Department"] = ["CanCreateNewDepartment", "CanEditDepartment"],
         ["Employee"] = ["CanRegisterEmployee", "CanUpdateEmployeeInfo"],
         ["GrnNumber"] = ["CanCreateGrnForRawMaterials", "CanCreateGrnForPackagingMaterials"],

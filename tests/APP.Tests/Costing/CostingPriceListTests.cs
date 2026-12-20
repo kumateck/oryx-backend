@@ -268,6 +268,12 @@ public class CostingPriceListTests
         db.ChangeTracker.Clear();
         var revision=(await Lists().Get(id)).Value; Assert.Equal("Current",revision.Stage);
         Assert.Equal("Price Officer",revision.CheckedBy.Name); Assert.Equal("Price Officer",revision.ApprovedBy.Name);
+        // The list names the final approver of approved revisions only, as the detail signs it.
+        Assert.Equal("Price Officer",revision.ApprovedByName);
+        var page=await Lists().List(revision.Division,1,20,null);
+        Assert.Equal("Price Officer",page.Data.Single(row=>row.Id==id).ApprovedByName);
+        Assert.Equal("Price Officer",page.LatestApproved.ApprovedByName);
+        Assert.All(page.Data.Where(row=>row.Status!=CostingPriceListStatus.Approved),row=>Assert.Null(row.ApprovedByName));
         Assert.Equal(ErrorType.Conflict,(await Lists().SaveLine(id,new() { Version=revision.Version,ProductId=f.Product.Id,ProductPackingId=f.A.Id,Price=20m,CurrencyId=f.Currency },author)).Errors[0].Type);
         var print=(await Lists().Print(id)).Value; Assert.Equal(2,print.Lines.Count);
         Assert.Equal("100 ml bottle",print.Lines.Single(line => line.Price.HasValue).PackingStyle);

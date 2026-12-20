@@ -2051,6 +2051,20 @@
     "description": "Allows the user to  cancel commercial transaction."
   },
   {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanApproveCommercialTransaction",
+    "name": "Can Approve Commercial Transaction",
+    "description": "Allows the user to  approve commercial transaction."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanRejectCommercialTransaction",
+    "name": "Can Reject Commercial Transaction",
+    "description": "Allows the user to  reject commercial transaction."
+  },
+  {
     "module": "Warehouse",
     "submodule": "Receiving Area",
     "key": "CanViewRawMaterialsItems",

@@ -54,8 +54,9 @@ public sealed partial class CommercialTransactionService
             var transaction = await context.CommercialTransactions.Include(item => item.PackingLists).FirstOrDefaultAsync(item => item.Id == id);
             if (transaction is null) return Missing;
             if (transaction.Version != request.Version) return FinishedGoodsStock.Changed;
-            if (transaction.Status != CommercialTransactionStatus.Priced)
-                return Error.Conflict("CommercialTransaction.Status", "Only a priced transaction can be cancelled.");
+            // Until the customer's PO is reconciled the transaction can be cancelled; its PFI and invoice are kept as voided records.
+            if (transaction.Status is not (CommercialTransactionStatus.Priced or CommercialTransactionStatus.Documented or CommercialTransactionStatus.PfiSent))
+                return Error.Conflict("CommercialTransaction.Status", "Only a transaction whose customer PO has not been reconciled can be cancelled.");
             var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanCancelCommercialTransaction);
             if (denied is not null) return denied;
             var now = Now;
@@ -76,20 +77,27 @@ public sealed partial class CommercialTransactionService
         return $"{prefix}{last + 1:000}";
     }
 
-    public async Task<Paginateable<IEnumerable<CommercialTransactionSummaryDto>>> List(CommercialTransactionStatus? status, Guid? customerId,
+    public Task<Paginateable<IEnumerable<CommercialTransactionSummaryDto>>> List(CommercialTransactionStatus? status, Guid? customerId,
         int page, int pageSize, string search)
     {
         var query = context.CommercialTransactions.AsNoTracking();
         if (status.HasValue) query = query.Where(item => item.Status == status);
+        return Page(query, customerId, page, pageSize, search, rows => rows.OrderByDescending(item => item.CreatedAt));
+    }
+
+    private async Task<Paginateable<IEnumerable<CommercialTransactionSummaryDto>>> Page(IQueryable<CommercialTransaction> query, Guid? customerId,
+        int page, int pageSize, string search, Func<IQueryable<CommercialTransaction>, IOrderedQueryable<CommercialTransaction>> order)
+    {
         if (customerId.HasValue) query = query.Where(item => item.CustomerId == customerId);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
-            query = query.Where(item => item.Code.ToLower().Contains(term) || item.Customer.Name.ToLower().Contains(term));
+            query = query.Where(item => item.Code.ToLower().Contains(term) || item.Customer.Name.ToLower().Contains(term)
+                || item.PfiCode.ToLower().Contains(term) || item.InvoiceCode.ToLower().Contains(term) || item.CustomerPoNumber.ToLower().Contains(term));
         }
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         var total = await query.CountAsync();
-        var ids = await query.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id).Skip((page - 1) * pageSize).Take(pageSize)
+        var ids = await order(query).ThenBy(item => item.Id).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(item => item.Id).ToListAsync();
         var rows = await Summaries(ids);
         return new Paginateable<IEnumerable<CommercialTransactionSummaryDto>>
@@ -119,7 +127,7 @@ public sealed partial class CommercialTransactionService
                 var currency = CustomerPricingResolver.Label(currencies, line.CurrencyId);
                 lines.Add(new CommercialLineDto
                 {
-                    PackingListId = list.Id, PackingListReference = Reference(list), ProductId = line.ProductId, ProductCode = source?.Product?.Code,
+                    LineId = line.Id, PackingListId = list.Id, PackingListReference = Reference(list), ProductId = line.ProductId, ProductCode = source?.Product?.Code,
                     ProductName = source?.Product?.Name, ProductPackingId = line.ProductPackingId, PackingStyle = source?.ProductPacking?.Name,
                     DepartmentName = source?.Product?.Department?.Name, Packs = line.Quantity, UnitPrice = line.UnitPrice,
                     DiscountPercent = line.DiscountPercent, Amount = line.Amount, CurrencyId = line.CurrencyId, CurrencySymbol = currency?.Symbol,
@@ -135,8 +143,31 @@ public sealed partial class CommercialTransactionService
                 });
             }
         }
+        var people = await People([transaction.PfiGeneratedById, transaction.InvoiceGeneratedById, transaction.PfiSentById, transaction.CustomerPoReconciledById]);
+        var customer = await context.Customers.AsNoTracking().IgnoreQueryFilters().Where(item => item.Id == transaction.CustomerId)
+            .Select(item => new { item.Address, item.Email, item.Phone }).SingleOrDefaultAsync();
+        var poFile = transaction.CustomerPoAttachmentId is { } fileId
+            ? await context.Attachments.AsNoTracking().Where(item => item.Id == fileId).Select(item => new { item.Name, item.Reference }).SingleOrDefaultAsync()
+            : null;
+        var files = await context.Attachments.AsNoTracking().Where(item => item.ModelId == id && item.ModelType == ModelType)
+            .OrderByDescending(item => item.CreatedAt).Select(item => new { item.Id, item.Name, item.Reference }).ToListAsync();
         return new CommercialTransactionDetailDto
         {
+            Attachments = files.Select(file => new DOMAIN.Entities.Attachments.AttachmentDto
+            {
+                Id = file.Id, Name = file.Name, Reference = file.Reference,
+                Link = $"/api/v1/file/{ModelType.ToLower()}/{id}/{Uri.EscapeDataString(file.Reference ?? "")}",
+            }).ToList(),
+            CustomerAddress = customer?.Address, CustomerEmail = customer?.Email, CustomerPhone = customer?.Phone,
+            PfiCode = summary.PfiCode, InvoiceCode = summary.InvoiceCode, PfiSentAt = summary.PfiSentAt, CustomerPoNumber = summary.CustomerPoNumber,
+            CustomerPoDate = summary.CustomerPoDate, ApprovedAt = summary.ApprovedAt, RejectedAt = summary.RejectedAt, RejectionReason = summary.RejectionReason,
+            PfiGeneratedAt = transaction.PfiGeneratedAt, PfiGeneratedBy = Name(people, transaction.PfiGeneratedById),
+            InvoiceGeneratedAt = transaction.InvoiceGeneratedAt, InvoiceGeneratedBy = Name(people, transaction.InvoiceGeneratedById),
+            PfiSentBy = Name(people, transaction.PfiSentById), CustomerPoAttachmentId = transaction.CustomerPoAttachmentId,
+            CustomerPoAttachmentName = poFile?.Name,
+            CustomerPoAttachmentLink = poFile is null ? null : $"/api/v1/file/{ModelType.ToLower()}/{transaction.Id}/{Uri.EscapeDataString(poFile.Reference ?? "")}",
+            CustomerPoNotes = transaction.CustomerPoNotes, CustomerPoReconciledAt = transaction.CustomerPoReconciledAt,
+            CustomerPoReconciledBy = Name(people, transaction.CustomerPoReconciledById),
             Id = summary.Id, Code = summary.Code, Status = summary.Status, CustomerId = summary.CustomerId, CustomerName = summary.CustomerName,
             CreatedAt = summary.CreatedAt, CreatedBy = summary.CreatedBy, PricedAt = summary.PricedAt, PackingListCount = summary.PackingListCount,
             TotalPacks = summary.TotalPacks, Totals = summary.Totals, Version = summary.Version, Notes = transaction.Notes,
@@ -145,17 +176,27 @@ public sealed partial class CommercialTransactionService
             {
                 Id = list.Id, Reference = Reference(list), Departments = Departments(list),
                 TotalPacks = transaction.Lines.Where(line => line.AllocateProductionOrderId == list.Id).Sum(line => line.Quantity),
-                Changed = transaction.Status == CommercialTransactionStatus.Priced
+                Changed = transaction.Status is not (CommercialTransactionStatus.Cancelled or CommercialTransactionStatus.Approved)
                     && (list.CancelledAt.HasValue || list.RevisionRequiredAt.HasValue || list.DeletedAt.HasValue),
             }).ToList(),
         };
     }
+
+    private async Task<Dictionary<Guid, string>> People(IEnumerable<Guid?> ids)
+    {
+        var wanted = ids.OfType<Guid>().Distinct().ToList();
+        return await context.Users.AsNoTracking().IgnoreQueryFilters().Where(user => wanted.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => (user.FirstName + " " + user.LastName).Trim());
+    }
+
+    private static string Name(Dictionary<Guid, string> people, Guid? id) => id is { } key ? people.GetValueOrDefault(key) : null;
 
     private async Task<List<CommercialTransactionSummaryDto>> Summaries(IReadOnlyCollection<Guid> ids)
     {
         var rows = await context.CommercialTransactions.AsNoTracking().Where(item => ids.Contains(item.Id)).Select(item => new
         {
             item.Id, item.Code, item.Status, item.CustomerId, CustomerName = item.Customer.Name, item.CreatedAt, item.PricedAt, item.Version,
+            item.PfiCode, item.InvoiceCode, item.PfiSentAt, item.CustomerPoNumber, item.CustomerPoDate, item.ApprovedAt, item.RejectedAt, item.RejectionReason,
             CreatedBy = item.CreatedBy == null ? null : item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
             PackingListCount = item.PackingLists.Count,
             Lines = item.Lines.Select(line => new { line.Quantity, line.Amount, line.CurrencyId }).ToList(),
@@ -165,6 +206,8 @@ public sealed partial class CommercialTransactionService
         {
             Id = row.Id, Code = row.Code, Status = row.Status, CustomerId = row.CustomerId, CustomerName = row.CustomerName,
             CreatedAt = row.CreatedAt, CreatedBy = row.CreatedBy?.Trim(), PricedAt = row.PricedAt, Version = row.Version,
+            PfiCode = row.PfiCode, InvoiceCode = row.InvoiceCode, PfiSentAt = row.PfiSentAt, CustomerPoNumber = row.CustomerPoNumber,
+            CustomerPoDate = row.CustomerPoDate, ApprovedAt = row.ApprovedAt, RejectedAt = row.RejectedAt, RejectionReason = row.RejectionReason,
             PackingListCount = row.PackingListCount, TotalPacks = row.Lines.Sum(line => line.Quantity),
             Totals = row.Lines.GroupBy(line => line.CurrencyId).Select(group =>
             {

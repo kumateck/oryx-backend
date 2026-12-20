@@ -93,9 +93,11 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             row.ReviewStatus = reviews.FirstOrDefault(review => review.ModelId == row.Id)?.Status;
             row.Stage = Stage(row, current, now);
         }
+        await NameApprovers(rows, now);
         var latestApproved = await Summaries(divisionRevisions.Where(list => list.Status == CostingPriceListStatus.Approved), now)
             .OrderByDescending(list => list.RevisionNumber).FirstOrDefaultAsync();
         if (latestApproved is not null) latestApproved.Stage = Stage(latestApproved, current, now);
+        if (latestApproved is not null) await NameApprovers([latestApproved], now);
         return new CostingPriceListPageDto
         {
             Data = rows, PageIndex = result.PageIndex, PageCount = result.PageCount, TotalRecordCount = result.TotalRecordCount,
@@ -165,6 +167,7 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             PreviousRevisionId = row.PreviousRevisionId, SupersedesRevision = row.SupersedesRevision,
             EffectiveFrom = row.EffectiveFrom, RevisionReason = row.RevisionReason, Status = row.Status, Version = row.Version,
             LineCount = row.LineCount, CreatedAt = row.CreatedAt, ApprovedAt = row.ApprovedAt, PreparedBy = row.PreparedBy,
+            ApprovedByName = approved.UserId is null ? null : (await Sign(approved.UserId, approved.At))?.Name,
             ReviewStatus = row.ReviewStatus,
             Stage = revision.CorrectionOfId.HasValue && row.Status == CostingPriceListStatus.Approved ? "Correction approved" : Stage(row, current, now),
             CorrectionOfId = revision.CorrectionOfId,
@@ -177,6 +180,23 @@ public sealed partial class CostingPriceListService(ApplicationDbContext context
             CheckedBy = await Sign(confirmed?.ReviewedById, confirmed?.ReviewedAt),
             ApprovedBy = await Sign(approved.UserId, approved.At),
         };
+    }
+
+    /// <summary>The final approver of each approved revision on the page, as the detail's "Approved by" signs it.</summary>
+    private async Task NameApprovers(IReadOnlyCollection<CostingPriceListSummaryDto> rows, DateTime now)
+    {
+        var approvers = new Dictionary<Guid, Guid>();
+        foreach (var row in rows.Where(row => row.Status == CostingPriceListStatus.Approved))
+        {
+            var approved = await ReviewDocumentTypes.FinalApproverAsync(context, ModelType, await PublishedSnapshotId(context, row.Id, now));
+            if (approved.UserId is Guid user) approvers[row.Id] = user;
+        }
+        if (approvers.Count == 0) return;
+        var users = approvers.Values.Distinct().ToList();
+        var names = await context.Users.AsNoTracking().IgnoreQueryFilters().Where(user => users.Contains(user.Id))
+            .Select(user => new { user.Id, Name = (user.FirstName + " " + user.LastName).Trim() }).ToDictionaryAsync(user => user.Id, user => user.Name);
+        foreach (var row in rows)
+            if (approvers.TryGetValue(row.Id, out var user)) row.ApprovedByName = names.GetValueOrDefault(user);
     }
 
     private async Task<CostingPriceListSignatoryDto> Sign(Guid? userId, DateTime? at)
