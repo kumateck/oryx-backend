@@ -24,7 +24,7 @@ public partial class PaymentRepository
         var date = (asOf ?? DateTime.UtcNow).Date;
         var baseCurrency = await GetBaseCurrency();
         if (baseCurrency is null)
-            return Error.Validation("Currency.BaseMissing", "Configure a base currency before running cashflow reports.");
+            return Error.Validation("Currency.BaseMissing", "No base currency is set, so cashflow cannot be reported. Set one with Currency setup on this page (Reporting base currency).");
 
         var ap = await GetApLines(date);
         var ar = await GetArLines(date);
@@ -96,7 +96,7 @@ public partial class PaymentRepository
     {
         var baseCurrency = await GetBaseCurrency();
         if (baseCurrency is null)
-            return Error.Validation("Currency.BaseMissing", "Configure a base currency before running aging reports.");
+            return Error.Validation("Currency.BaseMissing", "No base currency is set, so ageing cannot be reported. Set one in Finance > Cashflow > Currency setup (Reporting base currency).");
 
         var rateCache = new Dictionary<Guid, decimal> { [baseCurrency.Id] = 1m };
         var converted = new List<(RawLine Raw, AgingLineDto Line)>();
