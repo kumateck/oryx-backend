@@ -3,7 +3,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace APP.Services.Costing;
 
-/// <summary>Activation follows approval and the effective date without a scheduler or master-data rewrite.</summary>
+/// <summary>
+/// Activation follows approval and the effective date without a scheduler or master-data rewrite. The consolidated Price
+/// List Master prices every product once one of its revisions is in force; before that, the product's division list applies.
+/// </summary>
 internal static class EffectiveCostingPrice
 {
     internal sealed record Selection(bool HasRevision, Guid? RevisionId, decimal Price, Guid? CurrencyId);
@@ -37,7 +40,8 @@ internal static class EffectiveCostingPrice
         var products = await context.Products.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
             .Where(product => ids.Contains(product.Id)).Select(product => new { product.Id, product.Division }).ToListAsync();
         var divisions = products.Select(product => product.Division).Distinct().ToList();
-        var revisions = await CostingPriceListService.ApprovedThrough(context, through).Where(list => divisions.Contains(list.Division))
+        var revisions = await CostingPriceListService.ApprovedThrough(context, through)
+            .Where(list => list.Division == null || divisions.Contains(list.Division.Value))
             .Select(list => new { list.Id, list.Division, list.EffectiveFrom, list.ApprovedAt, list.DeletedAt, list.RevisionNumber, list.CorrectionOfId }).ToListAsync();
         var corrections = revisions.Where(list => list.CorrectionOfId.HasValue).OrderByDescending(list => list.ApprovedAt)
             .ThenByDescending(list => list.Id).ToLookup(list => list.CorrectionOfId.Value);
@@ -48,9 +52,10 @@ internal static class EffectiveCostingPrice
         var scopes = products.ToDictionary(product => product.Id, product => product.Division);
         return (product, packing, asOf) => {
             if (!scopes.TryGetValue(product, out var division)) return new(false,null,0,null);
-            var revision = revisions.Where(list => list.CorrectionOfId == null && list.Division == division && list.EffectiveFrom <= asOf && list.ApprovedAt <= asOf
-                && (!list.DeletedAt.HasValue || list.DeletedAt > asOf))
-                .OrderByDescending(list => list.EffectiveFrom).ThenByDescending(list => list.RevisionNumber).FirstOrDefault();
+            // The consolidated master wins once effective; earlier division lists still price earlier dates.
+            var revision = revisions.Where(list => list.CorrectionOfId == null && (list.Division == null || list.Division == division)
+                && list.EffectiveFrom <= asOf && list.ApprovedAt <= asOf && (!list.DeletedAt.HasValue || list.DeletedAt > asOf))
+                .OrderBy(list => list.Division.HasValue).ThenByDescending(list => list.EffectiveFrom).ThenByDescending(list => list.RevisionNumber).FirstOrDefault();
             if (revision is null) return new(false,null,0,null);
             var snapshot = corrections[revision.Id].FirstOrDefault(list => list.ApprovedAt <= asOf && list.DeletedAt == null)?.Id ?? revision.Id;
             var line = packing.HasValue ? prices.GetValueOrDefault((snapshot,product,packing.Value)) : null;

@@ -34,8 +34,9 @@ public sealed partial class CostingPriceListService
 
     private Error Header(PrepareCostingPriceListRequest request, bool isCorrection = false)
     {
-        if (!Enum.IsDefined(request.Division) || string.IsNullOrWhiteSpace(request.DocumentNumber) || string.IsNullOrWhiteSpace(request.RevisionReason))
-            return Error.Validation("CostingPriceList.Header", "Choose a division and enter the document number and revision reason.");
+        if ((request.Division.HasValue && !Enum.IsDefined(request.Division.Value))
+            || string.IsNullOrWhiteSpace(request.DocumentNumber) || string.IsNullOrWhiteSpace(request.RevisionReason))
+            return Error.Validation("CostingPriceList.Header", "Enter the document number and revision reason.");
         if (request.RevisionNumber < 0 || request.EffectiveFrom == default || (!isCorrection && request.EffectiveFrom.Date < Now.Date))
             return Error.Validation("CostingPriceList.EffectiveDate", "Enter a revision number and an effective date of today or later.");
         return null;
@@ -46,18 +47,26 @@ public sealed partial class CostingPriceListService
         var key = revise ? PermissionKeys.CanReviseCostingPriceList : PermissionKeys.CanCreateCostingPriceList;
         var denied = await Require(actor, key); if (denied is not null) return denied;
         var problem = Header(request); if (problem is not null) return problem;
-        if (await OpenRevisions(request.Division).AnyAsync())
-            return Error.Conflict("CostingPriceList.Open", "A revision for this division is already being prepared.");
-        var previous = await ActiveRevisions.Where(list => list.Division == request.Division && list.CorrectionOfId == null
-                && list.Status == CostingPriceListStatus.Approved)
+        if (request.Division.HasValue)
+            return Error.Validation("CostingPriceList.Consolidated",
+                "Prices are kept in one Price List Master for every product. Prepare the revision without a division.");
+        if (await AnyOpenRevisions.AnyAsync())
+            return Error.Conflict("CostingPriceList.Open", "Finish, reject or delete the price-list revision already being prepared.");
+        var previous = await MasterRevisions.Where(list => list.CorrectionOfId == null && list.Status == CostingPriceListStatus.Approved)
             .OrderByDescending(list => list.RevisionNumber).FirstOrDefaultAsync();
         if (revise != (previous is not null) || request.PreviousRevisionId != previous?.Id)
             return Error.Conflict("CostingPriceList.Previous", "Prepare a new revision from the latest approved price list.");
         if (previous is not null && (request.RevisionNumber <= previous.RevisionNumber || request.EffectiveFrom.Date <= previous.EffectiveFrom.Date))
             return Error.Validation("CostingPriceList.Revision", "The revision number and effective date must be later than the preceding approved revision.");
+        var latestDivision = await ActiveRevisions.Where(list => list.Division != null && list.CorrectionOfId == null
+                && list.Status == CostingPriceListStatus.Approved)
+            .OrderByDescending(list => list.EffectiveFrom).Select(list => (DateTime?)list.EffectiveFrom).FirstOrDefaultAsync();
+        if (previous is null && latestDivision.HasValue && request.EffectiveFrom.Date <= latestDivision.Value.Date)
+            return Error.Validation("CostingPriceList.Revision",
+                "The first Price List Master must take effect after the latest Beta or Non-Beta price list.");
         var list = new CostingPriceList
         {
-            Id = Guid.NewGuid(), Division = request.Division, DocumentNumber = request.DocumentNumber.Trim(), RevisionNumber = request.RevisionNumber,
+            Id = Guid.NewGuid(), Division = null, DocumentNumber = request.DocumentNumber.Trim(), RevisionNumber = request.RevisionNumber,
             PreviousRevisionId = previous?.Id, RevisionReason = request.RevisionReason.Trim(),
             EffectiveFrom = DateTime.SpecifyKind(request.EffectiveFrom.Date, DateTimeKind.Utc), Status = CostingPriceListStatus.Draft,
             Version = 1, CreatedAt = Now, CreatedById = actor,
@@ -68,30 +77,56 @@ public sealed partial class CostingPriceListService
         }
         else
         {
-            // Pack styles are separate prices. Legacy product-level prices are unambiguous only for a single style.
-            var packs = await context.ProductPackings.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
-                .Where(pack => pack.DeletedAt == null && pack.Product.DeletedAt == null && pack.Product.Division == request.Division)
-                .Select(pack => new { pack.Id, pack.Name, pack.ProductId, ProductName = pack.Product.Name, pack.Product.Code, pack.Product.DepartmentId,
-                    Count = pack.Product.Packings.Count(style => style.DeletedAt == null),
-                    Price = pack.Product.Prices.OrderByDescending(price => price.Date).Select(price => (decimal?)price.Price).FirstOrDefault(),
-                    CurrencyId = pack.Product.Prices.OrderByDescending(price => price.Date).Select(price => price.CurrencyId).FirstOrDefault() }).ToListAsync();
-            var baseId = await APP.Repository.CustomerPricingResolver.BaseCurrencyIdAsync(context);
-            var labels = await APP.Repository.CustomerPricingResolver.CurrencyLabelsAsync(context);
-            list.Lines = packs.Select(pack =>
-            {
-                var priced = pack.Count == 1 && pack.Price > 0 && (pack.CurrencyId ?? baseId).HasValue;
-                var currency = priced ? APP.Repository.CustomerPricingResolver.Label(labels, pack.CurrencyId ?? baseId) : null;
-                return new CostingPriceListLine { Id = Guid.NewGuid(), ProductId = pack.ProductId, ProductPackingId = pack.Id, PackingStyle = pack.Name,
-                    ProductCode = pack.Code, ProductName = pack.ProductName, DepartmentId = pack.DepartmentId,
-                    Price = priced ? pack.Price : null, PriceUoM = "pack", CurrencyId = currency?.Id, CurrencyName = currency?.Name,
-                    CurrencySymbol = currency?.Symbol, CreatedAt = Now, CreatedById = actor };
-            }).ToList();
+            list.Lines = await FirstMasterLines(actor);
         }
         denied = await Require(actor, key); if (denied is not null) return denied;
         context.CostingPriceLists.Add(list);
         await context.SaveChangesAsync();
         return list.Id;
     });
+
+    /// <summary>
+    /// The first master starts from the latest approved Beta and Non-Beta lists, line for line with their prices, and adds every
+    /// other active packing style. A division that never had a list seeds as it did before: legacy product-level prices only
+    /// where the product has a single style, since pack styles are separate prices.
+    /// </summary>
+    private async Task<List<CostingPriceListLine>> FirstMasterLines(Guid actor)
+    {
+        var lines = new List<CostingPriceListLine>();
+        var versioned = await ActiveRevisions.Where(list => list.Division != null).Select(list => list.Division.Value).Distinct().ToListAsync();
+        foreach (var division in versioned)
+        {
+            var latest = await ActiveRevisions.Where(list => list.Division == division && list.CorrectionOfId == null
+                    && list.Status == CostingPriceListStatus.Approved)
+                .OrderByDescending(list => list.RevisionNumber).Select(list => (Guid?)list.Id).FirstOrDefaultAsync();
+            if (!latest.HasValue) continue;
+            // A product moved between divisions keeps the price of the list met first; the unique line index allows one.
+            foreach (var line in await CopyLines(await PublishedSnapshotId(context, latest.Value, Now), actor))
+                if (!lines.Any(item => item.ProductId == line.ProductId && item.ProductPackingId == line.ProductPackingId)) lines.Add(line);
+        }
+        var present = lines.Select(line => (line.ProductId, line.ProductPackingId)).ToHashSet();
+        {
+            var packs = await context.ProductPackings.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
+                .Where(pack => pack.DeletedAt == null && pack.Product.DeletedAt == null)
+                .Select(pack => new { pack.Id, pack.Name, pack.ProductId, ProductName = pack.Product.Name, pack.Product.Code, pack.Product.DepartmentId,
+                    pack.Product.Division,
+                    Count = pack.Product.Packings.Count(style => style.DeletedAt == null),
+                    Price = pack.Product.Prices.OrderByDescending(price => price.Date).Select(price => (decimal?)price.Price).FirstOrDefault(),
+                    CurrencyId = pack.Product.Prices.OrderByDescending(price => price.Date).Select(price => price.CurrencyId).FirstOrDefault() }).ToListAsync();
+            var baseId = await APP.Repository.CustomerPricingResolver.BaseCurrencyIdAsync(context);
+            var labels = await APP.Repository.CustomerPricingResolver.CurrencyLabelsAsync(context);
+            lines.AddRange(packs.Where(pack => !present.Contains((pack.ProductId, pack.Id))).Select(pack =>
+            {
+                var priced = !versioned.Contains(pack.Division) && pack.Count == 1 && pack.Price > 0 && (pack.CurrencyId ?? baseId).HasValue;
+                var currency = priced ? APP.Repository.CustomerPricingResolver.Label(labels, pack.CurrencyId ?? baseId) : null;
+                return new CostingPriceListLine { Id = Guid.NewGuid(), ProductId = pack.ProductId, ProductPackingId = pack.Id, PackingStyle = pack.Name,
+                    ProductCode = pack.Code, ProductName = pack.ProductName, DepartmentId = pack.DepartmentId,
+                    Price = priced ? pack.Price : null, PriceUoM = "pack", CurrencyId = currency?.Id, CurrencyName = currency?.Name,
+                    CurrencySymbol = currency?.Symbol, CreatedAt = Now, CreatedById = actor };
+            }));
+        }
+        return lines;
+    }
 
     private async Task<Result<CostingPriceList>> Editable(Guid id, int version)
     {
@@ -130,8 +165,11 @@ public sealed partial class CostingPriceListService
         if (revision.Version != version) return Conflict;
         if (revision.Status != CostingPriceListStatus.Approved || revision.CorrectionOfId.HasValue)
             return Error.Conflict("CostingPriceList.Correction", "Open an approved price-list revision to start a correction.");
-        if (await OpenRevisions(revision.Division).AnyAsync())
-            return Error.Conflict("CostingPriceList.Open", "Finish or delete the revision or correction already in progress for this division.");
+        if (revision.Division.HasValue && await MasterRevisions.AnyAsync())
+            return Error.Conflict("CostingPriceList.Consolidated",
+                "Beta and Non-Beta price lists are history now that the Price List Master exists. Correct prices in the master.");
+        if (await (revision.Division.HasValue ? OpenRevisions(revision.Division) : AnyOpenRevisions).AnyAsync())
+            return Error.Conflict("CostingPriceList.Open", "Finish or delete the revision or correction already in progress.");
 
         var snapshotId = await PublishedSnapshotId(context, id, Now);
         var source = await ActiveRevisions.SingleAsync(list => list.Id == snapshotId);
@@ -213,9 +251,9 @@ public sealed partial class CostingPriceListService
         var list = loaded.Value;
         var pack = await context.ProductPackings.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
             .Where(item => item.Id == request.ProductPackingId && item.ProductId == request.ProductId && item.DeletedAt == null
-                && item.Product.DeletedAt == null && item.Product.Division == list.Division)
+                && item.Product.DeletedAt == null && (list.Division == null || item.Product.Division == list.Division))
             .Select(item => new { PackingStyle = item.Name, ProductName = item.Product.Name, item.Product.Code, item.Product.DepartmentId }).FirstOrDefaultAsync();
-        if (pack is null) return Error.Validation("CostingPriceList.Packing", "Choose an active product and its own packing style from this division.");
+        if (pack is null) return Error.Validation("CostingPriceList.Packing", "Choose an active product and one of its own packing styles.");
         if (request.Price.HasValue && (request.Price <= 0 || !request.CurrencyId.HasValue))
             return Error.Validation("CostingPriceList.Price", "Enter a positive price per complete pack and choose its currency, or leave it unpriced.");
         var currency = request.Price.HasValue ? await context.Currencies.AsNoTracking().Where(item => item.Id == request.CurrencyId)
