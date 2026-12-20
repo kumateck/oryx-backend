@@ -69,6 +69,33 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
+    public async Task A_production_user_sees_every_division_and_the_tab_chooses_one()
+    {
+        await using var context = CreateContext();
+        var style = Style(18, "Tube", ("Shipper", "s", 18, 1), ("Outer Carton", "Out ctn", 20, 2));
+        await SeedAsync(context, 1000, 3_500_005, unitsPerPackOnNote: 1, style: style);
+        // Signed in from a Beta production department; the product belongs to Non-Beta.
+        var beta = new Department { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production, Division = Division.BetaLactam };
+        context.Departments.Add(beta);
+        var role = await context.Roles.SingleAsync(); role.Type = DepartmentType.Production;
+        var product = await context.Products.IgnoreQueryFilters().SingleAsync(); product.Division = Division.NonBetaLactam;
+        await context.SaveChangesAsync(); context.ChangeTracker.Clear();
+        var mapping = new MapperConfiguration(config =>
+        {
+            config.CreateMap<Product, ProductListDto>().ConvertUsing(item => new ProductListDto { Id = item.Id, Name = item.Name, Code = item.Code });
+            config.CreateMap<FinishedGoodsTransferNote, FinishedGoodsTransferNoteDto>().ConvertUsing(note => new FinishedGoodsTransferNoteDto { Id = note.Id });
+        }).CreateMapper();
+        var repository = new ProductionScheduleRepository(context, mapping, null!, null!, null!, NoApprovals.Create(), new NoOpProductionActivityStepEventPublisher());
+        var products = await repository.GetApprovedProducts(role.Id, beta.Id);
+        Assert.True(products.IsSuccess, products.Error.Description);
+        Assert.Single(products.Value);
+        var nonBeta = await repository.GetFinishedGoodsTransferNote(role.Id, beta.Id, 1, 10, division: Division.NonBetaLactam);
+        Assert.True(nonBeta.IsSuccess, nonBeta.Error.Description);
+        Assert.Single(nonBeta.Value.Data);
+        Assert.Empty((await repository.GetFinishedGoodsTransferNote(role.Id, beta.Id, 1, 10, division: Division.BetaLactam)).Value.Data);
+    }
+
+    [Fact]
     public async Task A_new_allocation_uses_the_updated_pack_size_without_changing_the_receipt_snapshot()
     {
         await using var context = CreateContext();
