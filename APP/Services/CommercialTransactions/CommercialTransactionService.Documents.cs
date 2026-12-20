@@ -149,8 +149,15 @@ public sealed partial class CommercialTransactionService
         var poFile = transaction.CustomerPoAttachmentId is { } fileId
             ? await context.Attachments.AsNoTracking().Where(item => item.Id == fileId).Select(item => new { item.Name, item.Reference }).SingleOrDefaultAsync()
             : null;
+        var files = await context.Attachments.AsNoTracking().Where(item => item.ModelId == id && item.ModelType == ModelType)
+            .OrderByDescending(item => item.CreatedAt).Select(item => new { item.Id, item.Name, item.Reference }).ToListAsync();
         return new CommercialTransactionDetailDto
         {
+            Attachments = files.Select(file => new DOMAIN.Entities.Attachments.AttachmentDto
+            {
+                Id = file.Id, Name = file.Name, Reference = file.Reference,
+                Link = $"/api/v1/file/{ModelType.ToLower()}/{id}/{Uri.EscapeDataString(file.Reference ?? "")}",
+            }).ToList(),
             CustomerAddress = customer?.Address, CustomerEmail = customer?.Email, CustomerPhone = customer?.Phone,
             PfiCode = summary.PfiCode, InvoiceCode = summary.InvoiceCode, PfiSentAt = summary.PfiSentAt, CustomerPoNumber = summary.CustomerPoNumber,
             CustomerPoDate = summary.CustomerPoDate, ApprovedAt = summary.ApprovedAt, RejectedAt = summary.RejectedAt, RejectionReason = summary.RejectionReason,
