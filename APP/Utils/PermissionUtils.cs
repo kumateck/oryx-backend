@@ -1419,6 +1419,8 @@ public static class PermissionKeys
     public const string CanDeleteWaybillForFgw = "CanDeleteWaybillForFgw";
     public const string CanViewFgtn = "CanViewFgtn";
     public const string CanApproveFgtn = "CanApproveFgtn";
+    /// <summary>"Adjust" a received finished goods transfer: correct its count and dispositions with a reason.</summary>
+    public const string CanAdjustFgtnReceipt = "CanAdjustFgtnReceipt";
     public const string CanViewApprovedProducts = "CanViewApprovedProducts";
     public const string CanEditApprovedProductPackingStyle = "CanEditApprovedProductPackingStyle";
 
@@ -4028,6 +4030,7 @@ public static class PermissionUtils
             PermissionSubmodules.FinishedGoodsTransferNote,
             PermissionKeys.CanApproveFgtn
         );
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanAdjustFgtnReceipt);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ApprovedProducts,

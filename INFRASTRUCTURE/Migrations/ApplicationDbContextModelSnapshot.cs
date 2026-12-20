@@ -4037,6 +4037,62 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("FinishedGoodsRecallSettlements");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.FinishedGoodsReceiptAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AdjustedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AdjustedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Damaged")
+                        .HasColumnType("numeric");
+
+                    b.Property<Guid>("FinishedGoodsTransferNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PhysicalCount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousDamaged")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousPhysicalCount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousQuarantined")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousReceived")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousRejected")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Quarantined")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Received")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Rejected")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FinishedGoodsTransferNoteId");
+
+                    b.ToTable("FinishedGoodsReceiptAdjustments");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Forms.Form", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12370,6 +12426,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("DamagedAtReceipt")
+                        .HasColumnType("numeric");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -12413,6 +12472,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal?>("PacksPerShipperSnapshot")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("PhysicalCount")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid?>("ProductPackingId")
                         .HasColumnType("uuid");
 
@@ -12429,7 +12491,13 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal>("QuantityReceived")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("QuarantinedAtReceipt")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("QuarantinedReturnQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("RejectedAtReceipt")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("ReleasedReturnQuantity")
@@ -35719,6 +35787,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.FinishedGoodsReceiptAdjustment", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Materials.Batch.FinishedGoodsTransferNote", null)
+                        .WithMany("ReceiptAdjustments")
+                        .HasForeignKey("FinishedGoodsTransferNoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Forms.Form", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -52657,6 +52734,8 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.Materials.Batch.FinishedGoodsTransferNote", b =>
                 {
                     b.Navigation("Approvals");
+
+                    b.Navigation("ReceiptAdjustments");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Materials.Batch.MaterialBatch", b =>

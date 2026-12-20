@@ -156,10 +156,17 @@ historical document references and surface unresolved records for review.
 1. **Production generates the FGTN** against the final packing record. The saved
    product/packing style belongs to the batch's product; cumulative transfers cannot
    exceed the final packed yield. Generation records the intended transfer only.
-2. **Approve the transfer using the existing approval workflow**, then **Receive**
-   in the FG store. Count shippers and complete packs using the saved conversion.
-   Enter the discrepancy reference for a short or zero receipt. The receiver,
-   time, actual count and original sent count are retained separately.
+2. **Confirm Receipt in the FG store.** No approval document is raised for a
+   transfer: the receipt is its approval (Final Finished Goods Processes, P4).
+   Enter the physical count, then the quarantined, damaged and rejected packs, in
+   whole packs. Notes are required when the count is short or anything is set aside.
+   The saleable rest becomes stock. Quarantined packs stay on site, unavailable.
+   Damaged and rejected packs are recorded but are not stock. The receiver, time,
+   counts and original sent count are retained separately (`CanApproveFgtn`).
+   **Adjust** reopens the same dialog on a received transfer (`CanAdjustFgtnReceipt`).
+   Its notes give the reason. It keeps the previous figures, posts only the
+   difference, and cannot leave less stock than packing lists hold. Transfers that
+   were waiting for the old approval round are marked approved by the migration.
 3. **QA release and stock eligibility:** stock becomes available only after receipt,
    transfer approval, released BMR status (Approved/Available), a future expiry,
    completed historical reconciliation and no hold. A physical receipt can exist

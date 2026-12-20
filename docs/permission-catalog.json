@@ -4341,6 +4341,13 @@
   },
   {
     "module": "Finished Goods Warehouse",
+    "submodule": "Finished Goods Transfer Note",
+    "key": "CanAdjustFgtnReceipt",
+    "name": "Can Adjust Fgtn Receipt",
+    "description": "Allows the user to  adjust fgtn receipt."
+  },
+  {
+    "module": "Finished Goods Warehouse",
     "submodule": "Approved Products",
     "key": "CanViewApprovedProducts",
     "name": "Can View Approved Products",
