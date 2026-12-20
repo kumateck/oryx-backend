@@ -23,16 +23,19 @@ public class AnalyticalTestRequestRepository(
 {
     public async Task<Result<Guid>> CreateAnalyticalTestRequest(CreateAnalyticalTestRequest request)
     {
-        if (
-            await context
-                .AnalyticalTestRequests.IgnoreQueryFilters()
-                .AnyAsync(a =>
-                    a.BatchManufacturingRecordId == request.BatchManufacturingRecordId
-                    && a.ProductionScheduleProductId == request.ProductionScheduleProductId
-                    && a.Stage == request.Stage
-                )
-        )
-            return Error.Validation("Atr", $"This atr at stage {request.Stage} already exists");
+        // One request per production step. A batch that started under a procedure later corrected
+        // can hold a request at this stage raised by another step; that one must not block this step.
+        // A deleted request no longer counts, as the step's own lookup does not find it either.
+        var existing = context.AnalyticalTestRequests.Where(a =>
+            a.BatchManufacturingRecordId == request.BatchManufacturingRecordId
+            && a.ProductionScheduleProductId == request.ProductionScheduleProductId);
+        existing = request.ProductionActivityStepId is { } stepId
+            ? existing.Where(a => a.ProductionActivityStepId == stepId)
+            : existing.Where(a => a.Stage == request.Stage);
+        if (await existing.AnyAsync())
+            return Error.Validation("Atr", request.ProductionActivityStepId.HasValue
+                ? "This step already has an analytical test request."
+                : $"This atr at stage {request.Stage} already exists");
 
         var productId = await context.ProductionScheduleProducts
             .Where(item => item.Id == request.ProductionScheduleProductId)
