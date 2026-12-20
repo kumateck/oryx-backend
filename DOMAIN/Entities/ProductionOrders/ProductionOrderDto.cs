@@ -92,6 +92,8 @@ public class AllocateProductQuantityRequest
 
 public class AllocateProductionOrderDto
 {
+    /// <summary>The packing list's code (PL Ref).</summary>
+    public string Code { get; set; }
     public DateTime? ApprovalRejectedAt { get; set; }
     public string FefoExceptionReason { get; set; }
 

@@ -89,6 +89,8 @@ public class ProductionOrderProductQuantity
 
 public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>The packing list's own code (PL Ref): PL-yyMMdd-nnn, and a revision keeps it with -R and its number.</summary>
+    [System.ComponentModel.DataAnnotations.StringLength(50)] public string Code { get; set; }
     /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
     public DateTime? ApprovalRejectedAt { get; set; }
     public DateTime? CostingConfirmedAt { get; set; }
