@@ -118,6 +118,7 @@ public sealed class ShippingTests
         Assert.Equal(AllocateProductionOrderStatus.Loaded, (await db.AllocateProductionOrders.SingleAsync()).Status);
         var ready = Assert.Single(await Shipping.ReadyForLoading(null));
         Assert.Equal(("Partially Loaded", 10m), (ready.Status, Assert.Single(ready.Lines).PlannedPacks));
+        Assert.Contains(await Shipping.LoadingSupervisors("ama"), person => person.Id == world.Supervisor);
         var record = Assert.Single((await Shipping.LoadingRecords(null, 1, 20, null)).Data);
         Assert.Equal(("Loaded", 20m, "Ama Mensah"), (record.Status, record.TotalLoaded, record.LoadingSupervisorName));
     }
@@ -214,6 +215,7 @@ public sealed class ShippingTests
     [InlineData(nameof(ShippingController.GetLoadingRecords), PermissionKeys.CanViewFinishedGoodsShipping)]
     [InlineData(nameof(ShippingController.GetShipmentWaybills), PermissionKeys.CanViewFinishedGoodsShipping)]
     [InlineData(nameof(ShippingController.CreateLoadingRecord), PermissionKeys.CanLoadFinishedGoods)]
+    [InlineData(nameof(ShippingController.GetLoadingSupervisors), PermissionKeys.CanLoadFinishedGoods)]
     [InlineData(nameof(ShippingController.IssueShipmentWaybill), PermissionKeys.CanCreateWaybillForFgw)]
     [InlineData(nameof(ShippingController.DispatchShipmentWaybill), PermissionKeys.CanDispatchFinishedGoods)]
     [InlineData(nameof(ShippingController.RecordShipmentPod), PermissionKeys.CanDeliverFinishedGoods)]

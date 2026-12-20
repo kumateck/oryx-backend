@@ -127,7 +127,7 @@ per pack it was loaded at, and dispatch issues base units from it.
   customer orders with packs still to load, line by line (packing list, product, batch, planned packs). A transaction
   with a loading record already is Partially Loaded.
 - **Create Loading Record** (`POST loading-records`, `CanLoadFinishedGoods`): vehicle or truck, optional container ref,
-  loading supervisor (a user), driver name and telephone, and the actual packs loaded per planned line. Loaded packs are
+  loading supervisor (an active user, from `GET loading-supervisors` under the same key), driver name and telephone, and the actual packs loaded per planned line. Loaded packs are
   whole and at most planned; a short line needs its reason; unloaded packs stay ready for another loading. Generates
   `LD-yyMMdd-nnn` and marks the packing lists Loaded. "Container capacity" is the vehicle and container ref only.
 - **Generate Waybill** (`POST waybills`, `CanCreateWaybillForFgw`): one per loading record, from the loaded packs, with the

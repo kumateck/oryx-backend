@@ -206,3 +206,11 @@ public class SubstitutablePackingListDto
     public string CustomerName { get; set; }
     public List<SubstitutableBatchDto> Batches { get; set; } = [];
 }
+
+/// <summary>A person who can be named as loading supervisor.</summary>
+public class LoadingSupervisorDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; }
+    public string DepartmentName { get; set; }
+}

@@ -26,6 +26,12 @@ public class ShippingController(ShippingService shipping) : ControllerBase
     public async Task<IResult> GetLoadingRecords([FromQuery] Guid? customerId = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string searchQuery = null) => TypedResults.Ok(await shipping.LoadingRecords(customerId, page, pageSize, searchQuery));
 
+    /// <summary>Active users to name as loading supervisor, searched by name.</summary>
+    [HttpGet("loading-supervisors")]
+    [Authorize(PermissionKeys.CanLoadFinishedGoods)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<LoadingSupervisorDto>))]
+    public async Task<IResult> GetLoadingSupervisors([FromQuery] string searchQuery = null) => TypedResults.Ok(await shipping.LoadingSupervisors(searchQuery));
+
     /// <summary>Complete Loading: records the loaded packs per line and generates the loading ref.</summary>
     [HttpPost("loading-records")]
     [Authorize(PermissionKeys.CanLoadFinishedGoods)]

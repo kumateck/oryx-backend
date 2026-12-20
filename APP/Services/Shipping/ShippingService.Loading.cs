@@ -70,6 +70,19 @@ public sealed partial class ShippingService
             return saved.IsFailure ? saved.Error : Result.Success(new ShippingCreatedDto { Id = record.Id, Code = record.Code });
         });
 
+    /// <summary>Active users, by name, to name as loading supervisor.</summary>
+    public Task<List<LoadingSupervisorDto>> LoadingSupervisors(string search)
+    {
+        var query = context.Users.AsNoTracking().Where(user => !user.IsDisabled && user.DeletedAt == null);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(user => (user.FirstName + " " + user.LastName).ToLower().Contains(term));
+        }
+        return query.OrderBy(user => user.FirstName).ThenBy(user => user.LastName).Take(50)
+            .Select(user => new LoadingSupervisorDto { Id = user.Id, Name = user.FirstName + " " + user.LastName, DepartmentName = user.Department.Name }).ToListAsync();
+    }
+
     /// <summary>Tab 2: loading records, newest first, with their waybill once issued.</summary>
     public async Task<Paginateable<IEnumerable<LoadingRecordDto>>> LoadingRecords(Guid? customerId, int page, int pageSize, string search)
     {
