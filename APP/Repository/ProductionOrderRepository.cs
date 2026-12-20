@@ -211,6 +211,8 @@ public partial class ProductionOrderRepository(
             return Error.Validation("ProformaInvoice.Document", "Enter a proforma number and every packed product line.");
         if (await context.ProformaInvoices.AnyAsync(p => p.DeletedAt == null && (p.AllocateProductionOrderId == request.AllocateProductionOrderId || p.Code == request.Code.Trim())))
             return Error.Conflict("ProformaInvoice.Exists", "A proforma already exists for this packing list or number. Correct an unsent document rather than duplicating it.");
+        if (await context.CommercialTransactionPackingLists.AnyAsync(item => item.ReleasedAt == null && item.AllocateProductionOrderId == request.AllocateProductionOrderId))
+            return Error.Conflict("ProformaInvoice.CommercialTransaction", "This packing list is in a commercial transaction. Its proforma is made from that transaction.");
         var productionOrder = await context.AllocateProductionOrders.FirstOrDefaultAsync(po =>
             po.Id == request.AllocateProductionOrderId
         );
@@ -776,6 +778,7 @@ public partial class ProductionOrderRepository(
 
         var allocationEntity = new AllocateProductionOrder
         {
+            Code = await PackingListCodes.Next(context, retired?.Id, retired is null ? 0 : retired.RevisionNumber + 1),
             ProductionOrderId = productionOrder.Id,
             FefoExceptionReason = request.FefoExceptionReason?.Trim(),
             Products = AllocationProducts(lines),

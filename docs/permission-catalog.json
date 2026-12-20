@@ -2030,6 +2030,27 @@
     "description": "Allows the user to  print costing price list."
   },
   {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanViewCommercialTransactions",
+    "name": "Can View Commercial Transactions",
+    "description": "Allows the user to  view commercial transactions."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCreateCommercialTransaction",
+    "name": "Can Create Commercial Transaction",
+    "description": "Allows the user to  create commercial transaction."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCancelCommercialTransaction",
+    "name": "Can Cancel Commercial Transaction",
+    "description": "Allows the user to  cancel commercial transaction."
+  },
+  {
     "module": "Warehouse",
     "submodule": "Receiving Area",
     "key": "CanViewRawMaterialsItems",
