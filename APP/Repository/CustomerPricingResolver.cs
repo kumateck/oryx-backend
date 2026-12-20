@@ -82,7 +82,7 @@ internal static class CustomerPricingResolver
                 activeMatches.First().CurrencyId,
                 true,
                 false
-            ),
+            ) { AgreementId = activeMatches.First().Id },
             _ => new CustomerPricingResolution(defaultPrice, defaultCurrencyId, false, false),
         };
 
@@ -117,4 +117,8 @@ internal sealed record CustomerPricingResolution(
     bool FromAgreement,
     bool Ambiguous,
     Guid? PriceListRevisionId = null
-);
+)
+{
+    /// <summary>The agreement that set the price, when <see cref="FromAgreement"/>.</summary>
+    public Guid? AgreementId { get; init; }
+}

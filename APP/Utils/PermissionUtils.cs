@@ -1323,6 +1323,12 @@ public static class PermissionKeys
     public const string CanReturnCostingPriceListApproval = "CanReturnCostingPriceListApproval";
     /// <summary>Print a price-list revision and its signatories.</summary>
     public const string CanPrintCostingPriceList = "CanPrintCostingPriceList";
+    /// <summary>See the packing lists waiting for Costing and the commercial transactions made from them.</summary>
+    public const string CanViewCommercialTransactions = "CanViewCommercialTransactions";
+    /// <summary>Consolidate one customer's packing lists into a priced commercial transaction.</summary>
+    public const string CanCreateCommercialTransaction = "CanCreateCommercialTransaction";
+    /// <summary>Cancel a commercial transaction and return its packing lists to the pending list.</summary>
+    public const string CanCancelCommercialTransaction = "CanCancelCommercialTransaction";
     public const string CanViewCustomerQuotations = "ViewCustomerQuotations";
     public const string CanCreateCustomerQuotation = "CreateCustomerQuotation";
     public const string CanApproveCustomerQuotation = "ApproveCustomerQuotation";
@@ -2807,6 +2813,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReturnCostingPriceListApproval);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanPrintCostingPriceList);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCommercialTransactions);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCommercialTransaction);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCommercialTransaction);
 
         // Warehouse
         addPermission(

@@ -1964,6 +1964,158 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("PreSampleChecklists");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("PricedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("CustomerId", "Status");
+
+                    b.ToTable("CommercialTransactions");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AllocateProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<Guid>("CommercialTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CurrencyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomerPricingAgreementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<Guid?>("PriceListRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("PriceSource")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductPackingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommercialTransactionId", "AllocateProductionOrderId", "ProductId", "ProductPackingId")
+                        .IsUnique();
+
+                    b.ToTable("CommercialTransactionLines");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionPackingList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AllocateProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommercialTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AllocateProductionOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CommercialTransactionPackingLists_OneLive")
+                        .HasFilter("\"ReleasedAt\" IS NULL");
+
+                    b.HasIndex("CommercialTransactionId");
+
+                    b.ToTable("CommercialTransactionPackingLists");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.CompanyWorkingDays.CompanyWorkingDays", b =>
                 {
                     b.Property<Guid>("Id")
@@ -17298,6 +17450,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("CancelledById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("CommercialClearanceReason")
                         .HasColumnType("text");
 
@@ -17411,6 +17567,10 @@ namespace INFRASTRUCTURE.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("\"Code\" IS NOT NULL");
 
                     b.HasIndex("CreatedById");
 
@@ -34279,6 +34439,66 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
 
                     b.Navigation("MaterialBatch");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Customers.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionLine", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", "CommercialTransaction")
+                        .WithMany("Lines")
+                        .HasForeignKey("CommercialTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommercialTransaction");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionPackingList", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.ProductionOrders.AllocateProductionOrder", "AllocateProductionOrder")
+                        .WithMany()
+                        .HasForeignKey("AllocateProductionOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", "CommercialTransaction")
+                        .WithMany("PackingLists")
+                        .HasForeignKey("CommercialTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AllocateProductionOrder");
+
+                    b.Navigation("CommercialTransaction");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.CompanyWorkingDays.CompanyWorkingDays", b =>
@@ -51960,6 +52180,13 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.Checklists.Checklist", b =>
                 {
                     b.Navigation("MaterialBatches");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", b =>
+                {
+                    b.Navigation("Lines");
+
+                    b.Navigation("PackingLists");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Costing.CostingPriceList", b =>
