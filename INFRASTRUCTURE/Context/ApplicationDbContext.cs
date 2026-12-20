@@ -1295,6 +1295,7 @@ public partial class ApplicationDbContext(
             .HasForeignKey(adjustment => adjustment.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         ConfigureStpRevisions(modelBuilder);
         ConfigureCostingPriceLists(modelBuilder);
+        ConfigureCommercialTransactions(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);
         ConfigureDocumentReviews(modelBuilder);
         modelBuilder.Entity<DOMAIN.Entities.Forms.PendingCertificateChange>(change =>
@@ -2823,6 +2824,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<CustomerQuotation>().HasIndex(item => new { item.AmendsQuotationId, item.Revision }).IsUnique()
             .HasFilter("\"AmendsQuotationId\" IS NOT NULL");
         modelBuilder.Entity<AllocateProductionOrder>().HasIndex(item => item.RevisionOfId);
+        modelBuilder.Entity<AllocateProductionOrder>().HasIndex(item => item.Code).IsUnique().HasFilter("\"Code\" IS NOT NULL");
         modelBuilder.Entity<CustomerQuotationItem>().HasOne(item => item.ProductPacking)
             .WithMany().HasForeignKey(item => item.ProductPackingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<ProductionOrder>().HasOne(item => item.SourceCustomerQuotation)
