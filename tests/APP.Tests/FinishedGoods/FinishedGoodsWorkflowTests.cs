@@ -199,6 +199,59 @@ public sealed class FinishedGoodsWorkflowTests
         Assert.Equal(actor.UserId, f.Note.AcceptedById);
     }
     [Fact]
+    public async Task Receipt_sets_aside_quarantined_damaged_and_rejected_packs()
+    {
+        var f = await Seed(All); f.Note.IsApproved = false; f.Note.QuantityReceived = 0; f.Note.AllocatedQuantity = 0; await db.SaveChangesAsync();
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 9500, Quarantined = 200, Damaged = 100, QuantityReceived = 9200, Notes = "Five packs short; two held; one crushed" });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var note = await db.FinishedGoodsTransferNotes.SingleAsync();
+        Assert.True(note.IsApproved);
+        Assert.Equal((9500m, 9200m, 200m, 100m, 0m), (note.PhysicalCount ?? 0, note.QuantityReceived, note.QuarantinedAtReceipt, note.DamagedAtReceipt, note.RejectedAtReceipt));
+        Assert.Equal(9200, (await db.InventoryLedgers.SingleAsync(l => l.TransactionType == "FgReceipt")).ChangeAmount);
+        Assert.Equal(200, (await db.InventoryLedgers.SingleAsync(l => l.TransactionType == "FgReceiptQuarantine")).ChangeAmount);
+    }
+    [Fact]
+    public async Task Receipt_with_a_discrepancy_needs_notes_and_whole_packs_that_reconcile()
+    {
+        var f = await Seed(All); f.Note.IsApproved = false; f.Note.QuantityReceived = 0; f.Note.AllocatedQuantity = 0; await db.SaveChangesAsync();
+        Assert.Equal("TransferNote.Discrepancy", (await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 10000, Damaged = 100, QuantityReceived = 9900 })).Error.Code);
+        Assert.Equal("TransferNote.Reconcile", (await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 10000, Damaged = 100, QuantityReceived = 10000, Notes = "Crushed" })).Error.Code);
+        Assert.Equal("TransferNote.Disposition", (await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 10000, Damaged = 50, QuantityReceived = 9950, Notes = "Crushed" })).Error.Code);
+        Assert.Empty(await db.InventoryLedgers.ToListAsync());
+    }
+    private static string[] WithAdjust => [.. All, PermissionKeys.CanAdjustFgtnReceipt];
+    [Fact]
+    public async Task Adjust_keeps_the_previous_figures_and_posts_only_the_difference()
+    {
+        var f = await Seed(WithAdjust);
+        var result = await Schedules.AdjustTransferNoteReceipt(f.Note.Id, new() { PhysicalCount = 10000, QuantityReceived = 9900, Damaged = 100, Notes = "Recount: two packs found, one damaged", SeenQuantityReceived = 9800 });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var adjustment = await db.FinishedGoodsReceiptAdjustments.SingleAsync();
+        Assert.Equal((9800m, 9900m, 100m), (adjustment.PreviousReceived, adjustment.Received, adjustment.Damaged));
+        Assert.Equal(actor.UserId, adjustment.AdjustedById);
+        Assert.Equal(100, (await db.InventoryLedgers.SingleAsync(l => l.TransactionType == "FgReceiptAdjustment")).ChangeAmount);
+        Assert.Equal(9900, (await db.FinishedGoodsTransferNotes.SingleAsync()).QuantityReceived);
+    }
+    [Fact]
+    public async Task Adjust_refuses_below_the_allocation_a_stale_view_and_no_notes()
+    {
+        var f = await Seed(WithAdjust);
+        Assert.Equal("TransferNote.Allocated", (await Schedules.AdjustTransferNoteReceipt(f.Note.Id, new() { PhysicalCount = 5000, QuantityReceived = 5000, Notes = "Recount", SeenQuantityReceived = 9800 })).Error.Code);
+        Assert.Equal("TransferNote.Changed", (await Schedules.AdjustTransferNoteReceipt(f.Note.Id, new() { PhysicalCount = 9900, QuantityReceived = 9900, Notes = "Recount", SeenQuantityReceived = 9000 })).Error.Code);
+        Assert.Equal("TransferNote.Discrepancy", (await Schedules.AdjustTransferNoteReceipt(f.Note.Id, new() { PhysicalCount = 9900, QuantityReceived = 9900, SeenQuantityReceived = 9800 })).Error.Code);
+        Assert.Empty(await db.FinishedGoodsReceiptAdjustments.ToListAsync());
+        Assert.Empty(await db.InventoryLedgers.ToListAsync());
+    }
+    [Fact]
+    public async Task Adjust_needs_its_own_key()
+    {
+        var f = await Seed(All);
+        var result = await Schedules.AdjustTransferNoteReceipt(f.Note.Id, new() { PhysicalCount = 9900, QuantityReceived = 9900, Notes = "Recount", SeenQuantityReceived = 9800 });
+        Assert.True(result.IsFailure);
+        Assert.Empty(await db.FinishedGoodsReceiptAdjustments.ToListAsync());
+        Assert.Equal(9800, (await db.FinishedGoodsTransferNotes.SingleAsync()).QuantityReceived);
+    }
+    [Fact]
     public async Task The_store_receives_goods_made_by_another_production_department()
     {
         var f = await Seed(All); var productId = await MoveStoreUserToAnotherDepartment(f.Note);

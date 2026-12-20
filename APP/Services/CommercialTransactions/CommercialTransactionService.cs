@@ -10,7 +10,7 @@ using SHARED;
 namespace APP.Services.CommercialTransactions;
 
 /// <summary>
-/// Costing's Pending Packing Lists and Commercial Transactions. A packing list is pending once it is approved,
+/// Costing's Pending Packing Lists and Commercial Transactions. A packing list is pending once it is submitted to Costing and approved,
 /// not cancelled or awaiting revision, not dispatched, has no proforma of its own and is in no live transaction.
 /// Consolidation prices each line at the consolidation date: the customer's agreement first, otherwise the
 /// Price List Master in force; a line with no price, or with two matching agreements, blocks consolidation.
@@ -21,7 +21,7 @@ public sealed partial class CommercialTransactionService(ApplicationDbContext co
     private static Error Missing => Error.NotFound("CommercialTransaction.NotFound", "Commercial transaction not found.");
 
     private IQueryable<AllocateProductionOrder> Pending => context.AllocateProductionOrders.IgnoreAutoIncludes().AsNoTracking()
-        .Where(list => list.DeletedAt == null && list.Approved && list.CancelledAt == null && list.RevisionRequiredAt == null
+        .Where(list => list.DeletedAt == null && list.SubmittedAt != null && list.Approved && list.CancelledAt == null && list.RevisionRequiredAt == null
             && list.DispatchedAt == null && list.Products.Any()
             && !context.ProformaInvoices.Any(proforma => proforma.DeletedAt == null && proforma.AllocateProductionOrderId == list.Id)
             && !context.CommercialTransactionPackingLists.Any(item => item.ReleasedAt == null && item.AllocateProductionOrderId == list.Id));

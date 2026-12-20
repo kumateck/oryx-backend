@@ -311,7 +311,7 @@ public class CommercialTransactionTests
         product ??= data.BetaProduct; pack ??= data.BetaPack;
         var list = new AllocateProductionOrder
         {
-            Id = Guid.NewGuid(), Code = code, ProductionOrderId = data.Order, Approved = approved, CreatedAt = DateTime.UtcNow,
+            Id = Guid.NewGuid(), Code = code, ProductionOrderId = data.Order, Approved = approved, CreatedAt = DateTime.UtcNow, SubmittedAt = DateTime.UtcNow,
             Products = [new AllocateProductionOrderProduct
             {
                 ProductId = product.Value, ProductPackingId = pack,

@@ -1508,6 +1508,7 @@ public class OryxMapper : Profile
                     line.PriceCurrencyId = saved?.PriceCurrencyId;
                     line.PriceListRevisionId = saved?.PriceListRevisionId;
                 }
+                destination.TotalPacks = source.Products.SelectMany(product => product.FulfilledQuantities).Sum(line => line.Quantity);
             })
             .ForMember(
                 dest => dest.HasInvoice,

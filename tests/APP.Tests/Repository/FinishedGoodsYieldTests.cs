@@ -333,7 +333,7 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
-    public async Task An_approved_packing_list_cannot_be_edited()
+    public async Task A_packing_list_in_a_commercial_transaction_cannot_be_edited()
     {
         await using var context = CreateContext();
         var seed = await SeedAsync(context, orderedPacks: 1000, noteYield: 1_600_000m);
@@ -341,6 +341,7 @@ public class FinishedGoodsYieldTests
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
         var list = await context.AllocateProductionOrders.SingleAsync();
         list.Approved = true;
+        context.Add(new DOMAIN.Entities.CommercialTransactions.CommercialTransactionPackingList { Id = Guid.NewGuid(), CommercialTransactionId = Guid.NewGuid(), AllocateProductionOrderId = list.Id });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -439,7 +440,7 @@ public class FinishedGoodsYieldTests
         context.AddRange(actor, role);
         context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = ActorId, RoleId = role.Id });
         var claimId = 0;
-        foreach (var key in new[] { PermissionKeys.CanGeneratePackingList, PermissionKeys.CanApproveFgtn }) {
+        foreach (var key in new[] { PermissionKeys.CanGeneratePackingList, PermissionKeys.CanEditPackingList, PermissionKeys.CanApproveFgtn }) {
             var claim = new Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid> { Id = ++claimId, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = key };
             context.RoleClaims.Add(claim);
             context.PermissionTypes.Add(new DOMAIN.Entities.Permissions.PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = key, Type = "Edit" });

@@ -1296,6 +1296,7 @@ public partial class ApplicationDbContext(
         ConfigureStpRevisions(modelBuilder);
         ConfigureCostingPriceLists(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
+        ConfigureShipping(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);
         ConfigureDocumentReviews(modelBuilder);
         modelBuilder.Entity<DOMAIN.Entities.Forms.PendingCertificateChange>(change =>

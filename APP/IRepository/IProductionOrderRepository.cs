@@ -49,7 +49,7 @@ public interface IProductionOrderRepository
     Task<Result> UpdateProductOrderAllocation(Guid id, AllocateProductionOrderRequest request, Guid? actorId = null);
     Task<Result<Paginateable<IEnumerable<AllocateProductionOrderDto>>>> GetProductAllocations(
         bool? onlyApproved, int page,
-        int pageSize, string searchQuery, Guid? productionOrderId);
+        int pageSize, string searchQuery, Guid? productionOrderId, Guid? customerId = null, Guid? departmentId = null);
     Task<Result<AllocateProductionOrderDto>> GetProductAllocation(Guid id);
     Task<Result<DepartmentProductionOrderSourcesDto>> GetDepartmentOrderSources();
     Task<Result<List<DepartmentProductionOrderDto>>> PreviewDepartmentOrders(GenerateDepartmentProductionOrdersRequest request);

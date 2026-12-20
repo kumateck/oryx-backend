@@ -764,6 +764,9 @@ public partial class ProductionOrderRepository(
         var plan = await PlanProductAllocation(request);
         if (plan.IsFailure)
             return Result.Failure<Guid>(plan.Error);
+        var placed = await CheckDepartmentRequest(request);
+        if (placed.IsFailure)
+            return Result.Failure<Guid>(placed.Error);
 
         var (productionOrder, notes, lines) = plan.Value;
         var lists = await context.AllocateProductionOrders.IgnoreAutoIncludes()
@@ -785,6 +788,7 @@ public partial class ProductionOrderRepository(
             RevisionOfId = retired?.Id,
             RevisionNumber = retired is null ? 0 : retired.RevisionNumber + 1,
         };
+        PlaceList(allocationEntity, request);
         TakeStock(productionOrder, notes, lines);
 
         if (productionOrder.Products.All(p => p.Fulfilled))
@@ -797,10 +801,9 @@ public partial class ProductionOrderRepository(
         await context.AllocateProductionOrders.AddAsync(allocationEntity);
         await context.SaveChangesAsync();
 
-        await approvalRepository.CreateInitialApprovalsAsync(
-            nameof(AllocateProductionOrder),
-            allocationEntity.Id
-        );
+        // A draft is not reviewed; Submit to Costing starts the packing list's approval.
+        if (allocationEntity.SubmittedAt is not null)
+            await approvalRepository.CreateInitialApprovalsAsync(nameof(AllocateProductionOrder), allocationEntity.Id);
 
         return allocationEntity.Id;
     }
@@ -812,7 +815,7 @@ public partial class ProductionOrderRepository(
     /// was being approved has changed. Everything is saved together, or nothing is.
     /// </summary>
     public Task<Result> UpdateProductOrderAllocation(Guid id, AllocateProductionOrderRequest request, Guid? actorId = null) =>
-        FinishedGoodsStock.Write(context, PermissionKeys.CanGeneratePackingList, actorId, () => UpdateProductOrderAllocationCore(id, request, actorId));
+        FinishedGoodsStock.Write(context, PermissionKeys.CanEditPackingList, actorId, () => UpdateProductOrderAllocationCore(id, request, actorId));
 
     private async Task<Result> UpdateProductOrderAllocationCore(Guid id, AllocateProductionOrderRequest request, Guid? actorId)
     {
@@ -826,8 +829,12 @@ public partial class ProductionOrderRepository(
             return Error.NotFound("AllocateProductionOrder.NotFound", "Packing list not found.");
         if (request is null || request.ProductionOrderId != allocation.ProductionOrderId)
             return Error.Validation("AllocateProductionOrder.Order", "A packing list cannot be moved to another production order.");
-        if (allocation.Approved || allocation.Status != AllocateProductionOrderStatus.Pending)
-            return Error.Validation("AllocateProductionOrder.Locked", "Only a packing list that is still waiting for approval can be changed.");
+        // A list can be edited until Costing consolidates it into a commercial transaction.
+        if (allocation.Status != AllocateProductionOrderStatus.Pending || allocation.CancelledAt is not null || allocation.LoadedAt is not null || allocation.DispatchedAt is not null
+            || await context.CommercialTransactionPackingLists.AnyAsync(item => item.AllocateProductionOrderId == id && item.ReleasedAt == null))
+            return Error.Validation("AllocateProductionOrder.Locked", "Only a packing list not yet in a commercial transaction can be changed.");
+        if (allocation.DepartmentId is { } department && request.DepartmentId != department)
+            return Error.Validation("AllocateProductionOrder.Department", "A packing list cannot be moved to another department.");
         if (allocation.RevisionRequiredAt.HasValue)
             return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list; fulfilment then starts again from a new one.");
         if (await context.ProformaInvoices.AnyAsync(p => p.AllocateProductionOrderId == id))
@@ -866,6 +873,8 @@ public partial class ProductionOrderRepository(
             product.Fulfilled = false;
 
         var plan = await PlanProductAllocation(request);
+        var placed = plan.IsFailure ? Result.Success() : await CheckDepartmentRequest(request);
+        if (placed.IsFailure) plan = placed.Error;
         if (plan.IsFailure)
         {
             // Nothing was saved; drop the give-backs so they cannot be saved by anything else in this request.
@@ -890,18 +899,66 @@ public partial class ProductionOrderRepository(
 
         allocation.FefoExceptionReason = request.FefoExceptionReason?.Trim();
         allocation.Products = AllocationProducts(lines);
+        PlaceList(allocation, request);
         allocation.Approved = false;
         context.AllocateProductionOrderApprovals.RemoveRange(allocation.Approvals);
         allocation.Approvals = [];
-        var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanGeneratePackingList, actorId);
+        var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanEditPackingList, actorId);
         if (denied is not null) return denied;
         await context.SaveChangesAsync();
 
         // A correction made while the packing list is in review is recorded on its review; it then stays in review.
         await APP.Services.Reviews.DocumentReviewGate.NoteEditAsync(context, nameof(AllocateProductionOrder), allocation.Id, actorId);
-        await approvalRepository.CreateInitialApprovalsAsync(nameof(AllocateProductionOrder), allocation.Id);
+        if (allocation.SubmittedAt is not null)
+            await approvalRepository.CreateInitialApprovalsAsync(nameof(AllocateProductionOrder), allocation.Id);
 
         return Result.Success();
+    }
+
+    /// <summary>The list's department, customer request, date and notes; Submit to Costing stamps it, a draft stays unstamped.</summary>
+    private void PlaceList(AllocateProductionOrder list, AllocateProductionOrderRequest request)
+    {
+        list.DepartmentId = request.DepartmentId;
+        list.DepartmentProductionOrderId = request.DepartmentProductionOrderId;
+        list.PackingDate = request.PackingDate;
+        list.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        if (request.Submit)
+        {
+            list.SubmittedAt ??= DateTime.UtcNow;
+            list.SubmittedById ??= context.CurrentActorId;
+        }
+        else
+        {
+            list.SubmittedAt = null;
+            list.SubmittedById = null;
+        }
+    }
+
+    /// <summary>
+    /// A packing list is per customer and department: every product must be of the department, and the customer
+    /// request (CPO) must be the order's request for that department and ask for each product in its packing style.
+    /// </summary>
+    private async Task<Result> CheckDepartmentRequest(AllocateProductionOrderRequest request)
+    {
+        if (request.DepartmentId is not { } department)
+            return request.DepartmentProductionOrderId is null ? Result.Success()
+                : Error.Validation("AllocateProductionOrder.Department", "Choose the department of the customer request.");
+        using var allProducts = context.SeeProductsOfAllDepartments();
+        var productIds = request.Products.Select(product => product.ProductId).Distinct().ToList();
+        var departments = await context.Products.IgnoreQueryFilters().Where(product => productIds.Contains(product.Id))
+            .Select(product => new { product.Id, product.Name, product.DepartmentId }).ToListAsync();
+        var foreign = departments.Where(product => product.DepartmentId != department).Select(product => product.Name).ToList();
+        if (foreign.Count != 0)
+            return Error.Validation("AllocateProductionOrder.Department", $"These products are not of the packing list's department: {string.Join(", ", foreign)}.");
+        if (request.DepartmentProductionOrderId is not { } cpo) return Result.Success();
+        var demands = await context.DepartmentProductionOrderDemands.AsNoTracking()
+            .Where(demand => demand.DepartmentProductionOrderId == cpo && demand.DepartmentProductionOrder.DeletedAt == null)
+            .Select(demand => new { demand.DepartmentProductionOrder.DepartmentId, demand.ProductionOrderId, demand.ProductId, demand.ProductPackingId }).ToListAsync();
+        if (demands.Count == 0 || demands.Any(demand => demand.DepartmentId != department || demand.ProductionOrderId != request.ProductionOrderId))
+            return Error.Validation("AllocateProductionOrder.Request", "The customer request is not this customer order's request for the department.");
+        var unasked = request.Products.Where(product => !demands.Any(demand => demand.ProductId == product.ProductId && demand.ProductPackingId == product.ProductPackingId)).ToList();
+        return unasked.Count == 0 ? Result.Success()
+            : Error.Validation("AllocateProductionOrder.Request", "The packing list holds a product the customer request does not ask for.");
     }
 
     /// <summary>The packing list's lines: one entry per product and packing style, each batch with its packs and yield.</summary>
@@ -967,7 +1024,9 @@ public partial class ProductionOrderRepository(
         int page,
         int pageSize,
         string searchQuery,
-        Guid? productionOrderId
+        Guid? productionOrderId,
+        Guid? customerId = null,
+        Guid? departmentId = null
     )
     {
         var query = context
@@ -981,6 +1040,9 @@ public partial class ProductionOrderRepository(
                         .ThenInclude(p => p.BatchManufacturingRecord)
             .Include(a => a.Products)
                 .ThenInclude(p => p.Product)
+            .Include(a => a.Department)
+            .Include(a => a.DepartmentProductionOrder)
+            .Where(a => a.DeletedAt == null)
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(searchQuery))
@@ -998,15 +1060,42 @@ public partial class ProductionOrderRepository(
             query = query.Where(p => p.ProductionOrderId == productionOrderId.Value);
         }
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        if (customerId.HasValue)
+            query = query.Where(p => p.ProductionOrder.CustomerId == customerId.Value);
+        if (departmentId.HasValue)
+            query = query.Where(p => p.DepartmentId == departmentId.Value);
+        query = query.OrderByDescending(p => p.CreatedAt);
+
+        var result = await PaginationHelper.GetPaginatedResultAsync(
             query,
             page,
             pageSize,
             mapper.Map<AllocateProductionOrderDto>
         );
+        await AddTransactionCodes(result.Data);
+        return result;
+    }
+
+    /// <summary>The live commercial transaction each list is in (Costed), for the lists' status.</summary>
+    private async Task AddTransactionCodes(IEnumerable<AllocateProductionOrderDto> lists)
+    {
+        var rows = lists?.Where(list => list is not null).ToList() ?? [];
+        if (rows.Count == 0) return;
+        var ids = rows.Select(list => list.Id).ToList();
+        var codes = await context.CommercialTransactionPackingLists.AsNoTracking()
+            .Where(item => item.ReleasedAt == null && ids.Contains(item.AllocateProductionOrderId))
+            .Select(item => new { item.AllocateProductionOrderId, item.CommercialTransaction.Code }).ToListAsync();
+        foreach (var list in rows) list.CommercialTransactionCode = codes.FirstOrDefault(code => code.AllocateProductionOrderId == list.Id)?.Code;
     }
 
     public async Task<Result<AllocateProductionOrderDto>> GetProductAllocation(Guid id)
+    {
+        var list = await GetProductAllocationCore(id);
+        await AddTransactionCodes([list]);
+        return list;
+    }
+
+    private async Task<AllocateProductionOrderDto> GetProductAllocationCore(Guid id)
     {
         return mapper.Map<AllocateProductionOrderDto>(
             await context
@@ -1027,6 +1116,8 @@ public partial class ProductionOrderRepository(
                 .Include(a => a.Products)
                     .ThenInclude(p => p.ProductPacking)
                         .ThenInclude(p => p.BasePackingUoM)
+                .Include(a => a.Department)
+                .Include(a => a.DepartmentProductionOrder)
                 .FirstOrDefaultAsync(p => p.Id == id)
         );
     }
