@@ -718,6 +718,20 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     }
 
     /// <summary>
+    /// "Adjust" a received transfer: the corrected physical count, quarantined, damaged and rejected packs, and the reason.
+    /// </summary>
+    [HttpPut("finished-goods-transfer-note/{id:guid}/receipt")]
+    [Authorize(PermissionKeys.CanAdjustFgtnReceipt)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> AdjustTransferNoteReceipt([FromRoute] Guid id, [FromBody] AdjustTransferNoteReceiptRequest request)
+    {
+        var result = await repository.AdjustTransferNoteReceipt(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Updates the details of a transfer note.
     /// </summary>
     [HttpPut("{id:guid}")]

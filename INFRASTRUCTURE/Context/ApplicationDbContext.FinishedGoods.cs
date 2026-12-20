@@ -11,6 +11,7 @@ public partial class ApplicationDbContext
     public DbSet<FinishedGoodsRecallRecovery> FinishedGoodsRecallRecoveries { get; set; }
     public DbSet<FinishedGoodsRecallSettlement> FinishedGoodsRecallSettlements { get; set; }
     public DbSet<DOMAIN.Entities.Customers.CustomerQuotationHold> CustomerQuotationHolds { get; set; }
+    public DbSet<FinishedGoodsReceiptAdjustment> FinishedGoodsReceiptAdjustments { get; set; }
     private static void ConfigureFinishedGoodsControls(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<FinishedGoodsRecall>().HasIndex(r => r.Code).IsUnique();
@@ -25,5 +26,9 @@ public partial class ApplicationDbContext
         modelBuilder.Entity<DOMAIN.Entities.Customers.CustomerQuotation>().HasMany(q => q.Holds).WithOne().HasForeignKey(h => h.CustomerQuotationId);
         modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(o => new { o.CustomerQuotationId, o.DepartmentId }).IsUnique()
             .HasFilter("\"CustomerQuotationId\" IS NOT NULL AND \"DeletedAt\" IS NULL");
+        modelBuilder.Entity<FinishedGoodsReceiptAdjustment>().Property(a => a.Reason).HasMaxLength(500);
+        modelBuilder.Entity<FinishedGoodsReceiptAdjustment>().HasIndex(a => a.FinishedGoodsTransferNoteId);
+        modelBuilder.Entity<FinishedGoodsReceiptAdjustment>().HasOne<DOMAIN.Entities.Materials.Batch.FinishedGoodsTransferNote>()
+            .WithMany(n => n.ReceiptAdjustments).HasForeignKey(a => a.FinishedGoodsTransferNoteId);
     }
 }

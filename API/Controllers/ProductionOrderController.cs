@@ -312,10 +312,10 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     }
 
     /// <summary>
-    /// Changes a packing list that is still waiting for approval; approval starts again
+    /// Changes a packing list until it is in a commercial transaction; changing a submitted list starts its approval again
     /// </summary>
     [HttpPut("allocate/{allocateProductionOrderId:guid}")]
-    [Authorize(PermissionKeys.CanGeneratePackingList)]
+    [Authorize(PermissionKeys.CanEditPackingList)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -327,6 +327,20 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
         var result = await repository.UpdateProductOrderAllocation(allocateProductionOrderId, request, Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor) ? actor : null);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
+
+    /// <summary>
+    /// The customer's open requests (CPOs) for one department, for the New Customer Packing List dialog: each
+    /// requested product with the packs still requested, what the store can pack, and its batches earliest expiry first
+    /// </summary>
+    [HttpGet("allocate/requests")]
+    [Authorize(PermissionKeys.CanGeneratePackingList)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<APP.Services.FinishedGoods.PackingListRequestDto>))]
+    public async Task<IResult> GetPackingListRequests(
+        [FromServices] APP.Services.FinishedGoods.PackingListRequests requests,
+        [FromQuery] Guid customerId,
+        [FromQuery] Guid departmentId,
+        [FromQuery] Guid? packingListId = null
+    ) => TypedResults.Ok(await requests.For(customerId, departmentId, packingListId));
 
     /// <summary>
     /// Get product allocations
@@ -343,7 +357,9 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
         [FromQuery] int pageSize = 10,
         [FromQuery] string searchQuery = null,
         [FromQuery] Guid? productionOrderId = null,
-        [FromQuery] bool? approved = null
+        [FromQuery] bool? approved = null,
+        [FromQuery] Guid? customerId = null,
+        [FromQuery] Guid? departmentId = null
     )
     {
         var result = await repository.GetProductAllocations(
@@ -351,7 +367,9 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
             page,
             pageSize,
             searchQuery,
-            productionOrderId
+            productionOrderId,
+            customerId,
+            departmentId
         );
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }

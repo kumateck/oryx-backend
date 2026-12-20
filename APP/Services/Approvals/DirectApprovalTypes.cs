@@ -82,6 +82,7 @@ internal static class DirectApprovalTypes
     internal const string FinishedJob = nameof(JobExecution);
     internal const string FinishedJobOrder = nameof(JobOrderExecution);
     internal const string CustomerOrder = APP.Services.CommercialTransactions.CommercialTransactionService.ModelType;
+    internal const string FinishedGoodsBatchSwap = APP.Services.Shipping.ShippingService.SubstitutionModelType;
 
     internal static readonly IReadOnlyList<DirectType> All =
     [
@@ -192,6 +193,16 @@ internal static class DirectApprovalTypes
                     RaisedAt = item.CustomerPoReconciledAt ?? item.CreatedAt,
                 }),
             _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
+            { TellsRequester = true },
+        // A finished goods batch substitution on a packing list. The store serves every department, so none limits it.
+        new(FinishedGoodsBatchSwap, "Batch substitution", (context, id) =>
+            context.BatchSubstitutions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.Shipping.BatchSubstitutionStatus.Pending)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, ParentId = item.AllocateProductionOrderId, Code = item.Code + " · " + item.AllocateProductionOrder.Code,
+                    RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveBatchSubstitution], _ => [PermissionKeys.CanRejectBatchSubstitution])
             { TellsRequester = true },
         // The outcome is chosen at the hearing, so there are no stages. The person the case is about never sees it, and an appeal is
         // answered by somebody who did not make the decision.

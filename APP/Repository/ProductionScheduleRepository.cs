@@ -2195,6 +2195,8 @@ public partial class ProductionScheduleRepository(
             context.ProductionActivitySteps.Update(productionActivityStep);
         }
 
+        // The process document has no approval round for a transfer: the warehouse's Confirm Receipt is its approval.
+        transferNote.Approved = true;
         var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanCreateFgtn, userId);
         if (denied is not null) return denied;
         await context.SaveChangesAsync();
@@ -2208,10 +2210,6 @@ public partial class ProductionScheduleRepository(
             );
         }
 
-        await approvalRepository.CreateInitialApprovalsAsync(
-            nameof(FinishedGoodsTransferNote),
-            transferNote.Id
-        );
 
         return Result.Success();
     }
@@ -2293,12 +2291,15 @@ public partial class ProductionScheduleRepository(
                 : query.Where(q => !q.IsFulfilled);
         }
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        var notes = await PaginationHelper.GetPaginatedResultAsync(
             query,
             page,
             pageSize,
             mapper.Map<FinishedGoodsTransferNoteDto>
         );
+        var rows = notes.Data.ToList(); notes.Data = rows;
+        await DescribeReceipts(rows, withAdjustments: false);
+        return notes;
     }
 
     public async Task<
@@ -2370,9 +2371,10 @@ public partial class ProductionScheduleRepository(
             .Include(b => b.CreatedBy)
             .FirstOrDefaultAsync(f => f.Id == id);
 
-        return transferNote is null
-            ? Error.NotFound("TransferNote.NotFound", "Transfer note not found")
-            : mapper.Map<FinishedGoodsTransferNoteDto>(transferNote);
+        if (transferNote is null) return Error.NotFound("TransferNote.NotFound", "Transfer note not found");
+        var dto = mapper.Map<FinishedGoodsTransferNoteDto>(transferNote);
+        await DescribeReceipts([dto], withAdjustments: true);
+        return dto;
     }
 
     public async Task<
@@ -2423,61 +2425,6 @@ public partial class ProductionScheduleRepository(
 
     public Task<Result> ApproveTransferNote(Guid id, ApproveTransferNoteRequest request) =>
         FinishedGoodsStock.Write(context, PermissionKeys.CanApproveFgtn, null, () => ReceiveFinishedGoods(id, request));
-
-    private async Task<Result> ReceiveFinishedGoods(Guid id, ApproveTransferNoteRequest request)
-    {
-        if (request.Notes?.Length > 500)
-            return Error.Validation("TransferNote.Notes", "Keep the receipt notes within 500 characters and cite any supporting discrepancy report.");
-        var transferNote = await context.FinishedGoodsTransferNotes.AsSplitQuery()
-            .Include(f => f.ProductPacking).ThenInclude(p => p.PackingLists).ThenInclude(l => l.Uom)
-            .FirstOrDefaultAsync(f => f.Id == id);
-
-        if (transferNote == null)
-            return Error.NotFound("TransferNote.NotFound", "Transfer note not found");
-
-        var approvalGate = transferNote.EnsureApprovedForProgression(
-            "Finished goods transfer note"
-        );
-        if (approvalGate.IsFailure)
-            return approvalGate;
-
-        if (transferNote.IsApproved)
-            return Error.Validation("TransferNote.Approved", "This transfer has already been received.");
-
-        // The store counts shippers and loose packs; what it received is stored as yield. It is either
-        // everything that was sent (which may end in units short of a pack) or a whole number of packs.
-        if (request.QuantityReceived < 0)
-            return Error.Validation("TransferNote.Received", "The quantity received cannot be negative.");
-        if (request.QuantityReceived > transferNote.TotalQuantity)
-            return Error.Validation("TransferNote.Received",
-                $"More was entered as received ({request.QuantityReceived}) than was sent ({transferNote.TotalQuantity}).");
-        var unitsPerPack = FinishedGoodsUnits.UnitsPerPack(transferNote);
-        if (unitsPerPack is null)
-            return Error.Validation("TransferNote.Packing", PackConversion.CannotConvert(transferNote.ProductPacking));
-        if (request.QuantityReceived != transferNote.TotalQuantity
-            && !PackConversion.IsWholePacks(request.QuantityReceived, unitsPerPack.Value))
-            return Error.Validation("TransferNote.Received",
-                $"What was received must be whole packs of {unitsPerPack.Value} units, or everything that was sent.");
-
-        if (request.QuantityReceived < transferNote.TotalQuantity && string.IsNullOrWhiteSpace(request.Notes))
-            return Error.Validation("TransferNote.Discrepancy", "Explain the shortage or discrepancy before receiving this transfer.");
-        var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanApproveFgtn);
-        if (denied is not null) return denied;
-        transferNote.AcceptedById = context.CurrentActorId;
-        transferNote.IsApproved = true;
-        transferNote.QuantityReceived = request.QuantityReceived;
-        transferNote.Notes = request.Notes;
-        transferNote.AcceptedAt = DateTime.UtcNow;
-        //transferNote.Loose = request.Loose;
-
-        context.FinishedGoodsTransferNotes.Update(transferNote);
-        await FinishedGoodsStock.Post(context, transferNote, request.QuantityReceived, "FgReceipt", transferNote.Id.ToString(),
-            context.CurrentActorId.Value, $"FG receipt {transferNote.TransferNoteNumber}; sent {transferNote.TotalQuantity}; received {request.QuantityReceived}. {request.Notes}");
-        denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanApproveFgtn);
-        if (denied is not null) return denied;
-        await context.SaveChangesAsync();
-        return Result.Success();
-    }
 
     public async Task<Result> UpdateTransferNote(
         Guid id,
@@ -2542,7 +2489,7 @@ public partial class ProductionScheduleRepository(
                     PacksPerShipper = FinishedGoodsUnits.PacksPerShipper(n),
                     Sent = n.TotalQuantity, Received = n.QuantityReceived, Physical = n.PhysicalQuantity,
                     Reserved = n.ReservedQuantity, Available = n.AvailableQuantity, Dispatched = n.DispatchedQuantity,
-                    QuarantinedReturns = n.QuarantinedReturnQuantity,
+                    QuarantinedReturns = n.QuarantinedReturnQuantity, QuarantinedAtReceipt = n.QuarantinedAtReceipt,
                 }).ToList(),
                 TotalQuantity = item.Sum(p => p.QuantityReceived),
                 TotalRemainingQuantity = item.Sum(p => p.AvailableQuantity),
