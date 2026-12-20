@@ -36,7 +36,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (request.Price < 0)
             return Error.Validation("Product.Price", "Product price cannot be negative");
 
-        if (request.Price > 0 && await context.CostingPriceLists.AnyAsync(list => list.Division == request.Division))
+        if (request.Price > 0 && await context.CostingPriceLists.AnyAsync(list => list.Division == null || list.Division == request.Division))
             return Error.Conflict("ListPrice.Versioned", "Prepare pack prices through a Finance costing revision.");
         var priceCurrency = await ListPriceCurrency(request.PriceCurrencyId, null);
         if (priceCurrency.Error is not null) return priceCurrency.Error;
@@ -190,7 +190,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (request.Price > 0
             && (existingProduct.Price != request.Price || existingProduct.PriceCurrencyId != priceCurrency.CurrencyId))
         {
-            if (await context.CostingPriceLists.AnyAsync(list => list.Division == existingProduct.Division))
+            if (await context.CostingPriceLists.AnyAsync(list => list.Division == null || list.Division == existingProduct.Division))
                 return Error.Conflict("ListPrice.Versioned", "Change pack prices through a Finance costing revision.");
             existingProduct.Prices.Add(
                 new ProductPrices

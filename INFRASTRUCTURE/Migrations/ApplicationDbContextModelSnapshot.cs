@@ -2086,7 +2086,7 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Division")
+                    b.Property<int?>("Division")
                         .HasColumnType("integer");
 
                     b.Property<string>("DocumentNumber")
@@ -2138,6 +2138,11 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastUpdatedById");
 
                     b.HasIndex("PreviousRevisionId");
+
+                    b.HasIndex("RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CostingPriceLists_MasterRevision")
+                        .HasFilter("\"CorrectionOfId\" IS NULL AND \"Division\" IS NULL");
 
                     b.HasIndex("Division", "RevisionNumber")
                         .IsUnique()

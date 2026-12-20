@@ -58,7 +58,7 @@ public class CostingPriceListTests
         await db.SaveChangesAsync(); return (product,a,b,currency.Id);
     }
     private static PrepareCostingPriceListRequest Header(int revision = 0, Guid? previous = null) => new() {
-        Division = (Division)0, DocumentNumber = "FIN/PL/001", RevisionNumber = revision,
+        Division = null, DocumentNumber = "FIN/PL/001", RevisionNumber = revision,
         PreviousRevisionId = previous, EffectiveFrom = Today.AddDays(revision), RevisionReason = "Updated pack prices" };
     private async Task<Guid> Draft(Guid user) => (await Lists().Prepare(Header(), user, false)).Value;
 
@@ -292,7 +292,7 @@ public class CostingPriceListTests
         actor.Current=manager;Assert.True((await Approvals().RejectItem("CostingPriceList",id,manager,[],"Revise the prices",null)).IsSuccess);
         db.ChangeTracker.Clear();var closed=(await Lists().Get(id)).Value;
         Assert.Equal(CostingPriceListStatus.Rejected,closed.Status);
-        Assert.Equal(ErrorType.Conflict,(await Lists().Update(id,new() {Version=closed.Version,Division=0,DocumentNumber="FIN/PL",RevisionReason="Change",EffectiveFrom=Today},author)).Errors[0].Type);
+        Assert.Equal(ErrorType.Conflict,(await Lists().Update(id,new() {Version=closed.Version,Division=null,DocumentNumber="FIN/PL",RevisionReason="Change",EffectiveFrom=Today},author)).Errors[0].Type);
     }
 
     [Fact]
@@ -325,13 +325,13 @@ public class CostingPriceListTests
         await Masters();var author=await Person(PermissionKeys.CanCreateCostingPriceList,PermissionKeys.CanReviseCostingPriceList);
         var first=await Draft(author);var stored=await db.CostingPriceLists.SingleAsync(item=>item.Id==first);
         stored.Status=CostingPriceListStatus.Approved;stored.ApprovedAt=Today;await db.SaveChangesAsync();
-        var page=await Lists().List((Division)0,2,1,"nothing matches");
+        var page=await Lists().List(null,2,1,"nothing matches");
         Assert.Empty(page.Data);Assert.Equal(first,page.LatestApproved.Id);Assert.Equal("Current",page.LatestApproved.Stage);Assert.Equal(1,page.NextRevisionNumber);
         var outsider=await Person(PermissionKeys.CanCreateCostingPriceList);
         Assert.Equal(ErrorType.Forbidden,(await Lists().Prepare(Header(1,first),outsider,true)).Errors[0].Type);
         actor.Current=author;
         Assert.True((await Lists().Prepare(Header(1,first),author,true)).IsSuccess);
-        var filtered=await Lists().List((Division)0,1,20,"nothing matches");
+        var filtered=await Lists().List(null,1,20,"nothing matches");
         Assert.NotNull(filtered.OpenRevisionId);Assert.Equal(2,filtered.NextRevisionNumber);
     }
 
@@ -367,14 +367,14 @@ public class CostingPriceListTests
         var correction = (await lists.Correct(id, 2, author)).Value;
         Assert.Equal(correction, (await lists.Get(id)).Value.OpenCorrectionId);
         Assert.Equal(original.RevisionNumber, (await lists.Get(correction)).Value.RevisionNumber);
-        var visible = await lists.List(Division.BetaLactam, 1, 20, null);
+        var visible = await lists.List(null, 1, 20, null);
         Assert.Equal(id, Assert.Single(visible.Data).Id);
         Assert.Equal(1, visible.NextRevisionNumber);
         Assert.Equal(ErrorType.Conflict, (await lists.Correct(id, original.Version, author)).Errors[0].Type);
 
         var header = new UpdateCostingPriceListRequest
         {
-            Version = 1, RevisionNumber = 1, Division = Division.BetaLactam, EffectiveFrom = original.EffectiveFrom,
+            Version = 1, RevisionNumber = 1, Division = null, EffectiveFrom = original.EffectiveFrom,
             DocumentNumber = "FIN/CORRECTED", RevisionReason = "Corrected pack price",
         };
         Assert.Equal(ErrorType.Validation, (await lists.Update(correction, header, author)).Errors[0].Type);
@@ -405,7 +405,7 @@ public class CostingPriceListTests
         var history = await EffectiveCostingPrice.Load(db, [masters.Product.Id], now);
         Assert.Equal(12m, history(masters.Product.Id, masters.A.Id, Today.AddDays(-1)).Price);
         Assert.Equal(resolved, history(masters.Product.Id, masters.A.Id, now));
-        Assert.Equal(id, Assert.Single((await lists.List(Division.BetaLactam, 1, 20, "corrected")).Data).Id);
+        Assert.Equal(id, Assert.Single((await lists.List(null, 1, 20, "corrected")).Data).Id);
         actor.Current = author;
         var next = (await lists.Prepare(Header(1, id), author, true)).Value;
         Assert.Equal(20m, Assert.Single((await lists.Lines(next, 1, 20, null)).Value.Data, item => item.Price.HasValue).Price);

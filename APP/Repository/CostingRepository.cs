@@ -80,8 +80,8 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
         if (!await context.Currencies.AnyAsync(currency => currency.Id == request.CurrencyId))
             return Error.NotFound("Currency.NotFound", "Currency not found.");
 
-        if (await context.CostingPriceLists.IgnoreQueryFilters().AnyAsync(list => list.Division == product.Division))
-            return Error.Conflict("ListPrice.Versioned", "Prices for this division are maintained through price-list revisions. Correct the draft or prepare a new revision.");
+        if (await context.CostingPriceLists.IgnoreQueryFilters().AnyAsync(list => list.Division == null || list.Division == product.Division))
+            return Error.Conflict("ListPrice.Versioned", "This product's prices are maintained through price-list revisions. Correct the draft or prepare a new revision.");
 
         var unit = string.IsNullOrWhiteSpace(request.PriceUoM) ? product.PriceUoM : request.PriceUoM.Trim();
         if (product.Prices.Count > 0 && product.Price == request.Price && product.PriceCurrencyId == request.CurrencyId
