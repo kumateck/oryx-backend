@@ -10,6 +10,7 @@ public partial class ApplicationDbContext
     public DbSet<FinishedGoodsRecallContact> FinishedGoodsRecallContacts { get; set; }
     public DbSet<FinishedGoodsRecallRecovery> FinishedGoodsRecallRecoveries { get; set; }
     public DbSet<FinishedGoodsRecallSettlement> FinishedGoodsRecallSettlements { get; set; }
+    public DbSet<DOMAIN.Entities.Customers.CustomerQuotationHold> CustomerQuotationHolds { get; set; }
     private static void ConfigureFinishedGoodsControls(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<FinishedGoodsRecall>().HasIndex(r => r.Code).IsUnique();
@@ -21,5 +22,8 @@ public partial class ApplicationDbContext
         modelBuilder.Entity<DOMAIN.Entities.Invoices.Invoice>().HasIndex(i => i.Code).IsUnique().HasFilter("\"Code\" IS NOT NULL");
         modelBuilder.Entity<DOMAIN.Entities.Invoices.Invoice>().Property(i => i.Code).HasMaxLength(100);
         modelBuilder.Entity<DOMAIN.Entities.Materials.Batch.FinishedGoodsTransferNote>().Property(n => n.PackingStyleSnapshot).HasMaxLength(1000);
+        modelBuilder.Entity<DOMAIN.Entities.Customers.CustomerQuotation>().HasMany(q => q.Holds).WithOne().HasForeignKey(h => h.CustomerQuotationId);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(o => new { o.CustomerQuotationId, o.DepartmentId }).IsUnique()
+            .HasFilter("\"CustomerQuotationId\" IS NOT NULL AND \"DeletedAt\" IS NULL");
     }
 }

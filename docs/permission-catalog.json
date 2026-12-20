@@ -4173,6 +4173,20 @@
   },
   {
     "module": "Finished Goods Warehouse",
+    "submodule": "Customer Management",
+    "key": "CanDeleteCustomerQuotation",
+    "name": "Can Delete Customer Quotation",
+    "description": "Allows the user to  delete customer quotation."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Customer Management",
+    "key": "CanHoldCustomerQuotation",
+    "name": "Can Hold Customer Quotation",
+    "description": "Allows the user to  hold customer quotation."
+  },
+  {
+    "module": "Finished Goods Warehouse",
     "submodule": "Production Orders",
     "key": "CanViewOrder",
     "name": "Can View Order",

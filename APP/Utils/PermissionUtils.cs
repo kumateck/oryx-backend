@@ -1339,6 +1339,10 @@ public static class PermissionKeys
     public const string CanConvertCustomerQuotation = "ConvertCustomerQuotation";
     /// <summary>Amend a quotation already made into a customer order and send the amendment for approval.</summary>
     public const string CanAmendCustomerQuotation = "CanAmendCustomerQuotation";
+    /// <summary>Delete a draft quotation.</summary>
+    public const string CanDeleteCustomerQuotation = "CanDeleteCustomerQuotation";
+    /// <summary>Hold and release a quotation, each with a note.</summary>
+    public const string CanHoldCustomerQuotation = "CanHoldCustomerQuotation";
     public const string CanViewOrder = "CanViewOrder";
     public const string CanCreateOrders = "CanCreateOrders";
     /// <summary>Change a production order.</summary>
@@ -3920,6 +3924,8 @@ public static class PermissionUtils
             PermissionSubmodules.CustomerManagement,
             PermissionKeys.CanAmendCustomerQuotation
         );
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.CustomerManagement, PermissionKeys.CanDeleteCustomerQuotation);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.CustomerManagement, PermissionKeys.CanHoldCustomerQuotation);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ProductionOrders,
