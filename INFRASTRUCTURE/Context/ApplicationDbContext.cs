@@ -1236,8 +1236,8 @@ public partial class ApplicationDbContext(
     private bool productsOfAllDepartments;
 
     /// <summary>
-    /// Customer quotations and the production orders made from them cover every product, whatever the department
-    /// of the person preparing them (often the general manager). Inside the returned scope a production user's
+    /// Customer pricing agreements, quotations and the production orders made from them, and finished goods
+    /// receipts, cover every product, whatever the department of the person handling them. Inside the returned scope a production user's
     /// queries are not limited to their own department's products. Dispose it to restore the limit.
     /// </summary>
     public IDisposable SeeProductsOfAllDepartments()

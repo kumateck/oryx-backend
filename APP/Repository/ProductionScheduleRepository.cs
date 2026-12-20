@@ -1990,7 +1990,7 @@ public partial class ProductionScheduleRepository(
 
     public Task<Result> CreateFinishedGoodsTransferNoteQuantity(CreateFinishedGoodsTransferNoteQuantityRequest request, Guid userId) =>
         FinishedGoodsStock.Write(context, PermissionKeys.CanCreateFgtn, userId, () => Task.FromResult<Result>(
-            Error.Validation("TransferNote.CompleteDocument", "Generate a complete transfer note with its final packing, warehouses and batch. Legacy quantity-only transfers cannot change stock.")));
+            Error.Validation("TransferNote.CompleteDocument", "Generate a complete transfer note with its final packing, warehouses and batch. Legacy quantity-only transfers cannot change stock.")), ownDepartmentOnly: true);
 
     public async Task<decimal> GetRemainderOfFinishedGoodsQuantityFromBmr(
         Guid batchManufacturingRecordId
@@ -2011,7 +2011,7 @@ public partial class ProductionScheduleRepository(
     }
 
     public Task<Result> CreateFinishedGoodsTransferNote(CreateFinishedGoodsTransferNoteRequest request, Guid userId) =>
-        FinishedGoodsStock.Write(context, PermissionKeys.CanCreateFgtn, userId, () => CreateFinishedGoodsTransferNoteCore(request, userId));
+        FinishedGoodsStock.Write(context, PermissionKeys.CanCreateFgtn, userId, () => CreateFinishedGoodsTransferNoteCore(request, userId), ownDepartmentOnly: true);
 
     private async Task<Result> CreateFinishedGoodsTransferNoteCore(
         CreateFinishedGoodsTransferNoteRequest request,

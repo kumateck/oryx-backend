@@ -18,14 +18,15 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     [HttpGet("products")]
     [Authorize(PermissionKeys.CanViewCostingPriceList)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<CostingPackingOptionDto>>))]
-    public async Task<IResult> GetPriceListProducts([FromQuery] Division division, [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20, [FromQuery] string searchQuery = null) =>
-        TypedResults.Ok(await lists.Options(division, page, pageSize, searchQuery));
+    public async Task<IResult> GetPriceListProducts([FromQuery] Division? division = null, [FromQuery] Guid? departmentId = null,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string searchQuery = null) =>
+        TypedResults.Ok(await lists.Options(division, departmentId, page, pageSize, searchQuery));
 
     [HttpGet]
     [Authorize(PermissionKeys.CanViewCostingPriceList)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CostingPriceListPageDto))]
-    public async Task<IResult> GetPriceLists([FromQuery] Division division, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+    /// <summary>The Price List Master's revisions. With a division, the earlier Beta or Non-Beta list kept as history.</summary>
+    public async Task<IResult> GetPriceLists([FromQuery] Division? division = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         [FromQuery] string searchQuery = null) => TypedResults.Ok(await lists.List(division, page, pageSize, searchQuery));
 
     [HttpGet("{id:guid}")]
@@ -34,7 +35,7 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetPriceList(Guid id)
     {
-        var result = await lists.Get(id);
+        var result = await lists.Get(id, Actor);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -42,9 +43,10 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     [Authorize(PermissionKeys.CanViewCostingPriceList)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<CostingPriceListLineDto>>))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetPriceListLines(Guid id, [FromQuery] int page = 1, [FromQuery] int pageSize = 30, [FromQuery] string searchQuery = null)
+    public async Task<IResult> GetPriceListLines(Guid id, [FromQuery] int page = 1, [FromQuery] int pageSize = 30, [FromQuery] string searchQuery = null,
+        [FromQuery] Guid? departmentId = null, [FromQuery] Division? division = null)
     {
-        var result = await lists.Lines(id, page, pageSize, searchQuery);
+        var result = await lists.Lines(id, page, pageSize, searchQuery, new CostingPriceListService.LineFilter(departmentId, division));
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -142,6 +144,21 @@ public class CostingPriceListController(CostingPriceListService lists) : Control
     {
         if (Actor is not { } actor) return TypedResults.Unauthorized();
         var result = await lists.Submit(id, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>The approver returns a revision waiting for their approval to its preparer for correction.</summary>
+    [HttpPost("{id:guid}/return")]
+    [Authorize(PermissionKeys.CanReturnCostingPriceListApproval)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnPriceListFromApproval(Guid id, [FromBody] ReturnCostingPriceListRequest request)
+    {
+        if (Actor is not { } actor) return TypedResults.Unauthorized();
+        var result = await lists.ReturnFromApproval(id, request, actor);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 }

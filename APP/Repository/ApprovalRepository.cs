@@ -143,21 +143,40 @@ public class ApprovalRepository(
         var assignees = await ApprovalConfigurationValidator.ValidateAssignees(context, request);
         if (assignees.IsFailure) return assignees;
 
-        var existingApproval = await context.Approvals.FirstOrDefaultAsync(a => a.Id == approvalId);
-        if (existingApproval is null)
+        try
         {
-            return Error.NotFound("Approval.NotFound", "Approval was not found");
+            // A signature made while this runs stops the save, so a signed stage never shows an approver who did not hold it.
+            await using var transaction = context.Database.IsRelational() && context.Database.CurrentTransaction is null
+                ? await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead) : null;
+            if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanEditApprovalWorkflow))
+                return Error.Forbidden("Approval.Permission", "You do not have permission to edit approval workflows.");
+            var existingApproval = await context.Approvals.FirstOrDefaultAsync(a => a.Id == approvalId);
+            if (existingApproval is null)
+            {
+                return Error.NotFound("Approval.NotFound", "Approval was not found");
+            }
+
+            if (await context.Approvals.AnyAsync(item => item.Id != approvalId && item.ItemType == request.ItemType))
+                return Error.Validation("Approval", "Approval for this type already exists");
+
+            var sameDocuments = existingApproval.ItemType == request.ItemType;
+            mapper.Map(request, existingApproval);
+            existingApproval.LastUpdatedById = userId;
+
+            context.Approvals.Update(existingApproval);
+            var reassigned = sameDocuments
+                ? await PendingApprovalAssignees.Update(context, approvalId, request.ApprovalStages) : 0;
+            await context.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
+            logger.LogInformation("Approval workflow {ItemType} was updated by {UserId}; {Count} waiting documents have new approvers.",
+                request.ItemType, userId, reassigned);
+            return Result.Success();
         }
-
-        if (await context.Approvals.AnyAsync(item => item.Id != approvalId && item.ItemType == request.ItemType))
-            return Error.Validation("Approval", "Approval for this type already exists");
-
-        mapper.Map(request, existingApproval);
-        existingApproval.LastUpdatedById = userId;
-
-        context.Approvals.Update(existingApproval);
-        await context.SaveChangesAsync();
-        return Result.Success();
+        catch (Exception error) when (ApprovalDecision.IsConflict(error))
+        {
+            context.ChangeTracker.Clear();
+            return Error.Conflict("Approval.Changed", "Someone decided a waiting document while you were saving. Save the approval again.");
+        }
     }
 
     public Task<List<RequiredApprovalDto>> GetRequiredDocuments() => APP.Services.Approvals.RequiredApprovals.Status(context);
@@ -239,7 +258,7 @@ public class ApprovalRepository(
                     return Error.Conflict("Response.RequiredApproval",
                         "This response round has no required approver. Configure the Response workflow and use the audited revision process.");
 
-                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
                 var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
@@ -373,7 +392,7 @@ public class ApprovalRepository(
                 var currentResponseApprovals = ResponseApprovalRoundManager.Current(
                     response.Approvals
                 );
-                if (ApprovalDecision.OwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
+                if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
                 var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
@@ -499,8 +518,7 @@ public class ApprovalRepository(
         if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
 
-        if ((decision != ApprovalStatus.Approved || actorId != assigneeId)
-            && ApprovalDecision.OwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
+        if (ApprovalDecision.DelegatedOwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
         var stage = ApprovalSteps.Current(stockAdjustment.Approvals, assigneeId, currentRoles);
         if (stage is null)
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");
@@ -1349,7 +1367,8 @@ public class ApprovalRepository(
             var type = DirectApprovalTypes.All.Single(item => item.Name == modelType);
             var report = await type.Waiting(context, modelId).AsNoTracking().SingleOrDefaultAsync();
             if (report is null) return Error.NotFound("PackingDeviation.Closed", "This deviation is no longer pending.");
-            if (report.RequestedById == viewer || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
+            if (report.RequestedById == viewer && !await DirectApprovals.Named(context, modelType, modelId, viewer)
+                || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
                 return Error.Forbidden("PackingDeviation.Access", "You cannot review this packing report.");
             return (await DirectEntities([(type, report)])).Single();
         }

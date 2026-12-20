@@ -46,7 +46,7 @@ public partial class ShiftScheduleRepository
         {
             Status = schedule.RosterStatus, Version = schedule.RosterVersion, ApprovalRequired = rules.ApprovalRequired && await DirectApprovals.Configured(context, DirectApprovalTypes.Roster), Swaps = rules.Swaps,
             PublishBy = ShiftRoster.Utc(schedule.StartDate).AddDays(-rules.NoticeDays),
-            ApprovalBlock = schedule.RosterStatus == RosterStatus.Submitted && await Planned(id, planner.UserId) ? PreparedIt.Description : null,
+            ApprovalBlock = schedule.RosterStatus == RosterStatus.Submitted && await MustLeaveToOthers(id, planner.UserId) ? PreparedIt.Description : null,
             Conflicts = conflicts, HolidaysRostered = holidays, History = history, Gaps = await Gaps(schedule), StopShortRosters = rules.StopShortRosters,
         };
     }
@@ -100,7 +100,7 @@ public partial class ShiftScheduleRepository
         if (opened.IsFailure) return opened.Error;
         var schedule = opened.Value;
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
-        if (await Planned(id, currentUser.UserId)) return PreparedIt;
+        if (await MustLeaveToOthers(id, currentUser.UserId)) return PreparedIt;
         if (await Unready(schedule) is { } unready) return unready;
         var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.Roster, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Approved, request?.Reason);
         if (decided.IsFailure) return decided.Error;
@@ -147,6 +147,10 @@ public partial class ShiftScheduleRepository
     private Task<ShiftPlanner> Planner() => ShiftPlanner.Load(context, currentUser.UserId);
 
     /// <summary>Anyone who put people on the draft, took them off or submitted it took part in preparing it.</summary>
+    /// <summary>Whoever helped prepare a roster approves it only when the workflow's open stage is theirs.</summary>
+    private async Task<bool> MustLeaveToOthers(Guid id, Guid? userId) => await Planned(id, userId)
+        && !(userId is { } person && await DirectApprovals.Named(context, DirectApprovalTypes.Roster, id, person));
+
     private Task<bool> Planned(Guid id, Guid? userId) => context.ShiftRosterEvents.AnyAsync(item => item.ShiftScheduleId == id
         && (item.Kind == RosterEventKind.Planned || item.Kind == RosterEventKind.Submitted) && item.CreatedById == userId);
 

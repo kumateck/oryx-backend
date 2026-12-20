@@ -155,6 +155,23 @@ public class IssuedBmrCorrectionTests
     }
 
     [Fact]
+    public async Task Whoever_asked_for_new_dates_approves_them_when_the_workflow_names_them()
+    {
+        await using var f = await Fixture.Create();
+        await TestWorkflow.Set(f.Db, nameof(IssuedBmrRevision), f.Approver);
+        var request = f.Dates();
+        await SharedDensityTransferTests.Grant(f.Db, f.Approver, PermissionKeys.CanViewIssuedBmrRecords);
+        var access = await f.Repo.RequestRevision(f.Record.Id, request, f.Actor);
+        var revision = await f.Db.IssuedBmrRevisions.SingleAsync(item => item.Id == access.Value);
+        revision.RequestedById = f.Approver;
+        await f.Db.SaveChangesAsync();
+        Assert.False(Assert.Single((await f.Repo.History(f.Record.Id, f.Approver)).Value.Revisions).IsRequester);
+        var approved = await f.Repo.ReviewRevision(f.Record.Id, revision.Id, new() { Approve = true, Reason = "Verified controlled source" }, f.Approver);
+        Assert.True(approved.IsSuccess, approved.IsFailure ? approved.Error.ToString() : null);
+        Assert.Equal(request.ExpiryDate, f.Record.ExpiryDate);
+    }
+
+    [Fact]
     public async Task With_no_approval_document_the_system_applies_the_date_change_at_once()
     {
         await using var f = await Fixture.Create();

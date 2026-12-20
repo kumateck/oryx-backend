@@ -80,8 +80,8 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
         if (!await context.Currencies.AnyAsync(currency => currency.Id == request.CurrencyId))
             return Error.NotFound("Currency.NotFound", "Currency not found.");
 
-        if (await context.CostingPriceLists.IgnoreQueryFilters().AnyAsync(list => list.Division == product.Division))
-            return Error.Conflict("ListPrice.Versioned", "Prices for this division are maintained through price-list revisions. Correct the draft or prepare a new revision.");
+        if (await context.CostingPriceLists.IgnoreQueryFilters().AnyAsync(list => list.Division == null || list.Division == product.Division))
+            return Error.Conflict("ListPrice.Versioned", "This product's prices are maintained through price-list revisions. Correct the draft or prepare a new revision.");
 
         var unit = string.IsNullOrWhiteSpace(request.PriceUoM) ? product.PriceUoM : request.PriceUoM.Trim();
         if (product.Prices.Count > 0 && product.Price == request.Price && product.PriceCurrencyId == request.CurrencyId
@@ -100,6 +100,7 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
     public async Task<Result<Paginateable<IEnumerable<CustomerPricingAgreementDto>>>> GetPricingAgreements(
         int page, int pageSize, string searchQuery, Guid? customerId, Guid? productId, DateTime? activeOn)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var query = AgreementQuery();
         if (customerId.HasValue) query = query.Where(item => item.CustomerId == customerId);
         if (productId.HasValue) query = query.Where(item => item.ProductId == productId);
@@ -116,6 +117,7 @@ public class CostingRepository(ApplicationDbContext context) : ICostingRepositor
 
     public async Task<Result<CustomerPricingAgreementDto>> GetPricingAgreement(Guid id)
     {
+        using var allProducts = context.SeeProductsOfAllDepartments();
         var agreement = await AgreementQuery().FirstOrDefaultAsync(item => item.Id == id);
         return agreement is null
             ? Error.NotFound("CustomerPricing.NotFound", "Pricing agreement not found.")

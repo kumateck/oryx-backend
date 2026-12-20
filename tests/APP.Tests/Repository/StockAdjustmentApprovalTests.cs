@@ -162,7 +162,6 @@ public sealed class StockAdjustmentApprovalTests
             entry => entry.ModelType == model).Id);
         Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter.Id, [submitter.Role], record.Other.Id),
             entry => entry.Id == id);
-        Assert.Equal("Approval.OwnWork", (await repository.RejectItem(model, id, submitter.Id, [submitter.Role], "Reject")).Error.Code);
         Assert.Equal(10m, record.Shelf.Quantity);
         Assert.True((await repository.ApproveItem(model, id, submitter.Id, [submitter.Role], "Count verified")).IsSuccess);
         Assert.True(record.Adjustment.Approved);

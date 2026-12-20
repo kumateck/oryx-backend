@@ -47,6 +47,14 @@ jobs:
     needs: build
     outputs:
       pending: ${{ steps.pending.outputs.pending }}
+    # Keep compiling the EF migration history within the runner's memory, as demo.Dockerfile does.
+    # MSBuild reads the last two as properties, so dotnet test and dotnet ef build the same way.
+    env:
+      DOTNET_gcServer: "0"
+      DOTNET_gcConcurrent: "0"
+      DOTNET_GCConserveMemory: "5"
+      UseSharedCompilation: "false"
+      RunAnalyzers: "false"
 
     services:
       migration-postgres:

@@ -29,7 +29,7 @@ using Xunit;
 
 namespace APP.Tests.Repository;
 
-/// <summary>Nobody decides what they raised, a rejection is marked and reported, and a rejected document can be sent again.</summary>
+/// <summary>Whoever raised a document decides it only with their own stage, a rejection is marked and reported, and a rejected document can be sent again.</summary>
 public sealed class ApprovalRejectionTests
 {
     private sealed class Nobody : ICurrentUserService
@@ -142,21 +142,36 @@ public sealed class ApprovalRejectionTests
     }
 
     [Fact]
-    public async Task Nobody_approves_or_rejects_what_they_raised_even_through_a_delegation()
+    public async Task A_raiser_named_on_the_open_stage_approves_or_rejects_their_own_document()
+    {
+        foreach (var approve in new[] { true, false })
+        {
+            await using var db = Db();
+            await Workflow(db, nameof(JobRequest), (1, Raiser, true));
+            var job = await Job(db);
+            Assert.Equal(job.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
+            var decided = approve ? await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])
+                : await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Raiser, [], "No");
+            Assert.True(decided.IsSuccess, decided.IsSuccess ? "" : decided.Error.ToString());
+            Assert.Equal((approve, !approve), (job.Approved, job.ApprovalRejectedAt.HasValue));
+            Assert.Equal(Raiser, Assert.Single(db.ApprovalActionLogs).UserId);
+        }
+    }
+
+    [Fact]
+    public async Task A_raiser_the_workflow_does_not_name_cannot_decide_even_through_a_delegation()
     {
         await using var db = Db();
-        await Workflow(db, nameof(JobRequest), (1, Raiser, true));
+        await Workflow(db, nameof(JobRequest), (1, Approver, true));
         var job = await Job(db);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])).Error.Code);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Raiser, [], "No")).Error.Code);
         Assert.Empty(await Repository(db).GetPendingApprovalKeys(Raiser, []));
+        Assert.False((await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])).IsSuccess);
 
-        // Somebody else raised it, but the approver handed their approvals to the person who did.
-        var other = await Job(db, Approver);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Approver).ApproveItem(nameof(JobRequest), other.Id, Raiser, [])).Error.Code);
-        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Raiser, [], Approver));
-        Assert.Equal(other.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
-        Assert.False(job.Approved || other.Approved);
+        // The approver handed their approvals to the person who raised it.
+        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Approver, [])).Error.Code);
+        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Approver, [], "No")).Error.Code);
+        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Approver, [], Raiser));
+        Assert.False(job.Approved);
         Assert.Empty(db.ApprovalActionLogs);
     }
 
@@ -189,7 +204,7 @@ public sealed class ApprovalRejectionTests
     }
 
     [Fact]
-    public async Task The_person_who_prepared_payroll_takes_it_back_but_does_not_approve_it()
+    public async Task The_person_who_prepared_payroll_may_take_it_back_when_named()
     {
         await using var db = Db();
         var run = new PayrollRun
@@ -198,7 +213,6 @@ public sealed class ApprovalRejectionTests
             Approvals = [new PayrollRunApproval { Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), Order = 1, Required = true, UserId = Raiser, ActivatedAt = DateTime.UtcNow }],
         };
         await Save(db, run, Raiser);
-        Assert.True((await Repository(db, Raiser).ApproveItem(nameof(PayrollRun), run.Id, Raiser, [])).IsFailure);
         Assert.True((await Repository(db, Raiser).RejectItem(nameof(PayrollRun), run.Id, Raiser, [], "Wrong month")).IsSuccess);
         Assert.Equal(PayrollRunStatus.Draft, run.Status);
         // They rejected it themselves, so nothing is sent to them.
@@ -314,7 +328,7 @@ public sealed class ApprovalRejectionTests
     }
 
     [Fact]
-    public async Task Whoever_raised_a_stock_requisition_may_approve_it_with_their_own_stage_but_not_a_purchase_requisition()
+    public async Task Whoever_raised_a_requisition_may_approve_it_with_their_own_stage()
     {
         await using var db = Db();
         People(db);
@@ -327,13 +341,12 @@ public sealed class ApprovalRejectionTests
         await Repository(db).CreateInitialApprovalsAsync("RawStockRequisition", stock.Id);
         await Repository(db).CreateInitialApprovalsAsync("PurchaseRequisition", purchase.Id);
 
-        // Only the stock requisition reaches the raiser's own queue.
-        Assert.Equal(stock.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem("PurchaseRequisition", purchase.Id, Raiser, [])).Error.Code);
+        Assert.Equal(new[] { stock.Id, purchase.Id }.Order(), (await Repository(db).GetPendingApprovalKeys(Raiser, [])).Select(key => key.Id).Order());
+        Assert.True((await Repository(db, Raiser).ApproveItem("PurchaseRequisition", purchase.Id, Raiser, [])).IsSuccess);
         var approved = await Repository(db, Raiser).ApproveItem("StockRequisition", stock.Id, Raiser, []);
         Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
         Assert.True(stock.Approved);
-        Assert.False(purchase.Approved);
+        Assert.True(purchase.Approved);
     }
 
     [Fact]

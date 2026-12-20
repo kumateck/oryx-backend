@@ -1319,6 +1319,8 @@ public static class PermissionKeys
     public const string CanApproveCostingPriceList = "CanApproveCostingPriceList";
     /// <summary>Reject an assigned price-list revision.</summary>
     public const string CanRejectCostingPriceList = "CanRejectCostingPriceList";
+    /// <summary>Return an assigned price-list revision for correction instead of approving or rejecting it.</summary>
+    public const string CanReturnCostingPriceListApproval = "CanReturnCostingPriceListApproval";
     /// <summary>Print a price-list revision and its signatories.</summary>
     public const string CanPrintCostingPriceList = "CanPrintCostingPriceList";
     public const string CanViewCustomerQuotations = "ViewCustomerQuotations";
@@ -2803,6 +2805,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReturnCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCostingPriceList);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReturnCostingPriceListApproval);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanPrintCostingPriceList);
 
         // Warehouse

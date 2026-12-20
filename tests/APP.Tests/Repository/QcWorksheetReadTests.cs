@@ -146,6 +146,38 @@ public sealed class QcWorksheetReadTests
         Assert.Equal(currentAssignment.Id, (await forms.GetFormAssigneeByBatch(batch.Id, null, null)).Value.Id);
     }
 
+    [Theory]
+    [InlineData(MaterialKind.Raw)]
+    [InlineData(MaterialKind.Package)]
+    public async Task Migrated_opening_stock_opens_its_worksheet_without_a_receipt_note_or_checklist(MaterialKind kind)
+    {
+        await using var db = NewContext();
+        using var services = MapperServices(db);
+        var batch = new MaterialBatch
+        {
+            Id = Guid.NewGuid(), Material = new Material { Id = Guid.NewGuid(), Kind = kind },
+            MigrationGrnNumber = "OLD-GRN-7", TotalQuantity = 25,
+            UoM = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Gram", Symbol = "g" }
+        };
+        // A retest sample: taken from stock already held, so it has no receipt note either.
+        db.Add(new MaterialSampling
+        {
+            Id = Guid.NewGuid(), MaterialBatch = batch, ArNumber = "RETEST-1",
+            SampleDate = DateTime.UtcNow, ChemicalArdId = Guid.NewGuid()
+        });
+        await db.SaveChangesAsync();
+
+        var result = await new MaterialAnalyticalRawDataRepository(db, services.GetRequiredService<IMapper>())
+            .GetRelevantMaterialInfoForArd(batch.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("RETEST-1", result.Value.ArNumber);
+        Assert.Equal("OLD-GRN-7", result.Value.GrnNumber);
+        Assert.Equal(25, result.Value.QuantityReceived);
+        Assert.Null(result.Value.Supplier);
+        Assert.Null(result.Value.Manufacturer);
+    }
+
     [Fact]
     public async Task Atr_details_carry_the_product_state_and_pack_style_for_the_request_form()
     {

@@ -173,16 +173,23 @@ public sealed class DirectApprovalTests
     }
 
     [Fact]
-    public async Task A_material_disposal_still_requires_someone_other_than_the_submitter()
+    public async Task A_submitter_decides_a_material_disposal_only_when_the_workflow_names_them()
     {
         await using var db = Db();
         var quality = await Department(db, "Quality", DepartmentType.NonProduction);
-        var raiser = await Person(db, quality, Keys);
-        await TestWorkflow.Set(db, Raw, raiser);
+        var (raiser, other) = (await Person(db, quality, Keys), await Person(db, quality, Keys));
         var id = await Disposal(db, quality, raiser);
+        // No workflow: holding the permission is not enough for one's own request.
         Assert.Empty(await Queue(db, raiser));
-        Assert.NotEqual("", (await Decide(db, id, raiser)).Error);
-        Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
+        Assert.Equal(("Approval.OwnWork", false), await Decide(db, id, raiser));
+        await TestWorkflow.Set(db, Raw, other, raiser);
+        Assert.Empty(await Queue(db, raiser));
+        Assert.False(await DirectApprovals.Named(db, Raw, id, raiser));
+        Assert.Equal(("Approval.Unauthorized", false), await Decide(db, id, raiser));
+        Assert.Equal(("", false), await Decide(db, id, other));
+        Assert.True(await DirectApprovals.Named(db, Raw, id, raiser));
+        Assert.Equal([id], await Queue(db, raiser));
+        Assert.Equal(("", true), await Decide(db, id, raiser));
     }
 
     [Fact]

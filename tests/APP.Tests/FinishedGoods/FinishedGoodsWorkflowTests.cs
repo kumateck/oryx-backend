@@ -199,6 +199,106 @@ public sealed class FinishedGoodsWorkflowTests
         Assert.Equal(actor.UserId, f.Note.AcceptedById);
     }
     [Fact]
+    public async Task The_store_receives_goods_made_by_another_production_department()
+    {
+        var f = await Seed(All); var productId = await MoveStoreUserToAnotherDepartment(f.Note);
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { QuantityReceived = 9000, Notes = "Ten packs short" });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        Assert.Equal(9000, (await db.FinishedGoodsTransferNotes.SingleAsync()).PhysicalQuantity);
+        Assert.Equal(productId, (await db.FinishedProductBatchMovements.SingleAsync()).ProductId);
+        Assert.Empty(await db.Products.ToListAsync());
+    }
+    [Fact]
+    public async Task Receiving_another_departments_goods_still_checks_whole_packs_of_the_current_style()
+    {
+        var f = await Seed(All);
+        var shipper = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Shipper", Symbol = "shipper" };
+        var box = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Box", Symbol = "box" };
+        db.AddRange(shipper, box);
+        f.Note.ProductPacking.PackingLists = [new() { UomId = shipper.Id, Quantity = 80 }, new() { UomId = box.Id, Quantity = 100 }];
+        f.Note.QuantityPerPack = 1;
+        await MoveStoreUserToAnotherDepartment(f.Note);
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { QuantityReceived = 9050, Notes = "Short" });
+        Assert.Equal("TransferNote.Received", result.Error.Code);
+        Assert.Empty(await db.InventoryLedgers.ToListAsync());
+    }
+    [Fact]
+    public async Task Any_stock_movement_posts_for_a_product_of_another_department()
+    {
+        var f = await Seed(All); var productId = await MoveStoreUserToAnotherDepartment(f.Note);
+        var note = await db.FinishedGoodsTransferNotes.SingleAsync();
+        await APP.Services.Production.FinishedGoodsStock.Post(db, note, -100, "FgDispatch", "D-1", actor.UserId!.Value, "Dispatch");
+        await db.SaveChangesAsync();
+        Assert.Equal(productId, (await db.FinishedProductBatchMovements.SingleAsync()).ProductId);
+    }
+    [Fact]
+    public async Task A_packing_list_takes_batches_made_by_another_department()
+    {
+        var f = await Seed([.. All, PermissionKeys.CanGeneratePackingList]);
+        var orderId = f.Allocation.ProductionOrderId; var packingId = f.Note.ProductPackingId;
+        var productId = await MoveStoreUserToAnotherDepartment(f.Note, received: true);
+        var request = new AllocateProductionOrderRequest { ProductionOrderId = orderId, Products = [new() {
+            ProductId = productId, ProductPackingId = packingId, FulfilledQuantities = [new() { FinishedGoodsTransferNoteId = f.Note.Id, Quantity = 10 }] }] };
+        var valid = await Orders.ValidateProductAllocation(request);
+        Assert.True(valid.IsSuccess, valid.IsFailure ? valid.Error.Description : null);
+        db.ChangeTracker.Clear();
+        var created = await Orders.CreateProductOrderAllocation(request);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
+        db.ChangeTracker.Clear();
+        Assert.Equal(7000, (await db.FinishedGoodsTransferNotes.SingleAsync()).AllocatedQuantity);
+        Assert.Empty(await db.Products.ToListAsync());
+    }
+    [Fact]
+    public async Task Another_departments_goods_go_from_customer_po_to_delivery_and_print()
+    {
+        var f = await Seed(All); var customerId = f.Allocation.ProductionOrder.CustomerId; var packingId = f.Note.ProductPackingId!.Value;
+        var productId = await MoveStoreUserToAnotherDepartment(f.Note, received: true);
+        void Ok(Result result) { Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null); db.ChangeTracker.Clear(); }
+        Ok(await Flow.VerifyPo(f.Proforma.Id, Po(f.Proforma, f.Currency, f.Attachment)));
+        var issued = await Orders.CreateInvoice(new() { Code = "INV-1", ProformaInvoiceId = f.Proforma.Id, CustomerId = customerId }); Ok(issued);
+        Assert.Equal(720, (await db.Invoices.Include(i => i.Amounts).SingleAsync()).Amounts.Single().Amount);
+        Ok(await Flow.Load(f.Allocation.Id, Loading()));
+        Ok(await Flow.Clear(f.Allocation.Id, new() { Reason = "Approved credit terms", PaymentOrCreditConfirmed = true, CustomerAuthorisationReference = "LIC-1", MinimumRemainingShelfLifeDays = 30 }));
+        Ok(await Flow.Waybill(f.Allocation.Id, new() { InvoiceId = issued.Value, Code = "WB-1", VehicleRegistration = "GR-1", DriverName = "Driver", DriverPhone = "123", DeliveryAddress = "Hospital receiving" }));
+        Ok(await Flow.ConfirmCosting(f.Allocation.Id, new() { ApprovedBasisConfirmed = true, Lines = [new() {
+            ProductId = productId, ProductPackingId = packingId, ManufacturingCostPerPack = 8, CurrencyId = f.Currency, ApprovedCostBasisReference = "Approved batch cost BC-1" }] }));
+        Ok(await Flow.Dispatch(f.Allocation.Id, new() { ExitReference = "EXIT-1", VehicleInspected = true, ConditionsConfirmed = true }));
+        Assert.Equal(6000, (await db.FinishedGoodsTransferNotes.SingleAsync()).DispatchedQuantity);
+        Ok(await Flow.Deliver(f.Allocation.Id, new() { ReceiverName = "Receiver", EvidenceReference = "Signed POD-1", ConditionNotes = "Good", Lines = [new() { FinishedGoodsTransferNoteId = f.Note.Id, AcceptedYield = 6000 }] }));
+
+        var line = Assert.Single((await Flow.WaybillPrint(f.Allocation.Id)).Value.Lines);
+        Assert.Equal("Product", line.Product); Assert.Equal("B-1", line.Batch); Assert.Equal(60, line.Packs);
+        Assert.Equal("Product", Assert.Single(await Flow.RecallBatches("Product")).ProductName);
+        Ok(await Flow.Recall(new() { BatchManufacturingRecordId = f.Note.BatchManufacturingRecordId, Code = "RC-1", Reason = "Quality defect", RegulatoryClassification = "Pending authority classification", AuthorityReference = "FDA notification reference" }));
+        var recall = Assert.Single((await Flow.Recalls(null)).Data); Assert.Equal("Product", recall.ProductName);
+        Assert.Single(await Flow.SettlementOptions(recall.Id));
+        Assert.Single(await Flow.ReplacementOrders(recall.Id, issued.Value, null));
+        Assert.Empty(await db.Products.ToListAsync());
+    }
+    [Fact]
+    public async Task A_department_cannot_create_a_transfer_note_for_another_departments_batch()
+    {
+        var f = await Seed(All); var batchId = f.Note.BatchManufacturingRecordId;
+        db.Add(new FinalPacking { Id = Guid.NewGuid(), ProductionScheduleProductId = f.Note.BatchManufacturingRecord.ProductionScheduleProductId, ProductPackingId = f.Note.ProductPackingId, TotalQuantityPacked = 15000 });
+        await MoveStoreUserToAnotherDepartment(f.Note, received: true);
+        var result = await Schedules.CreateFinishedGoodsTransferNote(new() { TransferNoteNumber = "FGTN-2", BatchManufacturingRecordId = batchId, TotalQuantity = 5000 }, actor.UserId!.Value);
+        Assert.Equal(ErrorType.NotFound, result.Error.Type);
+        Assert.Single(await db.FinishedGoodsTransferNotes.ToListAsync());
+    }
+    /// <summary>A store user whose department did not make the product; the note is unreceived unless asked otherwise.</summary>
+    private async Task<Guid> MoveStoreUserToAnotherDepartment(FinishedGoodsTransferNote note, bool received = false)
+    {
+        var productId = note.BatchManufacturingRecord.ProductionScheduleProduct.ProductId;
+        if (!received) { note.IsApproved = false; note.QuantityReceived = 0; note.AllocatedQuantity = 0; }
+        var other = new Department { Id = Guid.NewGuid(), Name = "Oral Liquid", Type = DepartmentType.Production, Division = (Division)2 };
+        db.Departments.Add(other);
+        (await db.Users.SingleAsync()).DepartmentId = other.Id;
+        await db.SaveChangesAsync();
+        actor.DepartmentId = other.Id;
+        db.ChangeTracker.Clear();
+        return productId;
+    }
+    [Fact]
     public async Task Recall_blocks_loading_and_dispatch_and_returns_stay_quarantined()
     {
         var f = await Seed(All);
