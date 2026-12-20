@@ -1408,6 +1408,8 @@ public static class PermissionKeys
     /// <summary>Send a waybill to the customer.</summary>
     public const string CanSendWaybillToCustomer = "CanSendWaybillToCustomer";
     public const string CanGeneratePackingList = "CanGeneratePackingList";
+    /// <summary>Edit a draft packing list, or one still waiting for approval, and submit it to Costing.</summary>
+    public const string CanEditPackingList = "CanEditPackingList";
     public const string CanViewPackingList = "CanViewPackingList";
     public const string CanGenerateProformaInvoice = "CanGenerateProformaInvoice";
     public const string CanViewProformaInvoice = "CanViewProformaInvoice";
@@ -3952,6 +3954,11 @@ public static class PermissionUtils
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ProductionOrders,
             PermissionKeys.CanGeneratePackingList
+        );
+        addPermission(
+            PermissionModules.FinishedGoodsWarehouse,
+            PermissionSubmodules.ProductionOrders,
+            PermissionKeys.CanEditPackingList
         );
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,

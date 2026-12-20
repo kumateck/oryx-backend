@@ -110,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();
+        services.AddScoped<APP.Services.FinishedGoods.PackingListRequests>();
         services.AddScoped<APP.Services.Production.IssuedMaterialRepairService>();
         services.AddScoped<APP.Services.Production.StockRequisitionMaterialChoiceService>();
         services.AddScoped<APP.Services.Production.ProductionUnstartService>();

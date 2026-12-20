@@ -17679,6 +17679,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("DeliveryReceiver")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DepartmentProductionOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("DispatchedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -17718,6 +17724,13 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("MinimumRemainingShelfLifeDays")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime?>("PackingDate")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("ProductionOrderId")
                         .HasColumnType("uuid");
 
@@ -17746,6 +17759,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubmittedById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -17759,6 +17778,10 @@ namespace INFRASTRUCTURE.Migrations
                         .HasFilter("\"Code\" IS NOT NULL");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("DepartmentProductionOrderId");
 
                     b.HasIndex("LastDeletedById");
 
@@ -42883,6 +42906,14 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedById");
 
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId");
+
+                    b.HasOne("DOMAIN.Entities.ProductionOrders.DepartmentProductionOrder", "DepartmentProductionOrder")
+                        .WithMany()
+                        .HasForeignKey("DepartmentProductionOrderId");
+
                     b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
                         .WithMany()
                         .HasForeignKey("LastDeletedById");
@@ -43056,6 +43087,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("CreatedBy");
 
                     b.Navigation("DeliveryLines");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("DepartmentProductionOrder");
 
                     b.Navigation("LastDeletedBy");
 

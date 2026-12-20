@@ -99,6 +99,25 @@ From the first packing list until the goods leave, a customer changes their orde
 Both keys are granted to nobody; an administrator assigns them. Migration `AddPackingListRevisions` adds the
 columns only.
 
+## Customer packing lists per department (20 December 2026)
+
+- A packing list is per customer and department and fulfils one customer request (the department's CPO made when the
+  quotation was submitted). Every product must be of the list's department and asked for by the request.
+- `GET /api/v1/production-order/allocate/requests?customerId=&departmentId=` (`CanGeneratePackingList`) gives the dialog
+  the customer's open requests for the department, each requested product with packs still requested, packs available
+  and its released batches earliest expiry first (the Auto-allocate FEFO proposal is taken in that order).
+- `POST allocate` and `PUT allocate/{id}` take `departmentId`, `departmentProductionOrderId`, `packingDate`, `notes` and
+  `submit`. Save as Draft (`submit: false`) reserves the stock but starts no review; Submit to Costing stamps
+  `SubmittedAt` and starts the packing list approval (automatic when no workflow is configured).
+- Editing (`PUT allocate/{id}`) needs `CanEditPackingList` (granted by migration to every holder of
+  `CanGeneratePackingList`) and is allowed until the list is in a live commercial transaction; editing a submitted list
+  sends it for approval again.
+- Costing's Pending Packing Lists show only submitted, approved lists. Lists made before drafts existed were marked
+  submitted by `AddCustomerPackingListDraftsAndDepartments`, which also gave a list its department when all its
+  products share one.
+- The list (`GET allocate`) filters by `customerId` and `departmentId` and returns the department, the request code,
+  total packs and the commercial transaction code (Costed) for the status column.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:

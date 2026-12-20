@@ -4222,6 +4222,13 @@
   },
   {
     "module": "Finished Goods Warehouse",
+    "submodule": "Production Orders",
+    "key": "CanEditPackingList",
+    "name": "Can Edit Packing List",
+    "description": "Allows the user to  edit packing list."
+  },
+  {
+    "module": "Finished Goods Warehouse",
     "submodule": "Packing List",
     "key": "CanViewPackingList",
     "name": "Can View Packing List",

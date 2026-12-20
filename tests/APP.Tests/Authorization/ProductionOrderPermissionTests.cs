@@ -14,7 +14,7 @@ public sealed class ProductionOrderPermissionTests
     [InlineData("CreateProductionOrder", PermissionKeys.CanCreateOrders)]
     [InlineData("DeleteProductionOrder", PermissionKeys.CanDeleteOrder)]
     [InlineData("AllocateProductionOrder", PermissionKeys.CanGeneratePackingList)]
-    [InlineData("UpdateProductionOrderAllocation", PermissionKeys.CanGeneratePackingList)]
+    [InlineData("UpdateProductionOrderAllocation", PermissionKeys.CanEditPackingList)]
     [InlineData("CreateProformaInvoice", PermissionKeys.CanGenerateProformaInvoice)]
     [InlineData("SendProformaInvoiceToCustomer", PermissionKeys.CanSendProformaInvoice)]
     [InlineData("CreateWaybillFromProductionOrder", PermissionKeys.CanCreateWaybillForFgw)]

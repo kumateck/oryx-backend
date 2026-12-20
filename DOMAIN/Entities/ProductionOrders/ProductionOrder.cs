@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Customers;
+using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Products;
 using Microsoft.EntityFrameworkCore;
@@ -139,6 +140,19 @@ public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
     /// <summary>The retired list this one replaces, and its revision number (0 for a first list).</summary>
     public Guid? RevisionOfId { get; set; }
     public int RevisionNumber { get; set; }
+
+    /// <summary>The department whose finished goods the list holds; each list is per customer and department.</summary>
+    public Guid? DepartmentId { get; set; }
+    public Department Department { get; set; }
+    /// <summary>The customer request (Customer Production Order, CPO-001) the list fulfils.</summary>
+    public Guid? DepartmentProductionOrderId { get; set; }
+    public DepartmentProductionOrder DepartmentProductionOrder { get; set; }
+    /// <summary>The packing list's date, as entered.</summary>
+    public DateTime? PackingDate { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(2000)] public string Notes { get; set; }
+    /// <summary>When it was submitted to Costing. Empty while it is a draft.</summary>
+    public DateTime? SubmittedAt { get; set; }
+    public Guid? SubmittedById { get; set; }
 }
 
 public enum AllocateProductionOrderStatus
