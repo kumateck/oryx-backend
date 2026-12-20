@@ -338,8 +338,9 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     public async Task<IResult> GetPackingListRequests(
         [FromServices] APP.Services.FinishedGoods.PackingListRequests requests,
         [FromQuery] Guid customerId,
-        [FromQuery] Guid departmentId
-    ) => TypedResults.Ok(await requests.For(customerId, departmentId));
+        [FromQuery] Guid departmentId,
+        [FromQuery] Guid? packingListId = null
+    ) => TypedResults.Ok(await requests.For(customerId, departmentId, packingListId));
 
     /// <summary>
     /// Get product allocations

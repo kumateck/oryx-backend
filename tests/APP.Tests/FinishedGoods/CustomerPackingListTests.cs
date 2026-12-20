@@ -188,7 +188,7 @@ public sealed class CustomerPackingListTests
     public async Task The_dialog_lists_the_customers_requests_for_a_department_with_batches_earliest_expiry_first()
     {
         var world = await Seed(PermissionKeys.CanGeneratePackingList);
-        await Lists.CreateProductOrderAllocation(List(world, submit: false, packs: 20));
+        var made = (await Lists.CreateProductOrderAllocation(List(world, submit: false, packs: 20))).Value;
         var request = Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Tablets.Id));
         Assert.Equal(("CPO-001", world.Order.Id, "PO-QT-1"), (request.Code, request.ProductionOrderId, request.OrderCode));
         var product = Assert.Single(request.Products);
@@ -197,6 +197,10 @@ public sealed class CustomerPackingListTests
         Assert.Equal([("B-1", 30m), ("B-2", 50m)], product.Batches.Select(batch => (batch.BatchNumber, batch.AvailablePacks)));
         Assert.Equal("CPO-002", Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Syrup.Id)).Code);
         Assert.Empty(await new PackingListRequests(db).For(Guid.NewGuid(), world.Tablets.Id));
+        // Editing that list counts its own 20 packs of B-1 back in.
+        var editing = Assert.Single(Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Tablets.Id, made)).Products);
+        Assert.Equal((100m, 100m), (editing.Requested, editing.Available));
+        Assert.Equal([("B-1", 50m), ("B-2", 50m)], editing.Batches.Select(batch => (batch.BatchNumber, batch.AvailablePacks)));
     }
 
     [Theory]
