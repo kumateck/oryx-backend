@@ -20,6 +20,11 @@ public class DepartmentProductionOrder : BaseEntity
     public Guid DepartmentId { get; set; }
     public Department Department { get; set; }
     public List<DepartmentProductionOrderDemand> Demands { get; set; } = [];
+    /// <summary>
+    /// A Customer Production Order (CPO-001): the department's products of one submitted quotation. Null on the earlier
+    /// orders generated from several customers at once.
+    /// </summary>
+    public Guid? CustomerQuotationId { get; set; }
 }
 
 /// <summary>One customer order line, a product in one packing style, that a department order asks for.</summary>
