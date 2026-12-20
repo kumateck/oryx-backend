@@ -97,7 +97,7 @@ public sealed class CrmQuotationService(ApplicationDbContext context, TimeProvid
                 CurrencyId = await CustomerPricingResolver.BaseCurrencyIdAsync(context) ?? Guid.Empty,
                 Status = CustomerQuotationStatus.Draft, CreatedById = context.CurrentActorId, CreatedAt = Now,
             };
-            if (quotation.CurrencyId == Guid.Empty) return Error.Validation("CustomerQuotation.Currency", "Set the base currency in Settings before creating quotations.");
+            if (quotation.CurrencyId == Guid.Empty) return Error.Validation("CustomerQuotation.Currency", "No base currency is set, so the quotation cannot be priced. Set one in Finance > Cashflow > Currency setup (Reporting base currency), then save the quotation again.");
             Fill(quotation, request, checkedLines.Value);
             await context.CustomerQuotations.AddAsync(quotation);
             if (request.Submit)
