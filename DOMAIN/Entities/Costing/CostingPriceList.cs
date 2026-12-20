@@ -5,10 +5,14 @@ using DOMAIN.Entities.Products;
 
 namespace DOMAIN.Entities.Costing;
 
-/// <summary>An immutable approved division price sheet; approval and effective date both govern its use.</summary>
+/// <summary>
+/// An immutable approved price sheet; approval and effective date both govern its use. New revisions belong to the one
+/// consolidated Price List Master (<see cref="Division"/> is null). Revisions with a division are the earlier Beta and
+/// Non-Beta lists, kept read-only as pricing history.
+/// </summary>
 public class CostingPriceList : BaseEntity
 {
-    public Division Division { get; set; }
+    public Division? Division { get; set; }
     [StringLength(100)] public string DocumentNumber { get; set; }
     public int RevisionNumber { get; set; }
     public Guid? PreviousRevisionId { get; set; }
