@@ -1091,6 +1091,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        NormaliseDatesToUtc();
         ValidatePriceUoM();
         return base.SaveChanges();
     }
@@ -1110,6 +1111,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        NormaliseDatesToUtc();
         ValidatePriceUoM();
         return await base.SaveChangesAsync(cancellationToken);
     }

@@ -147,7 +147,10 @@ builder
         // Department scope runs first, outside any historical snapshot the history filter opens.
         options.Filters.Add<API.Filters.ReportDepartmentScopeFilter>();
         options.Filters.Add<API.Filters.ReportHistoryFilter>();
+        // Dates in query strings and routes are read as UTC, like those in request bodies.
+        options.ModelBinderProviders.Insert(0, new API.Dates.UtcDateTimeModelBinderProvider());
     })
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new API.Dates.UtcDateTimeJsonConverter()))
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
