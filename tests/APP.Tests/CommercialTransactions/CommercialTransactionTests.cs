@@ -218,6 +218,7 @@ public class CommercialTransactionTests
         var approved = (await service.Get(id)).Value;
         Assert.Equal((CommercialTransactionStatus.Approved, "PO-7781", "Deliver to Kumasi"), (approved.Status, approved.CustomerPoNumber, approved.CustomerPoNotes));
         Assert.Equal($"/api/v1/file/commercialtransaction/{id}/po.pdf", approved.CustomerPoAttachmentLink);
+        Assert.Equal(po.AttachmentId, Assert.Single(approved.Attachments).Id);
         Assert.Contains((await service.CustomerOrders(true, null, 1, 20, null)).Data, row => row.Id == id);
         Assert.Empty((await service.CustomerOrders(false, null, 1, 20, null)).Data);
         Assert.Equal("CommercialTransaction.Status", (await service.Cancel(id, new CancelCommercialTransactionRequest { Version = approved.Version, Reason = "Late" })).Error.Code);
