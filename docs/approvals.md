@@ -184,10 +184,13 @@ a person named in the workflow who lacks it does not see the document and cannot
 | Opening balances and stock top-ups (`StockMigration`) | `CanApproveOpeningBalances` | Approve is pressed on the checked sheet | Loaded into stock | Corrected, not rejected; a change restarts the signatures |
 | Service provider's proforma invoice (`ServiceProformaInvoice`) | `CanApproveServiceProformaInvoice` | The provider's response is recorded | A service memo can be raised | No reject action |
 | Customer order (`CommercialTransaction`) | `CanApproveCommercialTransaction` / `CanRejectCommercialTransaction` | The customer's PO is reconciled against the PFI | Approved to customer orders, ready for loading; the one approval covers the PFI, invoice, customer PO and packing lists | The PFI stays sent; the PO can be recorded again |
+| Batch substitution (`BatchSubstitution`) | `CanApproveBatchSubstitution` / `CanRejectBatchSubstitution` | Loading records a swap of a packing list's packs to another eligible batch | The packs, the reservation and any loading or waybill line not yet dispatched move to the replacement batch | Nothing moves; the reason is sent to the person who recorded it |
 
 A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
 `CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
-`CanApproveCommercialTransaction` and `CanRejectCommercialTransaction` are new oversight keys granted to nobody. Until a `CommercialTransaction` workflow is set up in Settings, the system approves a transaction when its PO is reconciled.
+`CanApproveCommercialTransaction` and `CanRejectCommercialTransaction` are new oversight keys granted to nobody. Unlike other direct documents, a commercial transaction is never approved by the system: the process document gives it an approval document for the right persons. With no stages set up in Settings, any holder of the approve or reject key decides, except the person who reconciled the PO. Grant the keys to those people.
+
+`CanApproveBatchSubstitution` and `CanRejectBatchSubstitution` are granted to nobody as well: a substitution always waits for a person, and the person who recorded it cannot decide it.
 
 ### Decided by one named person, so without stages
 

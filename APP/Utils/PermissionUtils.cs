@@ -1339,6 +1339,10 @@ public static class PermissionKeys
     public const string CanConvertCustomerQuotation = "ConvertCustomerQuotation";
     /// <summary>Amend a quotation already made into a customer order and send the amendment for approval.</summary>
     public const string CanAmendCustomerQuotation = "CanAmendCustomerQuotation";
+    /// <summary>Delete a draft quotation.</summary>
+    public const string CanDeleteCustomerQuotation = "CanDeleteCustomerQuotation";
+    /// <summary>Hold and release a quotation, each with a note.</summary>
+    public const string CanHoldCustomerQuotation = "CanHoldCustomerQuotation";
     public const string CanViewOrder = "CanViewOrder";
     public const string CanCreateOrders = "CanCreateOrders";
     /// <summary>Change a production order.</summary>
@@ -1399,11 +1403,23 @@ public static class PermissionKeys
     public const string CanPrintProductRecall = "CanPrintProductRecall";
     /// <summary>Mark an allocation as loaded.</summary>
     public const string CanLoadFinishedGoods = "CanLoadFinishedGoods";
+    /// <summary>View the Loading, Waybills &amp; Delivery page: transactions ready for loading, loading records and waybills.</summary>
+    public const string CanViewFinishedGoodsShipping = "CanViewFinishedGoodsShipping";
+    /// <summary>View the batch substitution history and the packing lists whose batches can still be swapped.</summary>
+    public const string CanViewBatchSubstitutions = "CanViewBatchSubstitutions";
+    /// <summary>Record a request to swap packs of a packing list to another eligible batch of the same product and style.</summary>
+    public const string CanRequestBatchSubstitution = "CanRequestBatchSubstitution";
+    /// <summary>Approve a batch substitution, moving the packs and any loading not yet dispatched to the replacement batch.</summary>
+    public const string CanApproveBatchSubstitution = "CanApproveBatchSubstitution";
+    /// <summary>Reject a batch substitution with a reason.</summary>
+    public const string CanRejectBatchSubstitution = "CanRejectBatchSubstitution";
     /// <summary>Mark an allocation as delivered.</summary>
     public const string CanDeliverFinishedGoods = "CanDeliverFinishedGoods";
     /// <summary>Send a waybill to the customer.</summary>
     public const string CanSendWaybillToCustomer = "CanSendWaybillToCustomer";
     public const string CanGeneratePackingList = "CanGeneratePackingList";
+    /// <summary>Edit a draft packing list, or one still waiting for approval, and submit it to Costing.</summary>
+    public const string CanEditPackingList = "CanEditPackingList";
     public const string CanViewPackingList = "CanViewPackingList";
     public const string CanGenerateProformaInvoice = "CanGenerateProformaInvoice";
     public const string CanViewProformaInvoice = "CanViewProformaInvoice";
@@ -1415,6 +1431,8 @@ public static class PermissionKeys
     public const string CanDeleteWaybillForFgw = "CanDeleteWaybillForFgw";
     public const string CanViewFgtn = "CanViewFgtn";
     public const string CanApproveFgtn = "CanApproveFgtn";
+    /// <summary>"Adjust" a received finished goods transfer: correct its count and dispositions with a reason.</summary>
+    public const string CanAdjustFgtnReceipt = "CanAdjustFgtnReceipt";
     public const string CanViewApprovedProducts = "CanViewApprovedProducts";
     public const string CanEditApprovedProductPackingStyle = "CanEditApprovedProductPackingStyle";
 
@@ -2341,6 +2359,11 @@ public static class PermissionUtils
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanVerifyFinishedGoodsCustomerPo);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanClearFinishedGoodsDispatch);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanDispatchFinishedGoods);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanViewFinishedGoodsShipping);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanViewBatchSubstitutions);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanRequestBatchSubstitution);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanApproveBatchSubstitution);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanRejectBatchSubstitution);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanHoldFinishedGoods);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanReleaseFinishedGoodsHold);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Product Recalls", PermissionKeys.CanViewProductRecalls);
@@ -3920,6 +3943,8 @@ public static class PermissionUtils
             PermissionSubmodules.CustomerManagement,
             PermissionKeys.CanAmendCustomerQuotation
         );
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.CustomerManagement, PermissionKeys.CanDeleteCustomerQuotation);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.CustomerManagement, PermissionKeys.CanHoldCustomerQuotation);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ProductionOrders,
@@ -3944,6 +3969,11 @@ public static class PermissionUtils
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ProductionOrders,
             PermissionKeys.CanGeneratePackingList
+        );
+        addPermission(
+            PermissionModules.FinishedGoodsWarehouse,
+            PermissionSubmodules.ProductionOrders,
+            PermissionKeys.CanEditPackingList
         );
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
@@ -4022,6 +4052,7 @@ public static class PermissionUtils
             PermissionSubmodules.FinishedGoodsTransferNote,
             PermissionKeys.CanApproveFgtn
         );
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanAdjustFgtnReceipt);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ApprovedProducts,

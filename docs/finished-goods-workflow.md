@@ -99,6 +99,55 @@ From the first packing list until the goods leave, a customer changes their orde
 Both keys are granted to nobody; an administrator assigns them. Migration `AddPackingListRevisions` adds the
 columns only.
 
+## Customer packing lists per department (20 December 2026)
+
+- A packing list is per customer and department and fulfils one customer request (the department's CPO made when the
+  quotation was submitted). Every product must be of the list's department and asked for by the request.
+- `GET /api/v1/production-order/allocate/requests?customerId=&departmentId=` (`CanGeneratePackingList`) gives the dialog
+  the customer's open requests for the department, each requested product with packs still requested, packs available
+  and its released batches earliest expiry first (the Auto-allocate FEFO proposal is taken in that order).
+- `POST allocate` and `PUT allocate/{id}` take `departmentId`, `departmentProductionOrderId`, `packingDate`, `notes` and
+  `submit`. Save as Draft (`submit: false`) reserves the stock but starts no review; Submit to Costing stamps
+  `SubmittedAt` and starts the packing list approval (automatic when no workflow is configured).
+- Editing (`PUT allocate/{id}`) needs `CanEditPackingList` (granted by migration to every holder of
+  `CanGeneratePackingList`) and is allowed until the list is in a live commercial transaction; editing a submitted list
+  sends it for approval again.
+- Costing's Pending Packing Lists show only submitted, approved lists. Lists made before drafts existed were marked
+  submitted by `AddCustomerPackingListDraftsAndDepartments`, which also gave a list its department when all its
+  products share one.
+- The list (`GET allocate`) filters by `customerId` and `departmentId` and returns the department, the request code,
+  total packs and the commercial transaction code (Costed) for the status column.
+
+## Loading, Batch Substitution, Waybills and Delivery (20 December 2026)
+
+`/api/v1/shipping` serves the finished goods page of that name. Quantities are packs; each loading line keeps the units
+per pack it was loaded at, and dispatch issues base units from it.
+
+- **Ready for loading** (`GET ready-for-loading`, `CanViewFinishedGoodsShipping`): commercial transactions approved to
+  customer orders with packs still to load, line by line (packing list, product, batch, planned packs). A transaction
+  with a loading record already is Partially Loaded.
+- **Create Loading Record** (`POST loading-records`, `CanLoadFinishedGoods`): vehicle or truck, optional container ref,
+  loading supervisor (an active user, from `GET loading-supervisors` under the same key), driver name and telephone, and the actual packs loaded per planned line. Loaded packs are
+  whole and at most planned; a short line needs its reason; unloaded packs stay ready for another loading. Generates
+  `LD-yyMMdd-nnn` and marks the packing lists Loaded. "Container capacity" is the vehicle and container ref only.
+- **Generate Waybill** (`POST waybills`, `CanCreateWaybillForFgw`): one per loading record, from the loaded packs, with the
+  delivery method (Company Transport, Customer Pickup, Third Party Carrier). Generates `WB-yyMMdd-nnn`; moves no stock.
+- **Dispatch** (`PUT waybills/{id}/dispatch`, `CanDispatchFinishedGoods`): issues the loaded packs from each batch once,
+  with bin card and ledger entries, and sets the shipment In Transit. A packing list is Dispatched when all its packs
+  have left.
+- **Record POD** (`PUT waybills/{id}/pod`, `CanDeliverFinishedGoods`): shipment status, POD reference, received by, packs
+  received per line and delivery notes. In Transit only updates the status; any other status marks the waybill
+  Delivered. Delivered needs every pack received; Partially Delivered and Delivery Exceptions need notes. A packing list
+  is Delivered once every waybill carrying it is delivered.
+- **Batch substitution** (`POST batch-substitutions`, `CanRequestBatchSubstitution`): packing list, original batch,
+  eligible replacement (same product and packing style, released, packs free), packs and reason; `BS-yyMMdd-nnn`.
+  Allowed until the packs are dispatched. It changes nothing until approved through its approval document
+  (`CanApproveBatchSubstitution` / `CanRejectBatchSubstitution`, granted to nobody); approval moves the list's packs and
+  reservation and any loading or waybill line not yet dispatched to the replacement batch. History:
+  `GET batch-substitutions` (`CanViewBatchSubstitutions`).
+- The migration `AddFinishedGoodsShipping` grants `CanViewFinishedGoodsShipping` and `CanViewBatchSubstitutions` to
+  holders of `CanViewWaybillForFgw`, and `CanRequestBatchSubstitution` to holders of `CanLoadFinishedGoods`.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:
@@ -156,10 +205,17 @@ historical document references and surface unresolved records for review.
 1. **Production generates the FGTN** against the final packing record. The saved
    product/packing style belongs to the batch's product; cumulative transfers cannot
    exceed the final packed yield. Generation records the intended transfer only.
-2. **Approve the transfer using the existing approval workflow**, then **Receive**
-   in the FG store. Count shippers and complete packs using the saved conversion.
-   Enter the discrepancy reference for a short or zero receipt. The receiver,
-   time, actual count and original sent count are retained separately.
+2. **Confirm Receipt in the FG store.** No approval document is raised for a
+   transfer: the receipt is its approval (Final Finished Goods Processes, P4).
+   Enter the physical count, then the quarantined, damaged and rejected packs, in
+   whole packs. Notes are required when the count is short or anything is set aside.
+   The saleable rest becomes stock. Quarantined packs stay on site, unavailable.
+   Damaged and rejected packs are recorded but are not stock. The receiver, time,
+   counts and original sent count are retained separately (`CanApproveFgtn`).
+   **Adjust** reopens the same dialog on a received transfer (`CanAdjustFgtnReceipt`).
+   Its notes give the reason. It keeps the previous figures, posts only the
+   difference, and cannot leave less stock than packing lists hold. Transfers that
+   were waiting for the old approval round are marked approved by the migration.
 3. **QA release and stock eligibility:** stock becomes available only after receipt,
    transfer approval, released BMR status (Approved/Available), a future expiry,
    completed historical reconciliation and no hold. A physical receipt can exist

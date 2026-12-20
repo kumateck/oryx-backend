@@ -1087,6 +1087,41 @@
   {
     "module": "Finished Goods Warehouse",
     "submodule": "Allocations",
+    "key": "CanViewFinishedGoodsShipping",
+    "name": "Can View Finished Goods Shipping",
+    "description": "Allows the user to  view finished goods shipping."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanViewBatchSubstitutions",
+    "name": "Can View Batch Substitutions",
+    "description": "Allows the user to  view batch substitutions."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanRequestBatchSubstitution",
+    "name": "Can Request Batch Substitution",
+    "description": "Allows the user to  request batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanApproveBatchSubstitution",
+    "name": "Can Approve Batch Substitution",
+    "description": "Allows the user to  approve batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanRejectBatchSubstitution",
+    "name": "Can Reject Batch Substitution",
+    "description": "Allows the user to  reject batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
     "key": "CanHoldFinishedGoods",
     "name": "Can Hold Finished Goods",
     "description": "Allows the user to  hold finished goods."
@@ -4173,6 +4208,20 @@
   },
   {
     "module": "Finished Goods Warehouse",
+    "submodule": "Customer Management",
+    "key": "CanDeleteCustomerQuotation",
+    "name": "Can Delete Customer Quotation",
+    "description": "Allows the user to  delete customer quotation."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Customer Management",
+    "key": "CanHoldCustomerQuotation",
+    "name": "Can Hold Customer Quotation",
+    "description": "Allows the user to  hold customer quotation."
+  },
+  {
+    "module": "Finished Goods Warehouse",
     "submodule": "Production Orders",
     "key": "CanViewOrder",
     "name": "Can View Order",
@@ -4205,6 +4254,13 @@
     "key": "CanGeneratePackingList",
     "name": "Can Generate Packing List",
     "description": "Allows the user to  generate packing list."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Production Orders",
+    "key": "CanEditPackingList",
+    "name": "Can Edit Packing List",
+    "description": "Allows the user to  edit packing list."
   },
   {
     "module": "Finished Goods Warehouse",
@@ -4324,6 +4380,13 @@
     "key": "CanApproveFgtn",
     "name": "Can Approve Fgtn",
     "description": "Allows the user to  approve fgtn."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Finished Goods Transfer Note",
+    "key": "CanAdjustFgtnReceipt",
+    "name": "Can Adjust Fgtn Receipt",
+    "description": "Allows the user to  adjust fgtn receipt."
   },
   {
     "module": "Finished Goods Warehouse",

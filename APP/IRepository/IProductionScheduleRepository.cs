@@ -105,6 +105,7 @@ public interface IProductionScheduleRepository
     Task<Result<List<FinishedGoodsTransferNoteDto>>> GetFinishedGoodsTransferNotesByBmr(
         Guid batchManufacturingRecordId);
     Task<Result> ApproveTransferNote(Guid id, ApproveTransferNoteRequest request);
+    Task<Result> AdjustTransferNoteReceipt(Guid id, AdjustTransferNoteReceiptRequest request);
 
     Task<Result> UpdateTransferNote(Guid id, CreateFinishedGoodsTransferNoteRequest request);
     Task<Result<IEnumerable<ApprovedProductDto>>> GetApprovedProducts(Guid roleId,

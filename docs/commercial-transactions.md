@@ -53,10 +53,10 @@ These follow Costing tab 2 and the Customer Purchase Order tabs of the Final Fin
 
 | Step | Endpoint | Key | Status after |
 | --- | --- | --- | --- |
-| Generate PFI (`PFI-yyMMdd-nnn`) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
-| Generate invoice (`INV-yyMMdd-nnn`), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | Documented ("yet to send PFI") |
+| Generate PFI (`PFI-0001`, numbered in sequence as in the process document) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
+| Generate invoice (`INV-0001`), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | Documented ("yet to send PFI") |
 | Send PFI | `POST {id}/send-pfi` | `CanSendProformaInvoice` | PfiSent |
-| Record PO → Reconcile customer PO | `POST {id}/customer-po` | `CanVerifyFinishedGoodsCustomerPo` | AwaitingApproval, or Approved when no workflow is set up |
+| Record PO → Reconcile customer PO | `POST {id}/customer-po` | `CanVerifyFinishedGoodsCustomerPo` | AwaitingApproval: always, until a person approves |
 | Approve | `POST {id}/approve` | `CanApproveCommercialTransaction` | Approved ("approved to customer orders") |
 | Reject, with a reason | `POST {id}/reject` | `CanRejectCommercialTransaction` | PfiSent; the PO can be recorded again |
 

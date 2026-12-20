@@ -84,9 +84,9 @@ public sealed partial class CommercialTransactionService
             transaction.CustomerPoNotes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
             (transaction.CustomerPoReconciledAt, transaction.CustomerPoReconciledById) = (now, context.CurrentActorId);
             transaction.Status = CommercialTransactionStatus.AwaitingApproval;
+            // The approval document always waits for a person: the founder's process has no automatic approval.
             await DirectApprovals.Restart(context, ModelType, id);
-            if (await DirectApprovals.Automatic(context, ModelType, id, context.CurrentActorId))
-                (transaction.Status, transaction.ApprovedAt) = (CommercialTransactionStatus.Approved, now);
+            await DirectApprovals.AnnounceSubmissions(context, ModelType, [id], context.CurrentActorId);
             return Result.Success(new CommercialTransactionCreatedDto { Id = transaction.Id, Code = transaction.Code });
         });
 
@@ -168,12 +168,13 @@ public sealed partial class CommercialTransactionService
                 $"Packing list {string.Join(", ", changed)} changed after consolidation. Cancel this transaction and consolidate again.");
     }
 
+    /// <summary>The next PFI or invoice number, as the process document writes them: PFI-0005, INV-0005.</summary>
     private async Task<string> NextDocumentCode(string kind, DateTime at)
     {
-        var prefix = $"{kind}-{at:yyMMdd}-";
+        var prefix = $"{kind}-";
         var codes = await context.CommercialTransactions.IgnoreQueryFilters()
             .Select(item => kind == "PFI" ? item.PfiCode : item.InvoiceCode).Where(code => code != null && code.StartsWith(prefix)).ToListAsync();
         var last = codes.Select(code => int.TryParse(code[prefix.Length..], out var number) ? number : 0).DefaultIfEmpty(0).Max();
-        return $"{prefix}{last + 1:000}";
+        return $"{prefix}{last + 1:0000}";
     }
 }
