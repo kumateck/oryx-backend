@@ -2901,11 +2901,30 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<bool>("OnHold")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("QuotationDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RequiredDeliveryDate")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubmittedById")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("SupersededAt")
                         .HasColumnType("timestamp with time zone");
@@ -3001,6 +3020,35 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("CustomerQuotationApprovals");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotationHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerQuotationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Held")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerQuotationId");
+
+                    b.ToTable("CustomerQuotationHolds");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotationItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3028,6 +3076,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Loose")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("PriceListRevisionId")
                         .HasColumnType("uuid");
 
@@ -3038,6 +3089,9 @@ namespace INFRASTRUCTURE.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Shippers")
                         .HasColumnType("integer");
 
                     b.Property<decimal>("UnitPrice")
@@ -17726,6 +17780,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CustomerQuotationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -17759,6 +17816,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("CustomerQuotationId", "DepartmentId")
+                        .IsUnique()
+                        .HasFilter("\"CustomerQuotationId\" IS NOT NULL AND \"DeletedAt\" IS NULL");
 
                     b.ToTable("DepartmentProductionOrders");
                 });
@@ -34976,6 +35037,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotationHold", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Customers.CustomerQuotation", null)
+                        .WithMany("Holds")
+                        .HasForeignKey("CustomerQuotationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotationItem", b =>
@@ -52270,6 +52340,8 @@ namespace INFRASTRUCTURE.Migrations
             modelBuilder.Entity("DOMAIN.Entities.Customers.CustomerQuotation", b =>
                 {
                     b.Navigation("Approvals");
+
+                    b.Navigation("Holds");
 
                     b.Navigation("Items");
                 });
