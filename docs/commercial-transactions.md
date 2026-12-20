@@ -46,3 +46,24 @@ Packing lists now have a code (PL Ref): `PL-yyMMdd-nnn`; a revision keeps its fi
 | `CanCancelCommercialTransaction` | Cancel a CT |
 
 The migration grants all three, with the same access types, to every role holding `CanGenerateProformaInvoice`.
+
+## PFI, invoice, customer PO and approval
+
+These follow Costing tab 2 and the Customer Purchase Order tabs of the Final Finished Goods Processes document.
+
+| Step | Endpoint | Key | Status after |
+| --- | --- | --- | --- |
+| Generate PFI (`PFI-yyMMdd-nnn`) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
+| Generate invoice (`INV-yyMMdd-nnn`), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | Documented ("yet to send PFI") |
+| Send PFI | `POST {id}/send-pfi` | `CanSendProformaInvoice` | PfiSent |
+| Record PO → Reconcile customer PO | `POST {id}/customer-po` | `CanVerifyFinishedGoodsCustomerPo` | AwaitingApproval, or Approved when no workflow is set up |
+| Approve | `POST {id}/approve` | `CanApproveCommercialTransaction` | Approved ("approved to customer orders") |
+| Reject, with a reason | `POST {id}/reject` | `CanRejectCommercialTransaction` | PfiSent; the PO can be recorded again |
+
+- The PFI and the invoice are produced from the transaction's stored prices, before the customer's PO, as the Doc requires. Each is generated once.
+- Recording the PO needs the PO number, a PO date that is not in the future, and the PO file attached to the transaction (`POST /file/CommercialTransaction/{id}/{reference}`, with the same key). Every PFI line must appear once, with the same packs, price and currency. A difference blocks reconciliation.
+- Approval is a direct approval (`docs/approvals.md`). It is decided on the transaction itself and listed in My Pending Approvals. Rejection keeps the reason and returns the transaction to PfiSent.
+- If a packing list is cancelled or sent for revision after consolidation, the PFI, invoice, PO and approval steps stop until the transaction is cancelled and the lists consolidated again.
+- Cancelling is allowed until the PO is reconciled. A cancelled transaction keeps its PFI and invoice codes as voided records.
+- `GET customer-orders?approved=false|true` (`CanViewProformaInvoice`) lists the "Yet to Send PFI" tab (Documented, PfiSent, AwaitingApproval) and the "Approved to Customer Orders" tab.
+- Migration `AddCommercialTransactionCustomerOrders` adds the columns and unique filtered indexes on `PfiCode` and `InvoiceCode`. It changes no data and grants nothing.

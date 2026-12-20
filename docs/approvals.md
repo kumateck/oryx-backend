@@ -183,9 +183,11 @@ a person named in the workflow who lacks it does not see the document and cannot
 | Store receipt (`StockEntry`) | The store's receiving area approve and reject keys | Received or uploaded | Added to stock | Rejected |
 | Opening balances and stock top-ups (`StockMigration`) | `CanApproveOpeningBalances` | Approve is pressed on the checked sheet | Loaded into stock | Corrected, not rejected; a change restarts the signatures |
 | Service provider's proforma invoice (`ServiceProformaInvoice`) | `CanApproveServiceProformaInvoice` | The provider's response is recorded | A service memo can be raised | No reject action |
+| Customer order (`CommercialTransaction`) | `CanApproveCommercialTransaction` / `CanRejectCommercialTransaction` | The customer's PO is reconciled against the PFI | Approved to customer orders, ready for loading; the one approval covers the PFI, invoice, customer PO and packing lists | The PFI stays sent; the PO can be recorded again |
 
 A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
 `CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
+`CanApproveCommercialTransaction` and `CanRejectCommercialTransaction` are new oversight keys granted to nobody. Until a `CommercialTransaction` workflow is set up in Settings, the system approves a transaction when its PO is reconciled.
 
 ### Decided by one named person, so without stages
 

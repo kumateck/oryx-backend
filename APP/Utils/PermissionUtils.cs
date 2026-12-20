@@ -1329,6 +1329,10 @@ public static class PermissionKeys
     public const string CanCreateCommercialTransaction = "CanCreateCommercialTransaction";
     /// <summary>Cancel a commercial transaction and return its packing lists to the pending list.</summary>
     public const string CanCancelCommercialTransaction = "CanCancelCommercialTransaction";
+    /// <summary>Approve a commercial transaction's PFI, invoice, customer PO and packing lists together.</summary>
+    public const string CanApproveCommercialTransaction = "CanApproveCommercialTransaction";
+    /// <summary>Reject a commercial transaction's reconciled customer PO, with a reason.</summary>
+    public const string CanRejectCommercialTransaction = "CanRejectCommercialTransaction";
     public const string CanViewCustomerQuotations = "ViewCustomerQuotations";
     public const string CanCreateCustomerQuotation = "CreateCustomerQuotation";
     public const string CanApproveCustomerQuotation = "ApproveCustomerQuotation";
@@ -2816,6 +2820,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCommercialTransactions);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCommercialTransaction);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCommercialTransaction);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCommercialTransaction);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCommercialTransaction);
 
         // Warehouse
         addPermission(
