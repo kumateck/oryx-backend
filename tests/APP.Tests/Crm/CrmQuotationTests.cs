@@ -109,6 +109,18 @@ public class CrmQuotationTests
     }
 
     [Fact]
+    public async Task Without_a_base_currency_saving_says_where_to_set_it_and_saves_nothing()
+    {
+        await using var context = Context(); var data = Seed(context);
+        foreach (var currency in context.Currencies) currency.IsBaseCurrency = false;
+        await context.SaveChangesAsync();
+        var refused = await new CrmQuotationService(context).Create(Request(data, submit: false, (data.BetaA, 1, 0)));
+        Assert.Equal("CustomerQuotation.Currency", refused.Error.Code);
+        Assert.Contains("Finance > Cashflow > Currency setup", refused.Error.Description);
+        Assert.Empty(context.CustomerQuotations);
+    }
+
+    [Fact]
     public async Task Copy_makes_a_dated_draft_and_only_drafts_can_be_deleted()
     {
         await using var context = Context(); var data = Seed(context);
