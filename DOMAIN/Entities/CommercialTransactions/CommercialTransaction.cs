@@ -248,6 +248,8 @@ public class CommercialTransactionDetailDto : CommercialTransactionSummaryDto
     public string CustomerPoAttachmentName { get; set; }
     public string CustomerPoAttachmentLink { get; set; }
     public string CustomerPoNotes { get; set; }
+    /// <summary>Files attached to the transaction, newest first: the PO to reconcile is chosen from these.</summary>
+    public List<DOMAIN.Entities.Attachments.AttachmentDto> Attachments { get; set; } = [];
     public DateTime? CustomerPoReconciledAt { get; set; }
     public string CustomerPoReconciledBy { get; set; }
     public DateTime? CancelledAt { get; set; }
