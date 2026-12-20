@@ -1403,6 +1403,16 @@ public static class PermissionKeys
     public const string CanPrintProductRecall = "CanPrintProductRecall";
     /// <summary>Mark an allocation as loaded.</summary>
     public const string CanLoadFinishedGoods = "CanLoadFinishedGoods";
+    /// <summary>View the Loading, Waybills &amp; Delivery page: transactions ready for loading, loading records and waybills.</summary>
+    public const string CanViewFinishedGoodsShipping = "CanViewFinishedGoodsShipping";
+    /// <summary>View the batch substitution history and the packing lists whose batches can still be swapped.</summary>
+    public const string CanViewBatchSubstitutions = "CanViewBatchSubstitutions";
+    /// <summary>Record a request to swap packs of a packing list to another eligible batch of the same product and style.</summary>
+    public const string CanRequestBatchSubstitution = "CanRequestBatchSubstitution";
+    /// <summary>Approve a batch substitution, moving the packs and any loading not yet dispatched to the replacement batch.</summary>
+    public const string CanApproveBatchSubstitution = "CanApproveBatchSubstitution";
+    /// <summary>Reject a batch substitution with a reason.</summary>
+    public const string CanRejectBatchSubstitution = "CanRejectBatchSubstitution";
     /// <summary>Mark an allocation as delivered.</summary>
     public const string CanDeliverFinishedGoods = "CanDeliverFinishedGoods";
     /// <summary>Send a waybill to the customer.</summary>
@@ -2349,6 +2359,11 @@ public static class PermissionUtils
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanVerifyFinishedGoodsCustomerPo);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanClearFinishedGoodsDispatch);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanDispatchFinishedGoods);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanViewFinishedGoodsShipping);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanViewBatchSubstitutions);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanRequestBatchSubstitution);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanApproveBatchSubstitution);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanRejectBatchSubstitution);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanHoldFinishedGoods);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Allocations", PermissionKeys.CanReleaseFinishedGoodsHold);
         addPermission(PermissionModules.FinishedGoodsWarehouse, "Product Recalls", PermissionKeys.CanViewProductRecalls);

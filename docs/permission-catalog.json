@@ -1087,6 +1087,41 @@
   {
     "module": "Finished Goods Warehouse",
     "submodule": "Allocations",
+    "key": "CanViewFinishedGoodsShipping",
+    "name": "Can View Finished Goods Shipping",
+    "description": "Allows the user to  view finished goods shipping."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanViewBatchSubstitutions",
+    "name": "Can View Batch Substitutions",
+    "description": "Allows the user to  view batch substitutions."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanRequestBatchSubstitution",
+    "name": "Can Request Batch Substitution",
+    "description": "Allows the user to  request batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanApproveBatchSubstitution",
+    "name": "Can Approve Batch Substitution",
+    "description": "Allows the user to  approve batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanRejectBatchSubstitution",
+    "name": "Can Reject Batch Substitution",
+    "description": "Allows the user to  reject batch substitution."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
     "key": "CanHoldFinishedGoods",
     "name": "Can Hold Finished Goods",
     "description": "Allows the user to  hold finished goods."

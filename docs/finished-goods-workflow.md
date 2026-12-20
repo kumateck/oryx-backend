@@ -118,6 +118,36 @@ columns only.
 - The list (`GET allocate`) filters by `customerId` and `departmentId` and returns the department, the request code,
   total packs and the commercial transaction code (Costed) for the status column.
 
+## Loading, Batch Substitution, Waybills and Delivery (20 December 2026)
+
+`/api/v1/shipping` serves the finished goods page of that name. Quantities are packs; each loading line keeps the units
+per pack it was loaded at, and dispatch issues base units from it.
+
+- **Ready for loading** (`GET ready-for-loading`, `CanViewFinishedGoodsShipping`): commercial transactions approved to
+  customer orders with packs still to load, line by line (packing list, product, batch, planned packs). A transaction
+  with a loading record already is Partially Loaded.
+- **Create Loading Record** (`POST loading-records`, `CanLoadFinishedGoods`): vehicle or truck, optional container ref,
+  loading supervisor (a user), driver name and telephone, and the actual packs loaded per planned line. Loaded packs are
+  whole and at most planned; a short line needs its reason; unloaded packs stay ready for another loading. Generates
+  `LD-yyMMdd-nnn` and marks the packing lists Loaded. "Container capacity" is the vehicle and container ref only.
+- **Generate Waybill** (`POST waybills`, `CanCreateWaybillForFgw`): one per loading record, from the loaded packs, with the
+  delivery method (Company Transport, Customer Pickup, Third Party Carrier). Generates `WB-yyMMdd-nnn`; moves no stock.
+- **Dispatch** (`PUT waybills/{id}/dispatch`, `CanDispatchFinishedGoods`): issues the loaded packs from each batch once,
+  with bin card and ledger entries, and sets the shipment In Transit. A packing list is Dispatched when all its packs
+  have left.
+- **Record POD** (`PUT waybills/{id}/pod`, `CanDeliverFinishedGoods`): shipment status, POD reference, received by, packs
+  received per line and delivery notes. In Transit only updates the status; any other status marks the waybill
+  Delivered. Delivered needs every pack received; Partially Delivered and Delivery Exceptions need notes. A packing list
+  is Delivered once every waybill carrying it is delivered.
+- **Batch substitution** (`POST batch-substitutions`, `CanRequestBatchSubstitution`): packing list, original batch,
+  eligible replacement (same product and packing style, released, packs free), packs and reason; `BS-yyMMdd-nnn`.
+  Allowed until the packs are dispatched. It changes nothing until approved through its approval document
+  (`CanApproveBatchSubstitution` / `CanRejectBatchSubstitution`, granted to nobody); approval moves the list's packs and
+  reservation and any loading or waybill line not yet dispatched to the replacement batch. History:
+  `GET batch-substitutions` (`CanViewBatchSubstitutions`).
+- The migration `AddFinishedGoodsShipping` grants `CanViewFinishedGoodsShipping` and `CanViewBatchSubstitutions` to
+  holders of `CanViewWaybillForFgw`, and `CanRequestBatchSubstitution` to holders of `CanLoadFinishedGoods`.
+
 ## Benchmark
 
 WHO TRS 1025 Annex 7, especially sections 9, 10, 13, 17 and 18:
