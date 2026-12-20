@@ -920,7 +920,8 @@ public partial class ProductionOrderRepository(
     {
         list.DepartmentId = request.DepartmentId;
         list.DepartmentProductionOrderId = request.DepartmentProductionOrderId;
-        list.PackingDate = request.PackingDate;
+        // A day the person picked: keep that calendar day and store it as UTC, which Postgres requires.
+        list.PackingDate = request.PackingDate is { } day ? DateTime.SpecifyKind(day.Date, DateTimeKind.Utc) : null;
         list.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         if (request.Submit)
         {
