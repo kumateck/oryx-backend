@@ -70,6 +70,8 @@ public class CostingPriceListSummaryDto
     public string PreparedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
+    /// <summary>Who gave the final approval, for the list's "Approved by" column; empty until approved.</summary>
+    public string ApprovedByName { get; set; }
 }
 
 public class CostingPriceListSignatoryDto

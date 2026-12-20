@@ -16,6 +16,8 @@ public partial class ApplicationDbContext
         transaction.Property(item => item.Version).IsConcurrencyToken();
         transaction.HasIndex(item => item.Code).IsUnique();
         transaction.HasIndex(item => new { item.CustomerId, item.Status });
+        transaction.HasIndex(item => item.PfiCode).IsUnique().HasFilter("\"PfiCode\" IS NOT NULL");
+        transaction.HasIndex(item => item.InvoiceCode).IsUnique().HasFilter("\"InvoiceCode\" IS NOT NULL");
         transaction.HasOne(item => item.Customer).WithMany().HasForeignKey(item => item.CustomerId).OnDelete(DeleteBehavior.Restrict);
         transaction.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
         transaction.HasMany(item => item.PackingLists).WithOne(item => item.CommercialTransaction)

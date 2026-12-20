@@ -81,6 +81,7 @@ internal static class DirectApprovalTypes
     internal const string StaffCases = nameof(StaffCase);
     internal const string FinishedJob = nameof(JobExecution);
     internal const string FinishedJobOrder = nameof(JobOrderExecution);
+    internal const string CustomerOrder = APP.Services.CommercialTransactions.CommercialTransactionService.ModelType;
 
     internal static readonly IReadOnlyList<DirectType> All =
     [
@@ -181,6 +182,17 @@ internal static class DirectApprovalTypes
                     Id = item.Id, ParentId = item.JobOrderId, Code = item.InvoiceNumber ?? item.JobOrder.Code, DepartmentId = item.RequestedBy.DepartmentId,
                     RaisedBy = new List<Guid?> { item.RequestedById }, RequestedById = item.RequestedById, RaisedAt = item.ResponseReceivedDate ?? item.CreatedAt,
                 })),
+        // One approval of a commercial transaction's PFI, invoice, customer PO and packing lists. It spans departments, so none limits it.
+        new(CustomerOrder, "Customer order (PFI, invoice, PO and packing lists)", (context, id) =>
+            context.CommercialTransactions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.AwaitingApproval)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.Code + " · " + item.Customer.Name,
+                    RaisedBy = new List<Guid?> { item.CustomerPoReconciledById }, RequestedById = item.CustomerPoReconciledById,
+                    RaisedAt = item.CustomerPoReconciledAt ?? item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
+            { TellsRequester = true },
         // The outcome is chosen at the hearing, so there are no stages. The person the case is about never sees it, and an appeal is
         // answered by somebody who did not make the decision.
         Same(StaffCases, "Staff case", [PermissionKeys.CanViewStaffCases, PermissionKeys.CanDecideStaffCase], (context, id) =>

@@ -1970,6 +1970,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -1993,8 +1996,38 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CustomerPoAttachmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CustomerPoDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CustomerPoNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("CustomerPoNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("CustomerPoReconciledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerPoReconciledById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InvoiceCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("InvoiceGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("InvoiceGeneratedById")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("LastDeletedById")
                         .HasColumnType("uuid");
@@ -2006,8 +2039,31 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("PfiCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("PfiGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PfiGeneratedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PfiSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PfiSentById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("PricedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -2026,9 +2082,17 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("CreatedById");
 
+                    b.HasIndex("InvoiceCode")
+                        .IsUnique()
+                        .HasFilter("\"InvoiceCode\" IS NOT NULL");
+
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("PfiCode")
+                        .IsUnique()
+                        .HasFilter("\"PfiCode\" IS NOT NULL");
 
                     b.HasIndex("CustomerId", "Status");
 

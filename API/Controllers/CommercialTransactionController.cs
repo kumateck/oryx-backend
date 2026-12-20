@@ -4,6 +4,7 @@ using APP.Utils;
 using DOMAIN.Entities.CommercialTransactions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SHARED;
 
 namespace API.Controllers;
 
@@ -79,4 +80,69 @@ public class CommercialTransactionController(CommercialTransactionService transa
         var result = await transactions.Cancel(id, request);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
+
+    /// <summary>"Generate PFI" from a priced transaction.</summary>
+    [HttpPost("{id:guid}/pfi")]
+    [Authorize(PermissionKeys.CanGenerateProformaInvoice)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> GenerateCommercialTransactionPfi(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
+        Created(await transactions.GeneratePfi(id, request));
+
+    /// <summary>"Generate Invoice" from the transaction's PFI.</summary>
+    [HttpPost("{id:guid}/invoice")]
+    [Authorize(PermissionKeys.CanCreateInvoice)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> GenerateCommercialTransactionInvoice(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
+        Created(await transactions.GenerateInvoice(id, request));
+
+    /// <summary>"Send PFI" to the customer.</summary>
+    [HttpPost("{id:guid}/send-pfi")]
+    [Authorize(PermissionKeys.CanSendProformaInvoice)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> SendCommercialTransactionPfi(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
+        Created(await transactions.SendPfi(id, request));
+
+    /// <summary>"Record PO" → "Reconcile Customer PO": the PO must match the PFI line by line.</summary>
+    [HttpPost("{id:guid}/customer-po")]
+    [Authorize(PermissionKeys.CanVerifyFinishedGoodsCustomerPo)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> RecordCommercialTransactionCustomerPo(Guid id, [FromBody] RecordCustomerPoRequest request) =>
+        Created(await transactions.RecordCustomerPo(id, request));
+
+    /// <summary>Approves the PFI, invoice, customer PO and packing lists together.</summary>
+    [HttpPost("{id:guid}/approve")]
+    [Authorize(PermissionKeys.CanApproveCommercialTransaction)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> ApproveCommercialTransaction(Guid id, [FromBody] DecideCommercialTransactionRequest request)
+    {
+        var result = await transactions.Approve(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>Rejects the reconciled customer PO with a reason; the PO can be recorded again.</summary>
+    [HttpPost("{id:guid}/reject")]
+    [Authorize(PermissionKeys.CanRejectCommercialTransaction)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> RejectCommercialTransaction(Guid id, [FromBody] DecideCommercialTransactionRequest request)
+    {
+        var result = await transactions.Reject(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>Customer Purchase Order tabs: "Yet to Send PFI" (approved = false) or "Approved to Customer Orders".</summary>
+    [HttpGet("customer-orders")]
+    [Authorize(PermissionKeys.CanViewProformaInvoice)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<CommercialTransactionSummaryDto>>))]
+    public async Task<IResult> GetCustomerOrders([FromQuery] bool approved = false, [FromQuery] Guid? customerId = null,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string searchQuery = null) =>
+        TypedResults.Ok(await transactions.CustomerOrders(approved, customerId, page, pageSize, searchQuery));
+
+    private static IResult Created(Result<CommercialTransactionCreatedDto> result) =>
+        result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
 }
