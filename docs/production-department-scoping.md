@@ -15,6 +15,10 @@ current members can see that certificate across departments. A named user, a pro
 role or a delegate still follows the department rule. The preparer cannot decide their own
 certificate. Approving and rejecting still require the respective certificate permissions.
 
+**Customer orders** (`CommercialTransaction`). One approval covers packing lists of several
+departments, so the department rule does not apply. A Production user sees and decides them when the
+workflow names them or their role and they hold the approve or reject permission.
+
 Finished goods are approved by **division**, not by department (2026-12-14). Beta work goes to the
 Beta department, and non-Beta work to every non-Beta production department together. A Production
 user sees finished goods transfer notes, finished goods stock adjustments, allocations, proforma
