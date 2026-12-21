@@ -90,7 +90,7 @@ internal static class DirectApprovals
         var own = ApprovalDecision.OwnWork(document.RaisedBy, actorId);
         // Whoever raised it decides only with their own open stage, so never a type or a document without stages.
         if (own is not null && !type.Staged) return own;
-        if (!(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
+        if (!type.SpansDepartments && !(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
 
         var now = DateTime.UtcNow;
         var apply = true;
@@ -177,7 +177,7 @@ internal static class DirectApprovals
             if (!type.Variants.Any(Holds)) continue;
             var reach = type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
             var documents = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
-                && scope.Covers(document.DepartmentId) && reach(document)
+                && (type.SpansDepartments || scope.Covers(document.DepartmentId)) && reach(document)
                 && (!delegated && type.Staged || OtherPeopleRaised(document))).ToList();
             if (documents.Count == 0) continue;
             if (type.Staged)

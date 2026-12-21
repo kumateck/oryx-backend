@@ -189,6 +189,7 @@ a person named in the workflow who lacks it does not see the document and cannot
 A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
 `CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
 `CanApproveCommercialTransaction` and `CanRejectCommercialTransaction` are new oversight keys granted to nobody. Unlike other direct documents, a commercial transaction is never approved by the system: the process document gives it an approval document for the right persons. With no stages set up in Settings, any holder of the approve or reject key decides, except the person who reconciled the PO. Grant the keys to those people.
+A customer order spans departments, so an approver in a Production department sees and decides it too; the keys and the workflow stages still apply.
 
 `CanApproveBatchSubstitution` and `CanRejectBatchSubstitution` are granted to nobody as well: a substitution always waits for a person, and the person who recorded it cannot decide it.
 

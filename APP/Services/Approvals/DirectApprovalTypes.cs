@@ -55,6 +55,11 @@ internal sealed record DirectType(string Name, string Label, Func<ApplicationDbC
     public bool HandedInByApproving { get; init; }
     /// <summary>True when nothing else tells the requester about a rejection.</summary>
     public bool TellsRequester { get; init; }
+    /// <summary>
+    /// The document belongs to no one department, so a production approver's own-department limit does not hide it.
+    /// Who decides is still set by the keys and the workflow stages.
+    /// </summary>
+    public bool SpansDepartments { get; init; }
     /// <summary>A narrower limit the document already had on who may decide.</summary>
     public Func<ApplicationDbContext, Guid, HashSet<string>, Task<Func<DirectDocument, bool>>> Reach { get; init; }
 }
@@ -193,7 +198,7 @@ internal static class DirectApprovalTypes
                     RaisedAt = item.CustomerPoReconciledAt ?? item.CreatedAt,
                 }),
             _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
-            { TellsRequester = true },
+            { TellsRequester = true, SpansDepartments = true },
         // A finished goods batch substitution on a packing list. The store serves every department, so none limits it.
         new(FinishedGoodsBatchSwap, "Batch substitution", (context, id) =>
             context.BatchSubstitutions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.Shipping.BatchSubstitutionStatus.Pending)
