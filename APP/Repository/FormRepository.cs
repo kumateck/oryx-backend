@@ -39,6 +39,8 @@ public class FormRepository(
         if (validate.IsFailure)
             return validate.Errors;
 
+        if (await ProductTestFormulaSelection.PlacementProblem(context, QuestionsOn(form.Sections)) is { } unapproved) return unapproved;
+
         await context.Forms.AddAsync(form);
         await context.SaveChangesAsync();
 
@@ -156,6 +158,9 @@ public class FormRepository(
         );
     }
 
+    private static IEnumerable<Guid> QuestionsOn(IEnumerable<FormSection> sections) =>
+        (sections ?? []).SelectMany(section => section.Fields ?? []).Select(field => field.QuestionId);
+
     public async Task<Result> UpdateForm(CreateFormRequest request, Guid formId, Guid userId)
     {
         var form = await context.Forms.FirstOrDefaultAsync(f => f.Id == formId);
@@ -176,6 +181,10 @@ public class FormRepository(
 
         if (validate.IsFailure)
             return Result.Failure<FormDto>(validate.Errors);
+
+        // Only questions this edit adds: a template already waiting for a formula can still be corrected.
+        var existing = await context.FormFields.AsNoTracking().Where(f => f.FormSection.FormId == formId).Select(f => f.QuestionId).ToListAsync();
+        if (await ProductTestFormulaSelection.PlacementProblem(context, QuestionsOn(form.Sections).Except(existing)) is { } unapproved) return unapproved;
 
         await using var transaction = await context.Database.BeginTransactionAsync();
 
@@ -272,6 +281,8 @@ public class FormRepository(
         section.FormId = formId;
         section.CreatedById = userId;
 
+        if (await ProductTestFormulaSelection.PlacementProblem(context, QuestionsOn([section])) is { } unapproved) return unapproved;
+
         await context.FormSections.AddAsync(section);
         await context.SaveChangesAsync();
 
@@ -325,6 +336,8 @@ public class FormRepository(
         field.FormSectionId = sectionId;
         field.CreatedById = userId;
 
+        if (await ProductTestFormulaSelection.PlacementProblem(context, [field.QuestionId]) is { } unapproved) return unapproved;
+
         await context.FormFields.AddAsync(field);
         await context.SaveChangesAsync();
 
@@ -341,7 +354,9 @@ public class FormRepository(
         if (field == null)
             return Error.NotFound("FormField.NotFound", "Form field not found");
 
+        var previous = field.QuestionId;
         mapper.Map(request, field);
+        if (field.QuestionId != previous && await ProductTestFormulaSelection.PlacementProblem(context, [field.QuestionId]) is { } unapproved) return unapproved;
         field.LastUpdatedById = userId;
         field.UpdatedAt = DateTime.UtcNow;
 
