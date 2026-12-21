@@ -127,6 +127,8 @@ public sealed class CustomerPackingListTests
         Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
         var list = await db.AllocateProductionOrders.SingleAsync();
         Assert.Equal((world.Tablets.Id, world.TabletRequest.Id, new DateTime(2026, 12, 20), "Pack in shrink wrap"), (list.DepartmentId, list.DepartmentProductionOrderId, list.PackingDate, list.Notes));
+        // The desktop sends a plain day; Postgres only takes UTC timestamps, so the day must be stored as UTC.
+        Assert.Equal(DateTimeKind.Utc, list.PackingDate?.Kind);
         Assert.Null(list.SubmittedAt);
         Assert.False(Started(list.Id));
         Assert.Equal(3000, (await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Early.Id)).AllocatedQuantity);

@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Services.Approvals;
 using APP.Services.CommercialTransactions;
 using APP.Utils;
 using AutoMapper;
@@ -8,6 +9,7 @@ using DOMAIN.Entities.Costing;
 using DOMAIN.Entities.Currencies;
 using DOMAIN.Entities.Customers;
 using DOMAIN.Entities.Departments;
+using SHARED;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.Products;
@@ -248,6 +250,38 @@ public class CommercialTransactionTests
         var approved = (await service.Get(id)).Value;
         Assert.Equal(CommercialTransactionStatus.Approved, approved.Status); Assert.NotNull(approved.ApprovedAt);
         Assert.Equal("CommercialTransaction.Approval", (await service.Approve(id, new() { Version = 7 })).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_production_approver_named_in_the_workflow_sees_and_decides_a_customer_order_of_every_department()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        var (service, id) = await SentPfi(context, data);
+        Assert.True((await service.RecordCustomerPo(id, await MatchingPo(context, id, 3))).IsSuccess);
+        // Somebody else reconciled the PO; the approver sits in a production department.
+        var transaction = await context.CommercialTransactions.SingleAsync(item => item.Id == id);
+        transaction.CustomerPoReconciledById = Guid.NewGuid();
+        var home = new Department { Id = Guid.NewGuid(), Name = "Beta Lactam", Type = DepartmentType.Production };
+        context.Add(home);
+        (await context.Users.SingleAsync(user => user.Id == ActorId)).DepartmentId = home.Id;
+        // The workflow is set up only after the order was submitted.
+        var approval = new DOMAIN.Entities.Approvals.Approval { Id = Guid.NewGuid(), ItemType = CommercialTransactionService.ModelType,
+            ApprovalStages = [new DOMAIN.Entities.Approvals.ApprovalStage { Id = Guid.NewGuid(), UserId = Guid.NewGuid(), Order = 1, Required = true }] };
+        context.Approvals.Add(approval);
+        await context.SaveChangesAsync();
+        var version = transaction.Version;
+
+        // Named elsewhere, they neither see it nor decide it: the wider reach does not replace the workflow.
+        Assert.Empty(await DirectApprovals.Waiting(context, ActorId, [], only: CommercialTransactionService.ModelType));
+        Assert.True((await service.Approve(id, new() { Version = version })).IsFailure);
+        context.ChangeTracker.Clear();
+
+        (await context.ApprovalStages.SingleAsync(stage => stage.ApprovalId == approval.Id)).UserId = ActorId;
+        await context.SaveChangesAsync();
+        var waiting = Assert.Single(await DirectApprovals.Waiting(context, ActorId, [], only: CommercialTransactionService.ModelType));
+        Assert.Equal(id, waiting.Document.Id);
+        Assert.True((await service.Approve(id, new() { Version = version })).IsSuccess);
+        Assert.Equal(CommercialTransactionStatus.Approved, (await service.Get(id)).Value.Status);
     }
 
     [Fact]
