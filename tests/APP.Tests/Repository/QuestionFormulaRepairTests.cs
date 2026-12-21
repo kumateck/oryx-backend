@@ -311,6 +311,69 @@ public sealed class QuestionFormulaRepairTests
     private static string ReadFormula(FormDto form) =>
         Assert.Single(Assert.Single(Assert.Single(form.Sections).Fields).Question.Options).Name;
 
+    [Theory]
+    [InlineData(FormulaRevisionStatus.Draft)]
+    [InlineData(FormulaRevisionStatus.InReview)]
+    public async Task Product_start_keeps_the_formula_in_use_while_an_edit_of_it_is_not_approved(FormulaRevisionStatus status)
+    {
+        await using var f = new Fixture();
+        await f.Seed(includeOpenResponse: false);
+        await f.PrepareProductStart();
+        // The formula was in use for a month before anyone saved an edit of it.
+        (await f.Db.QuestionOptions.SingleAsync()).CreatedAt = DateTime.UtcNow.AddMonths(-1);
+        await UnapprovedRevision(f, status, reviewed: false);
+
+        var result = await new AnalyticalTestRequestRepository(f.Db, null!, null!).UpdateAnalyticalTestRequest(f.Atr,
+            new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Testing }, f.Actor.UserId!.Value);
+
+        Assert.True(result.IsSuccess, result.Error?.Description);
+        var atr = await f.Db.AnalyticalTestRequests.SingleAsync();
+        Assert.Equal(AnalyticalTestStatus.Testing, atr.Status);
+        var selected = ProductTestFormulaSelection.Read(atr.FormulaSelectionsJson)[f.Field];
+        Assert.Equal((null, Before), (selected.RevisionId, selected.Definition));
+    }
+
+    private static async Task UnapprovedRevision(Fixture f, FormulaRevisionStatus status, bool reviewed)
+    {
+        var formula = Guid.NewGuid();
+        f.Db.FormulaDefinitions.Add(new FormulaDefinition { Id = formula, Key = $"question-{f.Question:N}", Name = "Assay", PresentationPreset = "legacy" });
+        f.Db.QuestionFormulaDefinitions.Add(new QuestionFormulaDefinition { Id = Guid.NewGuid(), QuestionId = f.Question, FormulaDefinitionId = formula });
+        var row = new FormulaRevision
+        {
+            Id = Guid.NewGuid(), FormulaDefinitionId = formula, Revision = 1, Status = FormulaRevisionStatus.Draft, AuthoringPayloadJson = After,
+            DefinitionJson = "{}", DefinitionHash = new string('d', 64), ReviewedAt = reviewed ? DateTime.UtcNow : null
+        };
+        f.Db.FormulaRevisions.Add(row);
+        await f.Db.SaveChangesAsync();
+        if (status != FormulaRevisionStatus.Draft)
+        {
+            row.Status = status;
+            f.Db.FormulaRevisionAudits.Add(FormulaDefinitionMapping.Audit(row, FormulaRevisionStatus.Draft, status, "SubmittedForReview", "Test fixture.", f.Actor.UserId!.Value, Guid.NewGuid()));
+            await f.Db.SaveChangesAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(FormulaRevisionStatus.Draft, false, "is a draft nobody has submitted")]
+    [InlineData(FormulaRevisionStatus.InReview, false, "waiting in Formula Reviews")]
+    [InlineData(FormulaRevisionStatus.InReview, true, "waiting in Formula Approvals")]
+    public async Task Product_start_says_where_an_unapproved_formula_is_waiting(FormulaRevisionStatus status, bool reviewed, string expected)
+    {
+        await using var f = new Fixture();
+        await f.Seed(includeOpenResponse: false);
+        await f.PrepareProductStart();
+        await UnapprovedRevision(f, status, reviewed);
+
+        var result = await new AnalyticalTestRequestRepository(f.Db, null!, null!).UpdateAnalyticalTestRequest(f.Atr,
+            new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Testing }, f.Actor.UserId!.Value);
+
+        var refusal = Assert.Single(result.Errors);
+        Assert.Equal("ATR.FormulaApproval", refusal.Code);
+        Assert.Contains(expected, refusal.Description);
+        Assert.Contains("Repairing a test does not approve a formula.", refusal.Description);
+        Assert.Equal(AnalyticalTestStatus.Assigned, (await f.Db.AnalyticalTestRequests.SingleAsync()).Status);
+    }
+
     [Fact]
     public async Task Product_start_requires_the_existing_server_permission()
     {
