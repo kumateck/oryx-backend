@@ -28,6 +28,8 @@ public class LoadingRecord : BaseEntity
     [StringLength(200)] public string DriverName { get; set; }
     [StringLength(50)] public string DriverPhone { get; set; }
     public DateTime CompletedAt { get; set; }
+    /// <summary>Why the vehicle was unloaded. The record is then withdrawn (deleted), with who and when.</summary>
+    [StringLength(500)] public string UnloadReason { get; set; }
     public List<LoadingRecordLine> Lines { get; set; } = [];
 }
 
@@ -48,6 +50,10 @@ public class LoadingRecordLine
     public decimal LoadedPacks { get; set; }
     /// <summary>The base units in one pack when it was loaded.</summary>
     public decimal UnitsPerPack { get; set; }
+    /// <summary>Packs damaged while loading: taken off the packing list and the stock, and sent back for repackaging.</summary>
+    public decimal DamagedPacks { get; set; }
+    /// <summary>The line replaces packs damaged while loading, from stock.</summary>
+    public bool IsReplacement { get; set; }
     [StringLength(500)] public string ShortageReason { get; set; }
 }
 

@@ -123,13 +123,25 @@ columns only.
 `/api/v1/shipping` serves the finished goods page of that name. Quantities are packs; each loading line keeps the units
 per pack it was loaded at, and dispatch issues base units from it.
 
-- **Ready for loading** (`GET ready-for-loading`, `CanViewFinishedGoodsShipping`): commercial transactions approved to
-  customer orders with packs still to load, line by line (packing list, product, batch, planned packs). A transaction
-  with a loading record already is Partially Loaded.
+- **Ready for loading** (`GET ready-for-loading`, `CanViewFinishedGoodsShipping`): commercial transactions
+  with packs still to load, line by line (packing list, product, batch, planned packs). Goods can be loaded before or after
+  the transaction is approved to customer orders; `orderApproved` says which. Before approval only settled packing lists
+  (submitted, approved and not awaiting revision) are offered. A cancelled transaction is never loaded. A transaction with a
+  loading record already is Partially Loaded.
 - **Create Loading Record** (`POST loading-records`, `CanLoadFinishedGoods`): vehicle or truck, optional container ref,
   loading supervisor (an active user, from `GET loading-supervisors` under the same key), driver name and telephone, and the actual packs loaded per planned line. Loaded packs are
   whole and at most planned; a short line needs its reason; unloaded packs stay ready for another loading. Generates
   `LD-yyMMdd-nnn` and marks the packing lists Loaded. "Container capacity" is the vehicle and container ref only.
+  Packs **damaged while loading** are entered on their line. They leave the stock (`FgLoadingDamage` in the ledger) and the
+  packing list, and go back to the department as a repackaging record. The customer is still owed them: they can be replaced in
+  the same loading or a later one, from the same batch or another released batch of the same product and packing style
+  (`replacements`). Until then the transaction stays in Ready for loading and the packing list is not fully dispatched.
+- **Unload** (`PUT loading-records/{id}/unload`, `CanUnloadFinishedGoods`, granted by the migration to holders of
+  `CanLoadFinishedGoods`): until the vehicle is dispatched, with a reason. The loading record and its waybill are withdrawn
+  (kept as deleted records with who, when and why) and the packs can be loaded again. A transaction with goods on a vehicle
+  cannot be cancelled until they are unloaded. While damaged packs are owed, the packing list cannot be edited or costed
+  again; cancelling the transaction ends what is owed, and a new one prices what each packing list holds.
+- The waybill and dispatch wait until the transaction is approved to customer orders (`Shipping.NotApproved`).
 - **Generate Waybill** (`POST waybills`, `CanCreateWaybillForFgw`): one per loading record, from the loaded packs, with the
   delivery method (Company Transport, Customer Pickup, Third Party Carrier). Generates `WB-yyMMdd-nnn`; moves no stock.
 - **Dispatch** (`PUT waybills/{id}/dispatch`, `CanDispatchFinishedGoods`): issues the loaded packs from each batch once,
@@ -207,15 +219,26 @@ historical document references and surface unresolved records for review.
    exceed the final packed yield. Generation records the intended transfer only.
 2. **Confirm Receipt in the FG store.** No approval document is raised for a
    transfer: the receipt is its approval (Final Finished Goods Processes, P4).
-   Enter the physical count, then the quarantined, damaged and rejected packs, in
-   whole packs. Notes are required when the count is short or anything is set aside.
-   The saleable rest becomes stock. Quarantined packs stay on site, unavailable.
-   Damaged and rejected packs are recorded but are not stock. The receiver, time,
-   counts and original sent count are retained separately (`CanApproveFgtn`).
+   Enter the physical count, then the **damaged** and **no label** shippers. Notes are
+   required when the count is short or anything is set aside. The saleable rest becomes
+   stock. Damaged and unlabelled packs are not stock: the receipt creates a repackaging
+   record (`RPK-yyMMdd-nnn`) for the department that sent them (`CanApproveFgtn`).
+   Quarantine and reject are no longer entered at receipt (founder ruling, 21 December
+   2026); older receipts keep theirs, and Adjust can only lower them.
    **Adjust** reopens the same dialog on a received transfer (`CanAdjustFgtnReceipt`).
    Its notes give the reason. It keeps the previous figures, posts only the
-   difference, and cannot leave less stock than packing lists hold. Transfers that
-   were waiting for the old approval round are marked approved by the migration.
+   difference, changes the repackaging record with it, and cannot leave less stock than
+   packing lists hold or fewer packs than the department has already sent again.
+   **Return to department** (`PUT finished-goods-transfer-note/{id}/return`, `CanReturnFgtn`)
+   sends back a whole transfer made by mistake, with a reason, only before receipt. No stock
+   moves, the note cannot be received any more, and the production step opens again.
+   **Repackaging** (`GET /api/v1/finished-goods-repackaging`, `CanViewFinishedGoodsRepackaging`):
+   a production department sees its own records, everyone else sees all. The department
+   requests new material through the existing extra material request, linked by
+   `repackagingId`, and sends the packs again as an ordinary transfer carrying
+   `repackagingId`: same batch, whole packs, at most what is left on the record. A resend
+   does not count as new output of the batch.
+
 3. **QA release and stock eligibility:** stock becomes available only after receipt,
    transfer approval, released BMR status (Approved/Available), a future expiry,
    completed historical reconciliation and no hold. A physical receipt can exist

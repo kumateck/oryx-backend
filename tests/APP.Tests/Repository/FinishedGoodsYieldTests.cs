@@ -360,7 +360,7 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
-    public async Task A_packing_list_in_a_commercial_transaction_cannot_be_edited()
+    public async Task A_packing_list_whose_customer_PO_is_matched_cannot_be_edited()
     {
         await using var context = CreateContext();
         var seed = await SeedAsync(context, orderedPacks: 1000, noteYield: 1_600_000m);
@@ -368,7 +368,8 @@ public class FinishedGoodsYieldTests
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
         var list = await context.AllocateProductionOrders.SingleAsync();
         list.Approved = true;
-        context.Add(new DOMAIN.Entities.CommercialTransactions.CommercialTransactionPackingList { Id = Guid.NewGuid(), CommercialTransactionId = Guid.NewGuid(), AllocateProductionOrderId = list.Id });
+        context.Add(new DOMAIN.Entities.CommercialTransactions.CommercialTransaction { Id = Guid.NewGuid(), Code = "CT-1", CustomerId = Guid.NewGuid(),
+            Status = DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.Approved, PackingLists = [new() { Id = Guid.NewGuid(), AllocateProductionOrderId = list.Id }] });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 

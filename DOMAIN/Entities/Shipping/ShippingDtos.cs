@@ -15,17 +15,55 @@ public class LoadableLineDto
     public decimal PlannedPacks { get; set; }
 }
 
-/// <summary>Tab 1: an approved commercial transaction with packs still to load.</summary>
+/// <summary>Why a vehicle is unloaded before dispatch.</summary>
+public class UnloadRequest
+{
+    public string Reason { get; set; }
+}
+
+/// <summary>Tab 1: a commercial transaction with packs still to load.</summary>
 public class ReadyForLoadingDto
 {
     public Guid CommercialTransactionId { get; set; }
     public string Code { get; set; }
     public Guid CustomerId { get; set; }
     public string CustomerName { get; set; }
+    /// <summary>False while it waits for approval: it can be loaded, not dispatched.</summary>
+    public bool OrderApproved { get; set; }
     /// <summary>Ready for Loading, or Partially Loaded once a loading record exists.</summary>
     public string Status { get; set; }
     public List<string> PackingLists { get; set; } = [];
     public List<LoadableLineDto> Lines { get; set; } = [];
+    /// <summary>Packs damaged in an earlier loading that the customer is still owed, by packing list and packing style.</summary>
+    public List<OwedPacksDto> Owed { get; set; } = [];
+    /// <summary>Free packs of the transaction's products, earliest expiry first, to replace damaged ones: the same batch or another.</summary>
+    public List<ReplacementStockDto> Stock { get; set; } = [];
+}
+
+public class OwedPacksDto
+{
+    public Guid AllocateProductionOrderId { get; set; }
+    public string PackingListCode { get; set; }
+    public Guid ProductId { get; set; }
+    public string ProductName { get; set; }
+    public Guid? ProductPackingId { get; set; }
+    public string PackingStyle { get; set; }
+    public decimal? PacksPerShipper { get; set; }
+    public decimal Packs { get; set; }
+}
+
+public class ReplacementStockDto : ReplacementBatchDto
+{
+    public Guid? ProductPackingId { get; set; }
+}
+
+/// <summary>Packs taken from stock in place of packs damaged while loading.</summary>
+public class LoadingReplacementRequest
+{
+    public Guid AllocateProductionOrderId { get; set; }
+    public Guid ProductPackingId { get; set; }
+    public Guid FinishedGoodsTransferNoteId { get; set; }
+    public decimal Packs { get; set; }
 }
 
 public class CreateLoadingRecordRequest
@@ -37,6 +75,7 @@ public class CreateLoadingRecordRequest
     public string DriverName { get; set; }
     public string DriverPhone { get; set; }
     public List<CreateLoadingRecordLine> Lines { get; set; } = [];
+    public List<LoadingReplacementRequest> Replacements { get; set; } = [];
 }
 
 public class CreateLoadingRecordLine
@@ -44,6 +83,9 @@ public class CreateLoadingRecordLine
     public Guid AllocateProductionOrderId { get; set; }
     public Guid FinishedGoodsTransferNoteId { get; set; }
     public decimal LoadedPacks { get; set; }
+    /// <summary>Packs damaged while loading. They go back for repackaging and are not part of the shortage.</summary>
+    public decimal DamagedPacks { get; set; }
+    public string DamageNotes { get; set; }
     public string ShortageReason { get; set; }
 }
 
@@ -63,6 +105,8 @@ public class LoadingRecordLineDto
     public string BatchNumber { get; set; }
     public decimal PlannedPacks { get; set; }
     public decimal LoadedPacks { get; set; }
+    public decimal DamagedPacks { get; set; }
+    public bool IsReplacement { get; set; }
     public string ShortageReason { get; set; }
 }
 
@@ -79,7 +123,10 @@ public class LoadingRecordDto
     public string DriverName { get; set; }
     public string DriverPhone { get; set; }
     public DateTime CompletedAt { get; set; }
-    /// <summary>Loaded, or Waybill Issued.</summary>
+    /// <summary>The waybill and dispatch wait for this.</summary>
+    public bool OrderApproved { get; set; }
+    public bool Dispatched { get; set; }
+    /// <summary>Loaded, Damage Only, or Waybill Issued.</summary>
     public string Status { get; set; }
     public string WaybillCode { get; set; }
     public decimal TotalLoaded { get; set; }

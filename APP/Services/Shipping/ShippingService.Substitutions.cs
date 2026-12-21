@@ -144,7 +144,7 @@ public sealed partial class ShippingService
         // Loaded but not dispatched: the vehicle now carries the replacement batch.
         var toMove = substitution.Packs;
         var loaded = await context.LoadingRecordLines.Where(line => line.AllocateProductionOrderId == list.Id && line.FinishedGoodsTransferNoteId == original.Id
-                && !context.ShipmentWaybillLines.Any(waybill => waybill.LoadingRecordLineId == line.Id && waybill.ShipmentWaybill.Status != ShipmentWaybillStatus.ReadyForDispatch))
+                && line.LoadingRecord.DeletedAt == null && !context.ShipmentWaybillLines.Any(waybill => waybill.LoadingRecordLineId == line.Id && waybill.ShipmentWaybill.Status != ShipmentWaybillStatus.ReadyForDispatch))
             .ToListAsync();
         foreach (var line in loaded)
         {

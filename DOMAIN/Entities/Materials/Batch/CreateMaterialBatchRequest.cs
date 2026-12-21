@@ -46,4 +46,6 @@ public class CreateFinishedGoodsTransferNoteRequest
     public Guid? UoMId { get; set; }
     public string QarNumber { get; set; }
     public bool IsPartial { get; set; } = false;
+    /// <summary>Set to send repackaged shippers again: the transfer carries only the packs of this record.</summary>
+    public Guid? RepackagingId { get; set; }
 }

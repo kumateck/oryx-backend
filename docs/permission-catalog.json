@@ -4342,6 +4342,13 @@
   {
     "module": "Finished Goods Warehouse",
     "submodule": "Allocations",
+    "key": "CanUnloadFinishedGoods",
+    "name": "Can Unload Finished Goods",
+    "description": "Allows the user to  unload finished goods."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
     "key": "CanDeliverFinishedGoods",
     "name": "Can Deliver Finished Goods",
     "description": "Allows the user to  deliver finished goods."
@@ -4387,6 +4394,20 @@
     "key": "CanAdjustFgtnReceipt",
     "name": "Can Adjust Fgtn Receipt",
     "description": "Allows the user to  adjust fgtn receipt."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Finished Goods Transfer Note",
+    "key": "CanReturnFgtn",
+    "name": "Can Return Fgtn",
+    "description": "Allows the user to  return fgtn."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Finished Goods Transfer Note",
+    "key": "CanViewFinishedGoodsRepackaging",
+    "name": "Can View Finished Goods Repackaging",
+    "description": "Allows the user to  view finished goods repackaging."
   },
   {
     "module": "Finished Goods Warehouse",

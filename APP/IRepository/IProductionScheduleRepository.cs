@@ -106,6 +106,7 @@ public interface IProductionScheduleRepository
         Guid batchManufacturingRecordId);
     Task<Result> ApproveTransferNote(Guid id, ApproveTransferNoteRequest request);
     Task<Result> AdjustTransferNoteReceipt(Guid id, AdjustTransferNoteReceiptRequest request);
+    Task<Result> ReturnTransferNote(Guid id, DOMAIN.Entities.FinishedGoods.ReturnTransferNoteRequest request);
 
     Task<Result> UpdateTransferNote(Guid id, CreateFinishedGoodsTransferNoteRequest request);
     Task<Result<IEnumerable<ApprovedProductDto>>> GetApprovedProducts(Guid roleId,
@@ -156,7 +157,7 @@ public interface IProductionScheduleRepository
         Division? division = null,
         bool? onlyApproved = null,
         bool? partial = null,
-        bool? fulfilled = null);
+        bool? fulfilled = null, Guid? productDepartmentId = null, bool? returned = null);
     Task<Result<Paginateable<IEnumerable<ProductBinCardInformationDto>>>> GetProductBinCardInformation(
         int page, int pageSize,
         string searchQuery, Guid productId);
