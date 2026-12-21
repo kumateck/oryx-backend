@@ -76,6 +76,21 @@ public class CrmQuotationTests
         Assert.Equal(CrmQuotationStatus.PartialFulfillment, shrunk.Value.Status);
         Assert.Empty(await context.DepartmentProductionOrderDemands.Where(item => item.ProductPackingId == data.Syrup.Packing).ToListAsync());
 
+        // The customer agreed to more packs than were ordered: the rest of the quotation can still change.
+        order = await context.ProductionOrders.Include(item => item.Products).ThenInclude(item => item.FulfilledQuantities).SingleAsync();
+        line = order.Products.Single(item => item.ProductPackingId == data.BetaA.Packing);
+        var extra = new ProductionOrderProductQuantity { FinishedGoodsTransferNoteId = Guid.NewGuid(), Quantity = 7 };
+        line.FulfilledQuantities.Add(extra);
+        await context.SaveChangesAsync();
+        var other = await service.Update(id, Request(data, submit: false, (data.BetaA, 0, 12), (data.Syrup, 0, 6)));
+        Assert.True(other.IsSuccess, other.IsFailure ? other.Error.Description : null);
+        Assert.Equal("CustomerQuotation.Packed", (await service.Update(id, Request(data, submit: false, (data.BetaA, 0, 11), (data.Syrup, 0, 6)))).Error.Code);
+        order = await context.ProductionOrders.Include(item => item.Products).ThenInclude(item => item.FulfilledQuantities).SingleAsync();
+        line = order.Products.Single(item => item.ProductPackingId == data.BetaA.Packing);
+        line.FulfilledQuantities.Remove(line.FulfilledQuantities.Single(taken => taken.FinishedGoodsTransferNoteId == extra.FinishedGoodsTransferNoteId));
+        await context.SaveChangesAsync();
+        Assert.True((await service.Update(id, Request(data, submit: false, (data.BetaA, 0, 12)))).IsSuccess);
+
         // Packing lists cover everything: fully fulfilled, and no more changes.
         order = await context.ProductionOrders.Include(item => item.Products).ThenInclude(item => item.FulfilledQuantities).SingleAsync();
         line = order.Products.Single(item => item.ProductPackingId == data.BetaA.Packing);
