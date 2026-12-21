@@ -18,7 +18,12 @@ public partial class ApplicationDbContext
             foreach (var property in entry.Properties)
             {
                 if (property.CurrentValue is not DateTime value || value.Kind == DateTimeKind.Utc) continue;
-                property.CurrentValue = AsUtc(value);
+                // EF compares dates without their kind, so assigning CurrentValue the same clock time marked UTC is
+                // skipped as "unchanged". Write it to the entity itself; EF reads the entity when it builds the command.
+                var utc = AsUtc(value);
+                if (property.Metadata.PropertyInfo is { CanWrite: true } clr) clr.SetValue(entry.Entity, utc);
+                else if (property.Metadata.FieldInfo is { } field) field.SetValue(entry.Entity, utc);
+                else property.CurrentValue = utc;
             }
         }
     }
