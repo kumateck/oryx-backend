@@ -2019,6 +2019,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DocumentsApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("InvoiceCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -2055,6 +2058,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("PfiSentById")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PfiSentTo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateTime>("PricedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2064,6 +2071,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -2178,6 +2188,62 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("CommercialTransactionId");
 
                     b.ToTable("CommercialTransactionPackingLists");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CommercialTransactionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DocumentsApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InvoiceCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("InvoiceGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LinesJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PfiCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("PfiGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PfiSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PfiSentTo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("PricedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SupersededById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommercialTransactionId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("CommercialTransactionRevisions");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.CompanyWorkingDays.CompanyWorkingDays", b =>
@@ -4055,10 +4121,16 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("FinishedGoodsTransferNoteId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("NoLabel")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal>("PhysicalCount")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("PreviousDamaged")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("PreviousNoLabel")
                         .HasColumnType("numeric");
 
                     b.Property<decimal>("PreviousPhysicalCount")
@@ -4091,6 +4163,95 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("FinishedGoodsTransferNoteId");
 
                     b.ToTable("FinishedGoodsReceiptAdjustments");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AllocateProductionOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchManufacturingRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("DamagedQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FinishedGoodsTransferNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LoadingRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("NoLabelQuantity")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("ReplacedPacks")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("UnitsPerPack")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AllocateProductionOrderId");
+
+                    b.HasIndex("BatchManufacturingRecordId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("FinishedGoodsTransferNoteId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinishedGoodsRepackagings_ReceiptNote")
+                        .HasFilter("\"Source\" = 0 AND \"DeletedAt\" IS NULL");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("LoadingRecordId");
+
+                    b.ToTable("FinishedGoodsRepackagings");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Forms.Form", b =>
@@ -12462,6 +12623,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal>("Loose")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal>("NoLabelAtReceipt")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text");
 
@@ -12503,8 +12667,21 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal>("ReleasedReturnQuantity")
                         .HasColumnType("numeric");
 
+                    b.Property<Guid?>("RepackagingId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("RequiresStockReconciliation")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReturnedById")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ToWarehouseId")
                         .HasColumnType("uuid");
@@ -12536,6 +12713,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("ProductPackingId");
 
                     b.HasIndex("ProductionActivityStepId");
+
+                    b.HasIndex("RepackagingId");
 
                     b.HasIndex("ToWarehouseId");
 
@@ -18526,6 +18705,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<decimal>("Quantity")
                         .HasColumnType("numeric");
 
+                    b.Property<Guid?>("RepackagingId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -18548,6 +18730,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("MaterialId");
 
                     b.HasIndex("ProductionScheduleProductId");
+
+                    b.HasIndex("RepackagingId");
 
                     b.HasIndex("UoMId");
 
@@ -30362,6 +30546,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("LoadingSupervisorId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("UnloadReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -30398,8 +30586,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("AllocateProductionOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("DamagedPacks")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
                     b.Property<Guid>("FinishedGoodsTransferNoteId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsReplacement")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("LoadedPacks")
                         .HasPrecision(29, 10)
@@ -35040,6 +35235,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("CommercialTransaction");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.CommercialTransactions.CommercialTransactionRevision", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.CommercialTransactions.CommercialTransaction", "CommercialTransaction")
+                        .WithMany("Revisions")
+                        .HasForeignKey("CommercialTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CommercialTransaction");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.CompanyWorkingDays.CompanyWorkingDays", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -36140,6 +36346,65 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("FinishedGoodsTransferNoteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.ProductionOrders.AllocateProductionOrder", "AllocateProductionOrder")
+                        .WithMany()
+                        .HasForeignKey("AllocateProductionOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Products.Production.BatchManufacturingRecord", "BatchManufacturingRecord")
+                        .WithMany()
+                        .HasForeignKey("BatchManufacturingRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Departments.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Materials.Batch.FinishedGoodsTransferNote", "FinishedGoodsTransferNote")
+                        .WithMany()
+                        .HasForeignKey("FinishedGoodsTransferNoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Shipping.LoadingRecord", "LoadingRecord")
+                        .WithMany()
+                        .HasForeignKey("LoadingRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("AllocateProductionOrder");
+
+                    b.Navigation("BatchManufacturingRecord");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("FinishedGoodsTransferNote");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("LoadingRecord");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Forms.Form", b =>
@@ -40515,6 +40780,11 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("ProductionActivityStepId");
 
+                    b.HasOne("DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging", "Repackaging")
+                        .WithMany("ResentNotes")
+                        .HasForeignKey("RepackagingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Warehouses.Warehouse", "ToWarehouse")
                         .WithMany()
                         .HasForeignKey("ToWarehouseId");
@@ -40566,6 +40836,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("ProductionActivityStep");
 
                     b.Navigation("Quantities");
+
+                    b.Navigation("Repackaging");
 
                     b.Navigation("ToWarehouse");
 
@@ -43932,6 +44204,11 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging", "Repackaging")
+                        .WithMany()
+                        .HasForeignKey("RepackagingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Base.UnitOfMeasure", "UoM")
                         .WithMany()
                         .HasForeignKey("UoMId")
@@ -43949,6 +44226,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Material");
 
                     b.Navigation("ProductionScheduleProduct");
+
+                    b.Navigation("Repackaging");
 
                     b.Navigation("UoM");
                 });
@@ -52939,6 +53218,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Lines");
 
                     b.Navigation("PackingLists");
+
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Costing.CostingPriceList", b =>
@@ -52979,6 +53260,11 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Contacts");
 
                     b.Navigation("Recoveries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging", b =>
+                {
+                    b.Navigation("ResentNotes");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Forms.Form", b =>

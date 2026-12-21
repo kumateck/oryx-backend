@@ -47,23 +47,28 @@ Packing lists now have a code (PL Ref): `PL-yyMMdd-nnn`; a revision keeps its fi
 
 The migration grants all three, with the same access types, to every role holding `CanGenerateProformaInvoice`.
 
-## PFI, invoice, customer PO and approval
+## PFI, invoice, approval, sending and customer PO
 
-These follow Costing tab 2 and the Customer Purchase Order tabs of the Final Finished Goods Processes document.
+These follow Costing tab 2 and the Customer Purchase Order tabs of the Final Finished Goods Processes document, with the order of
+approval changed on 21 December 2026: the PFI, invoice and packing lists are approved **before** anything goes to the customer.
 
 | Step | Endpoint | Key | Status after |
 | --- | --- | --- | --- |
 | Generate PFI (`PFI-0001`, numbered in sequence as in the process document) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
-| Generate invoice (`INV-0001`), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | Documented ("yet to send PFI") |
-| Send PFI | `POST {id}/send-pfi` | `CanSendProformaInvoice` | PfiSent |
-| Record PO → Reconcile customer PO | `POST {id}/customer-po` | `CanVerifyFinishedGoodsCustomerPo` | AwaitingApproval: always, until a person approves |
-| Approve | `POST {id}/approve` | `CanApproveCommercialTransaction` | Approved ("approved to customer orders") |
-| Reject, with a reason | `POST {id}/reject` | `CanRejectCommercialTransaction` | PfiSent; the PO can be recorded again |
+| Generate invoice (`INV-0001`), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | AwaitingApproval: always, until a person approves |
+| Approve the PFI, invoice and packing lists | `POST {id}/approve` | `CanApproveCommercialTransaction` | Documented (approved, yet to send) |
+| Reject, with a reason | `POST {id}/reject` | `CanRejectCommercialTransaction` | Rejected: cost again or cancel |
+| Send the PFI and packing lists | `POST {id}/send-pfi` | `CanSendProformaInvoice` | PfiSent |
+| Record PO → Reconcile customer PO | `POST {id}/customer-po` | `CanVerifyFinishedGoodsCustomerPo` | Approved ("approved to customer orders"), with no second approval |
+| Cost again | `POST {id}/recost` | `CanCreateCommercialTransaction` | Priced |
 
 - The PFI and the invoice are produced from the transaction's stored prices, before the customer's PO, as the Doc requires. Each is generated once.
 - Recording the PO needs the PO number, a PO date that is not in the future, and the PO file attached to the transaction (`POST /file/CommercialTransaction/{id}/{reference}`, with the same key). Every PFI line must appear once, with the same packs, price and currency. A difference blocks reconciliation.
-- Approval is a direct approval (`docs/approvals.md`). It is decided on the transaction itself and listed in My Pending Approvals. Rejection keeps the reason and returns the transaction to PfiSent.
+- Approval is a direct approval (`docs/approvals.md`). It is decided on the transaction itself and listed in My Pending Approvals. Rejection keeps the reason. Whoever generated the invoice cannot approve it unless a workflow names them.
+- Sending either emails the PFI and every packing list as PDFs (`byEmail` with the address) or records how they were handed over (`message`). The invoice is never sent with them. If the server has no email settings, or the email fails, nothing is recorded as sent.
+- **Before the rule:** a PFI already sent when it came into force was never approved, so its transaction still waits for approval after the PO; rejecting that returns it to PfiSent. The migration moves documents generated but not yet sent to AwaitingApproval.
+- **Cost again:** a packing list can be edited after costing until the customer's PO is matched. The edit sets the transaction to RecostRequired, which stops approval, sending and the PO. Once the list is submitted and approved again, Cost again prices the lists at today's prices, keeps the replaced PFI, invoice and prices as a revision, and the new documents take the same numbers with `-R1`, `-R2`. They need a new approval and must be sent again.
 - If a packing list is cancelled or sent for revision after consolidation, the PFI, invoice, PO and approval steps stop until the transaction is cancelled and the lists consolidated again.
 - Cancelling is allowed until the PO is reconciled. A cancelled transaction keeps its PFI and invoice codes as voided records.
-- `GET customer-orders?approved=false|true` (`CanViewProformaInvoice`) lists the "Yet to Send PFI" tab (Documented, PfiSent, AwaitingApproval) and the "Approved to Customer Orders" tab.
+- `GET customer-orders?approved=false|true` (`CanViewProformaInvoice`) lists the "Yet to Send PFI" tab (every live transaction with a PFI and invoice and no matched PO) and the "Approved to Customer Orders" tab.
 - Migration `AddCommercialTransactionCustomerOrders` adds the columns and unique filtered indexes on `PfiCode` and `InvoiceCode`. It changes no data and grants nothing.

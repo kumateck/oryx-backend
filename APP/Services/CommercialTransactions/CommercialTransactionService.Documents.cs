@@ -23,19 +23,13 @@ public sealed partial class CommercialTransactionService
             if (blocked is not null)
                 return Error.Validation("CommercialTransaction.Price",
                     $"{blocked.Row.PackingListReference}: {blocked.Row.ProductName} ({blocked.Row.PackingStyle}) — {blocked.Row.Problem}");
+            var id = Guid.NewGuid();
             var transaction = new CommercialTransaction
             {
-                Id = Guid.NewGuid(), Code = await NextCode(pricedAt), CustomerId = lists[0].ProductionOrder.CustomerId,
+                Id = id, Lines = Lines(id, priced), Code = await NextCode(pricedAt), CustomerId = lists[0].ProductionOrder.CustomerId,
                 Status = CommercialTransactionStatus.Priced, PricedAt = pricedAt, Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
                 CreatedAt = pricedAt, CreatedById = context.CurrentActorId,
                 PackingLists = lists.Select(list => new CommercialTransactionPackingList { Id = Guid.NewGuid(), AllocateProductionOrderId = list.Id }).ToList(),
-                Lines = priced.Values.SelectMany(lines => lines).Select(line => new CommercialTransactionLine
-                {
-                    Id = Guid.NewGuid(), AllocateProductionOrderId = line.Row.PackingListId, ProductId = line.Row.ProductId,
-                    ProductPackingId = line.Row.ProductPackingId, Quantity = line.Row.Packs, UnitPrice = line.Row.UnitPrice!.Value,
-                    DiscountPercent = line.Row.DiscountPercent, Amount = line.Row.Amount!.Value, CurrencyId = line.Row.CurrencyId!.Value,
-                    PriceSource = line.Row.PriceSource!.Value, CustomerPricingAgreementId = line.AgreementId, PriceListRevisionId = line.RevisionId,
-                }).ToList(),
             };
             var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanCreateCommercialTransaction);
             if (denied is not null) return denied;
@@ -55,15 +49,25 @@ public sealed partial class CommercialTransactionService
             if (transaction is null) return Missing;
             if (transaction.Version != request.Version) return FinishedGoodsStock.Changed;
             // Until the customer's PO is reconciled the transaction can be cancelled; its PFI and invoice are kept as voided records.
-            if (transaction.Status is not (CommercialTransactionStatus.Priced or CommercialTransactionStatus.Documented or CommercialTransactionStatus.PfiSent))
+            if (transaction.Status is CommercialTransactionStatus.Approved or CommercialTransactionStatus.Cancelled || transaction.CustomerPoReconciledAt.HasValue)
                 return Error.Conflict("CommercialTransaction.Status", "Only a transaction whose customer PO has not been reconciled can be cancelled.");
+            // Goods may be loaded before the order is approved; they come off the vehicle before the transaction goes.
+            if (await context.LoadingRecordLines.Where(line => line.LoadingRecord.CommercialTransactionId == id && line.LoadingRecord.DeletedAt == null && line.LoadedPacks > 0)
+                    .Select(line => line.LoadingRecord.Code).Distinct().ToListAsync() is { Count: > 0 } loaded)
+                return Error.Conflict("CommercialTransaction.Loaded", $"Its goods are loaded on {string.Join(", ", loaded)}. Unload them before cancelling.");
             var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanCancelCommercialTransaction);
             if (denied is not null) return denied;
             var now = Now;
             transaction.Status = CommercialTransactionStatus.Cancelled; transaction.CancelledAt = now;
             transaction.CancelledById = context.CurrentActorId; transaction.CancellationReason = reason;
             transaction.Version++; transaction.UpdatedAt = now; transaction.LastUpdatedById = context.CurrentActorId;
-            foreach (var list in transaction.PackingLists.Where(list => list.ReleasedAt == null)) list.ReleasedAt = now;
+            var released = transaction.PackingLists.Where(list => list.ReleasedAt == null).ToList();
+            foreach (var list in released) list.ReleasedAt = now;
+            // Damaged packs not replaced yet are no longer owed: a new transaction prices what each packing list holds.
+            var listIds = released.Select(list => list.AllocateProductionOrderId).ToList();
+            foreach (var damage in await context.FinishedGoodsRepackagings.Where(item => item.Source == DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackagingSource.Loading
+                         && item.AllocateProductionOrderId != null && listIds.Contains(item.AllocateProductionOrderId.Value) && item.DamagedQuantity > item.ReplacedPacks * item.UnitsPerPack).ToListAsync())
+                damage.AllocateProductionOrderId = null;
             await context.SaveChangesAsync();
             return Result.Success();
         });
@@ -159,7 +163,8 @@ public sealed partial class CommercialTransactionService
                 Link = $"/api/v1/file/{ModelType.ToLower()}/{id}/{Uri.EscapeDataString(file.Reference ?? "")}",
             }).ToList(),
             CustomerAddress = customer?.Address, CustomerEmail = customer?.Email, CustomerPhone = customer?.Phone,
-            PfiCode = summary.PfiCode, InvoiceCode = summary.InvoiceCode, PfiSentAt = summary.PfiSentAt, CustomerPoNumber = summary.CustomerPoNumber,
+            PfiCode = summary.PfiCode, InvoiceCode = summary.InvoiceCode, PfiSentAt = summary.PfiSentAt, DocumentsApprovedAt = summary.DocumentsApprovedAt,
+            RevisionNumber = summary.RevisionNumber, PfiSentTo = transaction.PfiSentTo, Revisions = await Revisions(id), CustomerPoNumber = summary.CustomerPoNumber,
             CustomerPoDate = summary.CustomerPoDate, ApprovedAt = summary.ApprovedAt, RejectedAt = summary.RejectedAt, RejectionReason = summary.RejectionReason,
             PfiGeneratedAt = transaction.PfiGeneratedAt, PfiGeneratedBy = Name(people, transaction.PfiGeneratedById),
             InvoiceGeneratedAt = transaction.InvoiceGeneratedAt, InvoiceGeneratedBy = Name(people, transaction.InvoiceGeneratedById),
@@ -178,6 +183,7 @@ public sealed partial class CommercialTransactionService
                 TotalPacks = transaction.Lines.Where(line => line.AllocateProductionOrderId == list.Id).Sum(line => line.Quantity),
                 Changed = transaction.Status is not (CommercialTransactionStatus.Cancelled or CommercialTransactionStatus.Approved)
                     && (list.CancelledAt.HasValue || list.RevisionRequiredAt.HasValue || list.DeletedAt.HasValue),
+                AwaitingApproval = transaction.Status == CommercialTransactionStatus.RecostRequired && (list.SubmittedAt is null || !list.Approved),
             }).ToList(),
         };
     }
@@ -196,7 +202,7 @@ public sealed partial class CommercialTransactionService
         var rows = await context.CommercialTransactions.AsNoTracking().Where(item => ids.Contains(item.Id)).Select(item => new
         {
             item.Id, item.Code, item.Status, item.CustomerId, CustomerName = item.Customer.Name, item.CreatedAt, item.PricedAt, item.Version,
-            item.PfiCode, item.InvoiceCode, item.PfiSentAt, item.CustomerPoNumber, item.CustomerPoDate, item.ApprovedAt, item.RejectedAt, item.RejectionReason,
+            item.PfiCode, item.InvoiceCode, item.PfiSentAt, item.DocumentsApprovedAt, item.RevisionNumber, item.CustomerPoNumber, item.CustomerPoDate, item.ApprovedAt, item.RejectedAt, item.RejectionReason,
             CreatedBy = item.CreatedBy == null ? null : item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
             PackingListCount = item.PackingLists.Count,
             Lines = item.Lines.Select(line => new { line.Quantity, line.Amount, line.CurrencyId }).ToList(),
@@ -206,7 +212,7 @@ public sealed partial class CommercialTransactionService
         {
             Id = row.Id, Code = row.Code, Status = row.Status, CustomerId = row.CustomerId, CustomerName = row.CustomerName,
             CreatedAt = row.CreatedAt, CreatedBy = row.CreatedBy?.Trim(), PricedAt = row.PricedAt, Version = row.Version,
-            PfiCode = row.PfiCode, InvoiceCode = row.InvoiceCode, PfiSentAt = row.PfiSentAt, CustomerPoNumber = row.CustomerPoNumber,
+            PfiCode = row.PfiCode, InvoiceCode = row.InvoiceCode, PfiSentAt = row.PfiSentAt, DocumentsApprovedAt = row.DocumentsApprovedAt, RevisionNumber = row.RevisionNumber, CustomerPoNumber = row.CustomerPoNumber,
             CustomerPoDate = row.CustomerPoDate, ApprovedAt = row.ApprovedAt, RejectedAt = row.RejectedAt, RejectionReason = row.RejectionReason,
             PackingListCount = row.PackingListCount, TotalPacks = row.Lines.Sum(line => line.Quantity),
             Totals = row.Lines.GroupBy(line => line.CurrencyId).Select(group =>

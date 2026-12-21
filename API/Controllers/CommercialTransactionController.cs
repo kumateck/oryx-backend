@@ -97,12 +97,21 @@ public class CommercialTransactionController(CommercialTransactionService transa
     public async Task<IResult> GenerateCommercialTransactionInvoice(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
         Created(await transactions.GenerateInvoice(id, request));
 
-    /// <summary>"Send PFI" to the customer.</summary>
+    /// <summary>"Cost again" after a packing list was edited or the documents were rejected.</summary>
+    [HttpPost("{id:guid}/recost")]
+    [Authorize(PermissionKeys.CanCreateCommercialTransaction)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecostCommercialTransaction(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
+        Created(await transactions.Recost(id, request));
+
+    /// <summary>Sends the approved PFI and packing lists to the customer, by email or another way. Never the invoice.</summary>
     [HttpPost("{id:guid}/send-pfi")]
     [Authorize(PermissionKeys.CanSendProformaInvoice)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(CommercialTransactionCreatedDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IResult> SendCommercialTransactionPfi(Guid id, [FromBody] CommercialTransactionStepRequest request) =>
+    public async Task<IResult> SendCommercialTransactionPfi(Guid id, [FromBody] SendCommercialTransactionPfiRequest request) =>
         Created(await transactions.SendPfi(id, request));
 
     /// <summary>"Record PO" → "Reconcile Customer PO": the PO must match the PFI line by line.</summary>
@@ -113,7 +122,7 @@ public class CommercialTransactionController(CommercialTransactionService transa
     public async Task<IResult> RecordCommercialTransactionCustomerPo(Guid id, [FromBody] RecordCustomerPoRequest request) =>
         Created(await transactions.RecordCustomerPo(id, request));
 
-    /// <summary>Approves the PFI, invoice, customer PO and packing lists together.</summary>
+    /// <summary>Approves the PFI, invoice and packing lists together, before they go to the customer.</summary>
     [HttpPost("{id:guid}/approve")]
     [Authorize(PermissionKeys.CanApproveCommercialTransaction)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -124,7 +133,7 @@ public class CommercialTransactionController(CommercialTransactionService transa
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
-    /// <summary>Rejects the reconciled customer PO with a reason; the PO can be recorded again.</summary>
+    /// <summary>Rejects the documents with a reason; Costing costs the transaction again or cancels it.</summary>
     [HttpPost("{id:guid}/reject")]
     [Authorize(PermissionKeys.CanRejectCommercialTransaction)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

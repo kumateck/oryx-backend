@@ -24,6 +24,7 @@ public partial class ApplicationDbContext
         var loadingLine = builder.Entity<LoadingRecordLine>();
         loadingLine.Property(item => item.PlannedPacks).HasPrecision(29, 10);
         loadingLine.Property(item => item.LoadedPacks).HasPrecision(29, 10);
+        loadingLine.Property(item => item.DamagedPacks).HasPrecision(29, 10);
         loadingLine.Property(item => item.UnitsPerPack).HasPrecision(29, 10);
         loadingLine.HasOne(item => item.AllocateProductionOrder).WithMany().HasForeignKey(item => item.AllocateProductionOrderId).OnDelete(DeleteBehavior.Restrict);
         loadingLine.HasOne(item => item.Product).WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Restrict);

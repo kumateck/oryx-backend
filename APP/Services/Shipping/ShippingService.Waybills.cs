@@ -14,8 +14,9 @@ public sealed partial class ShippingService
         FinishedGoodsStock.Write(context, PermissionKeys.CanCreateWaybillForFgw, null, async () =>
         {
             if (request is null || !Enum.IsDefined(request.DeliveryMethod)) return Error.Validation("Waybill.Method", "Choose the delivery method.");
-            var record = await context.LoadingRecords.Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == request.LoadingRecordId);
+            var record = await context.LoadingRecords.Include(item => item.Lines).Include(item => item.CommercialTransaction).FirstOrDefaultAsync(item => item.Id == request.LoadingRecordId);
             if (record is null) return Error.NotFound("Waybill.Loading", "Loading record not found.");
+            if (NotYetApproved(record) is { } early) return early;
             if (await context.ShipmentWaybills.AnyAsync(item => item.LoadingRecordId == record.Id))
                 return Error.Conflict("Waybill.Exists", "This loading record already has its waybill.");
             var lines = record.Lines.Where(line => line.LoadedPacks > 0).ToList();
@@ -32,13 +33,18 @@ public sealed partial class ShippingService
             return saved.IsFailure ? saved.Error : Result.Success(new ShippingCreatedDto { Id = waybill.Id, Code = waybill.Code });
         });
 
+    /// <summary>A vehicle may be loaded before the order is approved, but nothing leaves until it is.</summary>
+    private static Error NotYetApproved(LoadingRecord record) => record.CommercialTransaction?.Status == DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.Approved ? null
+        : Error.Validation("Shipping.NotApproved", $"{record.CommercialTransaction?.Code} is not approved to customer orders yet. The goods stay loaded; the waybill and dispatch wait for the approval.");
+
     /// <summary>Dispatch: the goods leave. Issues the loaded packs from stock, batch by batch, once.</summary>
     public Task<Result> Dispatch(Guid id) => FinishedGoodsStock.Write(context, PermissionKeys.CanDispatchFinishedGoods, null, async () =>
     {
-        var waybill = await context.ShipmentWaybills.Include(item => item.LoadingRecord)
+        var waybill = await context.ShipmentWaybills.Include(item => item.LoadingRecord).ThenInclude(item => item.CommercialTransaction)
             .Include(item => item.Lines).ThenInclude(line => line.LoadingRecordLine).FirstOrDefaultAsync(item => item.Id == id);
         if (waybill is null) return Error.NotFound("Waybill.NotFound", "Waybill not found.");
         if (waybill.Status != ShipmentWaybillStatus.ReadyForDispatch) return Error.Conflict("Waybill.Dispatched", "This waybill has already been dispatched.");
+        if (NotYetApproved(waybill.LoadingRecord) is { } early) return early;
         var actor = context.CurrentActorId ?? Guid.Empty;
         foreach (var group in waybill.Lines.GroupBy(line => line.LoadingRecordLine.FinishedGoodsTransferNoteId))
         {
@@ -107,8 +113,11 @@ public sealed partial class ShippingService
             .Where(list => ids.Contains(list.Id)).ToListAsync();
         var carried = await context.ShipmentWaybillLines.Where(line => ids.Contains(line.LoadingRecordLine.AllocateProductionOrderId))
             .Select(line => new { line.LoadingRecordLine.AllocateProductionOrderId, line.LoadedPacks, line.ShipmentWaybill.Status }).ToListAsync();
+        // Packs damaged while loading and not replaced yet still have to go out.
+        var owed = (await Unreplaced(ids)).Select(item => item.AllocateProductionOrderId!.Value).ToHashSet();
         foreach (var list in lists)
         {
+            if (owed.Contains(list.Id)) continue;
             var packs = list.Products.SelectMany(product => product.FulfilledQuantities).Sum(line => line.Quantity);
             var mine = carried.Where(line => line.AllocateProductionOrderId == list.Id).ToList();
             var gone = mine.Where(line => line.Status != ShipmentWaybillStatus.ReadyForDispatch).Sum(line => line.LoadedPacks);

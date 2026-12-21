@@ -70,6 +70,8 @@ public class CreateProductionExtraPacking
     public Guid MaterialId { get; set; }
     public Guid UoMId { get; set; }
     public decimal Quantity { get; set; }
+    /// <summary>The returned shippers the material is for, when it is requested to repackage them.</summary>
+    public Guid? RepackagingId { get; set; }
 }
 
 public class ProductionExtraPacking : BaseEntity, IRequireApproval, IRejectable
@@ -84,6 +86,9 @@ public class ProductionExtraPacking : BaseEntity, IRequireApproval, IRejectable
     public UnitOfMeasure UoM { get; set; }
     public decimal Quantity { get; set; }
     public ProductionExtraPackingStatus Status { get; set; }
+    /// <summary>The returned finished goods this material repackages.</summary>
+    public Guid? RepackagingId { get; set; }
+    public DOMAIN.Entities.FinishedGoods.FinishedGoodsRepackaging Repackaging { get; set; }
     public DateTime? IssuedAt { get; set; }
     public Guid? IssuedById { get; set; }
     public User IssuedBy { get; set; }
