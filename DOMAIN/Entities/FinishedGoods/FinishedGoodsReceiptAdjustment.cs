@@ -9,11 +9,13 @@ public class FinishedGoodsReceiptAdjustment
     public decimal PreviousReceived { get; set; }
     public decimal PreviousQuarantined { get; set; }
     public decimal PreviousDamaged { get; set; }
+    public decimal PreviousNoLabel { get; set; }
     public decimal PreviousRejected { get; set; }
     public decimal PhysicalCount { get; set; }
     public decimal Received { get; set; }
     public decimal Quarantined { get; set; }
     public decimal Damaged { get; set; }
+    public decimal NoLabel { get; set; }
     public decimal Rejected { get; set; }
     public string Reason { get; set; }
     public Guid AdjustedById { get; set; }
@@ -27,11 +29,13 @@ public class FinishedGoodsReceiptAdjustmentDto
     public decimal PreviousReceived { get; set; }
     public decimal PreviousQuarantined { get; set; }
     public decimal PreviousDamaged { get; set; }
+    public decimal PreviousNoLabel { get; set; }
     public decimal PreviousRejected { get; set; }
     public decimal PhysicalCount { get; set; }
     public decimal Received { get; set; }
     public decimal Quarantined { get; set; }
     public decimal Damaged { get; set; }
+    public decimal NoLabel { get; set; }
     public decimal Rejected { get; set; }
     public string Reason { get; set; }
     public string AdjustedBy { get; set; }

@@ -649,7 +649,9 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         [FromQuery] Division? division = null,
         [FromQuery] bool? onlyApproved = null,
         [FromQuery] bool? partial = null,
-        [FromQuery] bool? fulfilled = null
+        [FromQuery] bool? fulfilled = null,
+        [FromQuery] Guid? productDepartmentId = null,
+        [FromQuery] bool? returned = null
         )
     {
         var departmentId = (string)HttpContext.Items["Department"];
@@ -659,7 +661,7 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         
         var result = await repository
             .GetFinishedGoodsTransferNote(roleIds[0], Guid.Parse(departmentId), 
-                page, pageSize, searchQuery, division, onlyApproved, partial, fulfilled);
+                page, pageSize, searchQuery, division, onlyApproved, partial, fulfilled, productDepartmentId, returned);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -718,7 +720,7 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     }
 
     /// <summary>
-    /// "Adjust" a received transfer: the corrected physical count, quarantined, damaged and rejected packs, and the reason.
+    /// "Adjust" a received transfer: the corrected physical count, damaged and unlabelled packs, and the reason.
     /// </summary>
     [HttpPut("finished-goods-transfer-note/{id:guid}/receipt")]
     [Authorize(PermissionKeys.CanAdjustFgtnReceipt)]
@@ -728,6 +730,20 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     public async Task<IResult> AdjustTransferNoteReceipt([FromRoute] Guid id, [FromBody] AdjustTransferNoteReceiptRequest request)
     {
         var result = await repository.AdjustTransferNoteReceipt(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Sends a whole transfer back to the department because it was sent by mistake. Only before it is received.
+    /// </summary>
+    [HttpPut("finished-goods-transfer-note/{id:guid}/return")]
+    [Authorize(PermissionKeys.CanReturnFgtn)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnTransferNote([FromRoute] Guid id, [FromBody] DOMAIN.Entities.FinishedGoods.ReturnTransferNoteRequest request)
+    {
+        var result = await repository.ReturnTransferNote(id, request);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 

@@ -43,7 +43,7 @@ public class FinishedGoodsController(ApplicationDbContext context, APP.IReposito
     [HttpGet("recalls")]
     [Authorize(PermissionKeys.CanViewProductRecalls)]
     [ProducesResponseType(typeof(Paginateable<IEnumerable<FinishedGoodsRecallSummaryDto>>), StatusCodes.Status200OK)]
-    public async Task<IResult> Recalls(string searchQuery = null, int page = 1, int pageSize = 30, DOMAIN.Entities.Products.Division? division = null) => TypedResults.Ok(await Workflow.Recalls(searchQuery, page, pageSize, division));
+    public async Task<IResult> Recalls(string searchQuery = null, int page = 1, int pageSize = 30, DOMAIN.Entities.Products.Division? division = null, Guid? departmentId = null) => TypedResults.Ok(await Workflow.Recalls(searchQuery, page, pageSize, division, departmentId));
     [HttpGet("recalls/{id:guid}")]
     [Authorize(PermissionKeys.CanViewProductRecalls)]
     [ProducesResponseType(typeof(FinishedGoodsRecallDetailDto), StatusCodes.Status200OK)]

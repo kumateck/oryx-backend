@@ -63,12 +63,13 @@ public sealed partial class FinishedGoodsWorkflow
         return await Save(PermissionKeys.CanUpdateProductRecallDecision);
     });
 
-    public async Task<Paginateable<IEnumerable<FinishedGoodsRecallSummaryDto>>> Recalls(string search, int page = 1, int pageSize = 30, DOMAIN.Entities.Products.Division? division = null)
+    public async Task<Paginateable<IEnumerable<FinishedGoodsRecallSummaryDto>>> Recalls(string search, int page = 1, int pageSize = 30, DOMAIN.Entities.Products.Division? division = null, Guid? departmentId = null)
     {
         using var allProducts = db.SeeProductsOfAllDepartments();
         var query = db.FinishedGoodsRecalls.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search)) query = query.WhereSearch(search, r => r.Code, r => r.Reason, r => r.BatchManufacturingRecord.BatchNumber);
         if (division.HasValue) query = query.Where(r => r.BatchManufacturingRecord.ProductionScheduleProduct.Product.Division == division.Value);
+        if (departmentId.HasValue) query = query.Where(r => r.BatchManufacturingRecord.ProductionScheduleProduct.Product.DepartmentId == departmentId.Value);
         var rows = query.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => new FinishedGoodsRecallSummaryDto {
             Id = r.Id, Code = r.Code, BatchManufacturingRecordId = r.BatchManufacturingRecordId, BatchNumber = r.BatchManufacturingRecord.BatchNumber,
             ProductName = r.BatchManufacturingRecord.ProductionScheduleProduct.Product.Name, Reason = r.Reason, RegulatoryClassification = r.RegulatoryClassification,
@@ -92,7 +93,7 @@ public sealed partial class FinishedGoodsWorkflow
         var waybills = await db.ProductionOrderWaybills.IgnoreQueryFilters().AsNoTracking().Where(w => ids.Contains(w.AllocateProductionOrderId)).OrderBy(w => w.Voided).ThenByDescending(w => w.CreatedAt).ToListAsync();
         var notes = await db.FinishedGoodsTransferNotes.IgnoreAutoIncludes().AsNoTracking().Where(n => n.BatchManufacturingRecordId == batchId).ToListAsync();
         return new FinishedGoodsRecallDetailDto {
-            TransferVariance = notes.Where(n => n.IsApproved).Sum(n => Math.Max(0, n.TotalQuantity - n.QuantityReceived)),
+            TransferVariance = notes.Where(n => n.IsApproved).Sum(n => Math.Max(0, n.TotalQuantity - n.QuantityReceived - n.DamagedAtReceipt - n.NoLabelAtReceipt)),
             History = await db.InventoryLedgers.AsNoTracking().Where(l => l.ReferenceId == id.ToString() && (l.TransactionType == "FgRecallClose" || l.TransactionType == "FgRecallReopen" || l.TransactionType == "FgRecallDecision"))
                 .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id).Select(l => new FinishedGoodsRecallHistoryDto { Id = l.Id, Event = l.TransactionType,
                     Evidence = l.Notes, Actor = l.CreatedBy.FirstName + " " + l.CreatedBy.LastName, At = l.CreatedAt }).ToListAsync(),
@@ -186,8 +187,11 @@ public sealed partial class FinishedGoodsWorkflow
     {
         var recall = await db.FinishedGoodsRecalls.FirstOrDefaultAsync(r => r.Id == id);
         if (recall is null || recall.Closed) return Error.Validation("Recall.State", "Choose an open recall.");
-        if (await db.FinishedGoodsTransferNotes.AnyAsync(n => n.BatchManufacturingRecordId == recall.BatchManufacturingRecordId && !n.IsApproved))
+        if (await db.FinishedGoodsTransferNotes.AnyAsync(n => n.BatchManufacturingRecordId == recall.BatchManufacturingRecordId && !n.IsApproved && n.ReturnedAt == null))
             return Error.Validation("Recall.TransferReceipts", "Account for every generated transfer, including goods still awaiting store acceptance, before closure.");
+        if (await db.FinishedGoodsRepackagings.AnyAsync(r => r.BatchManufacturingRecordId == recall.BatchManufacturingRecordId
+                && r.DamagedQuantity + r.NoLabelQuantity > r.ResentNotes.Where(n => n.ReturnedAt == null).Sum(n => n.TotalQuantity)))
+            return Error.Validation("Recall.Repackaging", "Shippers of this batch are still with production for repackaging. Account for them before closure.");
         if (request.Evidence?.Length > 700)
             return Error.Validation("Recall.Report", "Use a final report reference and summary within 700 characters; retain the detailed signed report under that reference.");
         if (await db.FinishedGoodsTransferNotes.AnyAsync(n => n.BatchManufacturingRecordId == recall.BatchManufacturingRecordId && n.RequiresStockReconciliation))

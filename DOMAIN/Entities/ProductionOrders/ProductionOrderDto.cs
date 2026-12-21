@@ -153,6 +153,8 @@ public class AllocateProductionOrderDto
     public decimal TotalPacks { get; set; }
     /// <summary>The live commercial transaction holding the list (Costed), if any.</summary>
     public string CommercialTransactionCode { get; set; }
+    /// <summary>The customer's PO is matched, so the list can no longer be edited. Before that an edit makes Costing cost it again.</summary>
+    public bool CustomerPoMatched { get; set; }
 }
 
 public class AllocateProductionOrderProductDto

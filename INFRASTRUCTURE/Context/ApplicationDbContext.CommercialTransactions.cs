@@ -9,6 +9,8 @@ public partial class ApplicationDbContext
     public DbSet<CommercialTransactionPackingList> CommercialTransactionPackingLists => Set<CommercialTransactionPackingList>();
     public DbSet<CommercialTransactionLine> CommercialTransactionLines => Set<CommercialTransactionLine>();
 
+    public DbSet<CommercialTransactionRevision> CommercialTransactionRevisions => Set<CommercialTransactionRevision>();
+
     private static void ConfigureCommercialTransactions(ModelBuilder builder)
     {
         var transaction = builder.Entity<CommercialTransaction>();
@@ -24,6 +26,9 @@ public partial class ApplicationDbContext
             .HasForeignKey(item => item.CommercialTransactionId).OnDelete(DeleteBehavior.Cascade);
         transaction.HasMany(item => item.Lines).WithOne(item => item.CommercialTransaction)
             .HasForeignKey(item => item.CommercialTransactionId).OnDelete(DeleteBehavior.Cascade);
+        transaction.HasMany(item => item.Revisions).WithOne(item => item.CommercialTransaction)
+            .HasForeignKey(item => item.CommercialTransactionId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<CommercialTransactionRevision>().HasIndex(item => new { item.CommercialTransactionId, item.RevisionNumber }).IsUnique();
         var list = builder.Entity<CommercialTransactionPackingList>();
         // A packing list belongs to at most one live transaction.
         list.HasIndex(item => item.AllocateProductionOrderId).IsUnique().HasFilter("\"ReleasedAt\" IS NULL")

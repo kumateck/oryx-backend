@@ -14,7 +14,7 @@ namespace API.Controllers;
 [Tags("Shipping")]
 public class ShippingController(ShippingService shipping) : ControllerBase
 {
-    /// <summary>Approved commercial transactions with packs still to load.</summary>
+    /// <summary>Commercial transactions with packs still to load, before or after approval.</summary>
     [HttpGet("ready-for-loading")]
     [Authorize(PermissionKeys.CanViewFinishedGoodsShipping)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<ReadyForLoadingDto>))]
@@ -41,6 +41,18 @@ public class ShippingController(ShippingService shipping) : ControllerBase
     {
         var result = await shipping.CreateLoadingRecord(request);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Unloads a vehicle that has not been dispatched, with the reason.</summary>
+    [HttpPut("loading-records/{id:guid}/unload")]
+    [Authorize(PermissionKeys.CanUnloadFinishedGoods)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> UnloadLoadingRecord(Guid id, [FromBody] UnloadRequest request)
+    {
+        var result = await shipping.Unload(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
     [HttpGet("waybills")]

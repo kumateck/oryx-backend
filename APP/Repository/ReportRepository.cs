@@ -2326,7 +2326,7 @@ public partial class ReportRepository(
             .Include(f => f.BatchManufacturingRecord)
                 .ThenInclude(bmr => bmr.ProductionScheduleProduct)
                     .ThenInclude(psp => psp.Product)
-            .Where(f => !f.DeletedAt.HasValue);
+            .Where(f => !f.DeletedAt.HasValue && f.ReturnedAt == null);
 
         if (filter.DepartmentId.HasValue)
         {
@@ -2387,12 +2387,12 @@ public partial class ReportRepository(
         var totalFgtn = pendingFgtn + acceptedFgtn;
 
         var inventorySummary = await fgtnQuery
-            .Where(f => f.IsApproved && f.TotalQuantity - f.AllocatedQuantity > 0)
+            .Where(f => f.IsApproved && f.QuantityReceived + f.AdjustmentQuantity + f.ReleasedReturnQuantity - f.AllocatedQuantity > 0)
             .GroupBy(f => f.UoM == null ? "Unspecified" : f.UoM.Symbol)
             .Select(g => new FgtnInventoryQuantityDto
             {
                 Uom = g.Key,
-                AvailableQuantity = g.Sum(f => f.TotalQuantity - f.AllocatedQuantity),
+                AvailableQuantity = g.Sum(f => f.QuantityReceived + f.AdjustmentQuantity + f.ReleasedReturnQuantity - f.AllocatedQuantity),
                 BatchCount = g.Select(f => f.BatchManufacturingRecordId).Distinct().Count(),
             })
             .OrderBy(x => x.Uom)
@@ -7280,7 +7280,7 @@ public partial class ReportRepository(
     {
         var query = context
             .FinishedGoodsTransferNotes.IgnoreQueryFilters()
-            .Where(f => f.DeletedAt == null);
+            .Where(f => f.DeletedAt == null && f.ReturnedAt == null);
 
         if (filter.DepartmentId.HasValue)
             query = query.Where(f => f.FromWarehouse.DepartmentId == filter.DepartmentId.Value);

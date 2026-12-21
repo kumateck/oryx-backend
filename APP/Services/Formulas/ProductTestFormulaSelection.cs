@@ -40,35 +40,94 @@ internal sealed record ProductTestFormulaSelection(Guid? RevisionId, string Defi
                     && answer.Response.ProductionActivityStepId == test.ProductionActivityStepId
                     && answer.Response.DeletedAt == null))
             .Select(field => new { field.Id, field.QuestionId, field.Question.Label,
-                Legacy = field.Question.Options.Select(option => option.Name).FirstOrDefault() })
+                InUse = field.Question.Options.OrderByDescending(option => option.CreatedAt).Select(option => new { option.Name, option.CreatedAt }).FirstOrDefault() })
             .ToListAsync();
-        var questionIds = fields.Select(field => field.QuestionId).Distinct().ToList();
-        var revisions = await db.QuestionFormulaDefinitions.AsNoTracking()
-            .Where(link => questionIds.Contains(link.QuestionId))
-            .SelectMany(link => link.FormulaDefinition.Revisions, (link, revision) => new
-            {
-                link.QuestionId, revision.Id, revision.Revision, revision.Status,
-                revision.EffectiveAt, revision.RetiredAt, revision.AuthoringPayloadJson
-            })
-            .ToListAsync();
-        var byQuestion = revisions.ToLookup(revision => revision.QuestionId);
+        var byQuestion = await Revisions(db, fields.Select(field => field.QuestionId).Distinct().ToList());
         var selections = new Dictionary<Guid, ProductTestFormulaSelection>();
+        var unapproved = new List<string>();
         foreach (var field in fields)
         {
-            var approved = byQuestion[field.QuestionId].Where(revision =>
-                    revision.EffectiveAt <= startedAt && (revision.Status == FormulaRevisionStatus.Approved
-                        || revision.Status == FormulaRevisionStatus.Retired && revision.RetiredAt > startedAt))
-                .MaxBy(revision => revision.Revision);
-            if (approved is null && byQuestion.Contains(field.QuestionId))
-                return Error.Conflict("ATR.FormulaApproval", $"Approve the formula for \"{field.Label}\" before starting this test.");
+            var history = byQuestion[field.QuestionId].ToList();
+            if (Waiting(field.Label, field.InUse?.Name, field.InUse?.CreatedAt, history, startedAt) is { } waiting)
+            {
+                unapproved.Add(waiting);
+                continue;
+            }
+            var approved = InForce(history, startedAt);
             var definition = string.IsNullOrWhiteSpace(approved?.AuthoringPayloadJson)
-                ? field.Legacy : approved.AuthoringPayloadJson;
+                ? field.InUse?.Name : approved.AuthoringPayloadJson;
             if (string.IsNullOrWhiteSpace(definition))
                 return Error.Conflict("ATR.FormulaConfiguration", $"The formula for \"{field.Label}\" has no worksheet configuration.");
             selections.Add(field.Id, new(approved?.Id, definition));
         }
+        if (unapproved.Count > 0)
+            return Error.Conflict("ATR.FormulaApproval",
+                $"This test cannot start until its formulas are approved. {string.Join(" ", unapproved.Distinct())} Repairing a test does not approve a formula.");
         return Result.Success(JsonSerializer.Serialize(selections));
     }
+
+    /// <summary>
+    /// Refuses to put a formula question on a worksheet template while a test using it could not start. It is checked here, when
+    /// QC builds the template, so it is not discovered by the analyst at the bench.
+    /// </summary>
+    internal static async Task<Error?> PlacementProblem(ApplicationDbContext db, IEnumerable<Guid> questionIds)
+    {
+        var ids = questionIds.Distinct().ToList();
+        if (ids.Count == 0) return null;
+        var questions = await db.Questions.AsNoTracking().Where(question => ids.Contains(question.Id) && question.Type == QuestionType.Formula)
+            .Select(question => new { question.Id, question.Label,
+                InUse = question.Options.OrderByDescending(option => option.CreatedAt).Select(option => new { option.Name, option.CreatedAt }).FirstOrDefault() })
+            .ToListAsync();
+        var byQuestion = await Revisions(db, questions.Select(question => question.Id).ToList());
+        var now = DateTime.UtcNow;
+        var waiting = questions.Select(question => Waiting(question.Label, question.InUse?.Name, question.InUse?.CreatedAt, byQuestion[question.Id].ToList(), now))
+            .Where(problem => problem is not null).ToList();
+        return waiting.Count == 0 ? null : Error.Conflict("Form.FormulaApproval",
+            $"Approve these formulas before adding them to a template, otherwise its tests cannot start. {string.Join(" ", waiting)}");
+    }
+
+    private sealed record QuestionRevision(Guid QuestionId, Guid Id, int Revision, FormulaRevisionStatus Status, DateTime? EffectiveAt, DateTime? RetiredAt,
+        DateTime? ReviewedAt, DateTime CreatedAt, string? AuthoringPayloadJson);
+
+    private static async Task<ILookup<Guid, QuestionRevision>> Revisions(ApplicationDbContext db, IReadOnlyCollection<Guid> questionIds) =>
+        (await db.QuestionFormulaDefinitions.AsNoTracking().Where(link => questionIds.Contains(link.QuestionId))
+            .SelectMany(link => link.FormulaDefinition.Revisions, (link, revision) => new QuestionRevision(link.QuestionId, revision.Id, revision.Revision,
+                revision.Status, revision.EffectiveAt, revision.RetiredAt, revision.ReviewedAt, revision.CreatedAt, revision.AuthoringPayloadJson))
+            .ToListAsync()).ToLookup(revision => revision.QuestionId);
+
+    private static QuestionRevision? InForce(IEnumerable<QuestionRevision> revisions, DateTime at) => revisions.Where(revision =>
+            revision.EffectiveAt <= at && (revision.Status == FormulaRevisionStatus.Approved
+                || revision.Status == FormulaRevisionStatus.Retired && revision.RetiredAt > at))
+        .MaxBy(revision => revision.Revision);
+
+    /// <summary>
+    /// What a formula question still waits for, or null when it can be used. A formula already used before its first draft was saved
+    /// stays in use until a revision replaces it: saving an edit must neither change nor stop testing. A question that began as a
+    /// draft has never had a formula anyone approved.
+    /// </summary>
+    private static string? Waiting(string label, string? formula, DateTime? savedAt, IReadOnlyCollection<QuestionRevision> revisions, DateTime at)
+    {
+        if (revisions.Count == 0 || InForce(revisions, at) is not null || UsedBeforeDrafts(formula, savedAt, revisions)) return null;
+        var latest = revisions.MaxBy(revision => revision.Revision)!;
+        return Unapproved(label, latest.Revision, latest.Status, latest.ReviewedAt.HasValue);
+    }
+
+    /// <summary>
+    /// Whether the question's own formula predates its revisions and none of them ever took effect. A question created with its first
+    /// draft saves both in one request, so its formula is that draft.
+    /// </summary>
+    private static bool UsedBeforeDrafts(string? formula, DateTime? savedAt, IReadOnlyCollection<QuestionRevision> revisions) =>
+        !string.IsNullOrWhiteSpace(formula) && savedAt.HasValue && revisions.All(revision => revision.EffectiveAt is null)
+            && savedAt.Value < revisions.Min(revision => revision.CreatedAt) - TimeSpan.FromMinutes(5);
+
+    /// <summary>Where a formula with no approved revision is waiting, and what moves it on.</summary>
+    private static string Unapproved(string label, int revision, FormulaRevisionStatus status, bool reviewed) => (status, reviewed) switch
+    {
+        (FormulaRevisionStatus.InReview, false) => $"\"{label}\" revision {revision} is waiting in Formula Reviews.",
+        (FormulaRevisionStatus.InReview, true) => $"\"{label}\" revision {revision} has been reviewed and is waiting in Formula Approvals.",
+        (FormulaRevisionStatus.Draft, _) => $"\"{label}\" revision {revision} is a draft nobody has submitted: open the question, validate it and choose Submit for review.",
+        _ => $"\"{label}\" has no approved revision in force: save and approve a new one.",
+    };
 
     internal static async Task<Dictionary<Guid, Dictionary<Guid, ProductTestFormulaSelection>>> ForResponses(
         ApplicationDbContext db, IEnumerable<Guid> responseIds)

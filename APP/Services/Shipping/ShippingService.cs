@@ -10,8 +10,8 @@ using SHARED;
 namespace APP.Services.Shipping;
 
 /// <summary>
-/// Loading, Batch Substitution, Waybills and Delivery for approved commercial transactions. A transaction is loaded in one or
-/// more loading records (LD); each loading record gets one waybill (WB) from the packs actually loaded; Dispatch issues the
+/// Loading, Batch Substitution, Waybills and Delivery for commercial transactions. A transaction can be loaded before or after it
+/// is approved to customer orders; its waybill and dispatch wait for that approval. It is loaded in one or more loading records (LD); each loading record gets one waybill (WB) from the packs actually loaded; Dispatch issues the
 /// stock; the proof of delivery records what the customer received. Batch substitutions (BS) swap packs of a packing list to
 /// another eligible batch once approved, up to dispatch.
 /// </summary>
@@ -72,6 +72,9 @@ public sealed partial class ShippingService(ApplicationDbContext context, TimePr
     {
         var ids = transaction.PackingLists.Where(item => item.ReleasedAt == null).Select(item => item.AllocateProductionOrderId).ToList();
         var lists = await ListsWithStock.AsNoTracking().Where(list => ids.Contains(list.Id) && list.CancelledAt == null).ToListAsync();
+        // Before the order is approved, a packing list that was edited or awaits revision is not settled, so it is not loaded.
+        if (transaction.Status != CommercialTransactionStatus.Approved)
+            lists = lists.Where(list => list.SubmittedAt != null && list.Approved && list.RevisionRequiredAt == null).ToList();
         var loaded = await Loaded(ids);
         return lists.SelectMany(list => list.Products.SelectMany(product => product.FulfilledQuantities
                 .GroupBy(line => line.FinishedGoodsTransferNoteId)
@@ -85,25 +88,28 @@ public sealed partial class ShippingService(ApplicationDbContext context, TimePr
             .Where(line => line.PlannedPacks > 0).OrderBy(line => line.PackingListCode).ThenBy(line => line.ProductName).ToList();
     }
 
-    /// <summary>Tab 1: approved transactions with packs still to load.</summary>
+    /// <summary>Tab 1: costed transactions with packs still to load, approved ones first. The rest can be loaded but not dispatched yet.</summary>
     public async Task<List<ReadyForLoadingDto>> ReadyForLoading(Guid? customerId)
     {
         using var allProducts = context.SeeProductsOfAllDepartments();
         var transactions = await context.CommercialTransactions.AsNoTracking().Include(item => item.Customer).Include(item => item.PackingLists).ThenInclude(item => item.AllocateProductionOrder)
-            .Where(item => item.Status == CommercialTransactionStatus.Approved && (customerId == null || item.CustomerId == customerId))
-            .OrderBy(item => item.ApprovedAt).ToListAsync();
+            .Where(item => item.Status != CommercialTransactionStatus.Cancelled && (customerId == null || item.CustomerId == customerId))
+            .OrderBy(item => item.ApprovedAt == null).ThenBy(item => item.ApprovedAt).ThenBy(item => item.CreatedAt).ToListAsync();
         var started = await context.LoadingRecords.AsNoTracking().Select(item => item.CommercialTransactionId).Distinct().ToListAsync();
         var ready = new List<ReadyForLoadingDto>();
         foreach (var transaction in transactions)
         {
             var lines = await Loadable(transaction);
-            if (lines.Count == 0) continue;
+            var owed = await Owed(transaction);
+            if (lines.Count + owed.Count == 0) continue;
             ready.Add(new ReadyForLoadingDto
             {
                 CommercialTransactionId = transaction.Id, Code = transaction.Code, CustomerId = transaction.CustomerId, CustomerName = transaction.Customer?.Name,
+                OrderApproved = transaction.Status == CommercialTransactionStatus.Approved,
                 Status = started.Contains(transaction.Id) ? "Partially Loaded" : "Ready for Loading",
                 PackingLists = transaction.PackingLists.Where(item => item.ReleasedAt == null).Select(item => item.AllocateProductionOrder?.Code).Where(code => code != null).Order().ToList(),
-                Lines = lines,
+                Lines = lines, Owed = owed,
+                Stock = await FreeStock(lines.Select(line => line.ProductPackingId).Concat(owed.Select(line => line.ProductPackingId)).Distinct().ToList()),
             });
         }
         return ready;

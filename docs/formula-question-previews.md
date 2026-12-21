@@ -46,6 +46,14 @@ test, and its repair history takes precedence over the initial selection.
 
 The start action saves the selection in the same transaction as the status change.
 Existing tests that have already started keep their recorded worksheet behavior.
+A question whose formula was already in use before its first draft keeps using that formula until a
+revision is approved: saving or submitting an edit neither changes nor stops testing. A question that
+was created as a draft, or whose approved revision was retired, blocks the start. The refusal
+names every such formula and where it is waiting: a draft to submit, Formula Reviews or Formula
+Approvals. Repairing a test does not approve a formula.
+The same rule applies earlier, when a template is built: creating a template, or adding a section or question to one, refuses a
+formula question whose formula could not start a test (`Form.FormulaApproval`). Questions already on a template are not
+checked again, so that template can still be corrected. The template endpoints keep their existing policies.
 Governed form revisions continue to use their approved placement bindings. The start
 endpoint uses its existing `CanChangeAnalyticalTestRequestStatus` policy and checks
 current grants again before saving.

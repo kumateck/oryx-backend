@@ -153,7 +153,8 @@ internal static class ProductionStepRecordsQuery
                 QuantityPerPack = item.QuantityPerPack, Loose = item.Loose,
                 AllocatedQuantity = item.AllocatedQuantity, RemainingQuantity = (item.IsApproved && item.QuantityReceived > 0 ? item.QuantityReceived : item.TotalQuantity) - item.AllocatedQuantity,
                 ApprovalRejectedAt = item.ApprovalRejectedAt, Approved = item.Approved, IsApproved = item.IsApproved, IsPartial = item.IsPartial,
-                IsFulfilled = item.IsFulfilled, QarNumber = item.QarNumber, Notes = item.Notes
+                IsFulfilled = item.IsFulfilled, RepackagingId = item.RepackagingId, RepackagingCode = item.Repackaging.Code,
+                ReturnedAt = item.ReturnedAt, ReturnReason = item.ReturnReason, QarNumber = item.QarNumber, Notes = item.Notes
             }).ToListAsync(token);
         result.BatchScopedRecordIds.AddRange(result.Transfers.Where(item => item.ProductionActivityStep == null).Select(item => item.Id));
     }

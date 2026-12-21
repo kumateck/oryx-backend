@@ -102,7 +102,7 @@ public sealed class ShippingTests
     private static readonly string[] Everything =
     [
         PermissionKeys.CanLoadFinishedGoods, PermissionKeys.CanCreateWaybillForFgw, PermissionKeys.CanDispatchFinishedGoods, PermissionKeys.CanDeliverFinishedGoods,
-        PermissionKeys.CanRequestBatchSubstitution,
+        PermissionKeys.CanRequestBatchSubstitution, PermissionKeys.CanUnloadFinishedGoods,
     ];
 
     [Fact]
@@ -169,6 +169,9 @@ public sealed class ShippingTests
     public async Task A_substitution_changes_nothing_until_approved_then_moves_the_packs_and_the_undispatched_loading()
     {
         var world = await Seed(Everything);
+        // An unloaded vehicle's record is history: the substitution must leave it alone.
+        var withdrawn = (await Shipping.CreateLoadingRecord(Load(world, 30))).Value;
+        Assert.True((await Shipping.Unload(withdrawn.Id, new UnloadRequest { Reason = "Wrong truck" })).IsSuccess);
         var loading = (await Shipping.CreateLoadingRecord(Load(world, 30))).Value;
         await Shipping.IssueWaybill(new IssueWaybillRequest { LoadingRecordId = loading.Id });
         var candidate = Assert.Single(Assert.Single(await Shipping.Substitutable(null)).Batches);
@@ -191,9 +194,162 @@ public sealed class ShippingTests
             (await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Late.Id)).AllocatedQuantity));
         var lines = (await db.AllocateProductionOrders.SingleAsync()).Products.Single().FulfilledQuantities;
         Assert.Equal([(world.Early.Id, 20m), (world.Late.Id, 10m)], lines.Select(line => (line.FinishedGoodsTransferNoteId, line.Quantity)).OrderBy(line => line.Quantity == 10).ToList());
-        Assert.Equal([(world.Early.Id, 20m), (world.Late.Id, 10m)], (await db.LoadingRecordLines.ToListAsync()).Select(line => (line.FinishedGoodsTransferNoteId, line.LoadedPacks)).OrderBy(line => line.LoadedPacks == 10).ToList());
+        Assert.Equal([(world.Early.Id, 20m), (world.Late.Id, 10m)], (await db.LoadingRecordLines.Where(line => line.LoadingRecordId == loading.Id).ToListAsync()).Select(line => (line.FinishedGoodsTransferNoteId, line.LoadedPacks)).OrderBy(line => line.LoadedPacks == 10).ToList());
+        var kept = await db.LoadingRecordLines.IgnoreQueryFilters().SingleAsync(line => line.LoadingRecordId == withdrawn.Id);
+        Assert.Equal((world.Early.Id, 30m), (kept.FinishedGoodsTransferNoteId, kept.LoadedPacks));
         Assert.Equal(2, await db.ShipmentWaybillLines.CountAsync());
         Assert.Equal(BatchSubstitutionStatus.Approved, (await db.BatchSubstitutions.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Packs_damaged_while_loading_leave_stock_go_back_for_repackaging_and_stay_owed_until_replaced()
+    {
+        var world = await Seed(Everything);
+        var request = Load(world, 25);
+        request.Lines[0].DamagedPacks = 6;
+        Assert.Equal("Loading.Damaged", (await Shipping.CreateLoadingRecord(request)).Error.Code);
+        db.ChangeTracker.Clear();
+        request.Lines[0].DamagedPacks = 5; request.Lines[0].DamageNotes = "Crushed by the forklift";
+        var made = await Shipping.CreateLoadingRecord(request);
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
+        db.ChangeTracker.Clear();
+        var early = await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Early.Id);
+        Assert.Equal((2500m, -500m, 4500m), (early.AllocatedQuantity, early.AdjustmentQuantity, early.PhysicalQuantity));
+        Assert.Equal(-500, (await db.InventoryLedgers.SingleAsync(row => row.TransactionType == "FgLoadingDamage")).ChangeAmount);
+        var damage = await db.FinishedGoodsRepackagings.SingleAsync();
+        Assert.Equal((500m, world.List.Id, "Crushed by the forklift"), (damage.DamagedQuantity, damage.AllocateProductionOrderId, damage.Notes));
+        Assert.Equal(made.Value.Id, damage.LoadingRecordId);
+
+        // The order still wants 30: the 5 packs are owed, and either batch can replace them.
+        var ready = Assert.Single(await Shipping.ReadyForLoading(null));
+        Assert.Empty(ready.Lines); Assert.Equal(5, Assert.Single(ready.Owed).Packs);
+        Assert.Equal([("B-1", 20m), ("B-2", 50m)], ready.Stock.Select(stock => (stock.BatchNumber, stock.AvailablePacks)));
+        CreateLoadingRecordRequest Replace(params (Guid Note, decimal Packs)[] items)
+        {
+            var later = Load(world, 0); later.Lines = [];
+            later.Replacements = items.Select(item => new LoadingReplacementRequest { AllocateProductionOrderId = world.List.Id, ProductPackingId = ready.Owed[0].ProductPackingId!.Value,
+                FinishedGoodsTransferNoteId = item.Note, Packs = item.Packs }).ToList();
+            return later;
+        }
+        Assert.Equal("Loading.Replacement", (await Shipping.CreateLoadingRecord(Replace((world.Late.Id, 6)))).Error.Code);
+        db.ChangeTracker.Clear();
+        var replaced = await Shipping.CreateLoadingRecord(Replace((world.Early.Id, 2), (world.Late.Id, 3)));
+        Assert.True(replaced.IsSuccess, replaced.IsFailure ? replaced.Error.Description : null);
+        db.ChangeTracker.Clear();
+        Assert.Equal(5, (await db.FinishedGoodsRepackagings.SingleAsync()).ReplacedPacks);
+        Assert.Equal((2700m, 300m), ((await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Early.Id)).AllocatedQuantity,
+            (await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Late.Id)).AllocatedQuantity));
+        Assert.Empty(await Shipping.ReadyForLoading(null));
+        Assert.Equal(30, (await db.AllocateProductionOrders.SingleAsync()).Products.Single().FulfilledQuantities.Sum(line => line.Quantity));
+    }
+
+    [Fact]
+    public async Task Damaged_packs_can_be_replaced_in_the_same_loading_and_an_unreplaced_list_is_not_fully_dispatched()
+    {
+        var world = await Seed(Everything);
+        var packing = world.List.Products[0].ProductPackingId!.Value;
+        var request = Load(world, 28);
+        request.Lines[0].DamagedPacks = 2;
+        request.Replacements = [new() { AllocateProductionOrderId = world.List.Id, ProductPackingId = packing, FinishedGoodsTransferNoteId = world.Late.Id, Packs = 1 }];
+        var made = await Shipping.CreateLoadingRecord(request);
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
+        var waybill = (await Shipping.IssueWaybill(new IssueWaybillRequest { LoadingRecordId = made.Value.Id })).Value;
+        Assert.True((await Shipping.Dispatch(waybill.Id)).IsSuccess);
+        db.ChangeTracker.Clear();
+        // 29 of 30 have gone: one damaged pack is still to be replaced.
+        Assert.Null((await db.AllocateProductionOrders.SingleAsync()).DispatchedAt);
+        Assert.Equal(1, Assert.Single(Assert.Single(await Shipping.ReadyForLoading(null)).Owed).Packs);
+        Assert.Equal((2800m, 100m), ((await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Early.Id)).DispatchedQuantity,
+            (await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Late.Id)).DispatchedQuantity));
+    }
+
+    [Theory]
+    [InlineData(CommercialTransactionStatus.Priced)]
+    [InlineData(CommercialTransactionStatus.AwaitingApproval)]
+    [InlineData(CommercialTransactionStatus.Documented)]
+    [InlineData(CommercialTransactionStatus.PfiSent)]
+    public async Task Goods_can_be_loaded_before_the_order_is_approved_but_leave_only_after(CommercialTransactionStatus status)
+    {
+        var world = await Seed(Everything);
+        world.Transaction.Status = status; await db.SaveChangesAsync();
+        Assert.False(Assert.Single(await Shipping.ReadyForLoading(null)).OrderApproved);
+        var loading = await Shipping.CreateLoadingRecord(Load(world, 30));
+        Assert.True(loading.IsSuccess, loading.IsFailure ? loading.Error.Description : null);
+        var waybill = new IssueWaybillRequest { LoadingRecordId = loading.Value.Id, DeliveryMethod = DeliveryMethod.CompanyTransport };
+        Assert.Equal("Shipping.NotApproved", (await Shipping.IssueWaybill(waybill)).Error.Code);
+        Assert.False(Assert.Single((await Shipping.LoadingRecords(null, 1, 20, null)).Data).OrderApproved);
+
+        (await db.CommercialTransactions.SingleAsync()).Status = CommercialTransactionStatus.Approved; await db.SaveChangesAsync();
+        var issued = await Shipping.IssueWaybill(waybill);
+        Assert.True(issued.IsSuccess, issued.IsFailure ? issued.Error.Description : null);
+        Assert.True((await Shipping.Dispatch(issued.Value.Id)).IsSuccess);
+        Assert.Equal("Loading.Dispatched", (await Shipping.Unload(loading.Value.Id, new UnloadRequest { Reason = "Too late" })).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_cancelled_transaction_and_an_unsettled_packing_list_are_not_loaded()
+    {
+        var world = await Seed(Everything);
+        world.Transaction.Status = CommercialTransactionStatus.RecostRequired; world.List.Approved = false; await db.SaveChangesAsync();
+        Assert.Empty(await Shipping.ReadyForLoading(null));
+        Assert.Equal("Loading.Line", (await Shipping.CreateLoadingRecord(Load(world, 30))).Error.Code);
+        (await db.CommercialTransactions.SingleAsync()).Status = CommercialTransactionStatus.Cancelled; await db.SaveChangesAsync();
+        Assert.Equal("Loading.Cancelled", (await Shipping.CreateLoadingRecord(Load(world, 30))).Error.Code);
+    }
+
+    [Fact]
+    public async Task Unloading_withdraws_the_record_and_waybill_and_the_packs_can_be_loaded_again()
+    {
+        var world = await Seed(Everything);
+        var loading = (await Shipping.CreateLoadingRecord(Load(world, 30))).Value;
+        Assert.True((await Shipping.IssueWaybill(new IssueWaybillRequest { LoadingRecordId = loading.Id })).IsSuccess);
+        Assert.Equal("Loading.UnloadReason", (await Shipping.Unload(loading.Id, new UnloadRequest { Reason = " " })).Error.Code);
+        var result = await Shipping.Unload(loading.Id, new UnloadRequest { Reason = "Order rejected" });
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        Assert.Empty(await db.LoadingRecords.ToListAsync());
+        Assert.Empty(await db.ShipmentWaybills.ToListAsync());
+        var kept = await db.LoadingRecords.IgnoreQueryFilters().SingleAsync();
+        Assert.Equal(("Order rejected", actor.UserId), (kept.UnloadReason, kept.LastDeletedById));
+        var list = await db.AllocateProductionOrders.SingleAsync();
+        Assert.Equal((AllocateProductionOrderStatus.Pending, null), (list.Status, list.LoadedAt));
+        Assert.Equal(30, Assert.Single(Assert.Single(await Shipping.ReadyForLoading(null)).Lines).PlannedPacks);
+        Assert.True((await Shipping.CreateLoadingRecord(Load(world, 30))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_transaction_is_cancelled_only_after_its_goods_are_unloaded()
+    {
+        var world = await Seed([.. Everything, PermissionKeys.CanCancelCommercialTransaction]);
+        world.Transaction.Status = CommercialTransactionStatus.Rejected; await db.SaveChangesAsync();
+        var loading = (await Shipping.CreateLoadingRecord(Load(world, 30))).Value;
+        var costing = new APP.Services.CommercialTransactions.CommercialTransactionService(db);
+        var cancel = new CancelCommercialTransactionRequest { Version = world.Transaction.Version, Reason = "Rejected by the GM" };
+        Assert.Equal("CommercialTransaction.Loaded", (await costing.Cancel(world.Transaction.Id, cancel)).Error.Code);
+        Assert.True((await Shipping.Unload(loading.Id, new UnloadRequest { Reason = "Order rejected" })).IsSuccess);
+        var cancelled = await costing.Cancel(world.Transaction.Id, cancel);
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Description : null);
+    }
+
+    [Fact]
+    public async Task Damaged_packs_stay_owed_after_unloading_and_block_costing_again_until_the_transaction_is_cancelled()
+    {
+        var world = await Seed([.. Everything, PermissionKeys.CanCancelCommercialTransaction, PermissionKeys.CanCreateCommercialTransaction]);
+        world.Transaction.Status = CommercialTransactionStatus.Rejected; await db.SaveChangesAsync();
+        var request = Load(world, 25); request.Lines[0].DamagedPacks = 5; request.Lines[0].DamageNotes = "Crushed";
+        var loading = await Shipping.CreateLoadingRecord(request);
+        Assert.True(loading.IsSuccess, loading.IsFailure ? loading.Error.Description : null);
+        Assert.True((await Shipping.Unload(loading.Value.Id, new UnloadRequest { Reason = "Order rejected" })).IsSuccess);
+        db.ChangeTracker.Clear();
+
+        Assert.Equal(5, Assert.Single(Assert.Single(await Shipping.ReadyForLoading(null)).Owed).Packs);
+        var costing = new APP.Services.CommercialTransactions.CommercialTransactionService(db);
+        Assert.Equal("CommercialTransaction.DamagedPacks", (await costing.Recost(world.Transaction.Id, new() { Version = world.Transaction.Version })).Error.Code);
+        Assert.Equal("CommercialTransaction.DamagedPacks", (await APP.Services.CommercialTransactions.CommercialTransactionService.EditingProblem(db, world.List.Id)).Code);
+
+        Assert.True((await costing.Cancel(world.Transaction.Id, new CancelCommercialTransactionRequest { Version = world.Transaction.Version, Reason = "Start again" })).IsSuccess);
+        var damage = await db.FinishedGoodsRepackagings.SingleAsync();
+        Assert.Equal((null, loading.Value.Id, 500m), (damage.AllocateProductionOrderId, damage.LoadingRecordId!.Value, damage.DamagedQuantity));
+        Assert.Null(await APP.Services.CommercialTransactions.CommercialTransactionService.EditingProblem(db, world.List.Id));
     }
 
     [Fact]
@@ -202,6 +358,7 @@ public sealed class ShippingTests
         var world = await Seed();
         Assert.Equal(ErrorType.Forbidden, (await Shipping.CreateLoadingRecord(Load(world, 30))).Error.Type);
         Assert.Equal(ErrorType.Forbidden, (await Shipping.IssueWaybill(new IssueWaybillRequest { LoadingRecordId = Guid.NewGuid() })).Error.Type);
+        Assert.Equal(ErrorType.Forbidden, (await Shipping.Unload(Guid.NewGuid(), new UnloadRequest { Reason = "No" })).Error.Type);
         Assert.Equal(ErrorType.Forbidden, (await Shipping.Dispatch(Guid.NewGuid())).Error.Type);
         Assert.Equal(ErrorType.Forbidden, (await Shipping.RecordPod(Guid.NewGuid(), new RecordPodRequest())).Error.Type);
         Assert.Equal(ErrorType.Forbidden, (await Shipping.RequestSubstitution(new RequestBatchSubstitution())).Error.Type);
@@ -215,6 +372,7 @@ public sealed class ShippingTests
     [InlineData(nameof(ShippingController.GetLoadingRecords), PermissionKeys.CanViewFinishedGoodsShipping)]
     [InlineData(nameof(ShippingController.GetShipmentWaybills), PermissionKeys.CanViewFinishedGoodsShipping)]
     [InlineData(nameof(ShippingController.CreateLoadingRecord), PermissionKeys.CanLoadFinishedGoods)]
+    [InlineData(nameof(ShippingController.UnloadLoadingRecord), PermissionKeys.CanUnloadFinishedGoods)]
     [InlineData(nameof(ShippingController.GetLoadingSupervisors), PermissionKeys.CanLoadFinishedGoods)]
     [InlineData(nameof(ShippingController.IssueShipmentWaybill), PermissionKeys.CanCreateWaybillForFgw)]
     [InlineData(nameof(ShippingController.DispatchShipmentWaybill), PermissionKeys.CanDispatchFinishedGoods)]

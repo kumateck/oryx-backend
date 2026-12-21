@@ -188,14 +188,14 @@ internal static class DirectApprovalTypes
                     Id = item.Id, ParentId = item.JobOrderId, Code = item.InvoiceNumber ?? item.JobOrder.Code, DepartmentId = item.RequestedBy.DepartmentId,
                     RaisedBy = new List<Guid?> { item.RequestedById }, RequestedById = item.RequestedById, RaisedAt = item.ResponseReceivedDate ?? item.CreatedAt,
                 })),
-        // One approval of a commercial transaction's PFI, invoice, customer PO and packing lists. It spans departments, so none limits it.
-        new(CustomerOrder, "Customer order (PFI, invoice, PO and packing lists)", (context, id) =>
+        // One approval of a commercial transaction's PFI, invoice and packing lists, before the customer sees them. It spans departments, so none limits it.
+        new(CustomerOrder, "Customer order (PFI, invoice and packing lists)", (context, id) =>
             context.CommercialTransactions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.AwaitingApproval)
                 .Select(item => new DirectDocument
                 {
                     Id = item.Id, Code = item.Code + " · " + item.Customer.Name,
-                    RaisedBy = new List<Guid?> { item.CustomerPoReconciledById }, RequestedById = item.CustomerPoReconciledById,
-                    RaisedAt = item.CustomerPoReconciledAt ?? item.CreatedAt,
+                    RaisedBy = new List<Guid?> { item.CustomerPoReconciledById ?? item.InvoiceGeneratedById }, RequestedById = item.CustomerPoReconciledById ?? item.InvoiceGeneratedById,
+                    RaisedAt = item.CustomerPoReconciledAt ?? item.InvoiceGeneratedAt ?? item.CreatedAt,
                 }),
             _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
             { TellsRequester = true, SpansDepartments = true },
