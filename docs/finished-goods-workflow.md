@@ -106,6 +106,12 @@ columns only.
 - `GET /api/v1/production-order/allocate/requests?customerId=&departmentId=` (`CanGeneratePackingList`) gives the dialog
   the customer's open requests for the department, each requested product with packs still requested, packs available
   and its released batches earliest expiry first (the Auto-allocate FEFO proposal is taken in that order).
+- **No quantity limit** (21 December 2026). A list can hold more or fewer packs than the order, when it is made, edited or
+  topped up: a customer who quoted 2,500 packs can agree to 2,600. Only the stock limits it. The order and quotation keep
+  what was ordered; costing, the PFI and the invoice charge the packs on the list. A fully packed request stays in the
+  dialog with Requested at zero, after the requests still needing packs, so a further list can be made for extra packs,
+  also after the customer's PO is matched and the first list is locked. The quotation can be edited or amended while
+  more than was ordered is packed, but its quantity is not lowered below what is packed.
 - `POST allocate` and `PUT allocate/{id}` take `departmentId`, `departmentProductionOrderId`, `packingDate`, `notes` and
   `submit`. Save as Draft (`submit: false`) reserves the stock but starts no review; Submit to Costing stamps
   `SubmittedAt` and starts the packing list approval (automatic when no workflow is configured).

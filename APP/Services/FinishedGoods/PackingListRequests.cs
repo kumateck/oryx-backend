@@ -19,8 +19,8 @@ public sealed record PackingListBatchDto(Guid FinishedGoodsTransferNoteId, strin
     string PackingStyle, decimal? PacksPerShipper, decimal AvailablePacks);
 
 /// <summary>
-/// The choices of the New Customer Packing List (Per Department) dialog: the customer's open requests for one department,
-/// each requested product with the packs still requested and the released, unexpired batches that can fill it (FEFO order).
+/// The choices of the New Customer Packing List (Per Department) dialog: the customer's requests for one department,
+/// each requested product with the packs still requested (zero once fully packed; more can still be added) and the released, unexpired batches that can fill it (FEFO order).
 /// Only products the request asks for appear; a product with no stock has no batches and an Available of zero. Editing a
 /// list passes its id: its own packs are still reserved, so they count as requested and available again.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed class PackingListRequests(ApplicationDbContext context)
             {
                 var order = orders.First(item => item.Id == group.Key.ProductionOrderId);
                 var products = group.Select(demand => order.Products.FirstOrDefault(line => line.ProductId == demand.ProductId && line.ProductPackingId == demand.ProductPackingId))
-                    .Where(line => line is not null && line.RemainingQuantity + Own(line.ProductId, line.ProductPackingId) > 0)
+                    .Where(line => line is not null && line.TotalOrderQuantity > 0)
                     .Select(line =>
                     {
                         var batches = notes.Where(item => item.ProductId == line.ProductId && item.note.ProductPackingId == line.ProductPackingId
@@ -72,11 +72,12 @@ public sealed class PackingListRequests(ApplicationDbContext context)
                             .Where(batch => batch.AvailablePacks > 0)
                             .OrderBy(batch => batch.ExpiryDate).ThenBy(batch => batch.BatchNumber).ToList();
                         return new PackingListRequestProductDto(line.ProductId, line.Product?.Name, line.Product?.Code, line.ProductPackingId, line.ProductPacking?.Name,
-                            line.ProductPacking?.PackPerShipper, line.RemainingQuantity + Own(line.ProductId, line.ProductPackingId), batches.Sum(batch => batch.AvailablePacks), batches);
+                            line.ProductPacking?.PackPerShipper, Math.Max(0, line.RemainingQuantity + Own(line.ProductId, line.ProductPackingId)), batches.Sum(batch => batch.AvailablePacks), batches);
                     }).ToList();
                 return new PackingListRequestDto(group.Key.DepartmentProductionOrderId, group.Key.Code, group.Key.ProductionOrderId, group.Key.OrderCode, products);
             })
-            .Where(request => request.Products.Count > 0).ToList();
+            // Requests still needing packs come first; a fully packed one stays, for packs the customer agrees to add.
+            .Where(request => request.Products.Count > 0).OrderBy(request => request.Products.All(product => product.Requested <= 0)).ToList();
     }
 
     private static PackingListBatchDto Batch(FinishedGoodsTransferNote note)

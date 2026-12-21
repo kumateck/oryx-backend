@@ -46,7 +46,9 @@ public static class QuotationAmendments
         foreach (var (key, packs) in departed)
         {
             var asked = lines.FirstOrDefault(line => line.ProductId == key.ProductId && line.PackingId == key.PackingId)?.Quantity ?? 0;
-            if (asked < packs)
+            // More than was ordered can have left; keeping or raising the ordered quantity is then still fine.
+            var ordered = order.Products.FirstOrDefault(line => line.ProductId == key.ProductId && line.ProductPackingId == key.PackingId)?.TotalOrderQuantity ?? 0;
+            if (asked < packs && asked < ordered)
                 return Error.Validation("CustomerQuotation.Departed",
                     $"{packs} packs of a product have already left the premises; the order cannot go below that.");
         }

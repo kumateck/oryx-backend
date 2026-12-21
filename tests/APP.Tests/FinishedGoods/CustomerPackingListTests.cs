@@ -217,6 +217,53 @@ public sealed class CustomerPackingListTests
         Assert.Equal([("B-1", 50m), ("B-2", 50m)], editing.Batches.Select(batch => (batch.BatchNumber, batch.AvailablePacks)));
     }
 
+    /// <summary>The customer ordered 25 and agreed to 45, then to 50; the order keeps 25 and only the stock limits the list.</summary>
+    [Fact]
+    public async Task A_list_can_go_above_the_order_when_made_edited_or_topped_up_and_only_stock_limits_it()
+    {
+        var world = await Seed(PermissionKeys.CanGeneratePackingList, PermissionKeys.CanEditPackingList, PermissionKeys.CanCancelFinishedGoodsAllocation);
+        world.Order.Products.Single(line => line.ProductId == world.Tablet.Id).TotalOrderQuantity = 25;
+        await db.SaveChangesAsync();
+
+        var made = await Lists.CreateProductOrderAllocation(List(world, submit: false, packs: 45));
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
+        // Read as saved each time: a refused write drops what was tracked.
+        async Task<ProductionOrderProducts> Saved() => (await db.ProductionOrders.AsNoTracking().Include(item => item.Products).ThenInclude(line => line.FulfilledQuantities).SingleAsync())
+            .Products.Single(line => line.ProductId == world.Tablet.Id);
+        var ordered = await Saved();
+        Assert.Equal((25, true), (ordered.TotalOrderQuantity, ordered.Fulfilled));
+
+        // Fully packed: the request is still offered, asking for nothing, so more can be added.
+        var request = Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Tablets.Id));
+        Assert.Equal((0m, 55m), (request.Products.Single().Requested, request.Products.Single().Available));
+
+        var edited = await Lists.UpdateProductOrderAllocation(made.Value, List(world, submit: false, packs: 40), actor.UserId);
+        Assert.True(edited.IsSuccess, edited.IsFailure ? edited.Error.Description : null);
+        var topUp = await Lists.CreateProductOrderAllocation(List(world, submit: false, packs: 10));
+        Assert.True(topUp.IsSuccess, topUp.IsFailure ? topUp.Error.Description : null);
+        Assert.Equal(50m, (await Saved()).FulfilledQuantities.Sum(taken => taken.Quantity));
+        Assert.Equal("FinishedGoodsTransferNote.OverAllocate", (await Lists.CreateProductOrderAllocation(List(world, submit: false, packs: 1))).Error.Code);
+
+        // Taking the top-up off again leaves the order fully packed by the first list.
+        var cancelled = await new FinishedGoodsWorkflow(db).Cancel(topUp.Value, new DOMAIN.Entities.FinishedGoods.RecallEvidenceRequest { Evidence = "Customer kept to 40" });
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Description : null);
+        ordered = await Saved();
+        Assert.Equal((40m, true), (ordered.FulfilledQuantities.Sum(taken => taken.Quantity), ordered.Fulfilled));
+    }
+
+    /// <summary>What the customer is charged follows the packs on the list, not the packs ordered.</summary>
+    [Fact]
+    public async Task Costing_prices_every_pack_on_a_list_above_the_order()
+    {
+        var world = await Seed(PermissionKeys.CanGeneratePackingList);
+        world.Order.Products.Single(line => line.ProductId == world.Tablet.Id).TotalOrderQuantity = 25;
+        var made = await Lists.CreateProductOrderAllocation(List(world, submit: true, packs: 45));
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
+        (await db.AllocateProductionOrders.SingleAsync()).Approved = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(45, Assert.Single((await new CommercialTransactionService(db).PendingPackingLists(null, null, 1, 20, null)).Data).TotalPacks);
+    }
+
     [Theory]
     [InlineData("UpdateProductionOrderAllocation", PermissionKeys.CanEditPackingList)]
     [InlineData("GetPackingListRequests", PermissionKeys.CanGeneratePackingList)]

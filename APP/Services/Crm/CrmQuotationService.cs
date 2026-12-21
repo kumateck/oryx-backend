@@ -251,7 +251,8 @@ public sealed class CrmQuotationService(ApplicationDbContext context, TimeProvid
         {
             var packed = (int)existing.FulfilledQuantities.Sum(item => item.Quantity);
             var asked = lines.FirstOrDefault(line => line.ProductId == existing.ProductId && line.PackingId == existing.ProductPackingId)?.Total ?? 0;
-            if (asked < packed)
+            // A packing list can hold more than was ordered; an unchanged or increased quantity is then still fine.
+            if (asked < packed && asked < existing.TotalOrderQuantity)
                 return Error.Validation("CustomerQuotation.Packed",
                     $"{existing.Product?.Name ?? products.GetValueOrDefault(existing.ProductId)?.Name ?? "A product"}: {packed} packs are already on packing lists; the quotation cannot go below that.");
         }
