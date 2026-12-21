@@ -219,16 +219,16 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
-    public async Task An_order_line_cannot_get_more_packs_than_it_still_needs()
+    public async Task A_packing_list_can_hold_more_packs_than_were_ordered()
     {
         await using var context = CreateContext();
         var seed = await SeedAsync(context, orderedPacks: 40, noteYield: 1_600_000m);
 
         var result = await CreateOrders(context).CreateProductOrderAllocation(Request(seed, (seed.NoteId, 41m)));
 
-        Assert.True(result.IsFailure);
-        Assert.Equal("ProductionOrder.ProductOverAllocate", result.Error.Code);
-        await AssertNothingSaved(context, seed);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var line = Assert.Single((await context.ProductionOrders.Include(order => order.Products).ThenInclude(product => product.FulfilledQuantities).SingleAsync()).Products);
+        Assert.Equal((40, 41m, true), (line.TotalOrderQuantity, line.FulfilledQuantities.Sum(taken => taken.Quantity), line.Fulfilled));
     }
 
     [Fact]
