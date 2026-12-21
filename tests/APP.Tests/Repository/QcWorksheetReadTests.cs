@@ -76,6 +76,12 @@ public sealed class QcWorksheetReadTests
         var queue = await repository.GetAnalyticalTestRequests(1, 10, "", AnalyticalTestStatus.Testing);
         var details = await repository.GetAnalyticalTestRequest(atr.Id);
 
+        // One batch's requests only, as its finished test asks for them to find the bulk test.
+        var ofBatch = await repository.GetAnalyticalTestRequests(1, 10, "", null, batch.Id);
+        var ofAnother = await repository.GetAnalyticalTestRequests(1, 10, "", null, Guid.NewGuid());
+        Assert.Equal(atr.Id, Assert.Single(ofBatch.Value.Data).Id);
+        Assert.Empty(ofAnother.Value.Data);
+
         Assert.Equal(replacement.Id, Assert.Single(Assert.Single(queue.Value.Data).Assignees).Id);
         // The queue shows who took the sample, and when.
         Assert.Equal(other.Id, Assert.Single(queue.Value.Data).SampledBy?.Id);

@@ -9,7 +9,7 @@ public interface IAnalyticalTestRequestRepository
 {
     Task<Result<Guid>> CreateAnalyticalTestRequest(CreateAnalyticalTestRequest request);
 
-    Task<Result<Paginateable<IEnumerable<AnalyticalTestRequestDto>>>> GetAnalyticalTestRequests(int page, int pageSize, string searchQuery, AnalyticalTestStatus? status);
+    Task<Result<Paginateable<IEnumerable<AnalyticalTestRequestDto>>>> GetAnalyticalTestRequests(int page, int pageSize, string searchQuery, AnalyticalTestStatus? status, Guid? batchManufacturingRecordId = null);
 
     Task<Result<AnalyticalTestRequestDto>> GetAnalyticalTestRequest(Guid id);
 
