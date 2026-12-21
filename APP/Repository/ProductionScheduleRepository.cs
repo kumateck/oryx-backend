@@ -1,6 +1,8 @@
+using DOMAIN.Entities.FinishedGoods;
 using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
 using APP.Services.Authorization;
+using APP.Services.FinishedGoods;
 using APP.Services.Production;
 using APP.Extensions;
 using APP.IRepository;
@@ -2006,7 +2008,7 @@ public partial class ProductionScheduleRepository(
         var packed = await context.FinalPackings.Where(p => p.ProductionScheduleProductId == bmr.ProductionScheduleProductId)
             .Select(p => (decimal?)p.TotalQuantityPacked).FirstOrDefaultAsync();
         if (!packed.HasValue) return 0;
-        var transferred = await context.FinishedGoodsTransferNotes.Where(n => n.BatchManufacturingRecordId == bmr.Id).SumAsync(n => n.TotalQuantity);
+        var transferred = await context.FinishedGoodsTransferNotes.Where(n => n.BatchManufacturingRecordId == bmr.Id && n.ReturnedAt == null && n.RepackagingId == null).SumAsync(n => n.TotalQuantity);
         return Math.Max(0, packed.Value - transferred);
     }
 
@@ -2090,10 +2092,18 @@ public partial class ProductionScheduleRepository(
         if (await context.FinishedGoodsRecalls.AnyAsync(r => r.BatchManufacturingRecordId == bmr.Id && r.Closed))
             return Error.Validation("TransferNote.Recalled", "This batch has a closed recall and cannot generate new transfers. QA must reopen the case to account for newly found goods.");
         var transferNotes = await context
-            .FinishedGoodsTransferNotes.Where(f => f.BatchManufacturingRecordId == bmr.Id)
+            .FinishedGoodsTransferNotes.Where(f => f.BatchManufacturingRecordId == bmr.Id && f.ReturnedAt == null && f.RepackagingId == null)
             .ToListAsync();
 
-        if (request.IsPartial)
+        FinishedGoodsRepackaging repackaging = null;
+        if (request.RepackagingId is { } repackagingId)
+        {
+            // Sending repackaged shippers again: only that record's packs, already counted in the batch's transferred total.
+            var resend = await FinishedGoodsRepackagings.ForResend(context, repackagingId, bmr.Id, request.TotalQuantity);
+            if (resend.IsFailure) return resend.Error;
+            repackaging = resend.Value;
+        }
+        else if (request.IsPartial)
         {
             if (request.TotalQuantity > finalPacking.TotalQuantityPacked)
                 return Error.Validation(
@@ -2160,18 +2170,31 @@ public partial class ProductionScheduleRepository(
         transferNote.PacksPerShipperSnapshot = packing.PackPerShipper;
         transferNote.PackingStyleSnapshot = packing.Name;
         transferNote.UoMId = packing.BasePackingUomId;
+        // A resend belongs to the step that sent the goods the first time.
+        var stepId = repackaging?.FinishedGoodsTransferNote?.ProductionActivityStepId ?? request.ProductionActivityStepId;
+        transferNote.ProductionActivityStepId = stepId;
 
         var productionActivityStep = await context.ProductionActivitySteps.FirstOrDefaultAsync(p =>
-            p.Id == request.ProductionActivityStepId
+            p.Id == stepId
         );
 
         if (productionActivityStep is null || !await context.ProductionActivities.AnyAsync(a => a.Id == productionActivityStep.ProductionActivityId && a.ProductionScheduleProductId == bmr.ProductionScheduleProductId))
             return Error.NotFound(
                 "ProductionActivityStep",
-                $"Production activity step" + $" {request.ProductionActivityStepId} not found"
+                $"Production activity step" + $" {stepId} not found"
             );
         if (await StepSigningCheck.Check(context, productionActivityStep, StepSigningAction.TransferNote, userId, request.SigningReason, DateTime.UtcNow) is { } refused)
             return refused;
+
+        if (repackaging is not null)
+        {
+            transferNote.IsPartial = false;
+            transferNote.IsFulfilled = true;
+            transferNote.Approved = true;
+            if (await FinishedGoodsStock.Require(context, PermissionKeys.CanCreateFgtn, userId) is { } notAllowed) return notAllowed;
+            await context.SaveChangesAsync();
+            return Result.Success();
+        }
 
         productionActivityStep.StartedAt =
             (request.IsPartial && transferNotes.Count == 0) || !request.IsPartial
@@ -2225,7 +2248,9 @@ public partial class ProductionScheduleRepository(
         Division? division = null,
         bool? onlyApproved = null,
         bool? partial = null,
-        bool? fulfilled = null
+        bool? fulfilled = null,
+        Guid? productDepartmentId = null,
+        bool? returned = null
     )
     {
         var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == roleId);
@@ -2270,8 +2295,14 @@ public partial class ProductionScheduleRepository(
         {
             query = onlyApproved.Value
                 ? query.Where(q => q.IsApproved)
-                : query.Where(q => !q.IsApproved);
+                : query.Where(q => !q.IsApproved && (returned == true || q.ReturnedAt == null));
         }
+
+        if (returned.HasValue)
+            query = returned.Value ? query.Where(q => q.ReturnedAt != null) : query.Where(q => q.ReturnedAt == null);
+
+        if (productDepartmentId.HasValue)
+            query = query.Where(q => q.BatchManufacturingRecord.ProductionScheduleProduct.Product.DepartmentId == productDepartmentId.Value);
 
         if (partial.HasValue)
         {
@@ -2453,6 +2484,7 @@ public partial class ProductionScheduleRepository(
             .Include(tn => tn.BatchManufacturingRecord)
                 .ThenInclude(b => b.ProductionScheduleProduct)
                     .ThenInclude(b => b.Product)
+                        .ThenInclude(product => product.Department)
             .Include(tn => tn.ProductPacking)
                 .ThenInclude(p => p.PackingLists)
                     .ThenInclude(l => l.Uom)
@@ -4116,13 +4148,16 @@ public partial class ProductionScheduleRepository(
         }
         if (!(await CurrentPermissionSet.Load(context, userId)).Contains(PermissionKeys.CanRequestExtraPacking))
             return Error.Forbidden("ExtraMaterial.Permission", "You do not have permission to request extra material.");
+        foreach (var id in extraPackings.Select(row => row.RepackagingId).OfType<Guid>().Distinct())
+            if (!await context.FinishedGoodsRepackagings.AnyAsync(item => item.Id == id && item.BatchManufacturingRecord.ProductionScheduleProductId == productionScheduleProductId))
+                return Error.Validation("ExtraMaterial.Repackaging", "The returned shippers are not of this batch.");
         var extras = extraPackings
             .Select(p => new ProductionExtraPacking
             {
                 ProductionScheduleProductId = productionScheduleProductId,
                 MaterialId = p.MaterialId,
                 Quantity = p.Quantity,
-                UoMId = p.UoMId, CreatedById = userId,
+                UoMId = p.UoMId, CreatedById = userId, RepackagingId = p.RepackagingId,
             })
             .ToList();
 

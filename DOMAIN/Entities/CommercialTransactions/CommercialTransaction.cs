@@ -34,8 +34,15 @@ public class CommercialTransaction : BaseEntity
     public Guid? InvoiceGeneratedById { get; set; }
     public DateTime? PfiSentAt { get; set; }
     public Guid? PfiSentById { get; set; }
+    /// <summary>The address the PFI and packing lists were emailed to, or how they were handed over instead.</summary>
+    [StringLength(500)] public string PfiSentTo { get; set; }
+    /// <summary>When the PFI, invoice and packing lists were approved, before anything goes to the customer. Empty on earlier transactions, which were approved with the PO.</summary>
+    public DateTime? DocumentsApprovedAt { get; set; }
+    /// <summary>How many times the documents were costed again after a packing list changed.</summary>
+    public int RevisionNumber { get; set; }
+    public List<CommercialTransactionRevision> Revisions { get; set; } = [];
 
-    // The customer's purchase order, reconciled against the PFI, then one approval covers PFI, invoice, PO and packing lists.
+    // The customer's purchase order. It must match the approved PFI, which moves the transaction to customer orders.
     [StringLength(100)] public string CustomerPoNumber { get; set; }
     public DateTime? CustomerPoDate { get; set; }
     public Guid? CustomerPoAttachmentId { get; set; }
@@ -43,7 +50,7 @@ public class CommercialTransaction : BaseEntity
     public DateTime? CustomerPoReconciledAt { get; set; }
     public Guid? CustomerPoReconciledById { get; set; }
     public DateTime? ApprovedAt { get; set; }
-    /// <summary>The last rejection. The PO can then be recorded again.</summary>
+    /// <summary>The last rejection of the documents.</summary>
     public DateTime? RejectedAt { get; set; }
     [StringLength(1000)] public string RejectionReason { get; set; }
 
@@ -55,14 +62,53 @@ public enum CommercialTransactionStatus
 {
     Priced = 0,
     Cancelled = 1,
-    /// <summary>PFI and invoice generated: yet to send the PFI.</summary>
+    /// <summary>PFI, invoice and packing lists approved: yet to send the PFI and packing lists to the customer.</summary>
     Documented = 2,
     /// <summary>PFI sent to the customer: waiting for their purchase order.</summary>
     PfiSent = 3,
-    /// <summary>Customer PO reconciled: waiting for the approval of PFI, invoice, PO and packing lists.</summary>
+    /// <summary>PFI and invoice generated: waiting for the approval of PFI, invoice and packing lists.</summary>
     AwaitingApproval = 4,
-    /// <summary>Approved to customer orders: ready for loading.</summary>
+    /// <summary>The customer's PO matches the approved PFI: a customer order, ready for loading.</summary>
     Approved = 5,
+    /// <summary>The documents were rejected: cost again or cancel.</summary>
+    Rejected = 6,
+    /// <summary>A packing list was edited after costing: it must be costed again before anything else happens.</summary>
+    RecostRequired = 7,
+}
+
+/// <summary>The PFI and invoice that a recost replaced, with the prices they carried.</summary>
+public class CommercialTransactionRevision
+{
+    public Guid Id { get; set; }
+    public Guid CommercialTransactionId { get; set; }
+    public CommercialTransaction CommercialTransaction { get; set; }
+    public int RevisionNumber { get; set; }
+    [StringLength(50)] public string PfiCode { get; set; }
+    public DateTime? PfiGeneratedAt { get; set; }
+    [StringLength(50)] public string InvoiceCode { get; set; }
+    public DateTime? InvoiceGeneratedAt { get; set; }
+    public DateTime? DocumentsApprovedAt { get; set; }
+    public DateTime? PfiSentAt { get; set; }
+    [StringLength(500)] public string PfiSentTo { get; set; }
+    public DateTime PricedAt { get; set; }
+    /// <summary>The replaced lines, as they were priced.</summary>
+    public string LinesJson { get; set; }
+    public DateTime SupersededAt { get; set; }
+    public Guid? SupersededById { get; set; }
+}
+
+public class CommercialTransactionRevisionDto
+{
+    public int RevisionNumber { get; set; }
+    public string PfiCode { get; set; }
+    public string InvoiceCode { get; set; }
+    public DateTime PricedAt { get; set; }
+    public DateTime? PfiSentAt { get; set; }
+    public string PfiSentTo { get; set; }
+    public DateTime SupersededAt { get; set; }
+    public string SupersededBy { get; set; }
+    public decimal TotalPacks { get; set; }
+    public List<CommercialCurrencyTotalDto> Totals { get; set; } = [];
 }
 
 /// <summary>A packing list consolidated into a transaction. It is released when the transaction is cancelled.</summary>
@@ -216,6 +262,8 @@ public class CommercialTransactionSummaryDto
     public string PfiCode { get; set; }
     public string InvoiceCode { get; set; }
     public DateTime? PfiSentAt { get; set; }
+    public DateTime? DocumentsApprovedAt { get; set; }
+    public int RevisionNumber { get; set; }
     public string CustomerPoNumber { get; set; }
     public DateTime? CustomerPoDate { get; set; }
     public DateTime? ApprovedAt { get; set; }
@@ -231,6 +279,8 @@ public class CommercialTransactionPackingListDto
     public decimal TotalPacks { get; set; }
     /// <summary>The list was cancelled or must be revised after consolidation; the transaction must be cancelled and redone.</summary>
     public bool Changed { get; set; }
+    /// <summary>The list was edited and is not yet submitted and approved again, so it cannot be costed again.</summary>
+    public bool AwaitingApproval { get; set; }
 }
 
 public class CommercialTransactionDetailDto : CommercialTransactionSummaryDto
@@ -244,6 +294,9 @@ public class CommercialTransactionDetailDto : CommercialTransactionSummaryDto
     public DateTime? InvoiceGeneratedAt { get; set; }
     public string InvoiceGeneratedBy { get; set; }
     public string PfiSentBy { get; set; }
+    public string PfiSentTo { get; set; }
+    /// <summary>The PFIs and invoices earlier recosts replaced, newest first.</summary>
+    public List<CommercialTransactionRevisionDto> Revisions { get; set; } = [];
     public Guid? CustomerPoAttachmentId { get; set; }
     public string CustomerPoAttachmentName { get; set; }
     public string CustomerPoAttachmentLink { get; set; }
@@ -258,7 +311,18 @@ public class CommercialTransactionDetailDto : CommercialTransactionSummaryDto
     public List<CommercialLineDto> Lines { get; set; } = [];
 }
 
-/// <summary>Generating the PFI or the invoice, or sending the PFI, against the version the user saw.</summary>
+/// <summary>Sending the approved PFI and packing lists to the customer. The invoice is never sent with them.</summary>
+public class SendCommercialTransactionPfiRequest
+{
+    public int Version { get; set; }
+    /// <summary>True emails both documents as PDFs to <see cref="Email"/>; false records that they were sent another way.</summary>
+    public bool ByEmail { get; set; }
+    public string Email { get; set; }
+    /// <summary>A message for the email, or how the documents were sent.</summary>
+    public string Message { get; set; }
+}
+
+/// <summary>Generating the PFI or the invoice, or costing again, against the version the user saw.</summary>
 public class CommercialTransactionStepRequest
 {
     public int Version { get; set; }

@@ -199,16 +199,85 @@ public sealed class FinishedGoodsWorkflowTests
         Assert.Equal(actor.UserId, f.Note.AcceptedById);
     }
     [Fact]
-    public async Task Receipt_sets_aside_quarantined_damaged_and_rejected_packs()
+    public async Task Receipt_sends_damaged_and_unlabelled_packs_back_and_the_department_resends_only_those()
     {
-        var f = await Seed(All); f.Note.IsApproved = false; f.Note.QuantityReceived = 0; f.Note.AllocatedQuantity = 0; await db.SaveChangesAsync();
-        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 9500, Quarantined = 200, Damaged = 100, QuantityReceived = 9200, Notes = "Five packs short; two held; one crushed" });
+        var f = await Seed([.. All, PermissionKeys.CanAdjustFgtnReceipt, PermissionKeys.CanReturnFgtn]); f.Note.IsApproved = false; f.Note.QuantityReceived = 0; f.Note.AllocatedQuantity = 0;
+        await db.SaveChangesAsync();
+        var result = await Schedules.ApproveTransferNote(f.Note.Id, new() { PhysicalCount = 9500, Damaged = 200, NoLabel = 100, QuantityReceived = 9200, Notes = "Five packs short; two crushed; one without a label" });
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
         var note = await db.FinishedGoodsTransferNotes.SingleAsync();
         Assert.True(note.IsApproved);
-        Assert.Equal((9500m, 9200m, 200m, 100m, 0m), (note.PhysicalCount ?? 0, note.QuantityReceived, note.QuarantinedAtReceipt, note.DamagedAtReceipt, note.RejectedAtReceipt));
-        Assert.Equal(9200, (await db.InventoryLedgers.SingleAsync(l => l.TransactionType == "FgReceipt")).ChangeAmount);
-        Assert.Equal(200, (await db.InventoryLedgers.SingleAsync(l => l.TransactionType == "FgReceiptQuarantine")).ChangeAmount);
+        Assert.Equal((9500m, 9200m, 200m, 100m, 0m), (note.PhysicalCount ?? 0, note.QuantityReceived, note.DamagedAtReceipt, note.NoLabelAtReceipt, note.QuarantinedAtReceipt));
+        Assert.Equal(9200, (await db.InventoryLedgers.SingleAsync()).ChangeAmount);
+        var record = await db.FinishedGoodsRepackagings.SingleAsync();
+        Assert.Equal((200m, 100m, actor.DepartmentId, FinishedGoodsRepackagingSource.Receipt), (record.DamagedQuantity, record.NoLabelQuantity, record.DepartmentId, record.Source));
+        Assert.StartsWith("RPK-", record.Code);
+
+        async Task<Result<FinishedGoodsRepackaging>> Resend(decimal quantity) => await FinishedGoodsRepackagings.ForResend(db, record.Id, note.BatchManufacturingRecordId, quantity);
+        Assert.Equal("Repackaging.Quantity", (await Resend(400)).Error.Code);
+        Assert.Equal("Repackaging.Quantity", (await Resend(150)).Error.Code);
+        Assert.Equal("Repackaging.Batch", (await FinishedGoodsRepackagings.ForResend(db, record.Id, Guid.NewGuid(), 100)).Error.Code);
+        Assert.True((await Resend(200)).IsSuccess);
+        var again = new FinishedGoodsTransferNote { Id = Guid.NewGuid(), BatchManufacturingRecordId = note.BatchManufacturingRecordId, RepackagingId = record.Id, TotalQuantity = 200, QuantityPerPack = 100,
+            ProductPackingId = note.ProductPackingId, UoMId = note.UoMId, TransferNoteNumber = "FGTN-2", Approved = true, ToWarehouseId = note.ToWarehouseId };
+        db.Add(again); await db.SaveChangesAsync();
+        Assert.Equal("Repackaging.Quantity", (await Resend(200)).Error.Code);
+        var row = Assert.Single((await new FinishedGoodsRepackagings(db).List(true, null, null, 1, 20, null)).Data);
+        Assert.Equal((200m, 100m, "FGTN-2"), (row.ResentQuantity, row.RemainingQuantity, Assert.Single(row.ResentNotes).TransferNoteNumber));
+        // The receipt cannot be corrected to fewer packs than were already sent again.
+        Assert.Equal("Repackaging.Resent", (await Schedules.AdjustTransferNoteReceipt(note.Id, new() { PhysicalCount = 9500, Damaged = 100, QuantityReceived = 9400, Notes = "Recount", SeenQuantityReceived = 9200 })).Error.Code);
+        db.ChangeTracker.Clear();
+        // A returned resend is owed again.
+        Assert.True((await Schedules.ReturnTransferNote(again.Id, new() { Reason = "Wrong cartons" })).IsSuccess);
+        Assert.Equal(300, Assert.Single((await new FinishedGoodsRepackagings(db).List(true, null, null, 1, 20, null)).Data).RemainingQuantity);
+    }
+    [Fact]
+    public async Task A_transfer_sent_by_mistake_is_returned_before_receipt_with_a_reason_and_no_stock_moves()
+    {
+        var f = await Seed([.. All, PermissionKeys.CanReturnFgtn]);
+        Assert.Equal("TransferNote.Approved", (await Schedules.ReturnTransferNote(f.Note.Id, new() { Reason = "Wrong batch" })).Error.Code);
+        db.ChangeTracker.Clear();
+        var waiting = await db.FinishedGoodsTransferNotes.SingleAsync();
+        waiting.IsApproved = false; waiting.QuantityReceived = 0; waiting.AllocatedQuantity = 0; await db.SaveChangesAsync();
+        Assert.Equal("TransferNote.ReturnReason", (await Schedules.ReturnTransferNote(f.Note.Id, new() { Reason = " " })).Error.Code);
+        var returned = await Schedules.ReturnTransferNote(f.Note.Id, new() { Reason = "Wrong batch" });
+        Assert.True(returned.IsSuccess, returned.IsFailure ? returned.Error.Description : null);
+        var note = await db.FinishedGoodsTransferNotes.AsNoTracking().SingleAsync();
+        Assert.Equal(("Wrong batch", actor.UserId), (note.ReturnReason, note.ReturnedById)); Assert.NotNull(note.ReturnedAt);
+        Assert.Equal("TransferNote.Returned", (await Schedules.ApproveTransferNote(f.Note.Id, new() { QuantityReceived = 10000 })).Error.Code);
+        Assert.Equal("TransferNote.Returned", (await Schedules.ReturnTransferNote(f.Note.Id, new() { Reason = "Again" })).Error.Code);
+        Assert.Empty(await db.InventoryLedgers.ToListAsync()); Assert.Empty(await db.FinishedGoodsRepackagings.ToListAsync());
+    }
+    [Fact]
+    public async Task Returning_a_transfer_needs_its_own_key()
+    {
+        var f = await Seed(All); f.Note.IsApproved = false; await db.SaveChangesAsync();
+        Assert.Equal(ErrorType.Forbidden, (await Schedules.ReturnTransferNote(f.Note.Id, new() { Reason = "Wrong batch" })).Error.Type);
+        Assert.Null((await db.FinishedGoodsTransferNotes.AsNoTracking().SingleAsync()).ReturnedAt);
+    }
+    [Fact]
+    public async Task A_production_department_sees_only_its_own_repackaging_records()
+    {
+        var f = await Seed(All); var other = Guid.NewGuid();
+        db.AddRange(new Department { Id = other, Name = "Syrup", Type = DepartmentType.Production });
+        foreach (var (code, department) in new[] { ("RPK-1", actor.DepartmentId!.Value), ("RPK-2", other) })
+            db.Add(new FinishedGoodsRepackaging { Id = Guid.NewGuid(), Code = code, FinishedGoodsTransferNoteId = f.Note.Id, Source = FinishedGoodsRepackagingSource.Loading,
+                BatchManufacturingRecordId = f.Note.BatchManufacturingRecordId, DepartmentId = department, DamagedQuantity = 100, UnitsPerPack = 100 });
+        await db.SaveChangesAsync();
+        Assert.Equal("RPK-1", Assert.Single((await new FinishedGoodsRepackagings(db).List(null, null, null, 1, 20, null)).Data).Code);
+        (await db.Departments.SingleAsync(department => department.Id == actor.DepartmentId)).Type = DepartmentType.NonProduction;
+        await db.SaveChangesAsync();
+        Assert.Equal(2, (await new FinishedGoodsRepackagings(db).List(null, null, null, 1, 20, null)).Data.Count());
+    }
+    [Theory]
+    [InlineData(typeof(ProductionScheduleController), "ReturnTransferNote", PermissionKeys.CanReturnFgtn)]
+    [InlineData(typeof(FinishedGoodsRepackagingController), null, PermissionKeys.CanViewFinishedGoodsRepackaging)]
+    public void Return_and_repackaging_endpoints_name_their_keys(Type controller, string? action, string key)
+    {
+        var methods = controller.GetMethods().Where(method => method.DeclaringType == controller && (action is null || method.Name == action)).ToList();
+        Assert.NotEmpty(methods);
+        Assert.All(methods, method => Assert.Equal(key, Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>()).Policy));
+        Assert.Single(PermissionUtils.GeneratePermissions(), permission => permission.Key == key);
     }
     [Fact]
     public async Task Receipt_with_a_discrepancy_needs_notes_and_whole_packs_that_reconcile()

@@ -829,10 +829,10 @@ public partial class ProductionOrderRepository(
             return Error.NotFound("AllocateProductionOrder.NotFound", "Packing list not found.");
         if (request is null || request.ProductionOrderId != allocation.ProductionOrderId)
             return Error.Validation("AllocateProductionOrder.Order", "A packing list cannot be moved to another production order.");
-        // A list can be edited until Costing consolidates it into a commercial transaction.
-        if (allocation.Status != AllocateProductionOrderStatus.Pending || allocation.CancelledAt is not null || allocation.LoadedAt is not null || allocation.DispatchedAt is not null
-            || await context.CommercialTransactionPackingLists.AnyAsync(item => item.AllocateProductionOrderId == id && item.ReleasedAt == null))
-            return Error.Validation("AllocateProductionOrder.Locked", "Only a packing list not yet in a commercial transaction can be changed.");
+        // A list can still be edited after costing, until the customer's PO is matched; its transaction must then be costed again.
+        if (allocation.Status != AllocateProductionOrderStatus.Pending || allocation.CancelledAt is not null || allocation.LoadedAt is not null || allocation.DispatchedAt is not null)
+            return Error.Validation("AllocateProductionOrder.Locked", "A packing list that is loaded, dispatched or cancelled can no longer be changed.");
+        if (await APP.Services.CommercialTransactions.CommercialTransactionService.EditingProblem(context, id) is { } costed) return costed;
         if (allocation.DepartmentId is { } department && request.DepartmentId != department)
             return Error.Validation("AllocateProductionOrder.Department", "A packing list cannot be moved to another department.");
         if (allocation.RevisionRequiredAt.HasValue)
@@ -903,6 +903,7 @@ public partial class ProductionOrderRepository(
         allocation.Approved = false;
         context.AllocateProductionOrderApprovals.RemoveRange(allocation.Approvals);
         allocation.Approvals = [];
+        await APP.Services.CommercialTransactions.CommercialTransactionService.RequireRecost(context, allocation.Id);
         var denied = await FinishedGoodsStock.Require(context, PermissionKeys.CanEditPackingList, actorId);
         if (denied is not null) return denied;
         await context.SaveChangesAsync();
@@ -1078,15 +1079,20 @@ public partial class ProductionOrderRepository(
     }
 
     /// <summary>The live commercial transaction each list is in (Costed), for the lists' status.</summary>
-    private async Task AddTransactionCodes(IEnumerable<AllocateProductionOrderDto> lists)
+    internal async Task AddTransactionCodes(IEnumerable<AllocateProductionOrderDto> lists)
     {
         var rows = lists?.Where(list => list is not null).ToList() ?? [];
         if (rows.Count == 0) return;
         var ids = rows.Select(list => list.Id).ToList();
         var codes = await context.CommercialTransactionPackingLists.AsNoTracking()
             .Where(item => item.ReleasedAt == null && ids.Contains(item.AllocateProductionOrderId))
-            .Select(item => new { item.AllocateProductionOrderId, item.CommercialTransaction.Code }).ToListAsync();
-        foreach (var list in rows) list.CommercialTransactionCode = codes.FirstOrDefault(code => code.AllocateProductionOrderId == list.Id)?.Code;
+            .Select(item => new { item.AllocateProductionOrderId, item.CommercialTransaction.Code,
+                Matched = item.CommercialTransaction.Status == DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.Approved || item.CommercialTransaction.CustomerPoReconciledAt != null }).ToListAsync();
+        foreach (var list in rows)
+        {
+            var transaction = codes.FirstOrDefault(code => code.AllocateProductionOrderId == list.Id);
+            (list.CommercialTransactionCode, list.CustomerPoMatched) = (transaction?.Code, transaction?.Matched == true);
+        }
     }
 
     public async Task<Result<AllocateProductionOrderDto>> GetProductAllocation(Guid id)

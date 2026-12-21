@@ -166,7 +166,7 @@ public sealed class CustomerPackingListTests
     }
 
     [Fact]
-    public async Task Editing_needs_its_own_key_and_a_list_is_editable_until_it_is_in_a_commercial_transaction()
+    public async Task Editing_needs_its_own_key_and_a_list_is_editable_until_the_customers_PO_is_matched()
     {
         var world = await Seed(PermissionKeys.CanGeneratePackingList);
         var draft = (await Lists.CreateProductOrderAllocation(List(world, submit: false))).Value;
@@ -181,8 +181,20 @@ public sealed class CustomerPackingListTests
         // Approved but not yet costed: editing sends it for approval again.
         Assert.True((await editor.Lists.UpdateProductOrderAllocation(id, List(other, true, packs: 20), editor.actor.UserId)).IsSuccess);
         Assert.False((await editor.db.AllocateProductionOrders.SingleAsync()).Approved);
-        editor.db.Add(new DOMAIN.Entities.CommercialTransactions.CommercialTransactionPackingList { Id = Guid.NewGuid(), CommercialTransactionId = Guid.NewGuid(), AllocateProductionOrderId = id });
+        var transaction = new DOMAIN.Entities.CommercialTransactions.CommercialTransaction { Id = Guid.NewGuid(), Code = "CT-1", CustomerId = other.Customer.Id,
+            Status = DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.PfiSent, PackingLists = [new() { Id = Guid.NewGuid(), AllocateProductionOrderId = id }] };
+        editor.db.Add(transaction);
         await editor.db.SaveChangesAsync();
+        // Costed: it can still be edited, and its transaction must then be costed again.
+        Assert.True((await editor.Lists.UpdateProductOrderAllocation(id, List(other, true, packs: 15), editor.actor.UserId)).IsSuccess);
+        Assert.Equal((DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.RecostRequired, 1), (transaction.Status, transaction.Version));
+        var row = new AllocateProductionOrderDto { Id = id };
+        await editor.Lists.AddTransactionCodes([row]);
+        Assert.Equal(("CT-1", false), (row.CommercialTransactionCode, row.CustomerPoMatched));
+        transaction.Status = DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.Approved;
+        await editor.db.SaveChangesAsync();
+        await editor.Lists.AddTransactionCodes([row]);
+        Assert.True(row.CustomerPoMatched);
         Assert.Equal("AllocateProductionOrder.Locked", (await editor.Lists.UpdateProductOrderAllocation(id, List(other, true, packs: 10), editor.actor.UserId)).Error.Code);
     }
 

@@ -15,7 +15,8 @@ namespace APP.Services.CommercialTransactions;
 /// Consolidation prices each line at the consolidation date: the customer's agreement first, otherwise the
 /// Price List Master in force; a line with no price, or with two matching agreements, blocks consolidation.
 /// </summary>
-public sealed partial class CommercialTransactionService(ApplicationDbContext context, TimeProvider clock = null)
+public sealed partial class CommercialTransactionService(ApplicationDbContext context, TimeProvider clock = null,
+    APP.Services.Email.IEmailService email = null, APP.Services.Pdf.IPdfService pdf = null, Microsoft.Extensions.Logging.ILogger<CommercialTransactionService> log = null)
 {
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
     private static Error Missing => Error.NotFound("CommercialTransaction.NotFound", "Commercial transaction not found.");

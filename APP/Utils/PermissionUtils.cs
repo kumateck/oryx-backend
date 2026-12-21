@@ -1403,6 +1403,8 @@ public static class PermissionKeys
     public const string CanPrintProductRecall = "CanPrintProductRecall";
     /// <summary>Mark an allocation as loaded.</summary>
     public const string CanLoadFinishedGoods = "CanLoadFinishedGoods";
+    /// <summary>Unload a vehicle before it is dispatched, with a reason.</summary>
+    public const string CanUnloadFinishedGoods = "CanUnloadFinishedGoods";
     /// <summary>View the Loading, Waybills &amp; Delivery page: transactions ready for loading, loading records and waybills.</summary>
     public const string CanViewFinishedGoodsShipping = "CanViewFinishedGoodsShipping";
     /// <summary>View the batch substitution history and the packing lists whose batches can still be swapped.</summary>
@@ -1433,6 +1435,10 @@ public static class PermissionKeys
     public const string CanApproveFgtn = "CanApproveFgtn";
     /// <summary>"Adjust" a received finished goods transfer: correct its count and dispositions with a reason.</summary>
     public const string CanAdjustFgtnReceipt = "CanAdjustFgtnReceipt";
+    /// <summary>Send a whole transfer back to the department unreceived, because it was sent by mistake.</summary>
+    public const string CanReturnFgtn = "CanReturnFgtn";
+    /// <summary>View the damaged and unlabelled shippers sent back for repackaging. Production sees its own department's.</summary>
+    public const string CanViewFinishedGoodsRepackaging = "CanViewFinishedGoodsRepackaging";
     public const string CanViewApprovedProducts = "CanViewApprovedProducts";
     public const string CanEditApprovedProductPackingStyle = "CanEditApprovedProductPackingStyle";
 
@@ -4030,6 +4036,7 @@ public static class PermissionUtils
             PermissionSubmodules.Allocations,
             PermissionKeys.CanLoadFinishedGoods
         );
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanUnloadFinishedGoods);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.Allocations,
@@ -4053,6 +4060,8 @@ public static class PermissionUtils
             PermissionKeys.CanApproveFgtn
         );
         addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanAdjustFgtnReceipt);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanReturnFgtn);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanViewFinishedGoodsRepackaging);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ApprovedProducts,

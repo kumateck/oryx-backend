@@ -23,10 +23,17 @@ public sealed class DocumentEmail
     /// <summary>The attachment's name, without the extension.</summary>
     public required string FileName { get; init; }
 
+    /// <summary>Further documents that go with it, attached as their own PDFs.</summary>
+    public IReadOnlyList<(DocumentSheet Document, string FileName)> Enclosures { get; init; } = [];
+
+    /// <summary>The department that signs the message.</summary>
+    public string SignedBy { get; init; } = "Supply Chain";
+
     private static string E(string value) => WebUtility.HtmlEncode(value ?? "");
 
     public List<(byte[] fileContent, string fileName, string fileType)> Attachments(IPdfService pdfService) =>
-        [(pdfService.GeneratePdfFromHtml(Document.RenderPage()), $"{SafeFileName(FileName)}.pdf", "application/pdf")];
+        [(pdfService.GeneratePdfFromHtml(Document.RenderPage()), $"{SafeFileName(FileName)}.pdf", "application/pdf"),
+         .. Enclosures.Select(item => (pdfService.GeneratePdfFromHtml(item.Document.RenderPage()), $"{SafeFileName(item.FileName)}.pdf", "application/pdf"))];
 
     public string RenderBody()
     {
@@ -55,13 +62,13 @@ public sealed class DocumentEmail
     <tr><td style=""padding:0 4px 16px;color:#333333;font-family:Arial, Helvetica, sans-serif;font-size:14px;line-height:1.5;"">
       <p style=""margin:0 0 12px;"">Dear {E(Salutation)},</p>
       {paragraphs}
-      <p style=""margin:0;"">A PDF copy is attached for your records.</p>
+      <p style=""margin:0;"">{(Enclosures.Count == 0 ? "A PDF copy is attached for your records." : $"PDF copies are attached: {E(string.Join(", ", Enclosures.Select(item => item.FileName).Prepend(FileName)))}.")}</p>
     </td></tr>
     <tr><td class=""doc-card"" style=""padding:28px 32px;background:#ffffff;border:1px solid #dddddd;border-radius:4px;"">
       {Document.Render(CompanyProfile.LogoForEmail)}
     </td></tr>
     <tr><td style=""padding:16px 4px 0;color:#333333;font-family:Arial, Helvetica, sans-serif;font-size:14px;line-height:1.5;"">
-      <p style=""margin:0 0 12px;"">Kind regards,<br />Supply Chain<br />{E(CompanyProfile.Name)}</p>
+      <p style=""margin:0 0 12px;"">Kind regards,<br />{E(SignedBy)}<br />{E(CompanyProfile.Name)}</p>
       <p style=""margin:0;color:#777777;font-size:11px;"">{E(CompanyProfile.Address)} &middot; {E(CompanyProfile.Phone)} &middot; {E(CompanyProfile.Email)} &middot; {E(CompanyProfile.Website)}</p>
     </td></tr>
   </table>
