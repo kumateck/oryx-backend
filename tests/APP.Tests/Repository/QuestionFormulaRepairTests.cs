@@ -374,6 +374,70 @@ public sealed class QuestionFormulaRepairTests
         Assert.Equal(AnalyticalTestStatus.Assigned, (await f.Db.AnalyticalTestRequests.SingleAsync()).Status);
     }
 
+    private static APP.Repository.FormRepository Templates(Fixture f) => new(f.Db, new AutoMapper.MapperConfiguration(map =>
+    {
+        map.CreateMap<DOMAIN.Entities.Forms.Request.CreateFormRequest, Form>();
+        map.CreateMap<DOMAIN.Entities.Forms.Request.CreateFormSectionRequest, FormSection>();
+        map.CreateMap<DOMAIN.Entities.Forms.Request.CreateFormFieldRequest, FormField>();
+        map.CreateMap<DOMAIN.Entities.Forms.Request.UpdateFormFieldRequest, FormField>();
+        map.CreateMap<DOMAIN.Entities.Forms.Request.CreateFormAssigneeRequest, FormAssignee>();
+        map.CreateMap<DOMAIN.Entities.Forms.Request.CreateFormReviewerRequest, FormReviewer>();
+    }).CreateMapper(), null!, null!, null!);
+
+    [Fact]
+    public async Task A_formula_nobody_approved_cannot_be_put_on_a_template_by_any_route()
+    {
+        await using var f = new Fixture(); await f.Seed();
+        var form = await f.Db.Forms.SingleAsync();
+        var section = await f.Db.FormSections.SingleAsync();
+        var plain = new Question { Id = Guid.NewGuid(), Label = "Appearance", Type = QuestionType.ShortAnswer };
+        var other = new FormField { Id = Guid.NewGuid(), FormSectionId = section.Id, QuestionId = plain.Id };
+        f.Db.AddRange(plain, other); await f.Db.SaveChangesAsync();
+        // Created with its first draft, as Formula question does.
+        await UnapprovedRevision(f, FormulaRevisionStatus.Draft, reviewed: false);
+        var user = f.Actor.UserId!.Value;
+        var fields = new List<DOMAIN.Entities.Forms.Request.CreateFormFieldRequest> { new() { QuestionId = f.Question } };
+        var sections = new DOMAIN.Entities.Forms.Request.CreateFormSectionRequest { Name = "New", Fields = fields };
+        var before = await f.Db.FormFields.CountAsync();
+
+        async Task Refused(Func<Task<Error?>> act)
+        {
+            var error = await act();
+            Assert.Equal("Form.FormulaApproval", error?.Code);
+            Assert.Contains("\"Assay\" revision 1 is a draft nobody has submitted", error!.Description);
+            f.Db.ChangeTracker.Clear();
+        }
+        await Refused(async () => (await Templates(f).CreateForm(new() { Name = "New template", Sections = [sections] })).Error);
+        await Refused(async () => (await Templates(f).AddFormSection(form.Id, sections, user)).Error);
+        await Refused(async () => (await Templates(f).AddFormField(section.Id, fields[0], user)).Error);
+        await Refused(async () => (await Templates(f).UpdateFormField(other.Id, new() { QuestionId = f.Question }, user)).Error);
+        var blank = new Form { Id = Guid.NewGuid(), Name = "Blank" };
+        f.Db.Add(blank); await f.Db.SaveChangesAsync();
+        await Refused(async () => (await Templates(f).UpdateForm(new() { Name = "Blank", Sections = [sections] }, blank.Id, user)).Error);
+        Assert.Equal(before, await f.Db.FormFields.CountAsync());
+
+        // A template that already has the question can still be corrected.
+        Assert.True((await Templates(f).UpdateFormField(f.Field, new() { QuestionId = f.Question, Rank = 4 }, user)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_approved_formula_or_one_in_use_before_its_edit_can_be_put_on_a_template(bool approved)
+    {
+        await using var f = new Fixture(); await f.Seed();
+        if (approved) await f.Approve(After);
+        else
+        {
+            (await f.Db.QuestionOptions.SingleAsync()).CreatedAt = DateTime.UtcNow.AddMonths(-6);
+            await f.Db.SaveChangesAsync();
+            await UnapprovedRevision(f, FormulaRevisionStatus.Draft, reviewed: false);
+        }
+        var section = await f.Db.FormSections.SingleAsync();
+        var added = await Templates(f).AddFormField(section.Id, new() { QuestionId = f.Question }, f.Actor.UserId!.Value);
+        Assert.True(added.IsSuccess, added.Error?.Description);
+    }
+
     [Fact]
     public async Task Product_start_requires_the_existing_server_permission()
     {
