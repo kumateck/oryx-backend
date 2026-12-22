@@ -89,7 +89,8 @@ public class RequisitionAlternativeBatchesTests
         Guid shelfId,
         Guid materialId,
         decimal quantity,
-        DateTime? expiryDate
+        DateTime? expiryDate,
+        bool recordShelfUnit = true
     )
     {
         var uom = new UnitOfMeasure
@@ -116,6 +117,7 @@ public class RequisitionAlternativeBatchesTests
             WarehouseLocationShelfId = shelfId,
             MaterialBatchId = batch.Id,
             Quantity = quantity,
+            UoMId = recordShelfUnit ? uom.Id : null,
         };
         context.MaterialBatches.Add(batch);
         context.ShelfMaterialBatches.Add(shelfBatch);
@@ -176,6 +178,8 @@ public class RequisitionAlternativeBatchesTests
 
         // Already expired -- must never be suggested.
         SeedShelfBatch(context, shelfId, materialId, 50m, DateTime.UtcNow.AddDays(-5));
+        // No unit recorded on the shelf -- a swap would refuse it, so it is not suggested either.
+        SeedShelfBatch(context, shelfId, materialId, 40m, DateTime.UtcNow.AddDays(8), recordShelfUnit: false);
         // About to expire but still usable -- should be suggested.
         SeedShelfBatch(context, shelfId, materialId, 30m, DateTime.UtcNow.AddDays(10));
         await context.SaveChangesAsync();
