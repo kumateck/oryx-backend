@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using DOMAIN.Entities.FinishedGoods;
 using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
@@ -2399,6 +2400,7 @@ public partial class ProductionScheduleRepository(
         if (transferNote is null) return Error.NotFound("TransferNote.NotFound", "Transfer note not found");
         var dto = mapper.Map<FinishedGoodsTransferNoteDto>(transferNote);
         await DescribeReceipts([dto], withAdjustments: true);
+        dto.Signers = await DocumentSigners.Of(context, transferNote);
         return dto;
     }
 
@@ -4091,7 +4093,9 @@ public partial class ProductionScheduleRepository(
                     .ThenInclude(s => s.WarehouseLocationRack)
             .FirstOrDefaultAsync(m => m.Id == materialReturnNoteId);
 
-        return mapper.Map<MaterialReturnNoteDto>(materialReturnNote);
+        var dto = mapper.Map<MaterialReturnNoteDto>(materialReturnNote);
+        if (dto is not null) dto.Signers = await DocumentSigners.Of(context, materialReturnNote);
+        return dto;
     }
 
     public Task<Result> CompleteMaterialReturn(Guid materialReturnNoteId) => ProductionMaterialTransaction.Run(context, async () =>

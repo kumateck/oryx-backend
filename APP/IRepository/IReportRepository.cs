@@ -32,6 +32,8 @@ public interface IReportRepository
         ProductionMonthlyFilter filter, Guid userId, CancellationToken cancellationToken = default);
     Task<Result<FinishedGoodsTransfersByDepartmentReportDto>> GetFinishedGoodsTransfersByDepartment(
         FinishedGoodsTransfersByDepartmentFilter filter, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<DOMAIN.Entities.Reports.CustomerInvoicesReportDto>> GetCustomerInvoices(
+        DOMAIN.Entities.Reports.CustomerInvoicesFilter filter, Guid userId, CancellationToken cancellationToken = default);
     Task<Result<FinishedGoodsDashboardDto>> GetFinishedGoodsDashboard(FinishedGoodsDashboardFilter filter, CancellationToken cancellationToken = default);
     Task<Result<StockIssuedReportDto>> GetStockIssuedReport(
         StockIssuedFilter filter, Guid userId, CancellationToken cancellationToken = default);

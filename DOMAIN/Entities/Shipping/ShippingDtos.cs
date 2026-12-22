@@ -157,6 +157,8 @@ public class ShipmentWaybillLineDto
 /// <summary>Tab 3: a waybill, its dispatch and its proof of delivery.</summary>
 public class ShipmentWaybillDto
 {
+    /// <summary>Who signed the printed document so far.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public Guid Id { get; set; }
     public string Code { get; set; }
     public string LoadingRecordCode { get; set; }

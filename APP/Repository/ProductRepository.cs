@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Documents;
 using System.Globalization;
 using APP.Extensions;
@@ -111,9 +112,10 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             .Include(p => p.CreatedBy)
             .FirstOrDefaultAsync(p => p.Id == productId && !p.DeletedAt.HasValue);
 
-        return product is null
-            ? ProductErrors.NotFound(productId)
-            : mapper.Map<ProductDto>(product);
+        if (product is null) return ProductErrors.NotFound(productId);
+        var dto = mapper.Map<ProductDto>(product);
+        dto.Signers = await DocumentSigners.Of(context, product);
+        return dto;
     }
 
     public async Task<Result<Paginateable<IEnumerable<ProductListDto>>>> GetProducts(

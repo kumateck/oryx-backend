@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using DOMAIN.Entities.Materials.Batch;
 using APP.Services.Production;
 using APP.Extensions;
@@ -387,6 +388,7 @@ public partial class ProductionOrderRepository(
             return Error.NotFound("ProformaInvoice.NotFound", "Proforma Invoice not found");
 
         var dto = mapper.Map<ProformaInvoiceDto>(invoice);
+        dto.Signers = await DocumentSigners.Of(context, invoice);
         var permissions = await CurrentPermissionSet.Load(context, context.CurrentActorId);
         if (!permissions.Contains(PermissionKeys.CanViewProformaInvoice)) return dto;
 

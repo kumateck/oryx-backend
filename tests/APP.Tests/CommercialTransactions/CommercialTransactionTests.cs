@@ -205,11 +205,11 @@ public class CommercialTransactionTests
         Assert.Equal("CommercialTransaction.Invoice", (await service.GenerateInvoice(id, new() { Version = 0 })).Error.Code);
         Assert.Equal("FinishedGoods.Changed", (await service.GeneratePfi(id, new() { Version = 4 })).Error.Code);
         var pfi = await service.GeneratePfi(id, new() { Version = 0 });
-        Assert.Equal($"PFI-ENT/NT/{Stamp(1)}", pfi.Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(1)}", pfi.Value.Code);
         Assert.Equal("CommercialTransaction.Pfi", (await service.GeneratePfi(id, new() { Version = 1 })).Error.Code);
         Assert.Equal("CommercialTransaction.Send", (await service.SendPfi(id, new() { Version = 1 })).Error.Code);
         var invoice = await service.GenerateInvoice(id, new() { Version = 1 });
-        Assert.Equal($"INV-ENT/NT/{Stamp(1)}", invoice.Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(1)}", invoice.Value.Code);
         var documented = (await service.Get(id)).Value;
         Assert.Equal((CommercialTransactionStatus.AwaitingApproval, "Costing Officer"), (documented.Status, documented.InvoiceGeneratedBy));
         // Nothing goes to the customer, and no PO is taken, before the approval. Whoever made the documents cannot approve them.
@@ -356,11 +356,11 @@ public class CommercialTransactionTests
         Assert.Equal((CommercialTransactionStatus.Priced, null, null, 1), (priced.Status, priced.PfiCode, priced.InvoiceCode, priced.RevisionNumber));
         Assert.Equal((20m, 6m, 120m), (priced.Lines.Single(line => line.PackingListId == list.Id).Packs, priced.Lines.Single(line => line.PackingListId == list.Id).UnitPrice, priced.Lines.Single(line => line.PackingListId == list.Id).Amount));
         var replaced = Assert.Single(priced.Revisions);
-        Assert.Equal(($"PFI-ENT/NT/{Stamp(1)}", $"INV-ENT/NT/{Stamp(1)}", 48m, 90m), (replaced.PfiCode, replaced.InvoiceCode, replaced.TotalPacks, replaced.Totals.Single(total => total.CurrencyId == data.Cedi).Amount));
+        Assert.Equal(($"ENT/B/{Stamp(1)}", $"ENT/B/{Stamp(1)}", 48m, 90m), (replaced.PfiCode, replaced.InvoiceCode, replaced.TotalPacks, replaced.Totals.Single(total => total.CurrencyId == data.Cedi).Amount));
 
         // The new documents keep their number with the revision and need a new approval.
-        Assert.Equal($"PFI-ENT/NT/{Stamp(1)}-R1", (await service.GeneratePfi(id, new() { Version = 6 })).Value.Code);
-        Assert.Equal($"INV-ENT/NT/{Stamp(1)}-R1", (await service.GenerateInvoice(id, new() { Version = 7 })).Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(1)}-R1", (await service.GeneratePfi(id, new() { Version = 6 })).Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(1)}-R1", (await service.GenerateInvoice(id, new() { Version = 7 })).Value.Code);
         Assert.Equal(CommercialTransactionStatus.AwaitingApproval, (await service.Get(id)).Value.Status);
         Assert.Equal("CommercialTransaction.Recost", (await service.Recost(id, new() { Version = 8 })).Error.Code);
     }
@@ -381,7 +381,7 @@ public class CommercialTransactionTests
         Assert.True((await service.Cancel(id, new() { Version = 4, Reason = "Order withdrawn" })).IsSuccess);
         // Numbers are not used again after a cancelled or replaced document.
         var next = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList] })).Value.Id;
-        Assert.Equal($"PFI-ENT/NT/{Stamp(2)}", (await service.GeneratePfi(next, new() { Version = 0 })).Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(2)}", (await service.GeneratePfi(next, new() { Version = 0 })).Value.Code);
 
         await using var matched = Context(); var other = Seed(matched, CustomerOrderKeys);
         var (orders, order) = await SentPfi(matched, other);
@@ -423,10 +423,10 @@ public class CommercialTransactionTests
         Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Description : null);
         var message = Assert.Single(mail.Sent);
         Assert.Equal(("buyer@example.test", 3), (message.To, message.Files.Count));
-        Assert.Equal($"PFI-ENT-NT-{Stamp(1)}.pdf", message.Files[0]);
+        Assert.Equal($"PFI-ENT-B-{Stamp(1)}.pdf", message.Files[0]);
         Assert.Contains("Packing list PL-BETA.pdf", message.Files); Assert.Contains("Packing list PL-SYRUP.pdf", message.Files);
         Assert.Contains("As discussed", message.Body);
-        Assert.All(mail.Pages.Append(message.Body), text => Assert.DoesNotContain($"INV-ENT/NT/{Stamp(1)}", text));
+        Assert.All(mail.Pages.Append(message.Body), text => Assert.DoesNotContain("INV.NO.", text));
         Assert.Contains(mail.Pages, page => page.Contains("B-001") && !page.Contains("GH₵"));
         var detail = (await service.Get(id)).Value;
         Assert.Equal((CommercialTransactionStatus.PfiSent, "buyer@example.test"), (detail.Status, detail.PfiSentTo));
@@ -441,8 +441,8 @@ public class CommercialTransactionTests
         await using var context = Context(); var data = Seed(context, CustomerOrderKeys); var service = Service(context);
         var first = await OfOneList(service, data.BetaList); var second = await OfOneList(service, data.SyrupList);
         await service.GeneratePfi(first, new() { Version = 0 }); await service.GeneratePfi(second, new() { Version = 0 });
-        Assert.Equal($"INV-ENT/NT/{Stamp(2)}", (await service.GenerateInvoice(second, new() { Version = 1 })).Value.Code);
-        Assert.Equal($"INV-ENT/NT/{Stamp(1)}", (await service.GenerateInvoice(first, new() { Version = 1 })).Value.Code);
+        Assert.Equal($"ENT/NL/{Stamp(2)}", (await service.GenerateInvoice(second, new() { Version = 1 })).Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(1)}", (await service.GenerateInvoice(first, new() { Version = 1 })).Value.Code);
     }
 
     [Fact]
@@ -450,11 +450,11 @@ public class CommercialTransactionTests
     {
         await using var context = Context(); var data = Seed(context, CustomerOrderKeys); var service = Service(context);
         var first = await OfOneList(service, data.BetaList); var second = await OfOneList(service, data.SyrupList);
-        var old = await context.CommercialTransactions.SingleAsync(item => item.Id == first); old.PfiCode = "PFI-0005"; old.InvoiceCode = "INV-0004";
+        var old = await context.CommercialTransactions.SingleAsync(item => item.Id == first); old.PfiCode = "0005"; old.InvoiceCode = "0004";
         await context.SaveChangesAsync();
-        Assert.Equal($"PFI-ENT/NT/{Stamp(6)}", (await service.GeneratePfi(second, new() { Version = 0 })).Value.Code);
-        old.InvoiceCode = $"INV-ENT/NT/{Stamp(6)}"; await context.SaveChangesAsync();
-        Assert.Equal($"INV-ENT/NT/{Stamp(7)}", (await service.GenerateInvoice(second, new() { Version = 1 })).Value.Code);
+        Assert.Equal($"ENT/NL/{Stamp(6)}", (await service.GeneratePfi(second, new() { Version = 0 })).Value.Code);
+        old.InvoiceCode = $"ENT/NL/{Stamp(6)}"; await context.SaveChangesAsync();
+        Assert.Equal($"ENT/NL/{Stamp(7)}", (await service.GenerateInvoice(second, new() { Version = 1 })).Value.Code);
     }
 
     [Fact]
@@ -464,11 +464,30 @@ public class CommercialTransactionTests
         var settings = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string> { ["CommercialDocuments:LastNumber"] = "235" }).Build();
         var service = new CommercialTransactionService(context, settings: settings);
-        Assert.Equal($"PFI-ENT/NT/{Stamp(236)}", (await service.GeneratePfi(await OfOneList(service, data.BetaList), new() { Version = 0 })).Value.Code);
+        Assert.Equal($"ENT/B/{Stamp(236)}", (await service.GeneratePfi(await OfOneList(service, data.BetaList), new() { Version = 0 })).Value.Code);
     }
 
     [Theory]
-    [InlineData("PFI-ENT/NT/2351126", 235)] [InlineData("INV-ENT/NT/10021126-R2", 1002)] [InlineData("PFI-0005-R1", 5)] [InlineData("PFI-ENT/NT/", 0)] [InlineData(null, 0)]
+    [InlineData(Division.BetaLactam, "Beta Lactam (Corquaye)", "B")] [InlineData(Division.BetaLactam, "Beta dry syrup", "B")]
+    [InlineData(Division.NonBetaLactam, "Oral Solid-Tablet (Ben Botwe)", "NT")] [InlineData(Division.NonBetaLactam, "Ointment and Suppository (Appiagyei)", "NO")]
+    [InlineData(Division.NonBetaLactam, "Oral Liquid-Syrup (Nyoagbe)", "NL")] [InlineData(Division.NonBetaLactam, "SYRUP", "NL")] [InlineData(Division.NonBetaLactam, "Stores", null)]
+    public void A_departments_letters_follow_its_division_and_what_it_makes(Division division, string name, string letters) =>
+        Assert.Equal(letters, CommercialTransactionService.DepartmentLetters(division, name));
+
+    [Fact]
+    public async Task A_department_whose_letters_are_not_known_stops_the_PFI_with_a_reason()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys); var service = Service(context);
+        var id = await OfOneList(service, data.SyrupList);
+        (await context.Departments.SingleAsync(item => item.Code == "SYR")).Name = "Line 4"; await context.SaveChangesAsync();
+        var refused = await service.GeneratePfi(id, new() { Version = 0 });
+        Assert.Equal("CommercialTransaction.Department", refused.Error.Code); Assert.Contains("Line 4", refused.Error.Description);
+        Assert.Null((await context.CommercialTransactions.AsNoTracking().SingleAsync(item => item.Id == id)).PfiCode);
+    }
+
+    [Theory]
+    [InlineData("ENT/B/0120226", 12)] [InlineData("ENT/NL/0020126", 2)]
+    [InlineData("ENT/NT/2351126", 235)] [InlineData("ENT/NT/10021126-R2", 1002)] [InlineData("0005-R1", 5)] [InlineData("ENT/NT/", 0)] [InlineData(null, 0)]
     public void The_running_number_is_read_from_either_way_of_writing_a_code(string code, int number) =>
         Assert.Equal(number, CommercialTransactionService.RunningNumber(code));
 
@@ -499,7 +518,7 @@ public class CommercialTransactionTests
         Assert.Equal(["1", "10", "10 x 10", "30", "Amoxicillin 250mg"], sheet.Rows[0].Take(5).Select(cell => cell.Text));
         Assert.Equal("Total FOB", Assert.Single(sheet.Totals).Label);
         var page = sheet.RenderPage();
-        foreach (var shown in new[] { $"PFI No. ENT/NT/{Stamp(1)}", "Spintex", "0302000000", "orders@example.test", detail.Code, "Terms of payment:", "Manager", "Auditor", "Head of Control", "data:image/png;base64,AA==" }) Assert.Contains(shown, page);
+        foreach (var shown in new[] { $"PFI NO. ENT/B/{Stamp(1)}", "Spintex", "0302000000", "orders@example.test", detail.Code, "Terms of payment:", "Manager", "Auditor", "Head of Control", "data:image/png;base64,AA==" }) Assert.Contains(shown, page);
         foreach (var hidden in new[] { "PL-BETA", "Priced on", "B-001" }) Assert.DoesNotContain(hidden, page);
         // Mail clients block embedded images, so the email itself names the manager without the picture.
         Assert.DoesNotContain("data:image/png;base64,AA==", sheet.Render(""));
@@ -514,7 +533,7 @@ public class CommercialTransactionTests
         var dollar = new Currency { Id = Guid.NewGuid(), Name = "US Dollar", Symbol = "$" };
         var tobinco = new Customer { Id = Guid.NewGuid(), Name = "Tobinco" };
         var beta = new Department { Id = Guid.NewGuid(), Name = "Beta", Code = "BETA" };
-        var syrup = new Department { Id = Guid.NewGuid(), Name = "Syrup", Code = "SYR" };
+        var syrup = new Department { Id = Guid.NewGuid(), Name = "Syrup", Code = "SYR", Division = Division.NonBetaLactam };
         var betaProduct = new Product { Id = Guid.NewGuid(), Name = "Amoxicillin 250mg", Code = "AMX", DepartmentId = beta.Id, Division = Division.BetaLactam,
             Prices = [new ProductPrices { Price = 1m, Date = DateTime.UtcNow.AddDays(-30) }] };
         var syrupProduct = new Product { Id = Guid.NewGuid(), Name = "Cough Syrup", Code = "CSY", DepartmentId = syrup.Id, Division = Division.NonBetaLactam,
