@@ -27,6 +27,10 @@ public static class DocumentText
     public static string Date(DateTime? value) =>
         value?.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
 
+    /// <summary>"Oct 2026", or null when there is no date. Batch manufacturing and expiry dates never show a day.</summary>
+    public static string MonthYear(DateTime? value) =>
+        value?.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
     /// <summary>A number as it was entered: every digit kept.</summary>
     public static string Entered(decimal value) => value.ToString("#,##0.############", Numbers);
 

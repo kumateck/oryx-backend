@@ -512,8 +512,8 @@ public static class QcWorksheetErrors
     public static Error ReagentExpired(string fieldKey, DateTime expiryDate) =>
         Error.Validation(
             "QcWorksheetInstance.ReagentExpired",
-            $"Field '{fieldKey}': the reagent/reference standard expired on "
-            + $"{expiryDate:yyyy-MM-dd} and cannot be used.");
+            $"Field '{fieldKey}': the reagent/reference standard expired in "
+            + $"{expiryDate.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)} and cannot be used.");
 
     public static Error ReagentExpiryUnreadable(string fieldKey, string value) =>
         Error.Validation(

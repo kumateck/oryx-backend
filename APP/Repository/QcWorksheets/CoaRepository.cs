@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using APP.IRepository;
 using APP.Services.QcWorksheets;
 using APP.Utils;
@@ -166,7 +167,7 @@ public class CoaRepository(
                 Id = Guid.NewGuid(), MaterialRetestRequestId = retest.Id,
                 Action = coa.OverallComplies ? "ExpiryExtended" : "CoaFailed",
                 Detail = coa.OverallComplies
-                    ? $"Issued COA {coa.Id} approved expiry through {retest.ProposedExpiryDate:yyyy-MM-dd}."
+                    ? $"Issued COA {coa.Id} approved expiry through {DocumentText.MonthYear(retest.ProposedExpiryDate)}."
                     : $"Issued COA {coa.Id} did not comply; batch remains frozen.",
                 ActorId = userId, OccurredAt = DateTime.UtcNow
             });

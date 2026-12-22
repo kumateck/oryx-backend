@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using System.Data;
 using APP.IRepository;
 using APP.Services.QcWorksheets;
@@ -172,7 +173,7 @@ public sealed class MaterialRetestService(
         request.SampleTakenAt = DateTime.UtcNow;
         request.SampleTakenById = actorId;
         request.Status = MaterialRetestStatus.SampleTaken;
-        AddEvent(id, "SampleTaken", $"AR {request.ArNumber}; quantity {sample.SampleQuantity}; containers {sample.SampledContainers}; proposed expiry {sample.ProposedExpiryDate:yyyy-MM-dd}", actorId);
+        AddEvent(id, "SampleTaken", $"AR {request.ArNumber}; quantity {sample.SampleQuantity}; containers {sample.SampledContainers}; proposed expiry {DocumentText.MonthYear(sample.ProposedExpiryDate)}", actorId);
         await context.SaveChangesAsync();
         return Result.Success();
     }
