@@ -110,7 +110,14 @@ public class RndDocumentTests(RndTrialDatabase lab)
         var id = (await Create(RndDocumentKind.Procedure, Procedure(Stage("Blending")), await lab.Formula())).Value;
         Refused("RndTrial.Permission", await lab.Documents(service => service.GetDocument(id, lab.Outsider)));
         Refused("RndTrial.Permission", await lab.Documents(service => service.GetDocuments(1, 10, null, RndDocumentKind.Procedure, null, null, lab.Analyst)));
-        Assert.Contains((await lab.Documents(service => service.GetDocuments(1, 50, null, RndDocumentKind.Procedure, null, lab.Project, lab.Scientist))).Value.Data, item => item.Id == id);
+        var row = Assert.Single((await lab.Documents(service => service.GetDocuments(1, 50, null, RndDocumentKind.Procedure, null, lab.Project, lab.Scientist))).Value.Data, item => item.Id == id);
+        // The list reads only its columns, but they are all filled: project, formula version and the author's name.
+        var document = await Read(id);
+        Assert.Equal(document.ProjectCode, row.ProjectCode); Assert.NotNull(row.ProjectCode); Assert.Equal(document.ProjectTitle, row.ProjectTitle);
+        Assert.Equal(document.FormulaVersion, row.FormulaVersion); Assert.NotNull(row.FormulaVersion);
+        Assert.Equal(lab.Scientist, row.Author.Id); Assert.Equal(document.Author.Name, row.Author.Name); Assert.StartsWith("Ama", row.Author.Name);
+        Assert.Null(row.SubmittedBy);
+        Assert.Equal(row.Author.Name, Assert.Single(document.Versions).Author.Name);
     }
 }
 
