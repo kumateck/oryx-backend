@@ -87,6 +87,7 @@ internal static class DirectApprovalTypes
     internal const string FinishedJob = nameof(JobExecution);
     internal const string FinishedJobOrder = nameof(JobOrderExecution);
     internal const string CustomerOrder = APP.Services.CommercialTransactions.CommercialTransactionService.ModelType;
+    internal const string CreditNotes = APP.Services.Costing.CreditNoteService.ModelType;
     internal const string FinishedGoodsBatchSwap = APP.Services.Shipping.ShippingService.SubstitutionModelType;
 
     internal static readonly IReadOnlyList<DirectType> All =
@@ -198,6 +199,16 @@ internal static class DirectApprovalTypes
                     RaisedAt = item.CustomerPoReconciledAt ?? item.InvoiceGeneratedAt ?? item.CreatedAt,
                 }),
             _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
+            { TellsRequester = true, SpansDepartments = true },
+        // A customer's returns can come from several departments, so none limits it.
+        new(CreditNotes, "Credit note", (context, id) =>
+            context.CreditNotes.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.Costing.CreditNoteStatus.AwaitingApproval)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.CustomerName + " · waybill " + item.WaybillNumbers,
+                    RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveCreditNote], _ => [PermissionKeys.CanRejectCreditNote])
             { TellsRequester = true, SpansDepartments = true },
         // A finished goods batch substitution on a packing list. The store serves every department, so none limits it.
         new(FinishedGoodsBatchSwap, "Batch substitution", (context, id) =>

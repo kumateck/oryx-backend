@@ -1337,6 +1337,16 @@ public static class PermissionKeys
     public const string CanViewMaterialBatchCosts = "CanViewMaterialBatchCosts";
     /// <summary>Set the free zones fee per sea container from a date on.</summary>
     public const string CanSetFreeZonesRate = "CanSetFreeZonesRate";
+    /// <summary>See and print credit notes for goods customers returned.</summary>
+    public const string CanViewCreditNotes = "CanViewCreditNotes";
+    /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
+    public const string CanCreateCreditNote = "CanCreateCreditNote";
+    /// <summary>Approve a credit note, which signs and numbers it.</summary>
+    public const string CanApproveCreditNote = "CanApproveCreditNote";
+    /// <summary>Reject a credit note, with a reason.</summary>
+    public const string CanRejectCreditNote = "CanRejectCreditNote";
+    /// <summary>Cancel a credit note, with a reason.</summary>
+    public const string CanCancelCreditNote = "CanCancelCreditNote";
     /// <summary>See the packing lists waiting for Costing and the commercial transactions made from them.</summary>
     public const string CanViewCommercialTransactions = "CanViewCommercialTransactions";
     /// <summary>Consolidate one customer's packing lists into a priced commercial transaction.</summary>
@@ -2870,6 +2880,11 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelLandedCost);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewMaterialBatchCosts);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanSetFreeZonesRate);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCommercialTransactions);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCommercialTransaction);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCommercialTransaction);
