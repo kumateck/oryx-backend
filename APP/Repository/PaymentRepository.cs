@@ -139,7 +139,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
 
         if (!payment.Approvals.Any(stage => stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue))
             return Error.Validation("Payment.ApprovalStage", "No active payment approval stage was found.");
-        var current = ApprovalSteps.Current(payment.Approvals, userId, roleIds);
+        var current = await PendingApprovalQueries.CurrentStage(context, payment, payment.Approvals, userId, roleIds);
         if (current is null)
             return Error.Validation("Payment.Approver", "The current user is not assigned to this approval stage.");
 

@@ -259,7 +259,8 @@ public class ApprovalRepository(
                         "This response round has no required approver. Configure the Response workflow and use the audited revision process.");
 
                 if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
-                var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
+                var stageToApproveRe = await PendingApprovalQueries.CurrentStage(context, response, currentResponseApprovals,
+                    userId, roleIds, CallerId);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
 
@@ -393,7 +394,8 @@ public class ApprovalRepository(
                     response.Approvals
                 );
                 if (ApprovalDecision.DelegatedOwnWork([response.CreatedById], userId, CallerId) is { } own) return own;
-                var stageToApproveRe = ApprovalSteps.Current(currentResponseApprovals, userId, roleIds);
+                var stageToApproveRe = await PendingApprovalQueries.CurrentStage(context, response, currentResponseApprovals,
+                    userId, roleIds, CallerId);
                 if (stageToApproveRe is null)
                     return Error.Validation("Approval.Unauthorized", "You are not authorized to decide this response at this time.");
 
@@ -510,16 +512,13 @@ public class ApprovalRepository(
 
         // For delegated decisions, the caller needs the permission and the principal needs the assignment.
         var actorId = CallerId ?? assigneeId;
-        var currentRoles = await context.UserRoles
-            .Where(link => link.UserId == assigneeId && roleIds.Contains(link.RoleId)
-                && context.Roles.Any(role => role.Id == link.RoleId))
-            .Select(link => link.RoleId).ToListAsync();
-        var pending = await PendingApprovalQueries.For(context, assigneeId, currentRoles, actorId);
+        var pending = await PendingApprovalQueries.For(context, assigneeId, roleIds, actorId);
         if (!await pending.StockAdjustments.AnyAsync(item => item.Id == modelId))
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to approve this stock adjustment.");
 
         if (ApprovalDecision.DelegatedOwnWork([stockAdjustment.CreatedById], assigneeId, actorId) is { } own) return own;
-        var stage = ApprovalSteps.Current(stockAdjustment.Approvals, assigneeId, currentRoles);
+        var stage = await PendingApprovalQueries.CurrentStage(context, stockAdjustment, stockAdjustment.Approvals,
+            assigneeId, roleIds, actorId);
         if (stage is null)
             return Error.Forbidden("Approval.Unauthorized", "You are not assigned to this approval level.");
 
@@ -1368,7 +1367,8 @@ public class ApprovalRepository(
             var report = await type.Waiting(context, modelId).AsNoTracking().SingleOrDefaultAsync();
             if (report is null) return Error.NotFound("PackingDeviation.Closed", "This deviation is no longer pending.");
             if (report.RequestedById == viewer && !await DirectApprovals.Named(context, modelType, modelId, viewer)
-                || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId))
+                || !(await ApprovalDepartmentScope.For(context, viewer)).Covers(report.DepartmentId)
+                    && !await DirectApprovals.SharedStage(context, modelType, modelId, viewer))
                 return Error.Forbidden("PackingDeviation.Access", "You cannot review this packing report.");
             return (await DirectEntities([(type, report)])).Single();
         }

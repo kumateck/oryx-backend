@@ -22,6 +22,7 @@ public class PaymentApprovalQueueTests
         var currency = new Currency { Id = Guid.NewGuid(), Name = "Cedi" };
         context.Currencies.Add(currency);
         context.Users.Add(new User { Id = approverId });
+        context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = approverId, RoleId = roleId });
         context.Roles.Add(new Role { Id = roleId, Name = "Finance approver" });
         AddPayment(context, currency.Id, Guid.NewGuid(), approverId, null, true, "USER-ACTIVE");
         AddPayment(context, currency.Id, Guid.NewGuid(), null, roleId, true, "ROLE-ACTIVE");

@@ -45,8 +45,6 @@ internal static class ApprovalDecision
             {
                 if (OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId) is not null)
                 {
-                    roleIds = await context.UserRoles.Where(role => role.UserId == userId && roleIds.Contains(role.RoleId)
-                        && context.Roles.Any(current => current.Id == role.RoleId)).Select(role => role.RoleId).ToListAsync();
                     var pending = await PendingApprovalQueries.For(context, userId, roleIds);
                     if (pending.SubmittedProductionOrWarehouseApprovals(modelType) is { } assigned)
                     {
@@ -61,10 +59,10 @@ internal static class ApprovalDecision
                     }
                 }
             }
-            // Withdrawing a stock request uses the person's roles as they are now, not as they were at sign-in.
-            if (modelType == "StockRequisition" && decision == ApprovalStatus.Rejected)
-                roleIds = await context.UserRoles.Where(role => role.UserId == userId).Select(role => role.RoleId).ToListAsync();
-            var stage = ApprovalSteps.Current(document.Stages, userId, roleIds);
+            // An open page or a role carried from the queue cannot authorize a signature after reassignment.
+            var withdrawal = modelType == "StockRequisition" && decision == ApprovalStatus.Rejected;
+            var stage = await PendingApprovalQueries.CurrentStage(context, document.Entity, document.Stages,
+                userId, withdrawal ? null : roleIds, actorId);
             if (stage is null)
                 return Error.Validation("Approval.Unauthorized", "You are not authorized to approve or reject this at this time.");
             if (decision == ApprovalStatus.Rejected && ApprovalSteps.Complete(document.Stages)) return AlreadyApproved;

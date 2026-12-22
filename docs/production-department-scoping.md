@@ -9,11 +9,12 @@ My Pending Approvals uses the approver's current department type. Production use
 normally see work from their own department. Users outside Production see their
 assigned approvals across departments.
 
-**Certificates of analysis.** Quality Control can prepare certificates for several production
-departments. When an open stage in the current round names a non-production role, its
-current members can see that certificate across departments. A named user, a production
-role or a delegate still follows the department rule. The preparer cannot decide their own
-certificate. Approving and rejecting still require the respective certificate permissions.
+**Non-production roles.** When an open stage names a role of the **Non-production** type, the role's
+current members see and decide that document whichever department or division it belongs to. This covers
+every approval type (`ApprovalRoles`), including documents that were waiting before they joined the role.
+Membership is read again at each decision, so leaving the role ends the access. A named user, a production
+role or a delegate still follows the department rule. Only the document waiting for that role opens; the
+rest of the other department's records stay closed. Approving and rejecting still require their permissions.
 
 **Customer orders** (`CommercialTransaction`). One approval covers packing lists of several
 departments, so the department rule does not apply. A Production user sees and decides them when the

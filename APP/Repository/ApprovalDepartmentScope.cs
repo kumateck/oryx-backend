@@ -9,7 +9,7 @@ namespace APP.Repository;
 
 /// <summary>
 /// Production users normally act on work owned by their own department.
-/// Certificates assigned directly to non-production roles follow the role across departments.
+/// Open stages assigned directly to non-production roles follow the role across departments.
 /// Finished goods follow the division instead (<see cref="FinishedGoodsDivision"/>).
 /// </summary>
 internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool Denied = false)
@@ -70,7 +70,7 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
         return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(exempt, notOwn.Body), notOwn.Parameters));
     }
 
-    private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
+    internal sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {
         public override Expression Visit(Expression node) => node == from ? to : base.Visit(node);
     }

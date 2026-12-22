@@ -96,7 +96,7 @@ public partial class ShiftScheduleRepository
     {
         if (TooLong(request?.Reason) is { } tooLong) return tooLong;
         await using var transaction = await context.Database.BeginTransactionAsync();
-        var opened = await OpenSchedule(id);
+        var opened = await OpenSchedule(id, deciding: true);
         if (opened.IsFailure) return opened.Error;
         var schedule = opened.Value;
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
@@ -119,7 +119,7 @@ public partial class ShiftScheduleRepository
     {
         if (NeedsReason(request?.Reason, "Say what should change before it is approved.") is { } missing) return missing;
         await using var transaction = await context.Database.BeginTransactionAsync();
-        var opened = await OpenSchedule(id);
+        var opened = await OpenSchedule(id, deciding: true);
         if (opened.IsFailure) return opened.Error;
         var schedule = opened.Value;
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
@@ -155,11 +155,13 @@ public partial class ShiftScheduleRepository
         && (item.Kind == RosterEventKind.Planned || item.Kind == RosterEventKind.Submitted) && item.CreatedById == userId);
 
     /// <summary>The schedule under the department's lock, when the signed-in person may work on it and it is still open.</summary>
-    private async Task<Result<ShiftSchedule>> OpenSchedule(Guid id)
+    private async Task<Result<ShiftSchedule>> OpenSchedule(Guid id, bool deciding = false)
     {
         var schedule = await LockSchedule(id);
         if (schedule is null) return ScheduleNotFound;
-        if ((await Planner()).Outside(schedule.DepartmentId) is { } outside) return outside;
+        if ((await Planner()).Outside(schedule.DepartmentId) is { } outside
+            && !(deciding && currentUser.UserId is { } actor
+                && await DirectApprovals.SharedStage(context, DirectApprovalTypes.Roster, id, actor))) return outside;
         return Closed(schedule) is { } closed ? closed : schedule;
     }
 
