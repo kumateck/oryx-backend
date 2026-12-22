@@ -8191,6 +8191,13 @@
   },
   {
     "module": "Reports",
+    "submodule": "Product and Finished Goods Reports",
+    "key": "CanViewCustomerInvoicesReport",
+    "name": "Can View Customer Invoices Report",
+    "description": "Allows the user to  view customer invoices report."
+  },
+  {
+    "module": "Reports",
     "submodule": "General Store Reports",
     "key": "CanViewStoreItemsReport",
     "name": "Can View Store Items Report",

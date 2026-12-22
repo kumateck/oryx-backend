@@ -3,6 +3,7 @@ using APP.Services.Production;
 using APP.Utils;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.CommercialTransactions;
+using DOMAIN.Entities.Products;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
 
@@ -24,8 +25,9 @@ public sealed partial class CommercialTransactionService
             if (transaction.Status != CommercialTransactionStatus.Priced || transaction.PfiCode != null)
                 return Error.Conflict("CommercialTransaction.Pfi", "The PFI has already been generated for this transaction.");
             if (await ChangedLists(transaction) is { } changed) return changed;
-            var now = Now;
-            (transaction.PfiCode, transaction.PfiGeneratedAt, transaction.PfiGeneratedById) = (await NextPfiCode(transaction), now, context.CurrentActorId);
+            var code = await NextPfiCode(transaction);
+            if (code.IsFailure) return Result.Failure<CommercialTransactionCreatedDto>(code.Error);
+            (transaction.PfiCode, transaction.PfiGeneratedAt, transaction.PfiGeneratedById) = (code.Value, Now, context.CurrentActorId);
             return Result.Success(new CommercialTransactionCreatedDto { Id = transaction.Id, Code = transaction.PfiCode });
         });
 
@@ -173,14 +175,41 @@ public sealed partial class CommercialTransactionService
                 $"Packing list {string.Join(", ", changed)} changed after consolidation. Cancel this transaction and consolidate again.");
     }
 
-    /// <summary>The company's part of a PFI or invoice number, before its running number, month and year.</summary>
-    private const string NumberSeries = "ENT/NT/";
+    /// <summary>
+    /// The department's letters in a PFI or invoice number, after ENT for Entrance: B for beta, and for non-beta NT for tablets, NO for
+    /// ointments and NL for liquids. Null when the department's name does not say which of them it makes.
+    /// </summary>
+    internal static string DepartmentLetters(Division? division, string name)
+    {
+        if (division == Division.BetaLactam) return "B";
+        bool Says(params string[] words) => words.Any(word => name?.Contains(word, StringComparison.OrdinalIgnoreCase) == true);
+        return Says("tablet") ? "NT" : Says("ointment") ? "NO" : Says("liquid", "syrup") ? "NL" : null;
+    }
+
+    /// <summary>The letters of the department that made the goods. A transaction consolidated from several departments before they were kept apart is refused.</summary>
+    private async Task<Result<string>> LettersFor(CommercialTransaction transaction)
+    {
+        var ids = transaction.Lines.Select(line => line.ProductId).Distinct().ToList();
+        var departments = await context.Products.IgnoreQueryFilters().AsNoTracking().Where(product => ids.Contains(product.Id) && product.DepartmentId != null)
+            .Select(product => new { product.Id, product.DepartmentId, product.Department.Name, product.Department.Division }).ToListAsync();
+        if (departments.Count != ids.Count || departments.Count == 0)
+            return Error.Validation("CommercialTransaction.Department",
+                "A product on this transaction has no department. Set it on the product, so the PFI number can show the department.");
+        if (departments.Select(product => product.DepartmentId).Distinct().Count() > 1)
+            return Error.Validation("CommercialTransaction.OneDepartment",
+                "Each department has its own PFI and invoice. Cancel this transaction and consolidate each department's packing lists separately.");
+        var department = departments[0];
+        var letters = DepartmentLetters(department.Division, department.Name);
+        return letters is not null ? letters : Error.Validation("CommercialTransaction.Department",
+            $"The PFI number shows the department, but \"{department.Name}\" is not a beta department and its name does not say tablet, ointment, liquid or syrup.");
+    }
 
     /// <summary>
-    /// The next PFI number, as the client writes them: PFI-ENT/NT/2351126 is number 235, made in November 2026. Its invoice takes the
-    /// same number, so it must be free on both. A PFI made again after a recost keeps its number with the revision: PFI-ENT/NT/2351126-R1.
+    /// The next PFI number, as the client writes them: ENT/NT/2351126 is number 235, made in November 2026. Its invoice takes the
+    /// same number, so it must be free on both. A PFI made again after a recost keeps its number with the revision: ENT/NT/2351126-R1.
+    /// "PFI NO." and "INV.NO." are printed before the number and are never part of it.
     /// </summary>
-    private async Task<string> NextPfiCode(CommercialTransaction transaction)
+    private async Task<Result<string>> NextPfiCode(CommercialTransaction transaction)
     {
         if (transaction.RevisionNumber > 0)
         {
@@ -188,41 +217,41 @@ public sealed partial class CommercialTransactionService
                 .OrderByDescending(item => item.RevisionNumber).Select(item => item.PfiCode).FirstOrDefaultAsync();
             if (earlier is not null) return $"{earlier.Split("-R")[0]}-R{transaction.RevisionNumber}";
         }
-        return $"PFI-{await NextDocumentNumber()}";
+        var letters = await LettersFor(transaction);
+        return letters.IsFailure ? letters : await NextDocumentNumber(letters.Value);
     }
 
     /// <summary>
-    /// The PFI's number under the invoice's prefix. Invoices once had their own count, so an old one may already hold the number;
+    /// The PFI's number. Invoices once had their own count, so an old one may already hold the number;
     /// only then does the invoice take the next free one.
     /// </summary>
     private async Task<string> InvoiceCodeFor(CommercialTransaction transaction)
     {
-        var code = $"INV-{transaction.PfiCode["PFI-".Length..]}";
+        var code = transaction.PfiCode;
         var taken = await context.CommercialTransactions.IgnoreQueryFilters().AnyAsync(item => item.Id != transaction.Id && item.InvoiceCode == code)
             || await context.CommercialTransactionRevisions.AnyAsync(item => item.InvoiceCode == code);
-        return taken ? $"INV-{await NextDocumentNumber()}" : code;
+        return taken ? await NextDocumentNumber(code.Split('/') is [_, var letters, _] ? letters : "NT") : code;
     }
 
     /// <summary>
-    /// One above every PFI and invoice number given so far, including those a recost replaced and the last one the client gave on paper
-    /// (CommercialDocuments:LastNumber). The count never starts again, so a number is never given twice.
+    /// One above every PFI and invoice number given this year, including those a recost replaced. All departments share one count,
+    /// which starts again from 001 each January. The month and year in the number keep it different from last year's.
     /// </summary>
-    private async Task<string> NextDocumentNumber()
+    private async Task<string> NextDocumentNumber(string letters)
     {
         var codes = await context.CommercialTransactions.IgnoreQueryFilters().Select(item => new { item.PfiCode, item.InvoiceCode }).ToListAsync();
         codes.AddRange(await context.CommercialTransactionRevisions.Select(item => new { item.PfiCode, item.InvoiceCode }).ToListAsync());
-        var last = codes.SelectMany(item => new[] { item.PfiCode, item.InvoiceCode }).Select(RunningNumber)
-            .Append(int.TryParse(settings?["CommercialDocuments:LastNumber"], out var onPaper) ? onPaper : 0).Max();
-        return $"{NumberSeries}{last + 1:000}{Now:MMyy}";
+        var now = Now;
+        var last = codes.SelectMany(item => new[] { item.PfiCode, item.InvoiceCode }).Select(code => RunningNumber(code, now.Year)).Append(0).Max();
+        return $"ENT/{letters}/{last + 1:000}{now:MMyy}";
     }
 
-    /// <summary>The running number inside a code: 235 in PFI-ENT/NT/2351126, and 5 in PFI-0005 as they were once written.</summary>
-    internal static int RunningNumber(string code)
+    /// <summary>The running number inside a code of that year: 235 in ENT/NT/2351126 for 2026, otherwise 0.</summary>
+    internal static int RunningNumber(string code, int year)
     {
-        if (code is null || code.Length <= 4) return 0;
-        var number = code[4..].Split("-R")[0];
-        if (number.StartsWith(NumberSeries, StringComparison.Ordinal))
-            number = number.Length > NumberSeries.Length + 4 ? number[NumberSeries.Length..^4] : "";
-        return int.TryParse(number, out var value) ? value : 0;
+        if (code is null || !code.StartsWith("ENT/", StringComparison.Ordinal)) return 0;
+        var number = code.Split("-R")[0];
+        number = number[(number.LastIndexOf('/') + 1)..];
+        return number.Length > 4 && number.EndsWith($"{year % 100:00}", StringComparison.Ordinal) && int.TryParse(number[..^4], out var value) ? value : 0;
     }
 }

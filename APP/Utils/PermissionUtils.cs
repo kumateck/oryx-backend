@@ -278,6 +278,7 @@ public static class ReportPermissions
         PermissionKeys.CanViewFinishedGoodsTransferDetailReport,
         PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport,
         PermissionKeys.CanViewInvoicedProductsReport,
+        PermissionKeys.CanViewCustomerInvoicesReport,
         PermissionKeys.CanViewStoreItemsReport,
         PermissionKeys.CanViewStoreStockReport,
         PermissionKeys.CanViewVendorItemMappingSummaryReport,
@@ -2155,6 +2156,8 @@ public static class PermissionKeys
     public const string CanViewFinishedGoodsTransferByDepartmentReport = "CanViewFinishedGoodsTransferByDepartmentReport";
     /// <summary>Run and print the invoiced products report.</summary>
     public const string CanViewInvoicedProductsReport = "CanViewInvoicedProductsReport";
+    /// <summary>Run and print a customer's invoices for a year or a month.</summary>
+    public const string CanViewCustomerInvoicesReport = "CanViewCustomerInvoicesReport";
     /// <summary>Run and print the store items report.</summary>
     public const string CanViewStoreItemsReport = "CanViewStoreItemsReport";
     /// <summary>Run and print the store stock report.</summary>
@@ -6357,6 +6360,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewFinishedGoodsTransferDetailReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewInvoicedProductsReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewCustomerInvoicesReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.GeneralStoreReports, PermissionKeys.CanViewStoreItemsReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.GeneralStoreReports, PermissionKeys.CanViewStoreStockReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.GeneralStoreReports, PermissionKeys.CanViewVendorItemMappingSummaryReport);

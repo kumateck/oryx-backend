@@ -1,6 +1,6 @@
 # Commercial Transactions (Costing)
 
-Costing consolidates one customer's packing lists, from any department or division, into one priced
+Costing consolidates one customer's packing lists of one department into one priced
 **Commercial Transaction (CT)**. The PFI and invoice are produced from the CT (next package). This follows
 the founder's "Final Finished Goods Processes" document, Costing tabs 1 and 2.
 
@@ -54,8 +54,8 @@ approval changed on 21 December 2026: the PFI, invoice and packing lists are app
 
 | Step | Endpoint | Key | Status after |
 | --- | --- | --- | --- |
-| Generate PFI (`PFI-ENT/NT/2351126`) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
-| Generate invoice (`INV-ENT/NT/2351126`, the PFI's number), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | AwaitingApproval: always, until a person approves |
+| Generate PFI (`ENT/NT/2351126`) | `POST {id}/pfi` | `CanGenerateProformaInvoice` | Priced |
+| Generate invoice (`ENT/NT/2351126`, the PFI's number), once the PFI exists | `POST {id}/invoice` | `CanCreateInvoice` | AwaitingApproval: always, until a person approves |
 | Approve the PFI, invoice and packing lists | `POST {id}/approve` | `CanApproveCommercialTransaction` | Documented (approved, yet to send) |
 | Reject, with a reason | `POST {id}/reject` | `CanRejectCommercialTransaction` | Rejected: cost again or cancel |
 | Send the PFI and packing lists | `POST {id}/send-pfi` | `CanSendProformaInvoice` | PfiSent |
@@ -63,7 +63,7 @@ approval changed on 21 December 2026: the PFI, invoice and packing lists are app
 | Cost again | `POST {id}/recost` | `CanCreateCommercialTransaction` | Priced |
 
 - The PFI and the invoice are produced from the transaction's stored prices, before the customer's PO, as the Doc requires. Each is generated once.
-- **Numbers:** `2351126` is number 235, made in November 2026. A PFI and its invoice share one number. The count never starts again. It carries on from the highest number given so far, from older codes such as `PFI-0005`, or from `CommercialDocuments__LastNumber`, the last number the client gave on paper. Codes already given are not changed.
+- **Numbers:** in `ENT/NT/2351126`, ENT is Entrance, NT the department and `2351126` number 235, made in November 2026. The letters follow the department that made the goods: `B` for a beta department; otherwise `NT` tablet, `NO` ointment or `NL` liquid (syrup), read from the department's name. Each department has its own PFI and invoice, so packing lists of two departments are never consolidated together. A department that is none of these stops the PFI with a reason. A PFI and its invoice share one number. All departments share one count, which starts again from 001 each January. "PFI NO." and "INV.NO." are printed before the number and are never saved with it; the migration `RemovePrefixesFromCommercialDocumentNumbers` takes the prefixes off numbers saved earlier.
 - **Signatures:** the PFI and invoice name the last person to approve the documents as Manager, with the signature saved in their settings. The auditor and head of control sign by hand. The PFI and invoice also carry the customer's terms of payment.
 - Recording the PO needs the PO number, a PO date that is not in the future, and the PO file attached to the transaction (`POST /file/CommercialTransaction/{id}/{reference}`, with the same key). Every PFI line must appear once, with the same packs, price and currency. A difference blocks reconciliation.
 - Approval is a direct approval (`docs/approvals.md`). It is decided on the transaction itself and listed in My Pending Approvals. Rejection keeps the reason. Whoever generated the invoice cannot approve it unless a workflow names them.

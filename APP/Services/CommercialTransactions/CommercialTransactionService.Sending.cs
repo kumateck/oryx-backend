@@ -82,16 +82,16 @@ public static class CommercialDocuments
 {
     public static DocumentEmail ForCustomer(CommercialTransactionDetailDto detail, string message, IReadOnlyDictionary<string, string> images = null) => new()
     {
-        Subject = $"Proforma invoice {detail.PfiCode[4..]} and packing list",
+        Subject = $"Proforma invoice {detail.PfiCode} and packing list",
         Salutation = detail.CustomerName, SignedBy = "Sales",
         Message =
         [
-            $"Please find our proforma invoice {detail.PfiCode[4..]} and its packing list.",
+            $"Please find our proforma invoice {detail.PfiCode} and its packing list.",
             "Kindly send us your purchase order for the same products, packs and prices.",
             .. string.IsNullOrWhiteSpace(message) ? Array.Empty<string>() : [message],
         ],
         Document = Proforma(detail, images), // The number holds slashes, which a file name cannot.
-        FileName = detail.PfiCode.Replace('/', '-'),
+        FileName = "PFI-" + detail.PfiCode.Replace('/', '-'),
         Enclosures = detail.PackingLists.Select(list => (PackingList(detail, list, images), $"Packing list {list.Reference}")).ToList(),
     };
 
@@ -103,16 +103,13 @@ public static class CommercialDocuments
 
     private static string Money(decimal? amount, CommercialLineDto line) => F.Money(amount, F.Currency(line.CurrencySymbol, line.CurrencyName));
 
-    /// <summary>"PFI-ENT/NT/2351126" reads "PFI No. ENT/NT/2351126" on paper.</summary>
-    private static string Number(string code) => code?.StartsWith("PFI-", StringComparison.Ordinal) == true ? $"PFI No. {code[4..]}" : code;
-
     private static string To(CommercialTransactionDetailDto detail) =>
         string.IsNullOrWhiteSpace(detail.CustomerAddress) ? detail.CustomerName : $"{detail.CustomerName}\n{detail.CustomerAddress}";
 
     /// <summary>What the client's own PFI shows, with the customer's contact and the transaction's number. The auditor and the head of control sign by hand.</summary>
     public static DocumentSheet Proforma(CommercialTransactionDetailDto detail, IReadOnlyDictionary<string, string> images = null) => new()
     {
-        Title = "Proforma Invoice", Reference = Number(detail.PfiCode), Landscape = true,
+        Title = "Proforma Invoice", Reference = $"PFI NO. {detail.PfiCode}", Landscape = true,
         Facts = [("To", To(detail)), ("Contact", string.Join('\n', new[] { detail.CustomerPhone, detail.CustomerEmail }.Where(line => !string.IsNullOrWhiteSpace(line)))),
             ("Date", F.Date(detail.PfiGeneratedAt)), ("Commercial transaction", detail.Code)],
         Columns = [new("Shippers", "10%", true), new("Loose", "8%", true), new("Pack size", "14%"), new("Packs / bottles", "11%", true), new("Description"),
@@ -135,7 +132,7 @@ public static class CommercialDocuments
         return new DocumentSheet
         {
             Title = "Packing List", Reference = list.Reference, ToName = detail.CustomerName, ToLines = [detail.CustomerAddress],
-            Facts = [("PFI No.", detail.PfiCode?[4..]), ("Date", F.Date(detail.PfiGeneratedAt)), ("Total packs", F.Entered(lines.Sum(line => line.Packs)))],
+            Facts = [("PFI NO.", detail.PfiCode), ("Date", F.Date(detail.PfiGeneratedAt)), ("Total packs", F.Entered(lines.Sum(line => line.Packs)))],
             Columns = [new("#", "5%"), new("Product"), new("Packing style", "18%"), new("Batch", "15%"), new("Mfg date", "13%"), new("Exp date", "13%"), new("Packs", "10%", true)],
             Rows = lines.SelectMany(line => line.Batches.Select(batch => (line, batch))).Select((row, index) => (IReadOnlyList<DocumentCell>)
             [
