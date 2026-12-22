@@ -117,6 +117,21 @@ public class ReportController(IReportRepository repository) : ControllerBase
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>One customer's invoices for a year, or for one month of it, with the amount of each department.</summary>
+    [HttpGet("customer-invoices", Name = "GetCustomerInvoicesReport")]
+    [Authorize(PermissionKeys.CanViewCustomerInvoicesReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(DOMAIN.Entities.Reports.CustomerInvoicesReportDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetCustomerInvoicesReport([FromQuery] DOMAIN.Entities.Reports.CustomerInvoicesFilter filter, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.GetCustomerInvoices(filter, userId, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>The finished goods dashboard: what waits at each step from transfer to delivery, transfers by department in the period, and stock.</summary>
     [HttpGet("finished-goods-dashboard", Name = "GetFinishedGoodsDashboard")]
     [AnyPermission(PermissionKeys.CanViewFgtnDashboard)]

@@ -111,6 +111,8 @@ public class FinishedGoodsTraceDto
 }
 public class FinishedGoodsRecallDetailDto : FinishedGoodsRecallSummaryDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public decimal TransferVariance { get; set; }
     public List<FinishedGoodsRecallHistoryDto> History { get; set; } = [];
     public List<FinishedGoodsRecallSettlementDto> Settlements { get; set; } = [];

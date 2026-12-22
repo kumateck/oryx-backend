@@ -92,6 +92,8 @@ public class GrnListDto
 
 public class GrnDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public Guid Id { get; set; }
     public DateTime CreatedAt { get; set; }
 

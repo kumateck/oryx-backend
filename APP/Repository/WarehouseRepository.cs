@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
 using System.Data;
@@ -1163,7 +1164,9 @@ public class WarehouseRepository(
             );
         }
 
-        return Result.Success(mapper.Map<ChecklistDto>(checklist));
+        var dto = mapper.Map<ChecklistDto>(checklist);
+        dto.Signers = await DocumentSigners.Of(context, checklist);
+        return Result.Success(dto);
     }
 
     public async Task<Result<List<MaterialBatchDto>>> GetMaterialBatchByDistributedMaterials(
@@ -1218,6 +1221,7 @@ public class WarehouseRepository(
         }
 
         var checklistDto = mapper.Map<ChecklistDto>(checklist);
+        checklistDto.Signers = await DocumentSigners.Of(context, checklist);
         return Result.Success(checklistDto);
     }
 
@@ -1283,8 +1287,9 @@ public class WarehouseRepository(
             return Error.NotFound("Grn.NotFound", "GRN not found");
         }
 
-        var dtos = await MapGrnDtos<GrnDto>([grn]);
-        return dtos.First();
+        var dto = (await MapGrnDtos<GrnDto>([grn])).First();
+        dto.Signers = await DocumentSigners.Of(context, grn);
+        return dto;
     }
 
     public Task<Result<Paginateable<IEnumerable<GrnSummaryDto>>>> GetGrns(

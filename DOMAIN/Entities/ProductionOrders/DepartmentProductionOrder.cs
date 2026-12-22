@@ -126,6 +126,8 @@ public class DepartmentProductionOrderListDto
 /// <summary>A department order product first, with every customer who asked for it underneath.</summary>
 public class DepartmentProductionOrderDto : DepartmentProductionOrderListDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public List<DepartmentOrderLineDto> Lines { get; set; } = [];
 }
 
