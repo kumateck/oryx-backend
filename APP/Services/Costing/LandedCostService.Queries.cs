@@ -145,6 +145,17 @@ public sealed partial class LandedCostService
             }).OrderByDescending(batch => batch.DateReceived).ThenBy(batch => batch.Id);
         var rows = await PaginationHelper.GetPaginatedResultAsync(query, Page(page), Size(pageSize), item => item);
         var data = rows.Data.ToList();
+        var costs = await Costed(data);
+        return new Paginateable<IEnumerable<MaterialBatchCostDto>>
+        {
+            Data = data.Select(row => Cost(row, row.InvoiceId is { } invoice ? costs.GetValueOrDefault(invoice) : null)).ToList(), PageIndex = rows.PageIndex, PageCount = rows.PageCount,
+            TotalRecordCount = rows.TotalRecordCount, NumberOfPagesToShow = rows.NumberOfPagesToShow, StartPageIndex = rows.StartPageIndex, StopPageIndex = rows.StopPageIndex,
+        };
+    }
+
+    /// <summary>Links the batches to their supplier invoices and reads the costs posted for those invoices, by invoice.</summary>
+    private async Task<Dictionary<Guid, LandedCost>> Costed(List<BatchRow> data)
+    {
         var checklistIds = data.Where(row => row.ChecklistId != null).Select(row => row.ChecklistId!.Value).ToList();
         var links = await Checklists().Where(item => checklistIds.Contains(item.Id) && item.ShipmentInvoiceId != null)
             .Select(item => new { item.Id, item.ManufacturerId, item.ShipmentInvoiceId, item.ShipmentInvoice.Code, item.ShipmentInvoice.Kind }).ToDictionaryAsync(item => item.Id);
@@ -152,13 +163,8 @@ public sealed partial class LandedCostService
             if (row.ChecklistId is { } checklist && links.TryGetValue(checklist, out var link))
                 (row.ManufacturerId, row.InvoiceId, row.InvoiceCode, row.InvoiceKind) = (link.ManufacturerId, link.ShipmentInvoiceId, link.Code, link.Kind);
         var invoices = data.Where(row => row.InvoiceId != null).Select(row => row.InvoiceId!.Value).Distinct().ToList();
-        var costs = await db.LandedCosts.AsNoTracking().AsSplitQuery().IgnoreAutoIncludes().Include(item => item.Lines).Include(item => item.TopUps).ThenInclude(item => item.Batches)
+        return await db.LandedCosts.AsNoTracking().AsSplitQuery().IgnoreAutoIncludes().Include(item => item.Lines).Include(item => item.TopUps).ThenInclude(item => item.Batches)
             .Where(item => item.CancelledAt == null && invoices.Contains(item.ShipmentInvoiceId)).ToDictionaryAsync(item => item.ShipmentInvoiceId);
-        return new Paginateable<IEnumerable<MaterialBatchCostDto>>
-        {
-            Data = data.Select(row => Cost(row, row.InvoiceId is { } invoice ? costs.GetValueOrDefault(invoice) : null)).ToList(), PageIndex = rows.PageIndex, PageCount = rows.PageCount,
-            TotalRecordCount = rows.TotalRecordCount, NumberOfPagesToShow = rows.NumberOfPagesToShow, StartPageIndex = rows.StartPageIndex, StopPageIndex = rows.StopPageIndex,
-        };
     }
 
     /// <summary>
@@ -183,7 +189,8 @@ public sealed partial class LandedCostService
         public ShipmentInvoiceKind? InvoiceKind { get; set; }
     }
 
-    private static MaterialBatchCostDto Cost(BatchRow row, LandedCost cost)
+    /// <summary>What a unit of the batch costs, or cost at <paramref name="at"/>: a top-up posted after that moment is left out.</summary>
+    private static MaterialBatchCostDto Cost(BatchRow row, LandedCost cost, DateTime? at = null)
     {
         var dto = new MaterialBatchCostDto
         {
@@ -203,7 +210,7 @@ public sealed partial class LandedCostService
         var ids = lines.Select(line => line.Id).ToHashSet();
         dto.Unit = lines[0].Unit;
         dto.InvoicePriceUsd = lines.Sum(line => line.AmountUsd) / quantity;
-        dto.UnitCostUsd = lines.Sum(line => line.AmountUsd + line.AllocationUsd) / quantity + cost!.TopUps.Sum(topUp =>
+        dto.UnitCostUsd = lines.Sum(line => line.AmountUsd + line.AllocationUsd) / quantity + cost!.TopUps.Where(topUp => at is null || topUp.CreatedAt <= at).Sum(topUp =>
         {
             // A batch already finished when the top-up came keeps its cost; its part went to the month of the top-up.
             var own = topUp.Batches.FirstOrDefault(batch => batch.MaterialBatchId == row.Id)
