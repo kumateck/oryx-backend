@@ -1337,6 +1337,10 @@ public static class PermissionKeys
     public const string CanViewMaterialBatchCosts = "CanViewMaterialBatchCosts";
     /// <summary>Set the free zones fee per sea container from a date on.</summary>
     public const string CanSetFreeZonesRate = "CanSetFreeZonesRate";
+    /// <summary>See and print the raw and packaging materials costed in a month, by batch.</summary>
+    public const string CanViewMaterialCostSchedule = "CanViewMaterialCostSchedule";
+    /// <summary>See and print what the materials used in production in a month cost, by product.</summary>
+    public const string CanViewProductCostingSchedule = "CanViewProductCostingSchedule";
     /// <summary>See and print credit notes for goods customers returned.</summary>
     public const string CanViewCreditNotes = "CanViewCreditNotes";
     /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
@@ -2880,6 +2884,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelLandedCost);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewMaterialBatchCosts);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanSetFreeZonesRate);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewMaterialCostSchedule);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewProductCostingSchedule);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);
