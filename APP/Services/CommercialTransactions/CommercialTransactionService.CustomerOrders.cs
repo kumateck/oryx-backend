@@ -25,7 +25,7 @@ public sealed partial class CommercialTransactionService
                 return Error.Conflict("CommercialTransaction.Pfi", "The PFI has already been generated for this transaction.");
             if (await ChangedLists(transaction) is { } changed) return changed;
             var now = Now;
-            (transaction.PfiCode, transaction.PfiGeneratedAt, transaction.PfiGeneratedById) = (await NextDocumentCode(transaction, "PFI"), now, context.CurrentActorId);
+            (transaction.PfiCode, transaction.PfiGeneratedAt, transaction.PfiGeneratedById) = (await NextPfiCode(transaction), now, context.CurrentActorId);
             return Result.Success(new CommercialTransactionCreatedDto { Id = transaction.Id, Code = transaction.PfiCode });
         });
 
@@ -37,7 +37,7 @@ public sealed partial class CommercialTransactionService
                 return Error.Conflict("CommercialTransaction.Invoice", "Generate the PFI first. The invoice is generated once, from the PFI's prices.");
             if (await ChangedLists(transaction) is { } changed) return changed;
             var now = Now;
-            (transaction.InvoiceCode, transaction.InvoiceGeneratedAt, transaction.InvoiceGeneratedById) = (await NextDocumentCode(transaction, "INV"), now, context.CurrentActorId);
+            (transaction.InvoiceCode, transaction.InvoiceGeneratedAt, transaction.InvoiceGeneratedById) = (await InvoiceCodeFor(transaction), now, context.CurrentActorId);
             (transaction.RejectedAt, transaction.RejectionReason) = (null, null);
             transaction.Status = CommercialTransactionStatus.AwaitingApproval;
             // The approval document always waits for a person: the founder's process has no automatic approval.
@@ -69,7 +69,7 @@ public sealed partial class CommercialTransactionService
                 .Count();
             if (mismatched > 0 || lines.Count != transaction.Lines.Count)
                 return Error.Validation("CommercialTransaction.PoMatch",
-                    $"{(mismatched > 0 ? mismatched : Math.Abs(lines.Count - transaction.Lines.Count))} PO line(s) differ from the PFI. Packs, price and currency must match before the PO is reconciled.");
+                    $"{(mismatched > 0 ? mismatched : Math.Abs(lines.Count - transaction.Lines.Count))} PO product(s) differ from the PFI. Packs, price and currency must match before the PO is reconciled.");
             var now = Now;
             transaction.CustomerPoNumber = number;
             transaction.CustomerPoDate = DateTime.SpecifyKind(request.CustomerPoDate.Date, DateTimeKind.Utc);
@@ -173,24 +173,56 @@ public sealed partial class CommercialTransactionService
                 $"Packing list {string.Join(", ", changed)} changed after consolidation. Cancel this transaction and consolidate again.");
     }
 
+    /// <summary>The company's part of a PFI or invoice number, before its running number, month and year.</summary>
+    private const string NumberSeries = "ENT/NT/";
+
     /// <summary>
-    /// The next PFI or invoice number, as the process document writes them: PFI-0005, INV-0005. Documents made again after a
-    /// recost keep their number with the revision: PFI-0005-R1.
+    /// The next PFI number, as the client writes them: PFI-ENT/NT/2351126 is number 235, made in November 2026. Its invoice takes the
+    /// same number, so it must be free on both. A PFI made again after a recost keeps its number with the revision: PFI-ENT/NT/2351126-R1.
     /// </summary>
-    private async Task<string> NextDocumentCode(CommercialTransaction transaction, string kind)
+    private async Task<string> NextPfiCode(CommercialTransaction transaction)
     {
-        var replaced = context.CommercialTransactionRevisions;
         if (transaction.RevisionNumber > 0)
         {
-            var earlier = await replaced.Where(item => item.CommercialTransactionId == transaction.Id).OrderByDescending(item => item.RevisionNumber)
-                .Select(item => kind == "PFI" ? item.PfiCode : item.InvoiceCode).Where(code => code != null).FirstOrDefaultAsync();
+            var earlier = await context.CommercialTransactionRevisions.Where(item => item.CommercialTransactionId == transaction.Id && item.PfiCode != null)
+                .OrderByDescending(item => item.RevisionNumber).Select(item => item.PfiCode).FirstOrDefaultAsync();
             if (earlier is not null) return $"{earlier.Split("-R")[0]}-R{transaction.RevisionNumber}";
         }
-        var prefix = $"{kind}-";
-        var codes = await context.CommercialTransactions.IgnoreQueryFilters()
-            .Select(item => kind == "PFI" ? item.PfiCode : item.InvoiceCode).Where(code => code != null && code.StartsWith(prefix)).ToListAsync();
-        codes.AddRange(await replaced.Select(item => kind == "PFI" ? item.PfiCode : item.InvoiceCode).Where(code => code != null && code.StartsWith(prefix)).ToListAsync());
-        var last = codes.Select(code => int.TryParse(code[prefix.Length..].Split("-R")[0], out var number) ? number : 0).DefaultIfEmpty(0).Max();
-        return $"{prefix}{last + 1:0000}";
+        return $"PFI-{await NextDocumentNumber()}";
+    }
+
+    /// <summary>
+    /// The PFI's number under the invoice's prefix. Invoices once had their own count, so an old one may already hold the number;
+    /// only then does the invoice take the next free one.
+    /// </summary>
+    private async Task<string> InvoiceCodeFor(CommercialTransaction transaction)
+    {
+        var code = $"INV-{transaction.PfiCode["PFI-".Length..]}";
+        var taken = await context.CommercialTransactions.IgnoreQueryFilters().AnyAsync(item => item.Id != transaction.Id && item.InvoiceCode == code)
+            || await context.CommercialTransactionRevisions.AnyAsync(item => item.InvoiceCode == code);
+        return taken ? $"INV-{await NextDocumentNumber()}" : code;
+    }
+
+    /// <summary>
+    /// One above every PFI and invoice number given so far, including those a recost replaced and the last one the client gave on paper
+    /// (CommercialDocuments:LastNumber). The count never starts again, so a number is never given twice.
+    /// </summary>
+    private async Task<string> NextDocumentNumber()
+    {
+        var codes = await context.CommercialTransactions.IgnoreQueryFilters().Select(item => new { item.PfiCode, item.InvoiceCode }).ToListAsync();
+        codes.AddRange(await context.CommercialTransactionRevisions.Select(item => new { item.PfiCode, item.InvoiceCode }).ToListAsync());
+        var last = codes.SelectMany(item => new[] { item.PfiCode, item.InvoiceCode }).Select(RunningNumber)
+            .Append(int.TryParse(settings?["CommercialDocuments:LastNumber"], out var onPaper) ? onPaper : 0).Max();
+        return $"{NumberSeries}{last + 1:000}{Now:MMyy}";
+    }
+
+    /// <summary>The running number inside a code: 235 in PFI-ENT/NT/2351126, and 5 in PFI-0005 as they were once written.</summary>
+    internal static int RunningNumber(string code)
+    {
+        if (code is null || code.Length <= 4) return 0;
+        var number = code[4..].Split("-R")[0];
+        if (number.StartsWith(NumberSeries, StringComparison.Ordinal))
+            number = number.Length > NumberSeries.Length + 4 ? number[NumberSeries.Length..^4] : "";
+        return int.TryParse(number, out var value) ? value : 0;
     }
 }

@@ -14,6 +14,12 @@ public sealed record DocumentColumn(string Header, string Width = null, bool Ali
 /// <summary>A labelled amount under a table, such as a total.</summary>
 public sealed record DocumentTotal(string Label, string Value);
 
+/// <summary>A line to sign on. Without a name it is blank, for a signature by hand. The image is a data address.</summary>
+public sealed record DocumentSignature(string Role, string Name = null, string Image = null, string SignedOn = null)
+{
+    public static implicit operator DocumentSignature(string role) => new(role);
+}
+
 /// <summary>
 /// A document laid out the way the desktop app prints it (oryx-live-desktop: shared/print/print-sheet.tsx
 /// and shared/theme/document.css): the letterhead with the document's name, who it is addressed to,
@@ -30,6 +36,8 @@ public sealed class DocumentSheet
 
     public required string Title { get; init; }
     public string Reference { get; init; }
+    /// <summary>Printed sideways, for wide tables.</summary>
+    public bool Landscape { get; init; }
 
     /// <summary>Who the document is addressed to, then their contact lines.</summary>
     public string ToName { get; init; }
@@ -46,12 +54,14 @@ public sealed class DocumentSheet
     public IReadOnlyList<DocumentTotal> Totals { get; init; } = [];
 
     public string AmountInWords { get; init; }
-    public IReadOnlyList<string> Signatures { get; init; } = [];
+    /// <summary>Terms of payment, under the table.</summary>
+    public string Terms { get; init; }
+    public IReadOnlyList<DocumentSignature> Signatures { get; init; } = [];
 
     private static string E(string value) => WebUtility.HtmlEncode(value ?? "");
 
-    /// <summary>The document itself, without a page around it.</summary>
-    public string Render(string logoSrc)
+    /// <summary>The document itself, without a page around it. Signature images are drawn only where they can be shown.</summary>
+    public string Render(string logoSrc, bool signatureImages = false)
     {
         var html = new StringBuilder();
         html.Append($@"<table class=""doc-fit"" role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""width:100%;border-collapse:collapse;background:#ffffff;color:{Ink};font-family:{Font};font-size:12px;line-height:1.45;"">");
@@ -66,7 +76,9 @@ public sealed class DocumentSheet
             AppendTable(html);
         if (!string.IsNullOrWhiteSpace(AmountInWords))
             html.Append($@"<p style=""margin:12px 0 0;color:#333333;""><strong>Amount in words:</strong> {E(AmountInWords)}</p>");
-        AppendSignatures(html);
+        if (!string.IsNullOrWhiteSpace(Terms))
+            html.Append($@"<p style=""margin:12px 0 0;color:#333333;""><strong>Terms of payment:</strong> {E(Terms)}</p>");
+        AppendSignatures(html, signatureImages);
 
         html.Append("</td></tr></table>");
         return html.ToString();
@@ -82,7 +94,7 @@ public sealed class DocumentSheet
   thead {{ display: table-header-group; }}
   tr {{ page-break-inside: avoid; }}
 </style></head>
-<body>{Render(CompanyProfile.LogoForPdf)}</body></html>";
+<body>{Render(CompanyProfile.LogoForPdf, signatureImages: true)}</body></html>";
     }
 
     private void AppendHeader(StringBuilder html, string logoSrc)
@@ -132,8 +144,12 @@ public sealed class DocumentSheet
                 if (index < shown.Count)
                 {
                     var (label, value) = shown[index];
+                    // Only the first line stands out: a customer's name above their address.
+                    var valueLines = value.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
                     html.Append($@"<div style=""color:#555555;font-size:10px;letter-spacing:0.04em;text-transform:uppercase;"">{E(label)}</div>
-<div style=""font-weight:600;word-wrap:break-word;"">{E(value)}</div>");
+<div style=""font-weight:600;word-wrap:break-word;"">{E(valueLines[0])}</div>");
+                    foreach (var line in valueLines.Skip(1))
+                        html.Append($@"<div style=""word-wrap:break-word;"">{E(line)}</div>");
                 }
                 html.Append("</td>");
             }
@@ -189,15 +205,23 @@ public sealed class DocumentSheet
         html.Append("</table></div>");
     }
 
-    private void AppendSignatures(StringBuilder html)
+    private void AppendSignatures(StringBuilder html, bool images)
     {
         if (Signatures.Count == 0)
             return;
         html.Append(@"<table role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""width:100%;border-collapse:collapse;margin-top:44px;font-size:11px;page-break-inside:avoid;""><tr>");
+        // Every line keeps the same level, whether or not somebody has signed it.
+        var height = images && Signatures.Any(line => line.Image is not null) ? 46 : 28;
         for (var index = 0; index < Signatures.Count; index++)
         {
             var gap = index < Signatures.Count - 1 ? "padding-right:32px;" : "";
-            html.Append($@"<td valign=""top"" style=""{gap}""><div style=""height:28px;border-bottom:1px solid {Ink};margin-bottom:4px;""></div>{E(Signatures[index])}</td>");
+            var line = Signatures[index];
+            // Mail clients block embedded images, so only the attached PDF carries the signature itself.
+            var image = images && line.Image is not null ? $@"<img src=""{E(line.Image)}"" alt="""" style=""max-height:44px;max-width:150px;"" />" : "";
+            html.Append($@"<td valign=""top"" width=""{100 / Signatures.Count}%"" style=""{gap}""><div style=""height:{height}px;border-bottom:1px solid {Ink};margin-bottom:4px;"">{image}</div>{E(line.Role)}");
+            if (!string.IsNullOrWhiteSpace(line.Name)) html.Append($"<br /><strong>{E(line.Name)}</strong>");
+            if (!string.IsNullOrWhiteSpace(line.Name) && !string.IsNullOrWhiteSpace(line.SignedOn)) html.Append($@"<br /><span style=""font-size:11px;"">{E(line.SignedOn)}</span>");
+            html.Append("</td>");
         }
         html.Append("</tr></table>");
     }

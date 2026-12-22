@@ -189,6 +189,8 @@ public class CommercialLineDto
     public string ProductName { get; set; }
     public Guid ProductPackingId { get; set; }
     public string PackingStyle { get; set; }
+    /// <summary>Packs in a full shipper of this style; empty when the style does not say.</summary>
+    public decimal? PacksPerShipper { get; set; }
     public string DepartmentName { get; set; }
     public decimal Packs { get; set; }
     public List<CommercialBatchDto> Batches { get; set; } = [];
@@ -252,6 +254,8 @@ public class CommercialTransactionSummaryDto
     public CommercialTransactionStatus Status { get; set; }
     public Guid CustomerId { get; set; }
     public string CustomerName { get; set; }
+    /// <summary>The customer's address in Customer Management, where the PFI is sent.</summary>
+    public string CustomerEmail { get; set; }
     public DateTime CreatedAt { get; set; }
     public string CreatedBy { get; set; }
     public DateTime PricedAt { get; set; }
@@ -281,18 +285,24 @@ public class CommercialTransactionPackingListDto
     public bool Changed { get; set; }
     /// <summary>The list was edited and is not yet submitted and approved again, so it cannot be costed again.</summary>
     public bool AwaitingApproval { get; set; }
+    /// <summary>Who prepared, checked and approved the packing list so far.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
 }
 
 public class CommercialTransactionDetailDto : CommercialTransactionSummaryDto
 {
     public string Notes { get; set; }
     public string CustomerAddress { get; set; }
-    public string CustomerEmail { get; set; }
     public string CustomerPhone { get; set; }
     public DateTime? PfiGeneratedAt { get; set; }
     public string PfiGeneratedBy { get; set; }
     public DateTime? InvoiceGeneratedAt { get; set; }
     public string InvoiceGeneratedBy { get; set; }
+    /// <summary>Who signed the PFI and the invoice so far: the person who made each, and the last to approve the documents.</summary>
+    /// <summary>The customer's terms of payment, as the PFI and invoice print them.</summary>
+    public string PaymentTerms { get; set; }
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> PfiSigners { get; set; } = [];
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> InvoiceSigners { get; set; } = [];
     public string PfiSentBy { get; set; }
     public string PfiSentTo { get; set; }
     /// <summary>The PFIs and invoices earlier recosts replaced, newest first.</summary>

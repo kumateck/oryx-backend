@@ -83,7 +83,7 @@ public sealed partial class ShippingService
         if (notes?.Length > 2000) return Error.Validation("Pod.Notes", "Keep the delivery notes within 2,000 characters.");
         var lines = request.Lines ?? [];
         if (lines.Count != waybill.Lines.Count || waybill.Lines.Any(line => lines.Count(item => item.LineId == line.Id) != 1))
-            return Error.Validation("Pod.Lines", "Record the packs received for every waybill line.");
+            return Error.Validation("Pod.Lines", "Record the packs received for every batch on the waybill.");
         foreach (var line in waybill.Lines)
         {
             var delivered = lines.Single(item => item.LineId == line.Id).DeliveredPacks;
