@@ -24,7 +24,7 @@ using Xunit;
 
 namespace APP.Tests.Costing;
 
-public class LandedCostTests
+public partial class LandedCostTests
 {
     private static readonly DateTime Cleared = DateTime.UtcNow.Date.AddDays(-10).AddHours(9);
     private readonly AvlActor actor = new();
@@ -256,6 +256,7 @@ public class LandedCostTests
             var batches = (await Costs().BatchCosts(1, 20, null)).Data.ToDictionary(batch => batch.MaterialBatchId);
             Assert.Equal(13.5m, Math.Round(batches[half].UnitCostUsd!.Value, 6));
             Assert.Single(batches.Values, batch => batch.UnitCostUsd is null && batch.NotCosted is not null);
+            await ScheduleOnPostgres(half);
             Assert.True((await Costs().Cancel(posted.Value, new() { Version = 2, Reason = "Wrong freight" }, user)).IsSuccess);
             Assert.True((await Costs().Post(Air(), user)).IsSuccess);
             Assert.Equal(2, await db.LandedCosts.CountAsync());
@@ -271,6 +272,12 @@ public class LandedCostTests
             Assert.Equal(new[] { PermissionKeys.CanViewCostingPriceList, PermissionKeys.CanViewLandedCosts, PermissionKeys.CanViewMaterialBatchCosts }.Order(),
                 (await APP.Services.Authorization.CurrentPermissionSet.Load(db, viewer)).Order());
             Assert.Equal(1, await db.RoleClaims.CountAsync(item => item.ClaimValue == PermissionKeys.CanViewLandedCosts));
+            var schedule = string.Concat(new INFRASTRUCTURE.Migrations.GrantMaterialCostScheduleKey().UpOperations
+                .OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>().Select(operation => operation.Sql));
+            await db.Database.ExecuteSqlRawAsync(schedule);
+            await db.Database.ExecuteSqlRawAsync(schedule);
+            Assert.Contains(PermissionKeys.CanViewMaterialCostSchedule, await APP.Services.Authorization.CurrentPermissionSet.Load(db, viewer));
+            Assert.Equal(1, await db.RoleClaims.CountAsync(item => item.ClaimValue == PermissionKeys.CanViewMaterialCostSchedule));
         }
         finally
         {
@@ -289,6 +296,7 @@ public class LandedCostTests
     [InlineData(nameof(LandedCostController.PostLandedCostTopUp), PermissionKeys.CanPostLandedCostTopUp)]
     [InlineData(nameof(LandedCostController.CancelLandedCost), PermissionKeys.CanCancelLandedCost)]
     [InlineData(nameof(LandedCostController.GetMaterialBatchCosts), PermissionKeys.CanViewMaterialBatchCosts)]
+    [InlineData(nameof(LandedCostController.GetMaterialCostSchedule), PermissionKeys.CanViewMaterialCostSchedule)]
     [InlineData(nameof(LandedCostController.SetFreeZonesRate), PermissionKeys.CanSetFreeZonesRate)]
     public void Every_endpoint_names_its_key(string action, string key)
     {
