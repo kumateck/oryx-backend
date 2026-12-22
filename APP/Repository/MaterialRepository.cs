@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using System.Globalization;
 using System.Linq.Expressions;
 using APP.Extensions;
@@ -4139,18 +4140,19 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
             }
             else
             {
-                if (batch.ExpiryDate != ParseDate(expiryDateStr))
+                // Batch dates are month and year, so rows that differ only by the day are the same batch.
+                if (DocumentText.MonthYear(batch.ExpiryDate) != DocumentText.MonthYear(ParseDate(expiryDateStr)))
                     return Error.Validation(
                         "Batch.Consistency",
-                        $"Row {row}: Expiry mismatch. Expected {batch.ExpiryDate:d}. "
-                            + $"Got: {ParseDate(expiryDateStr):d}"
+                        $"Row {row}: Expiry mismatch. Expected {DocumentText.MonthYear(batch.ExpiryDate)}. "
+                            + $"Got: {DocumentText.MonthYear(ParseDate(expiryDateStr))}"
                     );
 
-                if (batch.ManufacturingDate != ParseDate(mfgDateStr))
+                if (DocumentText.MonthYear(batch.ManufacturingDate) != DocumentText.MonthYear(ParseDate(mfgDateStr)))
                     return Error.Validation(
                         "Batch.Consistency",
-                        $"Row {row}: MFG date mismatch. Expected {batch.ManufacturingDate:d}. "
-                            + $"Got: {ParseDate(expiryDateStr):d}"
+                        $"Row {row}: MFG date mismatch. Expected {DocumentText.MonthYear(batch.ManufacturingDate)}. "
+                            + $"Got: {DocumentText.MonthYear(ParseDate(mfgDateStr))}"
                     );
             }
 

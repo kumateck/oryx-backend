@@ -232,6 +232,17 @@ public sealed class PackingListRevisionTests
         Assert.Equal("CustomerQuotation.Departed", (await Customers.AmendQuotation(world.Root.Id, Change(world, 50), actor.UserId!.Value)).Error.Code);
     }
 
+    [Fact]
+    public async Task More_than_was_ordered_can_have_left_and_the_order_can_still_be_amended_upwards()
+    {
+        var world = await Seed(PermissionKeys.CanAmendCustomerQuotation);
+        world.Order.Products.Single().TotalOrderQuantity = 50;
+        world.List.DispatchedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var raised = await Customers.AmendQuotation(world.Root.Id, Change(world, 55), actor.UserId!.Value);
+        Assert.True(raised.IsSuccess, raised.IsFailure ? raised.Error.Description : null);
+    }
+
     [Theory]
     [InlineData(typeof(CustomerController), nameof(CustomerController.AmendQuotation), PermissionKeys.CanAmendCustomerQuotation)]
     [InlineData(typeof(FinishedGoodsController), nameof(FinishedGoodsController.Revise), PermissionKeys.CanReviseFinishedGoodsPackingList)]

@@ -1013,7 +1013,7 @@ public partial class ProductionOrderRepository(
         }
 
         foreach (var product in productionOrder.Products.Where(product =>
-                     product.RemainingQuantity == 0 && !product.Fulfilled))
+                     product.RemainingQuantity <= 0 && !product.Fulfilled))
         {
             product.Fulfilled = true;
         }
@@ -1148,8 +1148,8 @@ public partial class ProductionOrderRepository(
 
     /// <summary>
     /// Every check a packing list must pass, and its lines converted to yield. Packs must be whole and
-    /// above zero; an order line cannot get more packs than it still needs; a transfer note must be
-    /// approved and received, hold the same product and packing style as the order line, and have the
+    /// above zero; the customer can agree to more or fewer packs than were ordered, so the order's quantity
+    /// is no limit and only the stock is; a transfer note must be approved and received, hold the same product and packing style as the order line, and have the
     /// yield left for every pack taken from it across the whole packing list.
     /// </summary>
     private async Task<
@@ -1210,12 +1210,6 @@ public partial class ProductionOrderRepository(
                     "ProductionOrder.ProductNotFound",
                     $"Product {requested.ProductId} in packing style {requested.ProductPackingId} is not on this order."
                 );
-            if (orderProduct.Fulfilled || orderProduct.RemainingQuantity <= 0)
-                return Error.Validation(
-                    "ProductionOrder.ProductFullyAllocated",
-                    $"Product {requested.ProductId} already has every pack it was ordered."
-                );
-
             var quantities = requested.FulfilledQuantities ?? [];
             if (quantities.Count == 0)
                 return Error.Validation(
@@ -1262,12 +1256,6 @@ public partial class ProductionOrderRepository(
                     PackConversion.ToYield(packs, unitsPerPack.Value)));
             }
 
-            var packsForProduct = lines.Where(line => line.OrderProduct == orderProduct).Sum(line => line.Packs);
-            if (packsForProduct > orderProduct.RemainingQuantity)
-                return Error.Validation(
-                    "ProductionOrder.ProductOverAllocate",
-                    $"{packsForProduct} packs were put on the list, but the order needs only {orderProduct.RemainingQuantity} more."
-                );
         }
 
         if (string.IsNullOrWhiteSpace(request.FefoExceptionReason))

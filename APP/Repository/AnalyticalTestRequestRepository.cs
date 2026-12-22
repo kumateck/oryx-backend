@@ -60,7 +60,8 @@ public class AnalyticalTestRequestRepository(
         int page,
         int pageSize,
         string searchQuery,
-        AnalyticalTestStatus? status
+        AnalyticalTestStatus? status,
+        Guid? batchManufacturingRecordId = null
     )
     {
         var query = context
@@ -97,6 +98,12 @@ public class AnalyticalTestRequestRepository(
         if (status.HasValue)
         {
             query = query.Where(s => s.Status == status.Value);
+        }
+
+        // One batch's requests, so its finished test can find the bulk test of the same batch.
+        if (batchManufacturingRecordId.HasValue)
+        {
+            query = query.Where(s => s.BatchManufacturingRecordId == batchManufacturingRecordId.Value && !s.DeletedAt.HasValue);
         }
 
         var result = await PaginationHelper.GetPaginatedResultAsync(
