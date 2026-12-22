@@ -107,6 +107,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.StpRevisions.StpRevisionService>();
         services.AddScoped<APP.Services.StpRevisions.StpTestLinkService>();
         services.AddScoped<APP.Services.Costing.CostingPriceListService>();
+        services.AddScoped<APP.Services.Costing.LandedCostService>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();
