@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using APP.Services.NotificationService;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Notifications;
@@ -31,7 +32,7 @@ public class MaterialBatchExpiryService(IServiceScopeFactory scopeFactory) : Bac
 
                 foreach (var batch in expiredBatches)
                 {
-                    var message = $"Material batch {batch.BatchNumber} expired at {batch.EffectiveExpiryDate:dd MMMM yyyy}";
+                    var message = $"Material batch {batch.BatchNumber} expired in {DocumentText.MonthYear(batch.EffectiveExpiryDate)}";
                     var sourceKey = $"expired-batch:{batch.Id}:{batch.EffectiveExpiryDate:O}";
                     // Retained intent prevents daily repeats; a unique key also fences concurrent scanners.
                     if (!await dbContext.Set<AlertDispatchRequest>().AnyAsync(item => item.SourceKey == sourceKey, stoppingToken))

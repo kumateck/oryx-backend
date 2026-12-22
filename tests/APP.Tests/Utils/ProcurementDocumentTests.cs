@@ -130,4 +130,12 @@ public class ProcurementDocumentTests
             },
         ],
     };
+
+    [Fact]
+    public void Batch_dates_are_written_as_month_and_year()
+    {
+        Assert.Equal("Nov 2029", DocumentText.MonthYear(new DateTime(2029, 11, 30, 23, 59, 59, DateTimeKind.Utc)));
+        Assert.Null(DocumentText.MonthYear(null));
+        Assert.Contains("expired in Nov 2029 and", DOMAIN.Entities.QcWorksheets.QcWorksheetErrors.ReagentExpired("f1", new DateTime(2029, 11, 30)).Description);
+    }
 }
