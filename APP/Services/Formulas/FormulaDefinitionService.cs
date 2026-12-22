@@ -177,6 +177,10 @@ public sealed partial class FormulaDefinitionService(
         if (!FormulaRevisionParticipation.AllowsApproval(
                 revision!.CreatedById, revision.ReviewedById, actorId))
             return FormulaDefinitionErrors.SegregationOfDuties;
+        var assigned = await FormulaApprovalAssignment.ForApproval(context, actorId, context.FormulaRevisions,
+            requireWorkflow: false, cancellationToken);
+        if (!await assigned.AnyAsync(item => item.Id == revisionId, cancellationToken))
+            return Error.Forbidden("FormulaDefinition.Assignment", "This formula is assigned to another approver.");
         var now = DateTime.UtcNow;
         var active = await context.FormulaRevisions.SingleOrDefaultAsync(item =>
             item.FormulaDefinitionId == revision.FormulaDefinitionId &&

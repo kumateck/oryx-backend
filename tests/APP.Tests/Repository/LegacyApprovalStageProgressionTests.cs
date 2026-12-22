@@ -30,6 +30,8 @@ public class LegacyApprovalStageProgressionTests
         var firstReviewer = Guid.NewGuid();
         var secondReviewer = Guid.NewGuid();
         var assignedRole = Guid.NewGuid();
+        db.Roles.Add(new DOMAIN.Entities.Roles.Role { Id = assignedRole, Name = "Order reviewer" });
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = firstReviewer, RoleId = assignedRole });
         var supplier = new Supplier { Id = Guid.NewGuid(), Name = "Test supplier" };
         var source = new SourceRequisition
         {

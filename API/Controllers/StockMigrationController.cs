@@ -17,7 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/stock-migrations")]
 [Authorize(PermissionKeys.CanViewOpeningBalances)]
-// Someone signed in to a department acts only for that department; someone with no department may act for any.
+// A shared approval can open one pending draft for review. Corrections remain within the original department scope.
 public class StockMigrationController(IStockMigrationRepository repository, ICurrentUserService user) : ControllerBase
 {
     /// <summary>Preview missing links and storage defaults for one material kind in a draft.</summary>
@@ -118,9 +118,10 @@ public class StockMigrationController(IStockMigrationRepository repository, ICur
     [HttpGet("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(StockMigrationDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [Authorize(PermissionKeys.CanViewOpeningBalances)]
     public async Task<IResult> Get(Guid id)
     {
-        if (await Refusal(id) is { } refused)
+        if (await Refusal(id, approval: true) is { } refused)
             return refused;
         var result = await repository.Get(id);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
@@ -130,9 +131,10 @@ public class StockMigrationController(IStockMigrationRepository repository, ICur
     [HttpGet("{id:guid}/lines")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<StockMigrationLineDto>>))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [Authorize(PermissionKeys.CanViewOpeningBalances)]
     public async Task<IResult> GetLines(Guid id, [FromQuery] StockMigrationLineFilter filter)
     {
-        if (await Refusal(id) is { } refused)
+        if (await Refusal(id, approval: true) is { } refused)
             return refused;
         var result = await repository.GetLines(id, filter);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
@@ -193,9 +195,10 @@ public class StockMigrationController(IStockMigrationRepository repository, ICur
     /// <summary>Each material's storage stock now against what the migration leaves.</summary>
     [HttpGet("{id:guid}/comparison")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<StockMigrationComparisonDto>))]
+    [Authorize(PermissionKeys.CanViewOpeningBalances)]
     public async Task<IResult> Comparison(Guid id)
     {
-        if (await Refusal(id) is { } refused)
+        if (await Refusal(id, approval: true) is { } refused)
             return refused;
         var result = await repository.Comparison(id);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
@@ -214,7 +217,7 @@ public class StockMigrationController(IStockMigrationRepository repository, ICur
     {
         if (Actor() is not { } actor)
             return TypedResults.Unauthorized();
-        if (await Refusal(id) is { } refused)
+        if (await Refusal(id, approval: true) is { } refused)
             return refused;
         var result = await repository.Approve(id, actor);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
@@ -236,9 +239,9 @@ public class StockMigrationController(IStockMigrationRepository repository, ICur
     private bool MayActFor(Guid departmentId) => user.DepartmentId is not { } own || own == departmentId;
 
     /// <summary>Not found, or forbidden when the migration belongs to another department; null when the user may go on.</summary>
-    private async Task<IResult> Refusal(Guid id) =>
+    private async Task<IResult> Refusal(Guid id, bool approval = false) =>
         await repository.DepartmentOf(id) is not { } department ? TypedResults.NotFound()
-        : MayActFor(department) ? null
+        : MayActFor(department) || approval && Actor() is { } actor && await repository.AssignedForApproval(id, actor) ? null
         : TypedResults.Forbid();
 
     private Guid? Actor() => Guid.TryParse(HttpContext.Items["Sub"] as string, out var id) ? id : null;

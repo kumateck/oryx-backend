@@ -177,7 +177,10 @@ internal static class QcApprovalHandler
         var raisedBy = await RaisedByAsync(context, entityType, entityId);
         // An author named in the workflow may sign their document. Test results are different: an analyst never signs off their own work.
         if (entityType == QcApprovalEntityTypes.WorksheetInstance && ApprovalDecision.OwnWork(raisedBy, userId) is { } own) return own;
-        var stage = ApprovalSteps.Current(roundStages, userId, roleIds);
+        var roles = await ApprovalRoles.Load(context, userId, roleIds);
+        var open = ApprovalSteps.Open(roundStages, userId, roles.Current);
+        var eligible = await QcApprovalRepository.InScope(context, userId, roles, open);
+        var stage = open.FirstOrDefault(eligible.Contains);
         if (stage is null)
             return Error.Forbidden(
                 "QcApproval.Unauthorized",

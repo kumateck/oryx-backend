@@ -20,14 +20,18 @@ public sealed partial class FormulaDefinitionService
         GetQueueAsync(
             revision => revision.Status == FormulaRevisionStatus.InReview &&
                 revision.ReviewedById != null,
-            cancellationToken);
+            cancellationToken, approving: true);
 
     private async Task<Result<IReadOnlyList<FormulaRevisionQueueDto>>> GetQueueAsync(
         System.Linq.Expressions.Expression<
             Func<FormulaRevision, bool>> predicate,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool approving = false)
     {
-        var rows = await context.FormulaRevisions.AsNoTracking()
+        var revisionsQuery = context.FormulaRevisions.AsNoTracking();
+        if (approving && context.CurrentActorId is { } actor)
+            revisionsQuery = await FormulaApprovalAssignment.ForApproval(context, actor, revisionsQuery,
+                requireWorkflow: false, cancellationToken);
+        var rows = await revisionsQuery
             .Where(predicate)
             .SelectMany(revision => context.QuestionFormulaDefinitions
                 .Where(link => link.FormulaDefinitionId == revision.FormulaDefinitionId)
