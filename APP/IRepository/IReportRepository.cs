@@ -30,6 +30,9 @@ public interface IReportRepository
         IssuedBmrByProductFilter filter, Guid userId, CancellationToken cancellationToken = default);
     Task<Result<ProductionMonthlyReportDto>> GetProductionMonthlyReport(
         ProductionMonthlyFilter filter, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<FinishedGoodsTransfersByDepartmentReportDto>> GetFinishedGoodsTransfersByDepartment(
+        FinishedGoodsTransfersByDepartmentFilter filter, Guid userId, CancellationToken cancellationToken = default);
+    Task<Result<FinishedGoodsDashboardDto>> GetFinishedGoodsDashboard(FinishedGoodsDashboardFilter filter, CancellationToken cancellationToken = default);
     Task<Result<StockIssuedReportDto>> GetStockIssuedReport(
         StockIssuedFilter filter, Guid userId, CancellationToken cancellationToken = default);
     Task<Result<ProductionReadinessReportDto>> GetProductionReadinessReport(

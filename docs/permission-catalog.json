@@ -8178,6 +8178,13 @@
   {
     "module": "Reports",
     "submodule": "Product and Finished Goods Reports",
+    "key": "CanViewFinishedGoodsTransferByDepartmentReport",
+    "name": "Can View Finished Goods Transfer By Department Report",
+    "description": "Allows the user to  view finished goods transfer by department report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Product and Finished Goods Reports",
     "key": "CanViewInvoicedProductsReport",
     "name": "Can View Invoiced Products Report",
     "description": "Allows the user to  view invoiced products report."

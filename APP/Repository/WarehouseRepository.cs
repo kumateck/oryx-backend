@@ -1551,7 +1551,7 @@ public class WarehouseRepository(
 
     public async Task<
         Result<Paginateable<IEnumerable<ProductBinCardInformationDto>>>
-    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId)
+    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId, Guid? batchId = null)
     {
         var query = context
             .ProductBinCardInformation
@@ -1564,13 +1564,15 @@ public class WarehouseRepository(
             .Where(bci =>
                 bci.Batch.ProductionScheduleProduct.ProductId == productId
                 && !bci.DeletedAt.HasValue
+                && (batchId == null || bci.BatchId == batchId)
             )
-            .OrderBy(b => b.CreatedAt)
+            // Newest first: the latest movement carries the balance in stock now.
+            .OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.Id)
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.WhereSearch(searchQuery, b => b.Description);
+            query = query.WhereSearch(searchQuery, b => b.Description, b => b.WayBill, b => b.Batch.BatchNumber);
         }
 
         return await PaginationHelper.GetPaginatedResultAsync(

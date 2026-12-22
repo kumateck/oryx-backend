@@ -1,7 +1,11 @@
 using APP.Repository;
 using APP.Services.Production;
+using APP.Services.Reviews;
 using APP.Utils;
+using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.CommercialTransactions;
+using DOMAIN.Entities.ProductionOrders;
+using DOMAIN.Entities.Reviews;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
 
@@ -133,6 +137,7 @@ public sealed partial class CommercialTransactionService
                 {
                     LineId = line.Id, PackingListId = list.Id, PackingListReference = Reference(list), ProductId = line.ProductId, ProductCode = source?.Product?.Code,
                     ProductName = source?.Product?.Name, ProductPackingId = line.ProductPackingId, PackingStyle = source?.ProductPacking?.Name,
+                    PacksPerShipper = PerShipper(source?.ProductPacking),
                     DepartmentName = source?.Product?.Department?.Name, Packs = line.Quantity, UnitPrice = line.UnitPrice,
                     DiscountPercent = line.DiscountPercent, Amount = line.Amount, CurrencyId = line.CurrencyId, CurrencySymbol = currency?.Symbol,
                     CurrencyName = currency?.Name, PriceSource = line.PriceSource,
@@ -149,12 +154,15 @@ public sealed partial class CommercialTransactionService
         }
         var people = await People([transaction.PfiGeneratedById, transaction.InvoiceGeneratedById, transaction.PfiSentById, transaction.CustomerPoReconciledById]);
         var customer = await context.Customers.AsNoTracking().IgnoreQueryFilters().Where(item => item.Id == transaction.CustomerId)
-            .Select(item => new { item.Address, item.Email, item.Phone }).SingleOrDefaultAsync();
+            .Select(item => new { item.Address, item.Email, item.Phone, Terms = item.TermsOfPayment.Name, item.TermsOfPayment.DueDays }).SingleOrDefaultAsync();
         var poFile = transaction.CustomerPoAttachmentId is { } fileId
             ? await context.Attachments.AsNoTracking().Where(item => item.Id == fileId).Select(item => new { item.Name, item.Reference }).SingleOrDefaultAsync()
             : null;
         var files = await context.Attachments.AsNoTracking().Where(item => item.ModelId == id && item.ModelType == ModelType)
             .OrderByDescending(item => item.CreatedAt).Select(item => new { item.Id, item.Name, item.Reference }).ToListAsync();
+        var authorised = await Authorised(transaction);
+        var listSigners = new Dictionary<Guid, List<DocumentSignerDto>>();
+        foreach (var list in lists) listSigners[list.Id] = await ListSigners(list);
         return new CommercialTransactionDetailDto
         {
             Attachments = files.Select(file => new DOMAIN.Entities.Attachments.AttachmentDto
@@ -163,11 +171,14 @@ public sealed partial class CommercialTransactionService
                 Link = $"/api/v1/file/{ModelType.ToLower()}/{id}/{Uri.EscapeDataString(file.Reference ?? "")}",
             }).ToList(),
             CustomerAddress = customer?.Address, CustomerEmail = customer?.Email, CustomerPhone = customer?.Phone,
+            PaymentTerms = customer?.DueDays is > 0 and var days ? $"Within {days} days after date of invoice" : customer?.Terms,
             PfiCode = summary.PfiCode, InvoiceCode = summary.InvoiceCode, PfiSentAt = summary.PfiSentAt, DocumentsApprovedAt = summary.DocumentsApprovedAt,
             RevisionNumber = summary.RevisionNumber, PfiSentTo = transaction.PfiSentTo, Revisions = await Revisions(id), CustomerPoNumber = summary.CustomerPoNumber,
             CustomerPoDate = summary.CustomerPoDate, ApprovedAt = summary.ApprovedAt, RejectedAt = summary.RejectedAt, RejectionReason = summary.RejectionReason,
             PfiGeneratedAt = transaction.PfiGeneratedAt, PfiGeneratedBy = Name(people, transaction.PfiGeneratedById),
             InvoiceGeneratedAt = transaction.InvoiceGeneratedAt, InvoiceGeneratedBy = Name(people, transaction.InvoiceGeneratedById),
+            PfiSigners = await DocumentSigners.Resolve(context, [new(DocumentSignerRole.Prepared, transaction.PfiGeneratedById, transaction.PfiGeneratedAt), authorised]),
+            InvoiceSigners = await DocumentSigners.Resolve(context, [new(DocumentSignerRole.Prepared, transaction.InvoiceGeneratedById, transaction.InvoiceGeneratedAt), authorised]),
             PfiSentBy = Name(people, transaction.PfiSentById), CustomerPoAttachmentId = transaction.CustomerPoAttachmentId,
             CustomerPoAttachmentName = poFile?.Name,
             CustomerPoAttachmentLink = poFile is null ? null : $"/api/v1/file/{ModelType.ToLower()}/{transaction.Id}/{Uri.EscapeDataString(poFile.Reference ?? "")}",
@@ -179,13 +190,36 @@ public sealed partial class CommercialTransactionService
             CancelledAt = transaction.CancelledAt, CancellationReason = transaction.CancellationReason, Lines = lines,
             PackingLists = lists.OrderBy(list => list.CreatedAt).Select(list => new CommercialTransactionPackingListDto
             {
-                Id = list.Id, Reference = Reference(list), Departments = Departments(list),
+                Id = list.Id, Reference = Reference(list), Departments = Departments(list), Signers = listSigners[list.Id],
                 TotalPacks = transaction.Lines.Where(line => line.AllocateProductionOrderId == list.Id).Sum(line => line.Quantity),
                 Changed = transaction.Status is not (CommercialTransactionStatus.Cancelled or CommercialTransactionStatus.Approved)
                     && (list.CancelledAt.HasValue || list.RevisionRequiredAt.HasValue || list.DeletedAt.HasValue),
                 AwaitingApproval = transaction.Status == CommercialTransactionStatus.RecostRequired && (list.SubmittedAt is null || !list.Approved),
             }).ToList(),
         };
+    }
+
+    private static decimal? PerShipper(DOMAIN.Entities.Products.ProductPacking style) => style?.PackPerShipper is > 0 and var packs ? packs : null;
+
+    /// <summary>The last person to approve the documents as they stand. Nobody signs before the approval, or for an automatic one.</summary>
+    private async Task<SignerEntry> Authorised(CommercialTransaction transaction)
+    {
+        var made = transaction.InvoiceGeneratedAt;
+        if ((transaction.DocumentsApprovedAt ?? transaction.ApprovedAt) is null || made is null) return new(DocumentSignerRole.Approved, null, null);
+        var last = await context.ApprovalActionLogs.AsNoTracking()
+            .Where(row => row.ModelId == transaction.Id && row.UserId != null && row.Status == ApprovalStatus.Approved && row.CreatedAt >= made)
+            .OrderByDescending(row => row.CreatedAt).Select(row => new { row.UserId, row.CreatedAt }).FirstOrDefaultAsync();
+        return new(DocumentSignerRole.Approved, last?.UserId, last?.CreatedAt);
+    }
+
+    private async Task<List<DocumentSignerDto>> ListSigners(AllocateProductionOrder list)
+    {
+        var check = await context.DocumentReviews.AsNoTracking()
+            .Where(item => item.ModelType == ReviewDocumentTypes.PackingList && item.ModelId == list.Id && item.Status == DocumentReviewStatus.Confirmed)
+            .OrderByDescending(item => item.Submission).Select(item => new { item.ReviewedById, item.ReviewedAt }).FirstOrDefaultAsync();
+        var approver = await ReviewDocumentTypes.FinalApproverAsync(context, ReviewDocumentTypes.PackingList, list.Id);
+        return await DocumentSigners.Resolve(context, [new(DocumentSignerRole.Prepared, list.CreatedById, list.SubmittedAt ?? list.CreatedAt),
+            new(DocumentSignerRole.Checked, check?.ReviewedById, check?.ReviewedAt), new(DocumentSignerRole.Approved, approver.UserId, approver.At)]);
     }
 
     private async Task<Dictionary<Guid, string>> People(IEnumerable<Guid?> ids)
@@ -201,7 +235,7 @@ public sealed partial class CommercialTransactionService
     {
         var rows = await context.CommercialTransactions.AsNoTracking().Where(item => ids.Contains(item.Id)).Select(item => new
         {
-            item.Id, item.Code, item.Status, item.CustomerId, CustomerName = item.Customer.Name, item.CreatedAt, item.PricedAt, item.Version,
+            item.Id, item.Code, item.Status, item.CustomerId, CustomerName = item.Customer.Name, CustomerEmail = item.Customer.Email, item.CreatedAt, item.PricedAt, item.Version,
             item.PfiCode, item.InvoiceCode, item.PfiSentAt, item.DocumentsApprovedAt, item.RevisionNumber, item.CustomerPoNumber, item.CustomerPoDate, item.ApprovedAt, item.RejectedAt, item.RejectionReason,
             CreatedBy = item.CreatedBy == null ? null : item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
             PackingListCount = item.PackingLists.Count,
@@ -210,7 +244,7 @@ public sealed partial class CommercialTransactionService
         var currencies = await CustomerPricingResolver.CurrencyLabelsAsync(context);
         return rows.Select(row => new CommercialTransactionSummaryDto
         {
-            Id = row.Id, Code = row.Code, Status = row.Status, CustomerId = row.CustomerId, CustomerName = row.CustomerName,
+            Id = row.Id, Code = row.Code, Status = row.Status, CustomerId = row.CustomerId, CustomerName = row.CustomerName, CustomerEmail = row.CustomerEmail,
             CreatedAt = row.CreatedAt, CreatedBy = row.CreatedBy?.Trim(), PricedAt = row.PricedAt, Version = row.Version,
             PfiCode = row.PfiCode, InvoiceCode = row.InvoiceCode, PfiSentAt = row.PfiSentAt, DocumentsApprovedAt = row.DocumentsApprovedAt, RevisionNumber = row.RevisionNumber, CustomerPoNumber = row.CustomerPoNumber,
             CustomerPoDate = row.CustomerPoDate, ApprovedAt = row.ApprovedAt, RejectedAt = row.RejectedAt, RejectionReason = row.RejectionReason,
