@@ -32,6 +32,8 @@ public class RndDocumentSummaryDto
 
 public class RndDocumentDto : RndDocumentSummaryDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public RndDocumentContent Content { get; set; }
     public string ContentHash { get; set; }
     public List<RndDocumentSummaryDto> Versions { get; set; } = [];

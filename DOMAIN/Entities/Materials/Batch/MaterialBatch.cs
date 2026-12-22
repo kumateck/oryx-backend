@@ -265,6 +265,8 @@ public class FinishedGoodsTransferNoteQuantity
 
 public class FinishedGoodsTransferNoteDto : BaseDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public DateTime? ApprovalRejectedAt { get; set; }
     public string TransferNoteNumber { get; set; }
     public WarehouseDto FromWarehouse { get; set; }

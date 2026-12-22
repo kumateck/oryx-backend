@@ -9,6 +9,8 @@ namespace DOMAIN.Entities.Shipments;
 
 public class ShipmentDocumentDto : WithAttachment
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public DateTime? ApprovalRejectedAt { get; set; }
     public string Code { get; set; }
     public ShipmentInvoiceDto ShipmentInvoice { get; set; }
@@ -27,6 +29,8 @@ public class ShipmentDocumentDto : WithAttachment
 
 public class ShipmentInvoiceDto : BaseDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public string Code { get; set; }
     public SupplierDto Supplier { get; set; }
     public List<ShipmentInvoiceItemDto> Items { get; set; } = [];

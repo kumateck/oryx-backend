@@ -337,6 +337,7 @@ public sealed class RndDocumentService(ApplicationDbContext context, IQcSignatur
         var row = Fill(new RndDocumentDto(), document);
         (row.Content, row.ContentHash, row.Versions, row.Signatures, row.Events) =
             (RndJson.Read<RndDocumentContent>(document.ContentJson), document.ContentHash, versions.Select(Summary).ToList(), signed, events);
+        row.Signers = await APP.Services.Reviews.DocumentSigners.Of(context, document);
         return row;
     }
 }

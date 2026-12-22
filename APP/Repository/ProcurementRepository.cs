@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.ApprovedVendorLists;
 using APP.Services.Documents;
 using APP.Extensions;
@@ -1844,6 +1845,7 @@ public class ProcurementRepository(
             ?? [];
 
         await ApplyShipmentInvoiceItemPricing(items);
+        result.Signers = await DocumentSigners.Of(context, shipmentDocument);
 
         return result;
     }
@@ -1965,6 +1967,7 @@ public class ProcurementRepository(
         );
 
         await ApplyShipmentInvoiceItemPricing(result.ShipmentInvoice?.Items ?? []);
+        result.Signers = await DocumentSigners.Of(context, shipmentDocument);
 
         return result;
     }
@@ -2180,6 +2183,7 @@ public class ProcurementRepository(
 
         var result = mapper.Map<ShipmentInvoiceDto>(shipmentInvoice);
         await ApplyShipmentInvoiceItemPricing(result.Items);
+        result.Signers = await DocumentSigners.Of(context, shipmentInvoice);
 
         if (shipmentInvoice.CurrencyId.HasValue)
         {

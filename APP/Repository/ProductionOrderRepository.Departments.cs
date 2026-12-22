@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Authorization;
 using System.Data;
 using APP.Utils;
@@ -153,7 +154,9 @@ public partial class ProductionOrderRepository
         var order = await DepartmentOrdersQuery().FirstOrDefaultAsync(item => item.Id == id);
         if (order is null || (own is not null && order.DepartmentId != own))
             return Error.NotFound("DepartmentProductionOrder.NotFound", "Department production order not found.");
-        return Describe(order, SeedsOf(order));
+        var dto = Describe(order, SeedsOf(order));
+        dto.Signers = await DocumentSigners.Of(context, order);
+        return dto;
     }
 
     private IQueryable<DepartmentProductionOrder> DepartmentOrdersQuery() => context.DepartmentProductionOrders.AsNoTracking().AsSplitQuery()

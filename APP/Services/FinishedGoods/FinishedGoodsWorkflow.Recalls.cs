@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Production;
 using APP.Extensions;
 using APP.Utils;
@@ -93,6 +94,7 @@ public sealed partial class FinishedGoodsWorkflow
         var waybills = await db.ProductionOrderWaybills.IgnoreQueryFilters().AsNoTracking().Where(w => ids.Contains(w.AllocateProductionOrderId)).OrderBy(w => w.Voided).ThenByDescending(w => w.CreatedAt).ToListAsync();
         var notes = await db.FinishedGoodsTransferNotes.IgnoreAutoIncludes().AsNoTracking().Where(n => n.BatchManufacturingRecordId == batchId).ToListAsync();
         return new FinishedGoodsRecallDetailDto {
+            Signers = await DocumentSigners.Of(db, recall),
             TransferVariance = notes.Where(n => n.IsApproved).Sum(n => Math.Max(0, n.TotalQuantity - n.QuantityReceived - n.DamagedAtReceipt - n.NoLabelAtReceipt)),
             History = await db.InventoryLedgers.AsNoTracking().Where(l => l.ReferenceId == id.ToString() && (l.TransactionType == "FgRecallClose" || l.TransactionType == "FgRecallReopen" || l.TransactionType == "FgRecallDecision"))
                 .OrderBy(l => l.CreatedAt).ThenBy(l => l.Id).Select(l => new FinishedGoodsRecallHistoryDto { Id = l.Id, Event = l.TransactionType,

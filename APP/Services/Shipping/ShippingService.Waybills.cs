@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Production;
 using APP.Utils;
 using DOMAIN.Entities.ProductionOrders;
@@ -138,7 +139,7 @@ public sealed partial class ShippingService
             var term = search.Trim().ToLower();
             query = query.Where(item => item.Code.ToLower().Contains(term) || item.LoadingRecord.Code.ToLower().Contains(term) || item.LoadingRecord.Customer.Name.ToLower().Contains(term));
         }
-        return await Page(query.OrderByDescending(item => item.IssuedAt).Select(item => new ShipmentWaybillDto
+        var result = await Page(query.OrderByDescending(item => item.IssuedAt).Select(item => new ShipmentWaybillDto
         {
             Id = item.Id, Code = item.Code, LoadingRecordCode = item.LoadingRecord.Code, CommercialTransactionCode = item.LoadingRecord.CommercialTransaction.Code,
             CustomerName = item.LoadingRecord.Customer.Name, CustomerAddress = item.LoadingRecord.Customer.ShippingAddress ?? item.LoadingRecord.Customer.Address,
@@ -158,5 +159,10 @@ public sealed partial class ShippingService
                 LoadedPacks = line.LoadedPacks, DeliveredPacks = line.DeliveredPacks,
             }).ToList(),
         }), page, pageSize);
+        var rows = result.Data.ToList();
+        var signers = await DocumentSigners.OfWaybills(context, rows.Select(row => row.Id).ToList());
+        foreach (var row in rows) row.Signers = signers.GetValueOrDefault(row.Id, []);
+        result.Data = rows;
+        return result;
     }
 }

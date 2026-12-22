@@ -76,6 +76,8 @@ public class ProformaInvoiceProduct : BaseEntity
 
 public class ProformaInvoiceDto : BaseDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public DateTime? ApprovalRejectedAt { get; set; }
     public List<AttachmentDto> Attachments { get; set; } = [];
     public bool Approved { get; set; }

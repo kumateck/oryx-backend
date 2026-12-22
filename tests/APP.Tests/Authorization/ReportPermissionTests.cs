@@ -48,6 +48,7 @@ public sealed class ReportPermissionTests
     [InlineData("finished-goods-transfers-by-department", PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport)]
     [InlineData("product-stock-detailed", PermissionKeys.CanViewProductStockDetailReport)]
     [InlineData("invoiced-products-summary", PermissionKeys.CanViewInvoicedProductsReport)]
+    [InlineData("customer-invoices", PermissionKeys.CanViewCustomerInvoicesReport)]
     [InlineData("stock-summary-per-store-type", PermissionKeys.CanViewStoreStockReport)]
     [InlineData("vendor-item", PermissionKeys.CanViewVendorItemMappingDetailReport)]
     [InlineData("vendor-item/summary", PermissionKeys.CanViewVendorItemMappingSummaryReport)]
@@ -196,7 +197,7 @@ public sealed class ReportPermissionTests
     public void Every_hub_report_key_is_registered_once_under_reports()
     {
         var catalog = PermissionUtils.GeneratePermissions().ToList();
-        Assert.Equal(46, ReportPermissions.Hub.Count);
+        Assert.Equal(47, ReportPermissions.Hub.Count);
         Assert.Equal(ReportPermissions.Hub.Count, ReportPermissions.Hub.Distinct().Count());
         Assert.All(ReportPermissions.Hub, key =>
             Assert.Equal(PermissionModules.Reports, Assert.Single(catalog, permission => permission.Key == key).Module));
@@ -207,7 +208,7 @@ public sealed class ReportPermissionTests
     {
         var registered = PermissionUtils.GeneratePermissions().Select(permission => permission.Key).ToHashSet();
         // Keys added after the first grant come from their own later migration.
-        var pairs = new[] { typeof(GrantPerReportViewKeys), typeof(GrantProductionMonthlyReportKeys), typeof(GrantTransfersByDepartmentReportKey) }
+        var pairs = new[] { typeof(GrantPerReportViewKeys), typeof(GrantProductionMonthlyReportKeys), typeof(GrantTransfersByDepartmentReportKey), typeof(GrantCustomerInvoicesReportKey) }
             .SelectMany(migration => System.Text.RegularExpressions.Regex.Matches(
                 (string)migration.GetField("Pairs", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!,
                 @"\('(\w+)', '(\w+)'\)"))
