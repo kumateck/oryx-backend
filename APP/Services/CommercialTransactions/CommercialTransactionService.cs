@@ -17,7 +17,7 @@ namespace APP.Services.CommercialTransactions;
 /// </summary>
 public sealed partial class CommercialTransactionService(ApplicationDbContext context, TimeProvider clock = null,
     APP.Services.Email.IEmailService email = null, APP.Services.Pdf.IPdfService pdf = null, Microsoft.Extensions.Logging.ILogger<CommercialTransactionService> log = null,
-    APP.Services.Storage.IBlobStorageService files = null, Microsoft.Extensions.Configuration.IConfiguration settings = null)
+    APP.Services.Storage.IBlobStorageService files = null)
 {
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
     private static Error Missing => Error.NotFound("CommercialTransaction.NotFound", "Commercial transaction not found.");
@@ -98,6 +98,9 @@ public sealed partial class CommercialTransactionService(ApplicationDbContext co
         var lists = await Load(ids);
         if (lists.Select(list => list.ProductionOrder.CustomerId).Distinct().Count() != 1)
             return Error.Validation("CommercialTransaction.Customer", "A commercial transaction is for one customer. Choose packing lists of one customer.");
+        if (lists.SelectMany(list => list.Products).Select(line => line.Product?.DepartmentId).Distinct().Count() > 1)
+            return Error.Validation("CommercialTransaction.OneDepartment",
+                $"Each department has its own PFI and invoice. Consolidate these separately: {string.Join(", ", lists.SelectMany(Departments).Distinct().OrderBy(name => name))}.");
         return lists;
     }
 
