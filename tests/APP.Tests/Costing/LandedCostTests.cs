@@ -257,6 +257,7 @@ public partial class LandedCostTests
             Assert.Equal(13.5m, Math.Round(batches[half].UnitCostUsd!.Value, 6));
             Assert.Single(batches.Values, batch => batch.UnitCostUsd is null && batch.NotCosted is not null);
             await ScheduleOnPostgres(half);
+            await ProductScheduleOnPostgres(half);
             Assert.True((await Costs().Cancel(posted.Value, new() { Version = 2, Reason = "Wrong freight" }, user)).IsSuccess);
             Assert.True((await Costs().Post(Air(), user)).IsSuccess);
             Assert.Equal(2, await db.LandedCosts.CountAsync());
@@ -278,6 +279,12 @@ public partial class LandedCostTests
             await db.Database.ExecuteSqlRawAsync(schedule);
             Assert.Contains(PermissionKeys.CanViewMaterialCostSchedule, await APP.Services.Authorization.CurrentPermissionSet.Load(db, viewer));
             Assert.Equal(1, await db.RoleClaims.CountAsync(item => item.ClaimValue == PermissionKeys.CanViewMaterialCostSchedule));
+            var product = string.Concat(new INFRASTRUCTURE.Migrations.GrantProductCostingScheduleKey().UpOperations
+                .OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>().Select(operation => operation.Sql));
+            await db.Database.ExecuteSqlRawAsync(product);
+            await db.Database.ExecuteSqlRawAsync(product);
+            Assert.Contains(PermissionKeys.CanViewProductCostingSchedule, await APP.Services.Authorization.CurrentPermissionSet.Load(db, viewer));
+            Assert.Equal(1, await db.RoleClaims.CountAsync(item => item.ClaimValue == PermissionKeys.CanViewProductCostingSchedule));
         }
         finally
         {
@@ -297,6 +304,7 @@ public partial class LandedCostTests
     [InlineData(nameof(LandedCostController.CancelLandedCost), PermissionKeys.CanCancelLandedCost)]
     [InlineData(nameof(LandedCostController.GetMaterialBatchCosts), PermissionKeys.CanViewMaterialBatchCosts)]
     [InlineData(nameof(LandedCostController.GetMaterialCostSchedule), PermissionKeys.CanViewMaterialCostSchedule)]
+    [InlineData(nameof(LandedCostController.GetProductCostingSchedule), PermissionKeys.CanViewProductCostingSchedule)]
     [InlineData(nameof(LandedCostController.SetFreeZonesRate), PermissionKeys.CanSetFreeZonesRate)]
     public void Every_endpoint_names_its_key(string action, string key)
     {

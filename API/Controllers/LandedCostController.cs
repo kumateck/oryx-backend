@@ -104,6 +104,17 @@ public class LandedCostController(LandedCostService costs) : ControllerBase
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>What the materials used in production in a month cost, by product.</summary>
+    [HttpGet("product-costing-schedule")]
+    [Authorize(PermissionKeys.CanViewProductCostingSchedule)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ProductCostingScheduleDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> GetProductCostingSchedule([FromQuery] int year, [FromQuery] int month)
+    {
+        var result = await costs.ProductSchedule(year, month);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>The free zones fee per sea container, latest start date first.</summary>
     [HttpGet("free-zones-rates")]
     [Authorize(PermissionKeys.CanViewLandedCosts)]
