@@ -4,10 +4,12 @@ using APP.Services.Authorization;
 using APP.Services.QcWorksheets;
 using APP.Utils;
 using DOMAIN.Entities.RndDocuments;
+using DOMAIN.Entities.RndFormulations;
 using DOMAIN.Entities.RndProjects;
 using DOMAIN.Entities.RndTechnologyTransfers;
 using DOMAIN.Entities.RndTrialBatches;
 using DOMAIN.Entities.Notifications;
+using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using SHARED;
@@ -297,9 +299,29 @@ public sealed class RndDocumentService(ApplicationDbContext context, IQcSignatur
             return Task.FromResult<Error>(null);
         });
 
-    internal static IQueryable<RndDocument> Summaries(ApplicationDbContext context) => context.RndDocuments.AsNoTracking().IgnoreQueryFilters().Where(item => item.DeletedAt == null)
+    // Without IgnoreAutoIncludes every one of the four people pulls in their department's warehouses, locations, racks
+    // and shelves in the same query, multiplying the rows read for each document. Only the people's names are shown.
+    internal static IQueryable<RndDocument> Summaries(ApplicationDbContext context) => context.RndDocuments.AsNoTracking().IgnoreQueryFilters().IgnoreAutoIncludes()
+        .Where(item => item.DeletedAt == null)
         .Include(item => item.RndProject).Include(item => item.RndFormulation).Include(item => item.Author).Include(item => item.SubmittedBy)
         .Include(item => item.ReviewedBy).Include(item => item.ApprovedBy);
+
+    /// <summary>
+    /// Reads only what a list row shows: no document content, and the project's code and title, the formula version and
+    /// each person's name fields instead of whole records.
+    /// </summary>
+    private static IQueryable<RndDocument> ListRows(IQueryable<RndDocument> query) => query.Select(item => new RndDocument
+    {
+        Id = item.Id, RndProjectId = item.RndProjectId, Kind = item.Kind, Code = item.Code, Version = item.Version, Title = item.Title, Status = item.Status,
+        ChangeReason = item.ChangeReason, SupersedesId = item.SupersedesId, RndFormulationId = item.RndFormulationId, RndTechnologyTransferId = item.RndTechnologyTransferId,
+        LockedAt = item.LockedAt, CreatedAt = item.CreatedAt, SubmittedAt = item.SubmittedAt, ReviewedAt = item.ReviewedAt, ApprovedAt = item.ApprovedAt,
+        RndProject = new RndProject { Code = item.RndProject.Code, Title = item.RndProject.Title },
+        RndFormulation = item.RndFormulation == null ? null : new RndFormulation { Version = item.RndFormulation.Version },
+        Author = new User { Id = item.Author.Id, FirstName = item.Author.FirstName, LastName = item.Author.LastName, UserName = item.Author.UserName, Email = item.Author.Email },
+        SubmittedBy = item.SubmittedBy == null ? null : new User { Id = item.SubmittedBy.Id, FirstName = item.SubmittedBy.FirstName, LastName = item.SubmittedBy.LastName, UserName = item.SubmittedBy.UserName, Email = item.SubmittedBy.Email },
+        ReviewedBy = item.ReviewedBy == null ? null : new User { Id = item.ReviewedBy.Id, FirstName = item.ReviewedBy.FirstName, LastName = item.ReviewedBy.LastName, UserName = item.ReviewedBy.UserName, Email = item.ReviewedBy.Email },
+        ApprovedBy = item.ApprovedBy == null ? null : new User { Id = item.ApprovedBy.Id, FirstName = item.ApprovedBy.FirstName, LastName = item.ApprovedBy.LastName, UserName = item.ApprovedBy.UserName, Email = item.ApprovedBy.Email },
+    });
 
     internal static RndDocumentSummaryDto Summary(RndDocument item) => Fill(new RndDocumentSummaryDto(), item);
 
@@ -324,7 +346,7 @@ public sealed class RndDocumentService(ApplicationDbContext context, IQcSignatur
         if (status is { } state) query = query.Where(item => item.Status == state);
         if (projectId is { } project) query = query.Where(item => item.RndProjectId == project);
         if (!string.IsNullOrWhiteSpace(searchQuery)) query = query.WhereSearch(searchQuery, item => item.Code, item => item.Title);
-        return await PaginationHelper.GetPaginatedResultAsync(query.OrderByDescending(item => item.CreatedAt), page, pageSize, Summary);
+        return await PaginationHelper.GetPaginatedResultAsync(ListRows(query.OrderByDescending(item => item.CreatedAt)), page, pageSize, Summary);
     }
 
     public async Task<Result<RndDocumentDto>> GetDocument(Guid id, Guid userId)
@@ -332,7 +354,7 @@ public sealed class RndDocumentService(ApplicationDbContext context, IQcSignatur
         var document = await Summaries(context).SingleOrDefaultAsync(item => item.Id == id);
         if (document is null) return RndErrors.NotFound;
         if (!(await CurrentPermissionSet.Load(context, userId)).Contains(RndDocumentKinds.Key(document.Kind, RndDocumentTask.View))) return RndErrors.NotAllowed;
-        var versions = await Summaries(context).Where(item => item.Code == document.Code).OrderByDescending(item => item.Version).ToListAsync();
+        var versions = await ListRows(Summaries(context).Where(item => item.Code == document.Code).OrderByDescending(item => item.Version)).ToListAsync();
         var (signed, events) = await RndLedger.For(context, RndSubject.Document, id);
         var row = Fill(new RndDocumentDto(), document);
         (row.Content, row.ContentHash, row.Versions, row.Signatures, row.Events) =
