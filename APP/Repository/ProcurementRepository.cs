@@ -1484,7 +1484,10 @@ public class ProcurementRepository(
             return Error.Validation("BillingSheet.Pending", "Billing sheet is pending approval");
         }
 
-        existingBillingSheet.Charges.AddRange(mapper.Map<List<BillingSheetCharge>>(request));
+        var added = mapper.Map<List<BillingSheetCharge>>(request);
+        foreach (var charge in added)
+            (charge.AddedAt, charge.IsTopUp) = (DateTime.UtcNow, existingBillingSheet.Approved || existingBillingSheet.Status == BillingSheetStatus.Paid);
+        existingBillingSheet.Charges.AddRange(added);
         existingBillingSheet.LastUpdatedById = userId;
         context.BillingSheets.Update(existingBillingSheet);
         await context.SaveChangesAsync();

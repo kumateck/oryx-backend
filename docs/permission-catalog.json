@@ -2067,6 +2067,48 @@
   {
     "module": "Finance",
     "submodule": "Costing",
+    "key": "CanViewLandedCosts",
+    "name": "Can View Landed Costs",
+    "description": "Allows the user to  view landed costs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanPostLandedCost",
+    "name": "Can Post Landed Cost",
+    "description": "Allows the user to  post landed cost."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanPostLandedCostTopUp",
+    "name": "Can Post Landed Cost Top Up",
+    "description": "Allows the user to  post landed cost top up."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCancelLandedCost",
+    "name": "Can Cancel Landed Cost",
+    "description": "Allows the user to  cancel landed cost."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanViewMaterialBatchCosts",
+    "name": "Can View Material Batch Costs",
+    "description": "Allows the user to  view material batch costs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanSetFreeZonesRate",
+    "name": "Can Set Free Zones Rate",
+    "description": "Allows the user to  set free zones rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
     "key": "CanViewCommercialTransactions",
     "name": "Can View Commercial Transactions",
     "description": "Allows the user to  view commercial transactions."
