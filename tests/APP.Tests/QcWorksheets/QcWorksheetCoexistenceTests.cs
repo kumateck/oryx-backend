@@ -109,10 +109,15 @@ public class QcWorksheetCoexistenceTests
         // management screen separately from CanUseAiWorksheetExtraction (using the feature) and
         // CanImportQcWorksheetTemplates (importing at all) — choosing the vendor and holding the
         // only access to its key is a different authority from either.
+        //
+        // The retest and rework workflows add eleven: eight for a material retest, one for each step from
+        // request to decision plus its list and detail views, and three for returned test results.
         Assert.Equal(
         [
+            "CanAcknowledgeMaterialRetest",
             "CanActivateQcWaterQualityPeriod",
             "CanApplyQcSpecificationProposals",
+            "CanApproveMaterialRetest",
             "CanApproveQcSpecification",
             "CanApproveQcStp",
             "CanApproveWorksheetTemplate",
@@ -138,25 +143,32 @@ public class QcWorksheetCoexistenceTests
             "CanImportQcWorksheetTemplates",
             "CanInvestigateQcOosCase",
             "CanIssueQcCertificate",
+            "CanLinkMaterialRetestTestRequest",
             "CanManageAiWorksheetExtractionSettings",
             "CanManageSamplingPointGroups",
             "CanManageSamplingPoints",
             "CanPauseMonitoringProgram",
             "CanReassignWorksheet",
+            "CanRecordMaterialRetestSample",
             "CanRecordQcSample",
             "CanRecordQcWaterUse",
+            "CanRejectMaterialRetest",
+            "CanRequestMaterialRetest",
             "CanReturnWorksheetForCorrection",
             "CanReviewChemicalWorksheet",
             "CanReviewMicrobialWorksheet",
             "CanReviseQcCertificate",
             "CanStartChemicalWorksheet",
             "CanStartMicrobialWorksheet",
+            "CanStartResponseReworkTask",
             "CanSubmitChemicalWorksheet",
             "CanSubmitMicrobialWorksheet",
             "CanSupersedeQcSpecification",
             "CanSupersedeQcStp",
             "CanSupersedeWorksheetTemplate",
             "CanUseAiWorksheetExtraction",
+            "CanViewMaterialRetestDetail",
+            "CanViewMaterialRetests",
             "CanViewMonitoringPrograms",
             "CanViewQcApprovalHistory",
             "CanViewQcCertificate",
@@ -166,6 +178,8 @@ public class QcWorksheetCoexistenceTests
             "CanViewQcStps",
             "CanViewQcTestRequests",
             "CanViewQcWaterQualityPeriods",
+            "CanViewResponseReworkTaskDetail",
+            "CanViewResponseReworkTasks",
             "CanViewSamplingPointGroups",
             "CanViewSamplingPoints",
             "CanViewWorksheetTemplates"

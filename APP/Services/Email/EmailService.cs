@@ -71,7 +71,8 @@ public class EmailService : IEmailService
                     client.Connect(smtp.Host, smtp.Port, security, connectionDeadline.Token);
                 else
                 {
-                    originSocket.ConnectAsync(smtp.ConnectAddress, smtp.Port, connectionDeadline.Token).GetAwaiter().GetResult();
+                    // AsTask makes this wait. GetResult on the socket's own ValueTask returns before the connection is made.
+                    originSocket.ConnectAsync(smtp.ConnectAddress, smtp.Port, connectionDeadline.Token).AsTask().GetAwaiter().GetResult();
                     // Keep the configured hostname for TLS SNI and certificate validation.
                     client.Connect(originSocket, smtp.Host, smtp.Port, security, connectionDeadline.Token);
                 }

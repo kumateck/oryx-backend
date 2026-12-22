@@ -33,7 +33,7 @@ public sealed class WarehouseSourcingPermissionTests
     [Theory]
     [InlineData(typeof(MaterialController), "MoveMaterialBatchToWarehouseFromDistribute", PermissionKeys.CanAssignRawMaterialsStockToShelves)]
     [InlineData(typeof(MaterialController), "SupplyMaterialBatchToWarehouse", PermissionKeys.CanAssignRawMaterialsStockToShelves)]
-    [InlineData(typeof(MaterialController), "MoveMaterialBatchToWarehouseFromHolding", PermissionKeys.CanIssueRawMaterialStockTransfers)]
+    [InlineData(typeof(MaterialController), "MoveMaterialBatchToWarehouseFromHolding", PermissionKeys.CanAssignRawMaterialStockTransfers)] // Receiving a transfer, not issuing it.
     [InlineData(typeof(MaterialController), "MoveMaterialBatchV2", PermissionKeys.CanReassignRawMaterialStock)]
     public void A_warehouse_move_uses_the_key_for_the_material_kind(Type controller, string action, string rawKey) =>
         Assert.Equal(rawKey, Assert.Single(Actions(controller, action).SelectMany(method => method.GetCustomAttributes<MaterialKindPermissionAttribute>())).RawKey);
