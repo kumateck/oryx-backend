@@ -90,7 +90,13 @@ internal static class DirectApprovals
         var own = ApprovalDecision.OwnWork(document.RaisedBy, actorId);
         // Whoever raised it decides only with their own open stage, so never a type or a document without stages.
         if (own is not null && !type.Staged) return own;
-        if (!type.SpansDepartments && !(await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId)) return OtherDepartment;
+        var local = type.SpansDepartments || (await ApprovalDepartmentScope.For(context, actorId)).Covers(document.DepartmentId);
+        if (local && type.Staged && type.Reach is not null)
+        {
+            var reach = await type.Reach(context, actorId, await CurrentPermissionSet.Load(context, actorId));
+            local = reach(document);
+        }
+        if (!local && !type.Staged) return OtherDepartment;
 
         var now = DateTime.UtcNow;
         var apply = true;
@@ -101,7 +107,8 @@ internal static class DirectApprovals
             var rows = await context.DocumentApprovals.Where(row => row.ModelType == modelType && row.ModelId == id).ToListAsync();
             if (Round(modelType, id, rows, workflow, now) is { } round)
             {
-                var (stage, delegator) = await StageOf(context, document, round, actorId, now);
+                var (stage, delegator) = await StageOf(context, document, round, actorId, now, local);
+                if (!local && stage is null) return OtherDepartment;
                 if (stage is null) return NotTheirTurn;
                 if (own is not null)
                 {
@@ -124,6 +131,7 @@ internal static class DirectApprovals
                     await ApprovalRoutingNotice.Stage(context, modelType, id, $"{type.Label} {document.Code}".Trim(),
                         document.RaisedBy, round, now);
             }
+            else if (!local) return OtherDepartment;
             else if (own is not null) return own;
         }
         context.ApprovalActionLogs.Add(new ApprovalActionLog { ModelId = id, UserId = deciderId, Status = decision, Comments = comments, CreatedAt = now });
@@ -161,23 +169,26 @@ internal static class DirectApprovals
     /// stages, because a permission is not delegated.
     /// </summary>
     internal static async Task<List<(DirectType Type, DirectDocument Document)>> Waiting(ApplicationDbContext context, Guid userId,
-        IReadOnlyCollection<Guid> roleIds, Guid? viewerId = null, string only = null)
+        IReadOnlyCollection<Guid> roleIds, Guid? viewerId = null, string only = null, Guid? documentId = null, bool sharedOnly = false)
     {
         var actorId = viewerId ?? userId;
         var delegated = actorId != userId;
         var keys = await CurrentPermissionSet.Load(context, actorId);
         var scope = await ApprovalDepartmentScope.For(context, userId, viewerId);
+        var roles = await ApprovalRoles.Load(context, userId, roleIds, delegated);
         var now = DateTime.UtcNow;
         var found = new List<(DirectType, DirectDocument)>();
         foreach (var type in DirectApprovalTypes.All)
         {
-            if (only is not null && type.Name != only || delegated && !type.Staged) continue;
+            if (only is not null && type.Name != only || (delegated || sharedOnly) && !type.Staged) continue;
+            if (sharedOnly && roles.Shared.Count == 0) continue;
             bool Holds(int variant) => type.Approve(variant).All(keys.Contains) || type.Reject(variant).All(keys.Contains);
             bool OtherPeopleRaised(DirectDocument document) => ApprovalDecision.OwnWork(document.RaisedBy, userId, actorId) is null;
             if (!type.Variants.Any(Holds)) continue;
-            var reach = type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
-            var documents = (await type.Waiting(context, null).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
-                && (type.SpansDepartments || scope.Covers(document.DepartmentId)) && reach(document)
+            var reach = sharedOnly || type.Reach is null ? _ => true : await type.Reach(context, actorId, keys);
+            bool Local(DirectDocument document) => !sharedOnly && (type.SpansDepartments || scope.Covers(document.DepartmentId)) && reach(document);
+            var documents = (await type.Waiting(context, documentId).AsNoTracking().ToListAsync()).Where(document => Holds(document.Variant)
+                && (Local(document) || type.Staged && roles.Shared.Count != 0)
                 && (!delegated && type.Staged || OtherPeopleRaised(document))).ToList();
             if (documents.Count == 0) continue;
             if (type.Staged)
@@ -187,8 +198,8 @@ internal static class DirectApprovals
                 var rows = (await context.DocumentApprovals.AsNoTracking().Where(row => row.ModelType == type.Name && ids.Contains(row.ModelId)).ToListAsync())
                     .ToLookup(row => row.ModelId);
                 documents = documents.Where(document => Round(type.Name, document.Id, [.. rows[document.Id]], workflow, now) is { } round
-                    ? ApprovalSteps.Current(round, userId, roleIds) is not null
-                    : !delegated && OtherPeopleRaised(document)).ToList();
+                    ? AssignedStage(round, userId, roles, Local(document)) is not null
+                    : Local(document) && !delegated && OtherPeopleRaised(document)).ToList();
             }
             found.AddRange(documents.Select(document => (type, document)));
         }
@@ -258,12 +269,20 @@ internal static class DirectApprovals
         return ApprovalSteps.Waiting(round) ? round : null;
     }
 
+    private static DocumentApproval AssignedStage(List<DocumentApproval> round, Guid actor, ApprovalRoles roles, bool local) =>
+        ApprovalSteps.Open(round, actor, roles.Current).FirstOrDefault(stage => local || roles.AcrossDepartments(stage));
+
+    /// <summary>For document pages with their own department guard. A permission alone never widens that guard.</summary>
+    internal static async Task<bool> SharedStage(ApplicationDbContext context, string modelType, Guid id, Guid actor) =>
+        (await Waiting(context, actor, null, only: modelType, documentId: id, sharedOnly: true)).Count != 0;
+
     /// <summary>This person's own stage, or the stage of somebody who delegated to them.</summary>
     private static async Task<(DocumentApproval Stage, ActingIdentity Delegator)> StageOf(ApplicationDbContext context, DirectDocument document,
-        List<DocumentApproval> round, Guid actorId, DateTime now)
+        List<DocumentApproval> round, Guid actorId, DateTime now, bool local)
     {
-        var roles = await context.UserRoles.Where(link => link.UserId == actorId).Select(link => link.RoleId).ToListAsync();
-        if (ApprovalSteps.Current(round, actorId, roles) is { } own) return (own, null);
+        var roles = await ApprovalRoles.Load(context, actorId);
+        if (AssignedStage(round, actorId, roles, local) is { } own) return (own, null);
+        if (!local) return (null, null);
         foreach (var delegator in await new ApprovalDelegationService(context).ActiveDelegators(actorId, now))
             if (ApprovalSteps.Current(round, delegator.UserId, delegator.RoleIds) is { } theirs
                 && ApprovalDecision.OwnWork(document.RaisedBy, delegator.UserId) is null

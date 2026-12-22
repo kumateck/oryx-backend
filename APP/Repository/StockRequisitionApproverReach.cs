@@ -5,8 +5,7 @@ using SHARED;
 namespace APP.Repository;
 
 /// <summary>
-/// Refuses a stock requisition that nobody could approve. In production the approval queue shows a document only to people
-/// of its own production department (<see cref="ApprovalDepartmentScope"/>); the person who raised it counts. When no holder
+/// Refuses a stock requisition that nobody could approve. A non-production role can cover any department. When no holder
 /// of a required stage is left, the requisition would wait at New with no one able to see it.
 /// </summary>
 internal static class StockRequisitionApproverReach
@@ -22,7 +21,7 @@ internal static class StockRequisitionApproverReach
         if (approval is null) return Result.Success();
         var stages = await context.ApprovalStages.AsNoTracking().Where(stage => stage.ApprovalId == approval.Id && stage.Required)
             .OrderBy(stage => stage.Order)
-            .Select(stage => new { stage.Order, stage.UserId, stage.RoleId, Role = stage.Role.Name, stage.User.FirstName, stage.User.LastName })
+            .Select(stage => new { stage.Order, stage.UserId, stage.RoleId, Role = stage.Role.Name, RoleType = (DepartmentType?)stage.Role.Type, stage.User.FirstName, stage.User.LastName })
             .ToListAsync();
         if (stages.Count == 0) return Result.Success();
 
@@ -32,8 +31,8 @@ internal static class StockRequisitionApproverReach
         {
             var holders = context.Users.AsNoTracking().Where(user => user.DeletedAt == null && !user.IsDisabled
                 && (user.Id == stage.UserId || stage.RoleId.HasValue && context.UserRoles.Any(grant => grant.UserId == user.Id && grant.RoleId == stage.RoleId)));
-            // The same rule as the approval queue: outside production anyone may approve; in production only the requisition's department.
-            var inScope = holders.Where(user => !context.Departments.IgnoreQueryFilters()
+            var shared = stage.UserId is null && stage.RoleId.HasValue && stage.RoleType == DepartmentType.NonProduction;
+            var inScope = shared ? holders : holders.Where(user => !context.Departments.IgnoreQueryFilters()
                 .Any(home => home.Id == user.DepartmentId && home.Type == DepartmentType.Production && home.Id != departmentId));
             // The requester counts: whoever raised a stock requisition may approve it with their own role.
             if (await inScope.AnyAsync()) continue;
