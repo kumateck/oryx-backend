@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using System.Globalization;
 using APP.Extensions;
 using APP.Services.Authorization;
@@ -1750,10 +1751,8 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             worksheet.Cells[row, 8].Value = fgtn.TransferNoteNumber;
             worksheet.Cells[row, 9].Value = fgtn.QarNumber;
             worksheet.Cells[row, 10].Value =
-                fgtn.BatchManufacturingRecord?.ManufacturingDate?.ToString("yyyy-MM-dd");
-            worksheet.Cells[row, 11].Value = fgtn.BatchManufacturingRecord?.ExpiryDate?.ToString(
-                "yyyy-MM-dd"
-            );
+                DocumentText.MonthYear(fgtn.BatchManufacturingRecord?.ManufacturingDate);
+            worksheet.Cells[row, 11].Value = DocumentText.MonthYear(fgtn.BatchManufacturingRecord?.ExpiryDate);
             row++;
         }
 

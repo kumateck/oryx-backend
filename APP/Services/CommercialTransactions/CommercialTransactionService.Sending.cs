@@ -100,7 +100,7 @@ public static class CommercialDocuments
             Rows = lines.SelectMany(line => line.Batches.Select(batch => (line, batch))).Select((row, index) => (IReadOnlyList<DocumentCell>)
             [
                 (index + 1).ToString(), new DocumentCell(row.line.ProductName, row.line.ProductCode), row.line.PackingStyle, row.batch.BatchNumber,
-                F.Date(row.batch.ManufacturingDate) ?? F.Missing, F.Date(row.batch.ExpiryDate) ?? F.Missing, F.Entered(row.batch.Packs),
+                F.MonthYear(row.batch.ManufacturingDate) ?? F.Missing, F.MonthYear(row.batch.ExpiryDate) ?? F.Missing, F.Entered(row.batch.Packs),
             ]).ToList(),
             Signatures = ["Prepared by", "Checked by"],
         };

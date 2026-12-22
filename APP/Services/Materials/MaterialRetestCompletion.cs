@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using DOMAIN.Entities.Materials.Batch;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ public static class MaterialRetestCompletion
         {
             Id = Guid.NewGuid(), MaterialRetestRequestId = retest.Id, ActorId = actorId, OccurredAt = now,
             Action = complies ? "ExpiryExtended" : "TestFailed",
-            Detail = complies ? $"The material test was approved; expiry extended to {retest.ProposedExpiryDate:yyyy-MM-dd} and the batch returned to stock."
+            Detail = complies ? $"The material test was approved; expiry extended to {DocumentText.MonthYear(retest.ProposedExpiryDate)} and the batch returned to stock."
                 : "The material test did not comply; the batch is rejected.",
         });
         return true;
