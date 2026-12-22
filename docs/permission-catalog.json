@@ -2067,6 +2067,83 @@
   {
     "module": "Finance",
     "submodule": "Costing",
+    "key": "CanViewLandedCosts",
+    "name": "Can View Landed Costs",
+    "description": "Allows the user to  view landed costs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanPostLandedCost",
+    "name": "Can Post Landed Cost",
+    "description": "Allows the user to  post landed cost."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanPostLandedCostTopUp",
+    "name": "Can Post Landed Cost Top Up",
+    "description": "Allows the user to  post landed cost top up."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCancelLandedCost",
+    "name": "Can Cancel Landed Cost",
+    "description": "Allows the user to  cancel landed cost."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanViewMaterialBatchCosts",
+    "name": "Can View Material Batch Costs",
+    "description": "Allows the user to  view material batch costs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanSetFreeZonesRate",
+    "name": "Can Set Free Zones Rate",
+    "description": "Allows the user to  set free zones rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanViewCreditNotes",
+    "name": "Can View Credit Notes",
+    "description": "Allows the user to  view credit notes."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCreateCreditNote",
+    "name": "Can Create Credit Note",
+    "description": "Allows the user to  create credit note."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanApproveCreditNote",
+    "name": "Can Approve Credit Note",
+    "description": "Allows the user to  approve credit note."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanRejectCreditNote",
+    "name": "Can Reject Credit Note",
+    "description": "Allows the user to  reject credit note."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
+    "key": "CanCancelCreditNote",
+    "name": "Can Cancel Credit Note",
+    "description": "Allows the user to  cancel credit note."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
     "key": "CanViewCommercialTransactions",
     "name": "Can View Commercial Transactions",
     "description": "Allows the user to  view commercial transactions."

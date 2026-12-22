@@ -1297,6 +1297,8 @@ public partial class ApplicationDbContext(
             .HasForeignKey(adjustment => adjustment.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         ConfigureStpRevisions(modelBuilder);
         ConfigureCostingPriceLists(modelBuilder);
+        ConfigureLandedCosts(modelBuilder);
+        ConfigureCreditNotes(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);

@@ -399,11 +399,11 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         var product = await context.Products.IgnoreAutoIncludes().Include(p => p.Routes).FirstOrDefaultAsync(p => p.Id == productId);
         if (product is null) return ProductErrors.NotFound(productId);
 
-        // Copy the action and its stage, then resolve the target's own ARD. Never save a
-        // different product's quality document or silently discard an ATR instruction.
-        var resolved = await ProductProcedureCopy.Resolve(context, productId, request);
-        if (resolved.IsFailure) return resolved.Error;
-        var changes = await ProductSectionChanges.Procedure(context, productId, resolved.Value);
+        // Every ATR must be this product's own. Another product's document is refused, never replaced silently.
+        var atr = await ProductProcedureCopy.Check(context, productId, product.Name, request);
+        if (atr.IsFailure) return atr;
+        var rows = ProductProcedureCopy.Clean(request);
+        var changes = await ProductSectionChanges.Procedure(context, productId, rows);
         var grants = await CurrentPermissionSet.Load(context, userId);
         var denied = changes.Select(verb => ProductPermissions.Key(ProductPermissions.Parse(permissionContext), ProductSection.Procedure, verb))
             .Where(key => key is null || !grants.Contains(key)).ToList();
@@ -411,7 +411,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
 
         context.Routes.RemoveRange(product.Routes);
         product.Routes.Clear();
-        foreach (var routeRequest in resolved.Value.DistinctBy(r => r.OperationId))
+        foreach (var routeRequest in rows.DistinctBy(r => r.OperationId))
         {
             var route = mapper.Map<Route>(routeRequest);
             route.ProductId = productId; route.CreatedById = userId;
@@ -480,41 +480,6 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             .ToListAsync();
 
         return mapper.Map<List<RouteDto>>(query);
-    }
-
-    public async Task<Result> UpdateRoute(UpdateRouteRequest request, Guid routeId, Guid userId)
-    {
-        var route = await context
-            .Routes.AsSplitQuery()
-            .Include(r => r.Resources)
-            .Include(route => route.ResponsibleRoles)
-            .Include(route => route.ResponsibleUsers)
-            .Include(route => route.WorkCenters)
-            .FirstOrDefaultAsync(r => r.Id == routeId);
-
-        if (route == null)
-            return Error.NotFound("Route.NotFound", $"Route with ID {routeId} not found.");
-
-        var deletedProduct = await DeletedProductGuard.Refuse(context, route.ProductId);
-        if (deletedProduct is not null) return deletedProduct;
-
-        await context.RouteResources.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteResponsibleRoles.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteResponsibleUsers.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteWorkCenters.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-
-        route.Resources.Clear();
-        route.ResponsibleRoles.Clear();
-        route.ResponsibleUsers.Clear();
-        route.WorkCenters.Clear();
-
-        mapper.Map(request, route);
-        route.LastUpdatedById = userId;
-
-        context.Routes.Update(route);
-        await context.SaveChangesAsync();
-
-        return Result.Success();
     }
 
     public async Task<Result> DeleteRoute(Guid routeId, Guid userId)

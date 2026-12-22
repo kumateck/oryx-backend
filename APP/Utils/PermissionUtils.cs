@@ -1325,6 +1325,28 @@ public static class PermissionKeys
     public const string CanReturnCostingPriceListApproval = "CanReturnCostingPriceListApproval";
     /// <summary>Print a price-list revision and its signatories.</summary>
     public const string CanPrintCostingPriceList = "CanPrintCostingPriceList";
+    /// <summary>See landed costs, the invoices waiting for one, and the free zones fees.</summary>
+    public const string CanViewLandedCosts = "CanViewLandedCosts";
+    /// <summary>Work out and post the landed cost of a cleared supplier invoice.</summary>
+    public const string CanPostLandedCost = "CanPostLandedCost";
+    /// <summary>Share out billing sheet charges added after an invoice was costed.</summary>
+    public const string CanPostLandedCostTopUp = "CanPostLandedCostTopUp";
+    /// <summary>Cancel a landed cost posted this month, with a reason, so the invoice can be costed again.</summary>
+    public const string CanCancelLandedCost = "CanCancelLandedCost";
+    /// <summary>Look up what a unit of a material batch cost, by batch number.</summary>
+    public const string CanViewMaterialBatchCosts = "CanViewMaterialBatchCosts";
+    /// <summary>Set the free zones fee per sea container from a date on.</summary>
+    public const string CanSetFreeZonesRate = "CanSetFreeZonesRate";
+    /// <summary>See and print credit notes for goods customers returned.</summary>
+    public const string CanViewCreditNotes = "CanViewCreditNotes";
+    /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
+    public const string CanCreateCreditNote = "CanCreateCreditNote";
+    /// <summary>Approve a credit note, which signs and numbers it.</summary>
+    public const string CanApproveCreditNote = "CanApproveCreditNote";
+    /// <summary>Reject a credit note, with a reason.</summary>
+    public const string CanRejectCreditNote = "CanRejectCreditNote";
+    /// <summary>Cancel a credit note, with a reason.</summary>
+    public const string CanCancelCreditNote = "CanCancelCreditNote";
     /// <summary>See the packing lists waiting for Costing and the commercial transactions made from them.</summary>
     public const string CanViewCommercialTransactions = "CanViewCommercialTransactions";
     /// <summary>Consolidate one customer's packing lists into a priced commercial transaction.</summary>
@@ -2852,6 +2874,17 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCostingPriceList);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanReturnCostingPriceListApproval);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanPrintCostingPriceList);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewLandedCosts);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanPostLandedCost);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanPostLandedCostTopUp);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelLandedCost);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewMaterialBatchCosts);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanSetFreeZonesRate);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanRejectCreditNote);
+        addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCommercialTransactions);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCommercialTransaction);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCancelCommercialTransaction);
