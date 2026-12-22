@@ -1,3 +1,8 @@
+using System.Linq.Expressions;
+using APP.Services.Approvals;
+using DOMAIN.Entities.ApprovedVendorLists;
+using DOMAIN.Entities.Costing;
+using DOMAIN.Entities.StpRevisions;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Customers;
@@ -32,306 +37,164 @@ namespace APP.Repository;
 /// entity AutoIncludes and audit history must never be loaded just to count a queue.
 /// </summary>
 internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid userId, List<Guid> roleIds,
-    ApprovalDepartmentScope scope = null, FinishedGoodsDivision finishedGoods = null)
+    ApprovalDepartmentScope scope = null, FinishedGoodsDivision finishedGoods = null, List<Guid> sharedRoleIds = null)
 {
     private readonly ApprovalDepartmentScope departmentScope = scope ?? new ApprovalDepartmentScope();
     private readonly FinishedGoodsDivision division = finishedGoods ?? FinishedGoodsDivision.None;
 
-    /// <summary>
-    /// Queries for this user, limited to their own production department where <see cref="ApprovalDepartmentScope"/> applies,
-    /// and for finished goods to their production division.
-    /// </summary>
+    private readonly List<Guid> shared = sharedRoleIds ?? [];
+    private Guid? Home => departmentScope.DepartmentId;
+
     internal static async Task<PendingApprovalQueries> For(ApplicationDbContext context, Guid userId, List<Guid> roleIds, Guid? viewerId = null)
     {
         var scope = await ApprovalDepartmentScope.For(context, userId, viewerId);
-        return new(context, userId, roleIds, scope, await FinishedGoodsDivision.For(context, scope.Division));
+        var roles = await ApprovalRoles.Load(context, userId, roleIds, scope.IsDelegated);
+        return new(context, userId, roles.Current, scope, await FinishedGoodsDivision.For(context, scope.Division), roles.Shared);
     }
 
-    /// <summary>Finished goods of the approver's division, whichever production department made or holds them. Others see every division.</summary>
-    private IQueryable<T> InDivision<T>(IQueryable<T> query, List<Guid> documents) where T : BaseEntity
+    // Keep the assignment and scope check on the same open stage. An inactive or earlier
+    // role assignment must never widen a personal assignment on the same document.
+    private IQueryable<T> Assigned<T, TStage>(IQueryable<T> source, Expression<Func<T, IEnumerable<TStage>>> stages,
+        Expression<Func<T, bool>> local, bool byDivision = false) where TStage : ResponsibleApprovalStage
     {
-        if (departmentScope.DivisionDenied) return query.Where(_ => false);
-        return departmentScope.Division is null ? query : query.Where(item => documents.Contains(item.Id));
+        var denied = byDivision ? departmentScope.DivisionDenied : departmentScope.Denied;
+        var unrestricted = byDivision ? departmentScope.Division is null : Home is null;
+        Expression<Func<IEnumerable<TStage>, bool, bool>> matches = (rows, inScope) => rows.Any(stage =>
+            stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
+            ((inScope && (stage.UserId == userId || (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))
+             || (stage.UserId == null && stage.RoleId.HasValue && shared.Contains(stage.RoleId.Value))));
+
+        // Inline both selectors so EF translates this to one EXISTS in lists and counts.
+        var item = stages.Parameters[0];
+        var scope = denied || unrestricted ? Expression.Constant(!denied)
+            : new ApprovalDepartmentScope.Replace(local.Parameters[0], item).Visit(local.Body);
+        var body = new ApprovalDepartmentScope.Replace(matches.Parameters[0], stages.Body).Visit(matches.Body);
+        body = new ApprovalDepartmentScope.Replace(matches.Parameters[1], scope).Visit(body);
+        return source.Where(Expression.Lambda<Func<T, bool>>(body, item));
     }
 
-    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.NotOwn(departmentScope.Apply(context.StockDiscrepancies
-        .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
-            stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
-            (stage.UserId == userId ||
-                (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId));
+    internal IQueryable<StockDiscrepancy> StockDiscrepancies => departmentScope.NotOwn(Assigned(
+        context.StockDiscrepancies.Where(item => !item.Approved && !item.Rejected), x => x.Approvals,
+        x => x.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId == Home));
 
-    internal IQueryable<StockRequisitionIssue> StockRequisitionIssues => departmentScope.NotOwn(departmentScope.Apply(context.StockRequisitionIssues
-        .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
-            stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
-            (stage.UserId == userId ||
-                (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.Requisition.DepartmentId));
+    internal IQueryable<StockRequisitionIssue> StockRequisitionIssues => departmentScope.NotOwn(Assigned(
+        context.StockRequisitionIssues.Where(item => !item.Approved && !item.Rejected), x => x.Approvals,
+        x => x.Requisition.DepartmentId == Home));
 
-    internal IQueryable<ShipmentDiscrepancy> ShipmentDiscrepancies => departmentScope.NotOwn(departmentScope.Apply(context.ShipmentDiscrepancies
-        .Where(item => !item.Approved && !item.Rejected && item.Approvals.Any(stage =>
-            stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue &&
-            (stage.UserId == userId ||
-                (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))))),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<ShipmentDiscrepancy> ShipmentDiscrepancies => departmentScope.NotOwn(Assigned(
+        context.ShipmentDiscrepancies.Where(item => !item.Approved && !item.Rejected), x => x.Approvals,
+        x => x.CreatedBy.DepartmentId == Home));
 
-    internal IQueryable<PurchaseOrder> PurchaseOrders => departmentScope.NotOwn(departmentScope.Apply(context.PurchaseOrders
-        .Where(po =>
-            po.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.DepartmentId ?? x.CreatedBy.DepartmentId));
+    internal IQueryable<PurchaseOrder> PurchaseOrders => departmentScope.NotOwn(Assigned(
+        context.PurchaseOrders, x => x.Approvals, x => (x.DepartmentId ?? x.CreatedBy.DepartmentId) == Home));
 
-    // Whoever raised a stock requisition may approve it when their role is on the stage (ApprovalDocument.RaiserMayDecide).
-    internal IQueryable<Requisition> Requisitions => departmentScope.NotOwn(departmentScope.Apply(context.Requisitions
-        .Where(r => r.RequisitionType != RequisitionType.Stock || APP.Services.Production.StockRequisitionState.Active(context).Any(active => active.Id == r.Id))
-        .Where(po =>
-            po.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.DepartmentId), r => r.RequisitionType == RequisitionType.Stock);
+    internal IQueryable<Requisition> Requisitions => departmentScope.NotOwn(Assigned(
+        context.Requisitions.Where(r => r.RequisitionType != RequisitionType.Stock ||
+            APP.Services.Production.StockRequisitionState.Active(context).Any(active => active.Id == r.Id)),
+        x => x.Approvals, x => x.DepartmentId == Home), r => r.RequisitionType == RequisitionType.Stock);
 
-    internal IQueryable<BillingSheet> BillingSheets => departmentScope.NotOwn(departmentScope.Apply(context.BillingSheets
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<BillingSheet> BillingSheets => departmentScope.NotOwn(Assigned(
+        context.BillingSheets, x => x.Approvals, x => x.CreatedBy.DepartmentId == Home));
 
-    internal IQueryable<OvertimeRequest> OvertimeRequests => departmentScope.NotOwn(departmentScope.Apply(context.OvertimeRequests
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.DepartmentId));
+    internal IQueryable<OvertimeRequest> OvertimeRequests => departmentScope.NotOwn(Assigned(
+        context.OvertimeRequests, x => x.Approvals, x => x.DepartmentId == Home));
 
-    internal IQueryable<LeaveRequest> LeaveRequests => departmentScope.NotOwn(departmentScope.Apply(context.LeaveRequests
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.Employee.DepartmentId));
+    internal IQueryable<LeaveRequest> LeaveRequests => departmentScope.NotOwn(Assigned(
+        context.LeaveRequests, x => x.Approvals, x => x.Employee.DepartmentId == Home));
 
-    internal IQueryable<PayrollRun> PayrollRuns => departmentScope.Apply(context.PayrollRuns
-        .Where(bs =>
-            bs.Status == PayrollRunStatus.PendingApproval && bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.CreatedBy.DepartmentId);
+    internal IQueryable<PayrollRun> PayrollRuns => Assigned(
+        context.PayrollRuns.Where(x => x.Status == PayrollRunStatus.PendingApproval),
+        x => x.Approvals, x => x.CreatedBy.DepartmentId == Home);
 
     // Whoever wrote the review may sign it when named, but never the person it is about.
-    internal IQueryable<PerformanceReview> PerformanceReviews => departmentScope.NotOwn(departmentScope.Apply(context.PerformanceReviews
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.Employee.DepartmentId)).Where(review => review.Employee.UserId != userId);
+    internal IQueryable<PerformanceReview> PerformanceReviews => departmentScope.NotOwn(Assigned(
+        context.PerformanceReviews.Where(review => review.Employee.UserId != userId), x => x.Approvals,
+        x => x.Employee.DepartmentId == Home));
 
-    internal IQueryable<Response> Responses
-    {
-        get
-        {
-            if (departmentScope.Denied) return context.Responses.Where(_ => false);
-            var home = departmentScope.DepartmentId;
-            // QC may prepare certificates for a different department. Only a current member of
-            // the non-production role assigned to this open stage may cross that boundary.
-            var sharedRoles = from link in context.UserRoles
-                              join role in context.Roles on link.RoleId equals role.Id
-                              where link.UserId == userId && role.Type == DepartmentType.NonProduction
-                              select role.Id;
+    internal IQueryable<Response> Responses => departmentScope.NotOwn(Assigned(
+        context.Responses.Where(x => !x.Approved && !x.Rejected && x.CoaReturnKind == null),
+        x => x.Approvals.Where(stage => stage.ApprovalRound == x.Approvals.Max(item => item.ApprovalRound)),
+        x => x.CreatedBy.DepartmentId == Home));
 
-            return departmentScope.NotOwn(context.Responses.Where(response =>
-                !response.Approved && !response.Rejected && response.CoaReturnKind == null &&
-                response.Approvals.Any(stage =>
-                    stage.ApprovalRound == response.Approvals.Max(item => item.ApprovalRound)
-                    && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue
-                    && (stage.UserId == userId || (stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))
-                    && (home == null || response.CreatedBy.DepartmentId == home
-                        || (!departmentScope.IsDelegated && stage.UserId == null && stage.RoleId.HasValue
-                            && sharedRoles.Contains(stage.RoleId.Value))))));
-        }
-    }
+    internal IQueryable<ProformaInvoice> ProformaInvoices => departmentScope.NotOwn(Assigned(
+        context.ProformaInvoices, x => x.Approvals, x => division.ProformaInvoices.Contains(x.Id), byDivision: true));
 
-    internal IQueryable<ProformaInvoice> ProformaInvoices => departmentScope.NotOwn(InDivision(context.ProformaInvoices
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        division.ProformaInvoices));
+    internal IQueryable<ShipmentDocument> ShipmentDocuments => departmentScope.NotOwn(Assigned(
+        context.ShipmentDocuments, x => x.Approvals, x => x.CreatedBy.DepartmentId == Home));
 
-    internal IQueryable<ShipmentDocument> ShipmentDocuments => departmentScope.NotOwn(departmentScope.Apply(context.ShipmentDocuments
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<JobRequest> JobRequests => departmentScope.NotOwn(Assigned(
+        context.JobRequests, x => x.Approvals, x => x.DepartmentId == Home));
 
-    internal IQueryable<JobRequest> JobRequests => departmentScope.NotOwn(departmentScope.Apply(context.JobRequests
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.DepartmentId));
+    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.NotOwn(Assigned(
+        context.ProductionExtraPackings, x => x.Approvals, x => x.ProductionScheduleProduct.ProductionSchedule.DepartmentId == Home));
 
-    internal IQueryable<ProductionExtraPacking> ProductionExtraPackings => departmentScope.NotOwn(departmentScope.Apply(context.ProductionExtraPackings
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        x => x.ProductionScheduleProduct.ProductionSchedule.DepartmentId));
-
-    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.NotOwn(InDivision(context.FinishedGoodsTransferNotes
-        .Where(bs =>
-            bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ),
-        division.TransferNotes));
+    internal IQueryable<FinishedGoodsTransferNote> FinishedGoodsTransferNotes => departmentScope.NotOwn(Assigned(
+        context.FinishedGoodsTransferNotes, x => x.Approvals, x => division.TransferNotes.Contains(x.Id), byDivision: true));
 
     internal IQueryable<StockAdjustment> StockAdjustments
     {
         get
         {
             var pending = departmentScope.NotOwn(context.StockAdjustments)
-                .Where(bs =>
-            !bs.Approved && !bs.Approvals.Any(stage => stage.Status == ApprovalStatus.Rejected)
-            && bs.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        );
-            if (departmentScope.DepartmentId is null && departmentScope.Division is null
-                && !departmentScope.Denied && !departmentScope.DivisionDenied) return pending;
-
-            // An item or material adjustment acts on the owning store or shelves: all counted lines must belong
-            // to this department. A finished goods adjustment follows the division of its products instead.
-            var home = departmentScope.DepartmentId;
+                .Where(x => !x.Approved && !x.Approvals.Any(stage => stage.Status == ApprovalStatus.Rejected));
+            // Material counts follow every shelf. Finished goods follow the division of every counted note.
+            var home = Home;
             var products = division.StockAdjustments;
             var finishedGoods = !departmentScope.DivisionDenied && departmentScope.Division is not null;
             var lines = context.StockAdjustmentLines.IgnoreQueryFilters().IgnoreAutoIncludes()
                 .Where(line => line.DeletedAt == null);
-            return pending.Where(item => item.TargetType == StockAdjustmentTarget.Product
+            return Assigned(pending, x => x.Approvals, item => item.TargetType == StockAdjustmentTarget.Product
                 ? finishedGoods && products.Contains(item.Id)
                 : home != null && (!item.DepartmentId.HasValue || item.DepartmentId == home) && (item.TargetType == StockAdjustmentTarget.Item
                     ? (item.DepartmentId ?? item.CreatedBy.DepartmentId) == home
                     : lines.Any(line => line.StockAdjustmentId == item.Id)
                       && !lines.Any(line => line.StockAdjustmentId == item.Id
-                          && line.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId != home)));
+                          && line.ShelfMaterialBatch.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId != home)),
+                byDivision: departmentScope.Denied && finishedGoods);
         }
     }
 
-    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.NotOwn(InDivision(context.AllocateProductionOrders
-        .Where(item => item.Approvals.Any(stage =>
-            (stage.UserId == userId
-                || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
-            && stage.Status == ApprovalStatus.Pending
-            && stage.ActivatedAt.HasValue)),
-        division.Allocations));
+    internal IQueryable<AllocateProductionOrder> AllocateProductionOrders => departmentScope.NotOwn(Assigned(
+        context.AllocateProductionOrders, x => x.Approvals, x => division.Allocations.Contains(x.Id), byDivision: true));
 
-    internal IQueryable<CustomerQuotation> CustomerQuotations => departmentScope.NotOwn(InDivision(context.CustomerQuotations
-        .Where(item => item.Status == CustomerQuotationStatus.Sent
-            && item.Approvals.Any(stage =>
-                stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId
-                    || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        division.CustomerQuotations));
+    internal IQueryable<CustomerQuotation> CustomerQuotations => departmentScope.NotOwn(Assigned(
+        context.CustomerQuotations.Where(x => x.Status == CustomerQuotationStatus.Sent), x => x.Approvals,
+        x => division.CustomerQuotations.Contains(x.Id), byDivision: true));
 
-    internal IQueryable<SupplierPricingAgreement> SupplierPricingAgreements => departmentScope.NotOwn(departmentScope.Apply(context.SupplierPricingAgreements
-        .Where(item => item.Status == SupplierPricingAgreementStatus.Pending
-            && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId
-                    || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<SupplierPricingAgreement> SupplierPricingAgreements => departmentScope.NotOwn(Assigned(
+        context.SupplierPricingAgreements.Where(x => x.Status == SupplierPricingAgreementStatus.Pending),
+        x => x.Approvals, x => x.CreatedBy.DepartmentId == Home));
 
     // Finance prices belong to a division, not to the department of whoever typed them, so every assigned approver sees them.
     internal IQueryable<DOMAIN.Entities.Costing.CostingPriceList> CostingPriceLists => departmentScope.NotOwn(context.CostingPriceLists.Where(list =>
         list.Status == DOMAIN.Entities.Costing.CostingPriceListStatus.Pending && list.Approvals.Any(stage => stage.ActivatedAt.HasValue
             && stage.Status == ApprovalStatus.Pending && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))));
 
-    internal IQueryable<DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorList> ApprovedVendorLists => departmentScope.NotOwn(departmentScope.Apply(context.ApprovedVendorLists
-        .Where(item => item.Status == DOMAIN.Entities.ApprovedVendorLists.ApprovedVendorListStatus.Pending
-            && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId
-                    || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<ApprovedVendorList> ApprovedVendorLists => departmentScope.NotOwn(Assigned(
+        context.ApprovedVendorLists.Where(x => x.Status == ApprovedVendorListStatus.Pending),
+        x => x.Approvals, x => x.CreatedBy.DepartmentId == Home));
 
-    internal IQueryable<DOMAIN.Entities.StpRevisions.StpRevision> StpRevisions => departmentScope.NotOwn(departmentScope.Apply(context.StpRevisions
-        .Where(item => item.Status == DOMAIN.Entities.StpRevisions.StpRevisionStatus.Pending
-            && item.Approvals.Any(stage => stage.ActivatedAt.HasValue
-                && stage.Status == ApprovalStatus.Pending
-                && (stage.UserId == userId
-                    || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))),
-        x => x.CreatedBy.DepartmentId));
+    internal IQueryable<StpRevision> StpRevisions => departmentScope.NotOwn(Assigned(
+        context.StpRevisions.Where(x => x.Status == StpRevisionStatus.Pending),
+        x => x.Approvals, x => x.CreatedBy.DepartmentId == Home));
 
-    internal IQueryable<RndProject> RndProjects => departmentScope.NotOwn(departmentScope.Apply(context.RndProjects
-        .Where(item =>
-            item.Approvals.Any(a =>
-                (a.UserId == userId || (a.RoleId.HasValue && roleIds.Contains(a.RoleId.Value)))
-                && a.Status == ApprovalStatus.Pending
-                && a.ActivatedAt.HasValue
-            )
-        ), item => item.DepartmentId));
+    internal IQueryable<RndProject> RndProjects => departmentScope.NotOwn(Assigned(
+        context.RndProjects, x => x.Approvals, x => x.DepartmentId == Home));
 
-    internal IQueryable<RndFormulation> RndFormulations => departmentScope.NotOwn(departmentScope.Apply(context.RndFormulations
-        .Where(item => item.Status == RndFormulationStatus.InReview && item.Approvals.Any(stage =>
-            stage.ActivatedAt.HasValue && stage.Status == ApprovalStatus.Pending
-            && (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value)))), item => item.RndProject.DepartmentId));
+    internal IQueryable<RndFormulation> RndFormulations => departmentScope.NotOwn(Assigned(
+        context.RndFormulations.Where(x => x.Status == RndFormulationStatus.InReview),
+        x => x.Approvals, x => x.RndProject.DepartmentId == Home));
 
-    internal IQueryable<StaffRequisition> StaffRequisitions => departmentScope.NotOwn(departmentScope.Apply(context.StaffRequisitions
-        .Where(item => item.Approvals.Any(stage =>
-            (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
-            && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
-        x => x.DepartmentId));
+    internal IQueryable<StaffRequisition> StaffRequisitions => departmentScope.NotOwn(Assigned(
+        context.StaffRequisitions, x => x.Approvals, x => x.DepartmentId == Home));
 
-    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.NotOwn(InDivision(context.ProductionOrders
-        .Where(item => item.Approvals.Any(stage =>
-            (stage.UserId == userId || stage.RoleId.HasValue && roleIds.Contains(stage.RoleId.Value))
-            && stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue)),
-        division.ProductionOrders));
+    internal IQueryable<ProductionOrder> ProductionOrders => departmentScope.NotOwn(Assigned(
+        context.ProductionOrders, x => x.Approvals, x => division.ProductionOrders.Contains(x.Id), byDivision: true));
 
-    internal IQueryable<Payment> Payments => departmentScope.Apply(PaymentApprovalQueue.Query(context, userId, roleIds)
-            // A recorder the stage names decides their own payment. Nobody else sees it for them.
-            .Where(payment => !departmentScope.IsDelegated || payment.RecordedById != userId),
-        x => x.RecordedBy.DepartmentId);
+    // A recorder the stage names decides their own payment. Nobody else sees it for them.
+    internal IQueryable<Payment> Payments => Assigned(
+        context.Payments.Where(x => x.Status == PaymentStatus.Pending && (!departmentScope.IsDelegated || x.RecordedById != userId)),
+        x => x.Approvals, x => x.RecordedBy.DepartmentId == Home);
 
     /// <summary>Rechecks the active stage and record scope for an assigned submitter before approval.</summary>
     internal IQueryable<Guid> SubmittedProductionOrWarehouseApprovals(string modelType) => modelType switch
@@ -344,36 +207,65 @@ internal sealed class PendingApprovalQueries(ApplicationDbContext context, Guid 
         _ => null,
     };
 
+    /// <summary>
+    /// A document can have a required personal stage and an optional shared stage open together.
+    /// Check the ordinary scope before giving the personal or production stage priority.
+    /// </summary>
+    internal static async Task<TStage> CurrentStage<TStage>(ApplicationDbContext context, BaseEntity document,
+        IEnumerable<TStage> stages, Guid userId, List<Guid> requested, Guid? viewerId = null) where TStage : ResponsibleApprovalStage
+    {
+        var scope = await ApprovalDepartmentScope.For(context, userId, viewerId);
+        var roles = await ApprovalRoles.Load(context, userId, requested, scope.IsDelegated);
+        var open = ApprovalSteps.Open(stages, userId, roles.Current);
+        if (open.Count == 0) return null;
+        if (roles.AcrossDepartments(open[0]) || (scope.DepartmentId is null && !scope.Denied)) return open[0];
+
+        var local = new PendingApprovalQueries(context, userId, roles.Current, scope,
+            await FinishedGoodsDivision.For(context, scope.Division));
+        var ids = document is Requisition ? local.Requisitions.Select(item => item.Id)
+            : local.Queues().First(queue => queue.Type == document.GetType()).Ids;
+        return await ids.AnyAsync(id => id == document.Id) ? open[0] : open.FirstOrDefault(roles.AcrossDepartments);
+    }
+
     internal IEnumerable<IQueryable<PendingApprovalKey>> Keys()
     {
-        yield return StockDiscrepancies.Select(item => new PendingApprovalKey(nameof(StockDiscrepancy), item.Id));
-        yield return ShipmentDiscrepancies.Select(item => new PendingApprovalKey(nameof(ShipmentDiscrepancy), item.Id));
-        yield return StockRequisitionIssues.Select(item => new PendingApprovalKey(nameof(StockRequisitionIssue), item.Id));
-        yield return PurchaseOrders.Select(item => new PendingApprovalKey(nameof(PurchaseOrder), item.Id));
         yield return Requisitions.Select(item => new PendingApprovalKey(item.RequisitionType == RequisitionType.Stock ? "StockRequisition"
                 : item.RequisitionType == RequisitionType.Trial ? "TrialRequisition" : "PurchaseRequisition", item.Id));
-        yield return BillingSheets.Select(item => new PendingApprovalKey(nameof(BillingSheet), item.Id));
-        yield return OvertimeRequests.Select(item => new PendingApprovalKey(nameof(OvertimeRequest), item.Id));
-        yield return LeaveRequests.Select(item => new PendingApprovalKey(nameof(LeaveRequest), item.Id));
-        yield return PayrollRuns.Select(item => new PendingApprovalKey(nameof(PayrollRun), item.Id));
-        yield return PerformanceReviews.Select(item => new PendingApprovalKey(nameof(PerformanceReview), item.Id));
-        yield return Responses.Select(item => new PendingApprovalKey(nameof(Response), item.Id));
-        yield return ProformaInvoices.Select(item => new PendingApprovalKey(nameof(ProformaInvoice), item.Id));
-        yield return ShipmentDocuments.Select(item => new PendingApprovalKey(nameof(ShipmentDocument), item.Id));
-        yield return JobRequests.Select(item => new PendingApprovalKey(nameof(JobRequest), item.Id));
-        yield return ProductionExtraPackings.Select(item => new PendingApprovalKey(nameof(ProductionExtraPacking), item.Id));
-        yield return FinishedGoodsTransferNotes.Select(item => new PendingApprovalKey(nameof(FinishedGoodsTransferNote), item.Id));
-        yield return StockAdjustments.Select(item => new PendingApprovalKey(nameof(StockAdjustment), item.Id));
-        yield return AllocateProductionOrders.Select(item => new PendingApprovalKey(nameof(AllocateProductionOrder), item.Id));
-        yield return CustomerQuotations.Select(item => new PendingApprovalKey(nameof(CustomerQuotation), item.Id));
-        yield return SupplierPricingAgreements.Select(item => new PendingApprovalKey(nameof(SupplierPricingAgreement), item.Id));
-        yield return CostingPriceLists.Select(item => new PendingApprovalKey(CostingPriceListApprovalHandler.ModelType, item.Id));
-        yield return ApprovedVendorLists.Select(item => new PendingApprovalKey(ApprovedVendorListApprovalHandler.ModelType, item.Id));
-        yield return StpRevisions.Select(item => new PendingApprovalKey(StpRevisionApprovalHandler.ModelType, item.Id));
-        yield return RndProjects.Select(item => new PendingApprovalKey(nameof(RndProject), item.Id));
-        yield return RndFormulations.Select(item => new PendingApprovalKey(nameof(RndFormulation), item.Id));
-        yield return StaffRequisitions.Select(item => new PendingApprovalKey(nameof(StaffRequisition), item.Id));
-        yield return ProductionOrders.Select(item => new PendingApprovalKey(nameof(ProductionOrder), item.Id));
-        yield return Payments.Select(item => new PendingApprovalKey(nameof(Payment), item.Id));
+        foreach (var (_, name, ids) in Queues())
+            yield return ids.Select(id => new PendingApprovalKey(name, id));
+    }
+
+    private IEnumerable<(Type Type, string Name, IQueryable<Guid> Ids)> Queues()
+    {
+        static (Type, string, IQueryable<Guid>) Queue<T>(IQueryable<T> query, string name = null) where T : BaseEntity =>
+            (typeof(T), name ?? typeof(T).Name, query.Select(item => item.Id));
+
+        yield return Queue(StockDiscrepancies);
+        yield return Queue(ShipmentDiscrepancies);
+        yield return Queue(StockRequisitionIssues);
+        yield return Queue(PurchaseOrders);
+        yield return Queue(BillingSheets);
+        yield return Queue(OvertimeRequests);
+        yield return Queue(LeaveRequests);
+        yield return Queue(PayrollRuns);
+        yield return Queue(PerformanceReviews);
+        yield return Queue(Responses);
+        yield return Queue(ProformaInvoices);
+        yield return Queue(ShipmentDocuments);
+        yield return Queue(JobRequests);
+        yield return Queue(ProductionExtraPackings);
+        yield return Queue(FinishedGoodsTransferNotes);
+        yield return Queue(StockAdjustments);
+        yield return Queue(AllocateProductionOrders);
+        yield return Queue(CustomerQuotations);
+        yield return Queue(SupplierPricingAgreements);
+        yield return Queue(CostingPriceLists, CostingPriceListApprovalHandler.ModelType);
+        yield return Queue(ApprovedVendorLists, ApprovedVendorListApprovalHandler.ModelType);
+        yield return Queue(StpRevisions, StpRevisionApprovalHandler.ModelType);
+        yield return Queue(RndProjects);
+        yield return Queue(RndFormulations);
+        yield return Queue(StaffRequisitions);
+        yield return Queue(ProductionOrders);
+        yield return Queue(Payments);
     }
 }

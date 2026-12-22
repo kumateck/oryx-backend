@@ -17,10 +17,11 @@ Related: [delegation](approval-delegation.md), [production department scope](pro
    When the workflow's person or role is later changed in Settings, the undecided stages of documents still waiting move to the new
    one. Signed stages and decided documents stay as they are, and added or removed stages apply only to documents submitted afterwards.
 4. **Decide.** Only the person or role of an open stage may decide, or somebody they delegated to. Production staff use
-   their department or division scope for the document. On a certificate of analysis, an open
-   stage assigned to a non-production role reaches its current members across departments.
-   This exception applies only to the role's own members. Named and delegated assignments
-   remain subject to the department checks.
+   their department or division scope for the document. On every document type, an open
+   stage assigned to a non-production role reaches its current members across departments,
+   including documents already waiting. Somebody who leaves the role loses this at once, even with the
+   page still open. It applies only to the role's own members: named people, production roles and
+   delegates remain subject to the department checks, and the approve or reject permission is still needed.
    Whoever raised the document decides it too when their own name or a role they hold is on the open stage (see **Own work**).
 5. **Finish.** When the last required stage is approved the document changes once, and optional stages nobody signed are closed.
    A rejection ends the round.

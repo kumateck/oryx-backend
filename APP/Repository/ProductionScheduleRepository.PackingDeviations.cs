@@ -101,7 +101,8 @@ public partial class ProductionScheduleRepository
             return PackingDenied;
         var report = await context.PackingDeviations.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
         if (report is null || report.RequestedById == actor && !await DirectApprovals.Named(context, DirectApprovalTypes.PackingYield, id, actor)
-            || !(await ApprovalDepartmentScope.For(context, actor)).Covers(report.DepartmentId))
+            || !(await ApprovalDepartmentScope.For(context, actor)).Covers(report.DepartmentId)
+                && !await DirectApprovals.SharedStage(context, DirectApprovalTypes.PackingYield, id, actor))
             return PackingDenied;
         return report.Detail();
     }

@@ -3324,7 +3324,9 @@ public partial class ProductionScheduleRepository(
             return Error.Validation("StockTransfer.Reason", "Say why the transfer cannot be supplied (1–1000 characters).");
         var source = await context.StockTransferSources.FirstOrDefaultAsync(row => row.Id == id);
         if (source is null) return Error.NotFound("StockTransfer.NotFound", "Stock transfer not found");
-        if (!await IsStockTransferSupplier(source, userId))
+        if (!await IsStockTransferSupplier(source, userId)
+            && !(source.Status == StockTransferStatus.InProgress
+                && await DirectApprovals.SharedStage(context, DirectApprovalTypes.Transfer, id, userId)))
             return Error.Forbidden("StockTransfer.Department", "Only the supplying department can decide this transfer.");
         // The supplying store may still refuse an approved transfer it cannot fill, up to the moment stock is issued.
         var open = source.Status == StockTransferStatus.InProgress || rejecting && source.Status == StockTransferStatus.Approved;

@@ -13,6 +13,7 @@ using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Materials.StockMigrations;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Products;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -190,6 +191,33 @@ public sealed class DirectApprovalTests
         Assert.True(await DirectApprovals.Named(db, Raw, id, raiser));
         Assert.Equal([id], await Queue(db, raiser));
         Assert.Equal(("", true), await Decide(db, id, raiser));
+    }
+
+    [Fact]
+    public async Task Shared_role_can_decide_only_its_open_stage_across_departments_and_loses_access_when_removed()
+    {
+        await using var db = Db();
+        var home = await Department(db, "Tablets", DepartmentType.Production);
+        var away = await Department(db, "Syrups", DepartmentType.Production);
+        var author = await Person(db, away);
+        var reviewer = await Person(db, home, Keys.Where(key => key != PermissionKeys.CanViewExpiryAcrossDepartments).ToArray());
+        var workflow = await TestWorkflow.Set(db, Raw);
+        var role = new Role { Id = Guid.NewGuid(), Name = "Disposal approver", Type = DepartmentType.NonProduction };
+        db.AddRange(role, new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = workflow, Order = 1, Required = true, RoleId = role.Id });
+        var first = await Disposal(db, away, author);
+        var second = await Disposal(db, away, author);
+        Assert.Empty(await Queue(db, reviewer));
+        var link = new IdentityUserRole<Guid> { UserId = reviewer, RoleId = role.Id };
+        db.Add(link);
+        await db.SaveChangesAsync();
+        Assert.Equal(2, (await Queue(db, reviewer)).Count);
+        Assert.True(await DirectApprovals.SharedStage(db, Raw, first, reviewer));
+        Assert.Equal(("", true), await Decide(db, first, reviewer));
+        db.Remove(link);
+        await db.SaveChangesAsync();
+        Assert.False(await DirectApprovals.SharedStage(db, Raw, second, reviewer));
+        Assert.Empty(await DirectApprovals.Waiting(db, reviewer, [role.Id], only: Raw));
+        Assert.Equal(("Approval.Department", false), await Decide(db, second, reviewer));
     }
 
     [Fact]
@@ -377,6 +405,11 @@ public sealed class DirectApprovalTests
             Assert.Empty(await type.Waiting(db, null).AsNoTracking().ToListAsync());
             Assert.Null(await type.Waiting(db, Guid.NewGuid()).AsNoTracking().FirstOrDefaultAsync());
         }
+        var shared = Guid.NewGuid();
+        var scope = new ApprovalDepartmentScope(Guid.NewGuid()) { Division = Division.BetaLactam };
+        var queues = new PendingApprovalQueries(db, Guid.NewGuid(), [shared], scope, sharedRoleIds: [shared]).Keys().ToList();
+        Assert.Equal(28, queues.Count);
+        foreach (var queue in queues) Assert.Empty(await queue.ToListAsync());
 
         var quality = await Department(db, "Quality", DepartmentType.NonProduction);
         var (raiser, one, two) = (await Person(db, quality, Keys), await Person(db, quality, Keys), await Person(db, quality, Keys));

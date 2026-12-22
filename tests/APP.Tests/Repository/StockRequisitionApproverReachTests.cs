@@ -72,6 +72,15 @@ public class StockRequisitionApproverReachTests
     }
 
     [Fact]
+    public async Task Nonproduction_role_covers_a_requisition_from_another_production_department()
+    {
+        await using var context = Context();
+        (await context.Roles.SingleAsync()).Type = DepartmentType.NonProduction;
+        Hold(context, Akosua);
+        Assert.Null(await Raise(context));
+    }
+
+    [Fact]
     public async Task Allows_an_approver_outside_production()
     {
         await using var context = Context();

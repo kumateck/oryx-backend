@@ -86,7 +86,7 @@ public sealed class ApprovalRejectionTests
         People(db);
         var role = new Role { Id = Guid.NewGuid(), Name = "qa", DisplayName = "QA Manager" };
         var configuration = new Approval { Id = Guid.NewGuid(), ItemType = nameof(JobRequest) };
-        db.AddRange(role, configuration);
+        db.AddRange(role, configuration, new IdentityUserRole<Guid> { UserId = Optional, RoleId = role.Id });
         var requesterRole = new Role { Id = Guid.NewGuid(), Name = "Requesters" };
         const string key = PermissionKeys.CanViewOwnApprovalRouting;
         db.AddRange(requesterRole,
