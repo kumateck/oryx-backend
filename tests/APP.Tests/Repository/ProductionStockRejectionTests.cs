@@ -157,9 +157,12 @@ public sealed class ProductionStockRejectionTests
         f.Shelf.Quantity = 100; f.Lot.TotalQuantity = 100;
         var kg = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Kilogram", Symbol = "kg" };
         db.UnitOfMeasures.Add(kg); await db.SaveChangesAsync();
-        await SharedDensityTransferTests.Grant(db, f.Actor.Id, PermissionKeys.CanLinkRawMaterials);
+        await SharedDensityTransferTests.Grant(db, f.Actor.Id, PermissionKeys.CanChangeRawMaterialCountingUnit);
         var repository = new MaterialRepository(db, f.Mapper);
-        var changed = await repository.CreateMaterialDepartment([new() { MaterialId = f.Lot.MaterialId, UoMId = kg.Id }], f.Actor.Id);
+        var preview = await repository.PreviewCountingUnitChange(f.Lot.MaterialId, MaterialKind.Raw, kg.Id, f.Actor.Id);
+        Assert.True(preview.IsSuccess, preview.Error.Description);
+        var changed = await repository.ChangeCountingUnit(f.Lot.MaterialId, MaterialKind.Raw,
+            new() { UnitId = kg.Id, PreviewHash = preview.Value.PreviewHash, Reason = "Count stock by weight" }, f.Actor.Id);
         Assert.True(changed.IsSuccess, changed.Error.Description);
         var rows = await repository.GetMaterialBatchesByMaterialIdV2(1, 20, f.Lot.MaterialId, f.Department.Id, f.Actor.Id);
         Assert.True(rows.IsSuccess, rows.Error.Description);
@@ -169,14 +172,14 @@ public sealed class ProductionStockRejectionTests
         Assert.Equal(100, f.Shelf.Quantity); Assert.Equal(100, f.Lot.TotalQuantity);
     }
     [Fact]
-    public async Task Unsupported_stock_unit_change_is_refused_before_the_saved_link_changes()
+    public async Task A_link_in_a_unit_the_departments_stock_cannot_convert_to_is_refused_and_not_saved()
     {
         using var f = new ScheduleStockFixture(); await f.Seed(); var db = f.Harness.Db;
         var litre = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Litre", Symbol = "l" };
-        db.UnitOfMeasures.Add(litre); await db.SaveChangesAsync();
+        db.UnitOfMeasures.Add(litre); db.MaterialDepartments.RemoveRange(await db.MaterialDepartments.ToListAsync()); await db.SaveChangesAsync();
         await SharedDensityTransferTests.Grant(db, f.Actor.Id, PermissionKeys.CanLinkRawMaterials);
         var result = await new MaterialRepository(db, f.Mapper).CreateMaterialDepartment([new() { MaterialId = f.Lot.MaterialId, UoMId = litre.Id }], f.Actor.Id);
         Assert.Equal("MaterialDepartment.StockUnit", result.Error.Code);
-        Assert.Equal(f.Lot.UoMId, (await db.MaterialDepartments.SingleAsync()).UoMId);
+        Assert.Empty(await db.MaterialDepartments.Where(link => link.DeletedAt == null).ToListAsync());
     }
 }

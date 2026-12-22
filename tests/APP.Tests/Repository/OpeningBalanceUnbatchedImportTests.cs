@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Utils;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials;
@@ -26,7 +27,8 @@ public class OpeningBalanceUnbatchedImportTests
     public async Task Unbatched_rows_keep_their_own_dates_references_and_comparison_counts_without_posting_stock()
     {
         await using var context = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, new Actor());
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(item => item.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)).Options, new Actor());
         var department = new Department { Id = Guid.NewGuid(), Name = "Packaging department" };
         var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Piece", Symbol = "piece" };
         var material = new Material { Id = Guid.NewGuid(), Code = "PM1", Name = "Packaging", Kind = MaterialKind.Package };
@@ -77,13 +79,19 @@ public class OpeningBalanceUnbatchedImportTests
         Assert.Empty(await context.MaterialBatches.ToListAsync());
         Assert.Empty(await context.BinCardInformation.ToListAsync());
 
-        var topUp = await repository.CreateTopUp(new CreateStockTopUpRequest
+        CreateStockTopUpRequest Request() => new()
         {
             DepartmentId = department.Id, Reason = "Additional unnumbered stock", Lines = [
                 new() { MaterialCode = material.Code, ShelfId = shelf.Id, BatchNumber = "", UnitSymbol = unit.Symbol, QuantityInSheet = 2 },
                 new() { MaterialCode = material.Code, ShelfId = shelf.Id, UnitSymbol = unit.Symbol, QuantityInSheet = 3 },
             ],
-        }, Guid.NewGuid());
+        };
+        var storekeeper = Guid.NewGuid();
+        context.Users.Add(new DOMAIN.Entities.Users.User { Id = storekeeper, UserName = "storekeeper", DepartmentId = department.Id });
+        await context.SaveChangesAsync();
+        Assert.Equal("StockMigration.UploadPermission", (await repository.CreateTopUp(Request(), storekeeper)).Error.Code);
+        await SharedDensityTransferTests.Grant(context, storekeeper, PermissionKeys.CanViewOpeningBalances, PermissionKeys.CanUploadOpeningBalances);
+        var topUp = await repository.CreateTopUp(Request(), storekeeper);
         Assert.True(topUp.IsSuccess, topUp.Error?.Description);
         var topUpRows = await context.StockMigrationLines.Where(l => l.StockMigrationId == topUp.Value).ToListAsync();
         Assert.Equal(2, topUpRows.Count);
