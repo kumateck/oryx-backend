@@ -52,5 +52,5 @@ public sealed class DatedRates
     }
 
     private static Error Missing(string name, DateTime date) => Error.Validation("LandedCost.ExchangeRate",
-        $"There is no exchange rate for {name} on the clearing date, {date:dd MMM yyyy}. Add it in Finance, then try again.");
+        $"There is no exchange rate for {name} on {date:dd MMM yyyy}. Add it in Finance, then try again.");
 }

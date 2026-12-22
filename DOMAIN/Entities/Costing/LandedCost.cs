@@ -5,7 +5,8 @@ using DOMAIN.Entities.Shipments;
 
 namespace DOMAIN.Entities.Costing;
 
-public enum ConsignmentMode { Sea = 0, Air = 1 }
+/// <summary>How the goods came. Local goods come on a waybill, with no port, clearing or billing sheet.</summary>
+public enum ConsignmentMode { Sea = 0, Air = 1, Local = 2 }
 
 /// <summary>
 /// What a supplier invoice's materials cost once they reached the factory, in US dollars. Everything it was worked out from is
@@ -19,7 +20,7 @@ public class LandedCost : BaseEntity
     public ConsignmentMode Mode { get; set; }
     /// <summary>Sea only: 20 and 40 foot containers count the same.</summary>
     public int Containers { get; set; }
-    /// <summary>The day the shipment was cleared. Every rate is the one in force that day.</summary>
+    /// <summary>The day the shipment was cleared, or the day local goods arrived. Every rate is the one in force that day.</summary>
     public DateTime ClearedAt { get; set; }
     /// <summary>Base currency for one US dollar on the clearing date.</summary>
     public decimal DollarRate { get; set; }

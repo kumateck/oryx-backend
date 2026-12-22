@@ -21,7 +21,10 @@ supplier invoice. Later monthly cost reports read it by material batch.
   part of each order that is on this invoice.
 - The dollar is found by its name, because its sign is shared with other currencies. The base currency does not have to be the dollar.
 
-An invoice can be costed once its shipment is cleared and its billing sheet is approved. Posting copies the quantities, prices,
+- **Local** purchases come on a waybill, with no clearing or billing sheet. They cost their invoice price alone: no tax, delivery,
+  freight or top-up is added. The rate is the one in force on the day the goods **arrived**.
+
+An import can be costed once its shipment is cleared and its billing sheet is approved, and a local invoice once its goods have arrived. Posting copies the quantities, prices,
 charges and rates, so later edits do not change a posted cost.
 
 ## Top-ups
@@ -61,4 +64,4 @@ All under `/api/v1/costing`.
 ## Deployment
 
 `AddLandedCosts` creates the tables and the two billing sheet charge columns; `GrantLandedCostKeys` grants the keys. No existing
-record is changed. Before the first sea consignment is costed, Costing must set the free zones fee per container.
+record is changed. Local costing needs no migration. Before the first sea consignment is costed, Costing must set the free zones fee per container.

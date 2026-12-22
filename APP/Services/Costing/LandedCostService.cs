@@ -37,7 +37,7 @@ public sealed partial class LandedCostService(ApplicationDbContext db)
     {
         if (request.Freight < 0 || request.Insurance < 0)
             return Error.Validation("LandedCost.Freight", "Freight and insurance cannot be negative.");
-        if (!Enum.IsDefined(request.Mode)) return Error.Validation("LandedCost.Mode", "Choose sea or air.");
+        if (!Enum.IsDefined(request.Mode)) return Error.Validation("LandedCost.Mode", "Choose sea, air or local.");
         if (request.Mode == ConsignmentMode.Sea && request.Containers < 1)
             return Error.Validation("LandedCost.Containers", "Enter the number of containers for a sea consignment.");
         var invoice = await db.ShipmentInvoices.AsNoTracking().IgnoreAutoIncludes().AsSplitQuery()
@@ -48,14 +48,20 @@ public sealed partial class LandedCostService(ApplicationDbContext db)
             return Error.Validation("LandedCost.NoCharge", "A free replacement for a shortage has no cost of its own.");
         if (await db.LandedCosts.AnyAsync(item => item.ShipmentInvoiceId == invoice.Id && item.CancelledAt == null))
             return Error.Conflict("LandedCost.Posted", $"Invoice {invoice.Code} is already costed.");
-        var cleared = await db.ShipmentDocuments.AsNoTracking()
-            .Where(item => item.ShipmentInvoiceId == invoice.Id && item.Type == DocType.Shipment && item.ClearedAt != null)
-            .MinAsync(item => item.ClearedAt);
+        var documents = await db.ShipmentDocuments.AsNoTracking().Where(item => item.ShipmentInvoiceId == invoice.Id)
+            .Select(item => new { item.Type, item.ClearedAt, item.ArrivedAt }).ToListAsync();
+        var local = documents.Count > 0 && documents.All(item => item.Type == DocType.Waybill);
+        if (local != (request.Mode == ConsignmentMode.Local))
+            return Error.Validation("LandedCost.Mode", local ? "These goods were bought locally. Cost the invoice as local." : "Only goods that came on a waybill are costed as local.");
+        if (local && (request.Freight != 0 || request.Insurance != 0))
+            return Error.Validation("LandedCost.LocalCharges", "A local invoice is costed at its price alone, without freight or insurance.");
+        var cleared = local ? documents.Min(item => item.ArrivedAt) : documents.Where(item => item.Type == DocType.Shipment).Min(item => item.ClearedAt);
         if (cleared is null)
-            return Error.Validation("LandedCost.NotCleared", "The shipment has not been cleared. The clearing date sets the exchange rate.");
-        var sheet = await db.BillingSheets.AsNoTracking().IgnoreAutoIncludes().Include(item => item.Charges).ThenInclude(item => item.Charge)
+            return local ? Error.Validation("LandedCost.NotArrived", "The goods have not arrived. The arrival date sets the exchange rate.")
+                : Error.Validation("LandedCost.NotCleared", "The shipment has not been cleared. The clearing date sets the exchange rate.");
+        var sheet = local ? null : await db.BillingSheets.AsNoTracking().IgnoreAutoIncludes().Include(item => item.Charges).ThenInclude(item => item.Charge)
             .FirstOrDefaultAsync(item => item.InvoiceId == invoice.Id);
-        if (sheet is null || !sheet.Approved)
+        if (!local && sheet is not { Approved: true })
             return Error.Validation("LandedCost.BillingSheet", "The invoice needs an approved billing sheet before it can be costed.");
 
         var loaded = await DatedRates.Load(db, cleared.Value);
@@ -88,7 +94,7 @@ public sealed partial class LandedCostService(ApplicationDbContext db)
                 RateUsd = LandedCostCalculator.Round(item.Price * invoiceRate.Value),
             });
         }
-        var charges = Charges(sheet.Charges, rates);
+        var charges = Charges(sheet?.Charges ?? [], rates);
         if (charges.IsFailure) return charges.Error;
         cost.Charges.AddRange(charges.Value);
         cost.BillingUsd = cost.Charges.Sum(item => item.AmountUsd);
@@ -152,6 +158,7 @@ public sealed partial class LandedCostService(ApplicationDbContext db)
             var cost = await db.LandedCosts.Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == id);
             var refused = Open(cost, request.Version);
             if (refused is not null) return refused;
+            if (cost.Mode == ConsignmentMode.Local) return Error.Validation("LandedCost.LocalCharges", "A local invoice is costed at its price alone, so it takes no top-up.");
             var sheet = await db.BillingSheets.AsNoTracking().IgnoreAutoIncludes().Where(item => item.InvoiceId == cost.ShipmentInvoiceId)
                 .Select(item => new { item.Id, item.Approved }).FirstOrDefaultAsync();
             if (sheet is null || !sheet.Approved)

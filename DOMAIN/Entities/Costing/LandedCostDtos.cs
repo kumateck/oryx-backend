@@ -34,12 +34,15 @@ public class FreeZonesRateDto
     public DateTime EffectiveDate { get; set; }
 }
 
-/// <summary>A cleared invoice with an approved billing sheet that has not been costed.</summary>
+/// <summary>An invoice ready to be costed: cleared with an approved billing sheet, or local goods that have arrived.</summary>
 public class LandedCostPendingDto
 {
     public Guid ShipmentInvoiceId { get; set; }
     public string InvoiceCode { get; set; }
     public string SupplierName { get; set; }
+    /// <summary>Costed at the invoice price alone, by mode Local.</summary>
+    public bool Local { get; set; }
+    /// <summary>The clearing date, or the arrival date of local goods.</summary>
     public DateTime ClearedAt { get; set; }
     public int Materials { get; set; }
     /// <summary>The purchase orders' freight and insurance for this invoice's share of their value, to be checked against the invoice.</summary>
