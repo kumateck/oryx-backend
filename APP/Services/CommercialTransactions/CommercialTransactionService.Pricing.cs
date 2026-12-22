@@ -28,7 +28,7 @@ public sealed partial class CommercialTransactionService
                 {
                     PackingListId = list.Id, PackingListReference = Reference(list), ProductId = line.ProductId,
                     ProductCode = line.Product?.Code, ProductName = line.Product?.Name, ProductPackingId = line.ProductPackingId ?? Guid.Empty,
-                    PackingStyle = line.ProductPacking?.Name, DepartmentName = line.Product?.Department?.Name,
+                    PackingStyle = line.ProductPacking?.Name, PacksPerShipper = PerShipper(line.ProductPacking), DepartmentName = line.Product?.Department?.Name,
                     Packs = line.FulfilledQuantities.Sum(quantity => quantity.Quantity),
                     Batches = line.FulfilledQuantities.GroupBy(quantity => quantity.FinishedGoodsTransferNote?.BatchManufacturingRecord?.BatchNumber)
                         .Select(group => new CommercialBatchDto
@@ -44,9 +44,9 @@ public sealed partial class CommercialTransactionService
                 if (!line.ProductPackingId.HasValue || line.Product is null || line.Product.DeletedAt.HasValue)
                     row.Problem = "The product or its packing style is no longer available.";
                 else if (row.Packs <= 0)
-                    row.Problem = "No packs are allocated on this line.";
+                    row.Problem = "No packs are allocated for this product.";
                 else if (discount is < 0 or > 100)
-                    row.Problem = "The customer order has an invalid discount for this line.";
+                    row.Problem = "The customer order has an invalid discount for this product.";
                 else
                 {
                     var resolution = await CustomerPricingResolver.ResolveAsync(context, list.ProductionOrder.CustomerId, line.ProductId,

@@ -35,12 +35,12 @@ public sealed partial class ShippingService
             var lines = request.Lines ?? [];
             var replacements = request.Replacements ?? [];
             if (lines.Count + replacements.Count == 0 || lines.Select(line => (line.AllocateProductionOrderId, line.FinishedGoodsTransferNoteId)).Distinct().Count() != lines.Count)
-                return Error.Validation("Loading.Lines", "Record each planned line once.");
+                return Error.Validation("Loading.Lines", "Record each planned batch once.");
             var records = new List<LoadingRecordLine>();
             foreach (var line in lines)
             {
                 if (!plan.TryGetValue((line.AllocateProductionOrderId, line.FinishedGoodsTransferNoteId), out var planned))
-                    return Error.Validation("Loading.Line", "A line is not on this transaction or is already loaded.");
+                    return Error.Validation("Loading.Line", "A batch is not on this transaction or is already loaded.");
                 if (line.DamagedPacks < 0 || line.DamagedPacks != decimal.Truncate(line.DamagedPacks) || line.LoadedPacks + line.DamagedPacks > planned.PlannedPacks && line.LoadedPacks <= planned.PlannedPacks)
                     return Error.Validation("Loading.Damaged", $"Damaged packs are whole, and with the loaded packs at most the {planned.PlannedPacks:0.####} planned for {planned.PackingListCode} batch {planned.BatchNumber}.");
                 if (line.DamageNotes?.Trim().Length > 500) return Error.Validation("Loading.Damaged", "Keep the damage notes within 500 characters.");
