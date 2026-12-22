@@ -191,7 +191,7 @@ public interface IWarehouseRepository
 
     Task<
         Result<Paginateable<IEnumerable<ProductBinCardInformationDto>>>
-    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId);
+    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId, Guid? batchId = null);
 
     /// <summary>
     /// Creates a new swap request between two warehouses.

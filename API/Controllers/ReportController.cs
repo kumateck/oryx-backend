@@ -101,6 +101,33 @@ public class ReportController(IReportRepository repository) : ControllerBase
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Packs each department sent to the finished goods store in one month, by product and packing style.</summary>
+    [ReportDepartmentScope]
+    [HttpGet("finished-goods-transfers-by-department", Name = "GetFinishedGoodsTransfersByDepartment")]
+    [Authorize(PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinishedGoodsTransfersByDepartmentReportDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetFinishedGoodsTransfersByDepartment([FromQuery] FinishedGoodsTransfersByDepartmentFilter filter, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.GetFinishedGoodsTransfersByDepartment(filter, userId, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>The finished goods dashboard: what waits at each step from transfer to delivery, transfers by department in the period, and stock.</summary>
+    [HttpGet("finished-goods-dashboard", Name = "GetFinishedGoodsDashboard")]
+    [AnyPermission(PermissionKeys.CanViewFgtnDashboard)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinishedGoodsDashboardDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> GetFinishedGoodsDashboard([FromQuery] FinishedGoodsDashboardFilter filter, CancellationToken cancellationToken)
+    {
+        var result = await repository.GetFinishedGoodsDashboard(filter, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>Stock issued to production batches: each material batch issued against a stock requisition, and extra packing issues.</summary>
     [ReportDepartmentScope]
     [HttpGet("stock-issued", Name = "GetStockIssuedReport")]
