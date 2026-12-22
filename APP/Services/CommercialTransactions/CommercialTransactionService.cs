@@ -27,6 +27,9 @@ public sealed partial class CommercialTransactionService(ApplicationDbContext co
             && !context.ProformaInvoices.Any(proforma => proforma.DeletedAt == null && proforma.AllocateProductionOrderId == list.Id)
             && !context.CommercialTransactionPackingLists.Any(item => item.ReleasedAt == null && item.AllocateProductionOrderId == list.Id));
 
+    /// <summary>How many packing lists wait for Costing, for the finished goods dashboard.</summary>
+    internal Task<int> PendingPackingListCount(CancellationToken cancellationToken) => Pending.CountAsync(cancellationToken);
+
     /// <summary>Customers with packing lists waiting for Costing, for the customer filter.</summary>
     public async Task<List<PendingCustomerDto>> PendingCustomers()
     {
