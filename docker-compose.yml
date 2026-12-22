@@ -41,7 +41,6 @@ services:
       - ONLYOFFICE_INTERNAL_URL=http://onlyoffice_documentserver
       - API_INTERNAL_BASE_URL=http://oryx_api:5001
       # The last PFI/invoice number the client gave on paper; the next one here is one higher.
-      - CommercialDocuments__LastNumber=${LAST_COMMERCIAL_DOCUMENT_NUMBER:-0}
       # Error logging: the customer/server name shown on each stored error and in Sentry.
       - ErrorLogging__Instance=${ORYX_INSTANCE_NAME:-}
       - ErrorLogging__RetentionDays=${ERROR_LOG_RETENTION_DAYS:-90}

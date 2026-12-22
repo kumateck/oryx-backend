@@ -20,7 +20,6 @@ using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using SHARED.Services.Identity;
 using Xunit;
 
@@ -58,9 +57,9 @@ public class CommercialTransactionTests
     }
 
     [Fact]
-    public async Task Consolidation_prices_and_keeps_both_divisions_lists_and_takes_them_off_the_pending_list()
+    public async Task Consolidation_prices_and_keeps_a_departments_lists_and_takes_them_off_the_pending_list()
     {
-        await using var context = Context(); var data = Seed(context);
+        await using var context = Context(); var data = Seed(context); await OneDepartment(context);
         var service = Service(context);
         var preview = await service.Preview([data.BetaList, data.SyrupList]);
         Assert.True(preview.Value.CanConsolidate); Assert.Equal(48, preview.Value.TotalPacks);
@@ -155,7 +154,7 @@ public class CommercialTransactionTests
 
     private static async Task<(CommercialTransactionService Service, Guid Id)> SentPfi(ApplicationDbContext context, Data data)
     {
-        var service = Service(context);
+        var service = Service(context); await OneDepartment(context);
         var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
         var pfi = await service.GeneratePfi(id, new() { Version = 0 });
         Assert.True(pfi.IsSuccess, pfi.IsFailure ? pfi.Error.Code + " " + pfi.Error.Description : null);
@@ -199,7 +198,7 @@ public class CommercialTransactionTests
     [Fact]
     public async Task The_PFI_then_the_invoice_come_from_the_transaction_and_the_PFI_is_sent_before_any_PO()
     {
-        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys); await OneDepartment(context);
         var service = Service(context);
         var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
         Assert.Equal("CommercialTransaction.Invoice", (await service.GenerateInvoice(id, new() { Version = 0 })).Error.Code);
@@ -406,7 +405,7 @@ public class CommercialTransactionTests
     [Fact]
     public async Task The_email_carries_the_PFI_and_packing_lists_and_never_the_invoice()
     {
-        await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys); await OneDepartment(context);
         var service = Service(context);
         var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
         await service.GeneratePfi(id, new() { Version = 0 }); await service.GenerateInvoice(id, new() { Version = 1 });
@@ -446,25 +445,47 @@ public class CommercialTransactionTests
     }
 
     [Fact]
-    public async Task Numbers_carry_on_from_the_old_codes_and_an_invoice_number_already_given_is_not_given_again()
+    public async Task An_invoice_number_already_given_is_not_given_again()
     {
         await using var context = Context(); var data = Seed(context, CustomerOrderKeys); var service = Service(context);
         var first = await OfOneList(service, data.BetaList); var second = await OfOneList(service, data.SyrupList);
-        var old = await context.CommercialTransactions.SingleAsync(item => item.Id == first); old.PfiCode = "0005"; old.InvoiceCode = "0004";
+        var old = await context.CommercialTransactions.SingleAsync(item => item.Id == first); old.PfiCode = $"ENT/B/{Stamp(5)}"; old.InvoiceCode = "0004";
         await context.SaveChangesAsync();
         Assert.Equal($"ENT/NL/{Stamp(6)}", (await service.GeneratePfi(second, new() { Version = 0 })).Value.Code);
         old.InvoiceCode = $"ENT/NL/{Stamp(6)}"; await context.SaveChangesAsync();
         Assert.Equal($"ENT/NL/{Stamp(7)}", (await service.GenerateInvoice(second, new() { Version = 1 })).Value.Code);
     }
 
+    private sealed class At(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
+
     [Fact]
-    public async Task Numbers_carry_on_from_the_last_one_given_on_paper()
+    public async Task The_count_starts_again_from_001_each_January_and_a_December_PFI_keeps_its_number_on_its_invoice()
     {
         await using var context = Context(); var data = Seed(context, CustomerOrderKeys);
-        var settings = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string> { ["CommercialDocuments:LastNumber"] = "235" }).Build();
-        var service = new CommercialTransactionService(context, settings: settings);
-        Assert.Equal($"ENT/B/{Stamp(236)}", (await service.GeneratePfi(await OfOneList(service, data.BetaList), new() { Version = 0 })).Value.Code);
+        var december = new CommercialTransactionService(context, new At(new(2026, 12, 31, 23, 59, 0, TimeSpan.Zero)));
+        var january = new CommercialTransactionService(context, new At(new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        var first = await OfOneList(Service(context), data.BetaList); var second = await OfOneList(Service(context), data.SyrupList);
+        var earlier = await context.CommercialTransactions.SingleAsync(item => item.Id == second); earlier.InvoiceCode = "ENT/NT/2351126"; await context.SaveChangesAsync();
+        Assert.Equal("ENT/B/2361226", (await december.GeneratePfi(first, new() { Version = 0 })).Value.Code);
+        Assert.Equal("ENT/NL/0010127", (await january.GeneratePfi(second, new() { Version = 0 })).Value.Code);
+        Assert.Equal("ENT/B/2361226", (await january.GenerateInvoice(first, new() { Version = 1 })).Value.Code);
+    }
+
+    [Fact]
+    public async Task Each_department_has_its_own_PFI_so_two_departments_are_never_consolidated_together()
+    {
+        await using var context = Context(); var data = Seed(context, CustomerOrderKeys); var service = Service(context);
+        var refused = await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] });
+        Assert.Equal("CommercialTransaction.OneDepartment", refused.Error.Code); Assert.Contains("Beta, Syrup", refused.Error.Description);
+        Assert.Equal("CommercialTransaction.OneDepartment", (await service.Preview([data.BetaList, data.SyrupList])).Error.Code);
+        Assert.Empty(await context.CommercialTransactions.ToListAsync());
+
+        // One consolidated before the rule cannot be given a number either.
+        var product = await context.Products.IgnoreQueryFilters().SingleAsync(item => item.Code == "CSY"); var own = product.DepartmentId;
+        await OneDepartment(context);
+        var id = (await service.Create(new CreateCommercialTransactionRequest { PackingListIds = [data.BetaList, data.SyrupList] })).Value.Id;
+        product.DepartmentId = own; await context.SaveChangesAsync();
+        Assert.Equal("CommercialTransaction.OneDepartment", (await service.GeneratePfi(id, new() { Version = 0 })).Error.Code);
     }
 
     [Theory]
@@ -487,9 +508,9 @@ public class CommercialTransactionTests
 
     [Theory]
     [InlineData("ENT/B/0120226", 12)] [InlineData("ENT/NL/0020126", 2)]
-    [InlineData("ENT/NT/2351126", 235)] [InlineData("ENT/NT/10021126-R2", 1002)] [InlineData("0005-R1", 5)] [InlineData("ENT/NT/", 0)] [InlineData(null, 0)]
-    public void The_running_number_is_read_from_either_way_of_writing_a_code(string code, int number) =>
-        Assert.Equal(number, CommercialTransactionService.RunningNumber(code));
+    [InlineData("ENT/NT/2351126", 235)] [InlineData("ENT/NT/10021126-R2", 1002)] [InlineData("ENT/NT/2351125", 0)] [InlineData("0005-R1", 0)] [InlineData("ENT/NT/", 0)] [InlineData(null, 0)]
+    public void The_running_number_is_read_only_from_a_code_of_the_same_year(string code, int number) =>
+        Assert.Equal(number, CommercialTransactionService.RunningNumber(code, 2026));
 
     [Fact]
     public async Task The_PFI_shows_shippers_loose_terms_and_the_managers_signature_and_no_internal_reference()
@@ -526,6 +547,13 @@ public class CommercialTransactionTests
 
     private sealed record Data(Guid Tobinco, Guid Cedi, Guid Dollar, Guid BetaProduct, Guid BetaPack, Guid SyrupPack,
         Guid BetaList, Guid SyrupList, Guid Agreement, Guid Revision, Guid Order);
+
+    /// <summary>Moves the syrup to the beta department, for tests that consolidate both lists.</summary>
+    private static async Task OneDepartment(ApplicationDbContext context)
+    {
+        (await context.Products.IgnoreQueryFilters().SingleAsync(item => item.Code == "CSY")).DepartmentId = (await context.Departments.SingleAsync(item => item.Code == "BETA")).Id;
+        await context.SaveChangesAsync();
+    }
 
     private static Data Seed(ApplicationDbContext context, params string[] keys)
     {
