@@ -51,7 +51,7 @@ public sealed partial class RndTrialService
             }).ToList(),
             Stages = trial.Stages.Where(item => item.DeletedAt == null).OrderBy(item => item.Number).Select(item => (item, RndStageRules.Definition(item))).Select(row => Stage(row.Item1, row.Item2)).ToList(),
             TestRequests = requests.Select(item => RndTestRequestService.Fill(new RndTestRequestSummaryDto(), item)).ToList(),
-            Signatures = await Signatures(context.RndSignatures.Where(item => item.RndTrialBatchId == trialId && item.Subject == RndSubject.Trial)),
+            Signatures = await Signatures(context, context.RndSignatures.Where(item => item.RndTrialBatchId == trialId && item.Subject == RndSubject.Trial)),
             Events = await Events(context.RndEvents.Where(item => item.RndTrialBatchId == trialId)),
         };
     }
@@ -74,9 +74,8 @@ public sealed partial class RndTrialService
         };
     }
 
-    internal static Task<List<RndSignatureDto>> Signatures(IQueryable<RndSignature> query) =>
-        query.AsNoTracking().OrderBy(item => item.SignedAt).Select(item => new RndSignatureDto
-            { Id = item.Id, RndTestRequestId = item.RndTestRequestId, Meaning = item.Meaning, SignerName = item.SignerName, SignedAt = item.SignedAt }).ToListAsync();
+    internal static async Task<List<RndSignatureDto>> Signatures(ApplicationDbContext context, IQueryable<RndSignature> query) =>
+        await RndLedger.Read(context, await query.AsNoTracking().ToListAsync());
 
     internal static Task<List<RndEventDto>> Events(IQueryable<RndEvent> query) =>
         query.AsNoTracking().OrderBy(item => item.OccurredAt).ThenBy(item => item.Action).Select(item => new RndEventDto
@@ -141,7 +140,7 @@ public sealed partial class RndTestRequestService
                 CorrectsResultId = entry.CorrectsResultId, CorrectionReason = entry.CorrectionReason, RecordedByName = entry.RecordedByName, RecordedAt = entry.RecordedAt,
             }).ToList(),
         }).ToList();
-        dto.Signatures = await RndTrialService.Signatures(context.RndSignatures.Where(row => row.RndTestRequestId == id));
+        dto.Signatures = await RndTrialService.Signatures(context, context.RndSignatures.Where(row => row.RndTestRequestId == id));
         dto.Events = await RndTrialService.Events(context.RndEvents.Where(row => row.RndTestRequestId == id));
         return dto;
     }

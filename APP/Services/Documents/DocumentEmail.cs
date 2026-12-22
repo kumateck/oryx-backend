@@ -32,8 +32,8 @@ public sealed class DocumentEmail
     private static string E(string value) => WebUtility.HtmlEncode(value ?? "");
 
     public List<(byte[] fileContent, string fileName, string fileType)> Attachments(IPdfService pdfService) =>
-        [(pdfService.GeneratePdfFromHtml(Document.RenderPage()), $"{SafeFileName(FileName)}.pdf", "application/pdf"),
-         .. Enclosures.Select(item => (pdfService.GeneratePdfFromHtml(item.Document.RenderPage()), $"{SafeFileName(item.FileName)}.pdf", "application/pdf"))];
+        [(pdfService.GeneratePdfFromHtml(Document.RenderPage(), Document.Landscape), $"{SafeFileName(FileName)}.pdf", "application/pdf"),
+         .. Enclosures.Select(item => (pdfService.GeneratePdfFromHtml(item.Document.RenderPage(), item.Document.Landscape), $"{SafeFileName(item.FileName)}.pdf", "application/pdf"))];
 
     public string RenderBody()
     {

@@ -47,8 +47,15 @@ internal static class RndLedger
         };
     }
 
-    internal static List<RndSignatureDto> Read(IEnumerable<RndSignature> rows) => rows.OrderBy(item => item.SignedAt).Select(item => new RndSignatureDto
-        { Id = item.Id, RndTestRequestId = item.RndTestRequestId, Meaning = item.Meaning, SignerName = item.SignerName, SignedAt = item.SignedAt }).ToList();
+    internal static async Task<List<RndSignatureDto>> Read(ApplicationDbContext context, IReadOnlyCollection<RndSignature> rows)
+    {
+        var images = await APP.Services.Reviews.DocumentSigners.Images(context, rows.Select(item => item.SignedById).Distinct().ToList());
+        return rows.OrderBy(item => item.SignedAt).Select(item => new RndSignatureDto
+        {
+            Id = item.Id, RndTestRequestId = item.RndTestRequestId, Meaning = item.Meaning, SignerName = item.SignerName,
+            Signature = images.GetValueOrDefault(item.SignedById), SignedAt = item.SignedAt,
+        }).ToList();
+    }
 
     internal static List<RndEventDto> Read(IEnumerable<RndEvent> rows) => rows.OrderBy(item => item.OccurredAt).Select(item => new RndEventDto
     {
@@ -57,7 +64,7 @@ internal static class RndLedger
     }).ToList();
 
     internal static async Task<(List<RndSignatureDto> Signatures, List<RndEventDto> Events)> For(ApplicationDbContext context, RndSubject subject, Guid id) =>
-        (Read(await context.RndSignatures.AsNoTracking().Where(item => item.Subject == subject && item.SubjectId == id).ToListAsync()),
+        (await Read(context, await context.RndSignatures.AsNoTracking().Where(item => item.Subject == subject && item.SubjectId == id).ToListAsync()),
             Read(await context.RndEvents.AsNoTracking().Where(item => item.Subject == subject && item.SubjectId == id).ToListAsync()));
 }
 

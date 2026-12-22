@@ -16,7 +16,8 @@ namespace APP.Services.CommercialTransactions;
 /// Price List Master in force; a line with no price, or with two matching agreements, blocks consolidation.
 /// </summary>
 public sealed partial class CommercialTransactionService(ApplicationDbContext context, TimeProvider clock = null,
-    APP.Services.Email.IEmailService email = null, APP.Services.Pdf.IPdfService pdf = null, Microsoft.Extensions.Logging.ILogger<CommercialTransactionService> log = null)
+    APP.Services.Email.IEmailService email = null, APP.Services.Pdf.IPdfService pdf = null, Microsoft.Extensions.Logging.ILogger<CommercialTransactionService> log = null,
+    APP.Services.Storage.IBlobStorageService files = null, Microsoft.Extensions.Configuration.IConfiguration settings = null)
 {
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
     private static Error Missing => Error.NotFound("CommercialTransaction.NotFound", "Commercial transaction not found.");
@@ -26,6 +27,9 @@ public sealed partial class CommercialTransactionService(ApplicationDbContext co
             && list.DispatchedAt == null && list.Products.Any()
             && !context.ProformaInvoices.Any(proforma => proforma.DeletedAt == null && proforma.AllocateProductionOrderId == list.Id)
             && !context.CommercialTransactionPackingLists.Any(item => item.ReleasedAt == null && item.AllocateProductionOrderId == list.Id));
+
+    /// <summary>How many packing lists wait for Costing, for the finished goods dashboard.</summary>
+    internal Task<int> PendingPackingListCount(CancellationToken cancellationToken) => Pending.CountAsync(cancellationToken);
 
     /// <summary>Customers with packing lists waiting for Costing, for the customer filter.</summary>
     public async Task<List<PendingCustomerDto>> PendingCustomers()
