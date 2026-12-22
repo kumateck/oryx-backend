@@ -9,28 +9,36 @@ namespace APP.Services.Costing;
 
 public sealed partial class LandedCostService
 {
-    /// <summary>Cleared supplier invoices with an approved billing sheet and no landed cost, latest clearing first.</summary>
+    /// <summary>Supplier invoices ready to be costed and not costed yet, latest first.</summary>
     public async Task<Paginateable<IEnumerable<LandedCostPendingDto>>> Pending(int page, int pageSize, string search)
     {
         var term = search?.Trim().ToLower();
-        var query = db.ShipmentInvoices.AsNoTracking().IgnoreAutoIncludes().Where(item => item.Kind == ShipmentInvoiceKind.Standard
-                && !db.LandedCosts.Any(cost => cost.ShipmentInvoiceId == item.Id && cost.CancelledAt == null)
-                && db.BillingSheets.Any(sheet => sheet.InvoiceId == item.Id && sheet.Approved)
-                && db.ShipmentDocuments.Any(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Shipment && document.ClearedAt != null))
+        var query = Ready()
             .Where(item => string.IsNullOrEmpty(term) || item.Code.ToLower().Contains(term) || item.Supplier.Name.ToLower().Contains(term))
             .Select(item => new LandedCostPendingDto
             {
                 ShipmentInvoiceId = item.Id, InvoiceCode = item.Code, SupplierName = item.Supplier.Name, Materials = item.Items.Count,
                 Currency = item.Currency.Symbol ?? item.Currency.Name,
-                ClearedAt = db.ShipmentDocuments.Where(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Shipment && document.ClearedAt != null)
-                    .Min(document => document.ClearedAt!.Value),
+                Local = !db.ShipmentDocuments.Any(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Shipment),
+                ClearedAt = db.ShipmentDocuments.Where(document => document.ShipmentInvoiceId == item.Id)
+                    .Min(document => document.Type == DocType.Shipment ? document.ClearedAt : db.ShipmentDocuments.Any(other => other.ShipmentInvoiceId == item.Id && other.Type == DocType.Shipment) ? null : document.ArrivedAt)!.Value,
             }).OrderByDescending(item => item.ClearedAt).ThenBy(item => item.ShipmentInvoiceId);
         var result = await PaginationHelper.GetPaginatedResultAsync(query, Page(page), Size(pageSize), item => item);
         var rows = result.Data.ToList();
-        await SuggestFreight(rows);
+        await SuggestFreight(rows.Where(row => !row.Local).ToList());
         result.Data = rows;
         return result;
     }
+
+    /// <summary>
+    /// Imports need a clearing date and an approved billing sheet. Local goods come on a waybill and need only to have arrived.
+    /// </summary>
+    private IQueryable<ShipmentInvoice> Ready() => db.ShipmentInvoices.AsNoTracking().IgnoreAutoIncludes().Where(item => item.Kind == ShipmentInvoiceKind.Standard
+        && !db.LandedCosts.Any(cost => cost.ShipmentInvoiceId == item.Id && cost.CancelledAt == null)
+        && (db.ShipmentDocuments.Any(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Shipment && document.ClearedAt != null)
+                && db.BillingSheets.Any(sheet => sheet.InvoiceId == item.Id && sheet.Approved)
+            || db.ShipmentDocuments.Any(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Waybill && document.ArrivedAt != null)
+                && !db.ShipmentDocuments.Any(document => document.ShipmentInvoiceId == item.Id && document.Type == DocType.Shipment)));
 
     /// <summary>A purchase order's freight and insurance cover the whole order, so an invoice for part of it is offered that part by value.</summary>
     private async Task SuggestFreight(List<LandedCostPendingDto> rows)
@@ -67,7 +75,7 @@ public sealed partial class LandedCostService
             {
                 Id = item.Id, InvoiceCode = item.InvoiceCode, SupplierName = item.ShipmentInvoice.Supplier.Name, Mode = item.Mode, ClearedAt = item.ClearedAt,
                 CostedAt = item.CreatedAt, FobUsd = item.FobUsd, OtherChargesUsd = item.OtherChargesUsd,
-                PendingCharges = db.BillingSheetCharges.Count(charge => charge.BillingSheet.InvoiceId == item.ShipmentInvoiceId && charge.BillingSheet.DeletedAt == null
+                PendingCharges = item.Mode == ConsignmentMode.Local ? 0 : db.BillingSheetCharges.Count(charge => charge.BillingSheet.InvoiceId == item.ShipmentInvoiceId && charge.BillingSheet.DeletedAt == null
                     && !item.Charges.Any(posted => posted.BillingSheetChargeId == charge.Id)),
             }).OrderByDescending(item => item.CostedAt).ThenBy(item => item.Id);
         return PaginationHelper.GetPaginatedResultAsync(query, Page(page), Size(pageSize), item => item);
@@ -82,7 +90,7 @@ public sealed partial class LandedCostService
         var supplier = await db.ShipmentInvoices.IgnoreAutoIncludes().Where(item => item.Id == cost.ShipmentInvoiceId).Select(item => item.Supplier.Name).FirstOrDefaultAsync();
         var by = await db.Users.IgnoreQueryFilters().Where(item => item.Id == cost.CreatedById).Select(item => item.FirstName + " " + item.LastName).FirstOrDefaultAsync();
         var posted = cost.Charges.Where(item => item.BillingSheetChargeId != null).Select(item => item.BillingSheetChargeId!.Value).ToList();
-        var pending = cost.CancelledAt is not null ? 0 : await db.BillingSheetCharges.CountAsync(charge => charge.BillingSheet.InvoiceId == cost.ShipmentInvoiceId
+        var pending = cost.CancelledAt is not null || cost.Mode == ConsignmentMode.Local ? 0 : await db.BillingSheetCharges.CountAsync(charge => charge.BillingSheet.InvoiceId == cost.ShipmentInvoiceId
             && charge.BillingSheet.DeletedAt == null && !posted.Contains(charge.Id));
         return Detail(cost, names, supplier, by, pending);
     }

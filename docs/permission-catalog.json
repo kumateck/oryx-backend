@@ -2109,6 +2109,13 @@
   {
     "module": "Finance",
     "submodule": "Costing",
+    "key": "CanViewMaterialCostSchedule",
+    "name": "Can View Material Cost Schedule",
+    "description": "Allows the user to  view material cost schedule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",
     "description": "Allows the user to  view credit notes."
