@@ -17,7 +17,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
-| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q06 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms and invoice correction/void lineage; acceptance and implementation remain held |
+| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q07 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void and customer account reconciliation; acceptance and implementation remain held |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
 | FIN-R08 | Treasury, bank, FX | Pending |
@@ -120,8 +120,9 @@ Together they form one contiguous, unique range O01–O248. Local copies inside 
 - [Q04 — Sales-return credit-note lifecycle and original-sale lineage](FIN-R05-Q04-credit-note-lifecycle.md)
 - [Q05 — Customer terms, invoice due dates and credit-limit enforcement](FIN-R05-Q05-customer-credit-terms.md)
 - [Q06 — Customer invoice recost, supersession, cancellation and legacy void](FIN-R05-Q06-invoice-revision-void.md)
+- [Q07 — Customer account statement, AR completeness and reconciliation](FIN-R05-Q07-customer-account-reconciliation.md)
 - [Initial workstream scope and research method](FIN-R05-order-to-cash.md)
 - [Gaps and decision register](FIN-R05-gaps-and-decisions.md)
 - [Synthetic acceptance and reconciliation oracles](FIN-R05-oracles.md)
 
-Q01–Q06 are source-qualified research tranches only. The customer-invoice report includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Current and legacy dispatch/POD, customer receipt, credit-note, terms/credit-control and invoice correction/void lineages are documented. End-to-end AR, tax and Tally treatment of superseded, cancelled and voided invoices remains unresolved. No policy, implementation, release or Tally cutover is authorized.
+Q01–Q07 are source-qualified research tranches only. The customer-invoice register includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Dispatch/POD, receipt, credit-note, terms, invoice correction/void and customer account reconciliation gaps are documented. Historical AR cutoff, canonical open-item identity, unapplied customer credit, statement semantics and Tally reconciliation remain unresolved. No policy, implementation, release or Tally cutover is authorized.

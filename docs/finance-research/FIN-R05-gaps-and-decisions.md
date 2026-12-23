@@ -122,3 +122,23 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-22: When a current invoice is superseded by recost, must it be formally voided, credited or marked superseded for tax/customer register purposes?
 - D05-23: What exact credit/reversal and tax correction is required after an older invoice has dispatched or received payment?
 - D05-24: How are prior-period, closed-period and already-reported invoices corrected without rewriting original evidence?
+
+
+## Q07 additions — customer account statement and AR completeness
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G37 | Critical, V: customer invoice register includes CommercialTransaction and legacy Invoice populations, while selected AR/credit calculations include legacy Invoice only | Establish one complete legal open-item population and prove no omission or double count across invoice lineages/revisions | AR + Sales / R05 |
+| R05-G38 | Critical, V: no dedicated customer statement endpoint/DTO identified in bounded API/report search; existing invoice, payment and aging reports are separate event/balance views | Define customer account statement scope, opening/closing balance, event detail, permissions and currency/entity grouping | AR + Finance / R05 |
+| R05-G39 | High, V: AR aging displays ProformaInvoice.Code rather than Invoice.Code; payment register returns PayableId but no linked invoice identity | Reconcile by immutable invoice/payment/allocation IDs and show legal invoice number separately from proforma reference | AR + Engineering / R05 |
+| R05-G40 | Critical, V: AR aging source invoices and approved payments are not cutoff-filtered by the supplied asOf date; inherited FIN-R02 F01 remains open | Resolve historical event-time semantics and test invoices/payments/voids/credits before and after cutoff | Finance + Engineering / R05,R11 |
+| R05-G41 | High, V: AR and customer-credit calculations clamp overpayment to zero outstanding and do not expose unapplied customer credit in these queries | Preserve customer advances/overpayments as explicit unapplied credit, allocation or refund balances | AR + Treasury / R05,R08 |
+| R05-G42 | High, S: focused tests do not reconcile all invoice/receipt/credit/statement/AR/Tally sources for one customer and currency | Build independent customer-level reconciliation oracles using sanitized source and Tally evidence | QA + Finance / R05,R12 |
+
+## Additional decisions requiring Finance evidence
+
+- D05-25: Is the customer statement based on accounting-effective event date, recorded-state date or a separately presented pair of views?
+- D05-26: What is the canonical customer open-item key across CommercialTransaction revisions, legacy Invoice/ProformaInvoice and partial invoices?
+- D05-27: How are opening balances, advances, overpayments, credit notes, refunds, disputes and write-offs shown and allocated?
+- D05-28: Which report is authoritative for customer-facing balance, internal credit control, AR subledger and Tally reconciliation, and what tolerances/approval govern differences?
+- D05-29: What invoice number/reference must appear on customer statements and aging when legacy Invoice.Code and ProformaInvoice.Code differ?
