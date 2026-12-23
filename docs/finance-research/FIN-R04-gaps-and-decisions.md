@@ -295,3 +295,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q31-G04:** Define inbound refund evidence, bank reconciliation, supplier statement matching and balance recognition point.
 - **Q31-G05:** Obtain sanitized supplier return, credit/debit note, advance, refund bank advice and Tally vouchers; none accessed in Q31.
 - **Q31-G06:** Independent Finance/QA acceptance; Q05/Q18 research is supplemented, not policy-approved.
+
+
+## FIN-R04-Q32 GRN atomicity and receipt-recognition gates
+
+- **Q32-G01:** Make GRN header, batch assignment, checklist status and audit events one atomic transaction.
+- **Q32-G02:** Define idempotency/replay and reject already-linked batches except through governed correction.
+- **Q32-G03:** Validate missing/duplicate/ineligible batch IDs before persistence.
+- **Q32-G04:** Define eligible receipt/title/QC/ownership slice for GRNI/AP; GRN alone is not supplier invoice or settlement.
+- **Q32-G05:** Keep supplier GRN, internal production GRN, StoreReceipt and ItemGRN source classifications separate.
+- **Q32-G06:** Execute PostgreSQL failure-injection/concurrency tests and obtain sanitized GRN, PO, supplier invoice and Tally evidence; none accessed in Q32.
