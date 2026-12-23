@@ -197,3 +197,8 @@ Q07 qualifies the Payment reference index, BillingSheet charge-specific identity
 ## FIN-R04-Q08 — historical cutoff and writer inventory
 
 Q08 revalidates FIN-R02 F01 against the current target: AP/AR source documents and approved payment sums are not historically filtered by the requested `asOf` date. This affects historical aging and cashflow reliability. Five proposed temporal acceptance cases R04-O85–O89 are added. The focused payment-writer search found one application insertion path through `PaymentRepository.RecordPayment`, with the BillingSheet writer delegating to it; the search remains bounded and does not close X01/X02. See [Q08](FIN-R04-Q08-historical-cutoff.md).
+
+
+## FIN-R04-Q09 — legacy PaidAt writer mismatch
+
+Q09 identifies single and bulk shipment-invoice paid-flag endpoints that set `ShipmentInvoice.PaidAt` and `BillingSheet.Status` without creating Payment rows. ShipmentInvoice balance, AP aging and supplier spend instead derive paid amounts from approved Payment records. This is a source-confirmed state/reporting mismatch; production use and historical data impact are unknown. Five proposed scenarios R04-O90–O94 are added. Do not infer a bank payment or backfill a Payment from PaidAt alone. See [Q09](FIN-R04-Q09-legacy-paid-writer.md).

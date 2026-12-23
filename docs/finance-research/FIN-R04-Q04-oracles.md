@@ -95,3 +95,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O87 | Invoice/document created after asOf | Exclude from earlier historical position |
 | R04-O88 | Invoice voided or credited after asOf | Earlier historical position reflects earlier valid state; later correction appears in its effective period |
 | R04-O89 | AP aging, AR aging and cashflow use the same historical cutoff | Reconcile to consistent source/open-item snapshots |
+
+
+## Q09 legacy paid-flag writer cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O90 | Single legacy PaidAt endpoint invoked without Payment | Keep operational PaidAt separate; do not reduce Payment-derived outstanding or supplier spend |
+| R04-O91 | Bulk legacy PaidAt endpoint with mixed valid/missing IDs | Verify every ID and enforce atomicity or explicit partial-failure result |
+| R04-O92 | BillingSheet.Status is Paid but charge flags/Payment rows remain unpaid or pending | Do not equate sheet status with settlement |
+| R04-O93 | Legacy PaidAt row considered for migration | Require independently evidenced amount, currency, reference and bank/Tally match before creating Payment |
+| R04-O94 | Legacy endpoint is deprecated in future finance rollout | Verify desktop/API callers and backward compatibility before disabling |

@@ -140,3 +140,8 @@ Q07 adds exact pins for ProcurementRepository, PaymentRepository, payment and su
 ## FIN-R04-Q08 historical cutoff reverification
 
 Q08 reverified FIN-R02 F01 against current `desmond-latest` source. `GetApLines` / `GetArLines` do not apply their `asOf` argument to source-document selection; `LoadPaymentSums` sums currently approved payments without a PaymentDate or historical approval cutoff. Current invoice void state is also used rather than historical state. The inspected AP aging test covers FX conversion only, not temporal cutoff. Treat historical AP/AR aging and cashflow as not audit-grade until temporal policy, event history and regression tests are approved and completed. See Q08 for exact pins.
+
+
+## FIN-R04-Q09 legacy PaidAt alternate writer
+
+Q09 identifies two active Procurement API endpoints (single and bulk) that set `ShipmentInvoice.PaidAt` and associated `BillingSheet.Status` without creating Payment rows. The current ShipmentInvoice balance, AP aging and supplier spend paths instead derive paid amounts from approved Payment rows. This can produce an operational “paid” state with a full Payment-derived outstanding balance. The mismatch is source-confirmed; production use and data impact are unknown. Do not backfill Payment from PaidAt without independent amount/currency/bank/Tally evidence.
