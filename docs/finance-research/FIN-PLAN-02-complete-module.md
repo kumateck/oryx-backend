@@ -37,7 +37,7 @@ Research depth in the tables below:
 | 8.7 Treasury: policy, cash, in-house accounts, debt and investment, risk | F08 Bank, F09 Trade finance, F10 Loans and leases | Ready; currency hedging not studied |
 | 8.8 Internal controls | F19 Controls and audit | Ready |
 | 8.9 Taxes: planning and processing | F15 Tax | Part |
-| 8.10 International funds and consolidation | F16 Currency, group and related companies | Currency Ready, group To study |
+| 8.10 International funds and consolidation | F16 Currency, group and related companies | Ready |
 
 The Microsoft lists add three points the APQC groups do not name: supplier rebates (F03), asset maintenance cost (F11) and planning the purchase of assets (F12). Neither list has company setup as its own finance group, so F01 and F20 are added here.
 
@@ -60,13 +60,13 @@ The Microsoft lists add three points the APQC groups do not name: supplier rebat
 | F13 | Budgets | Versions, approval, commitment check, forecast, comparison | None | Ready |
 | F14 | Payroll accounting | Entry per run by cost centre, payables for tax and pension, staff loans | Payroll runs | Part |
 | F15 | Tax | Rules by date, purchase and sales tax, withholding both ways, returns, evidence, income tax and deferred tax support | Payroll tax only | Part |
-| F16 | Currency, group and related companies | Dated rates, revaluation, transactions between companies, elimination, consolidation, transfer-pricing records | Rates | Part |
+| F16 | Currency, group and related companies | Dated rates, revaluation, transactions between companies, elimination, consolidation, transfer-pricing records | Rates | Ready |
 | F17 | Close | Task list from real pending work, reconciliations, soft and hard lock, year end | None | Ready |
 | F18 | Reports | Statutory statements, management packs, drill-down, saved copies, scheduled reports | Finance and cost reports | Ready |
 | F19 | Controls and audit | Separation of duties, one permission per task, change log, auditor access, retention | Approvals, activity logs | Ready |
 | F20 | Data in and out | Import with row errors, export, documented interface, Tally move and archive | Module-specific imports | Part |
 
-**Result:** 16 areas are ready to design and 4 are partly ready (F14–F16, F20). F07 is covered in [FIN-R07](FIN-R07-batch-costing.md) and F13 in [FIN-R13](FIN-R13-budgets.md). Inside F16, group accounts are still to study. F09 and F10 are covered in [FIN-R08](FIN-R08-trade-finance-loans-leases.md); F04, F11 and F12 in [FIN-R10](FIN-R10-expenses-assets-projects.md). F03 is ready, but supplier rebates inside it are not yet studied. "Ready" still leaves named questions for the customer, bank and accountant.
+**Result:** 17 areas are ready to design and 3 are partly ready (F14, F15, F20). F07 is covered in [FIN-R07](FIN-R07-batch-costing.md) and F13 in [FIN-R13](FIN-R13-budgets.md). The group part of F16 is covered in [FIN-R14](FIN-R14-group-companies.md); buying a business is left to the accountant. F09 and F10 are covered in [FIN-R08](FIN-R08-trade-finance-loans-leases.md); F04, F11 and F12 in [FIN-R10](FIN-R10-expenses-assets-projects.md). F03 is ready, but supplier rebates inside it are not yet studied. "Ready" still leaves named questions for the customer, bank and accountant.
 
 ## 4. Easy for a new company
 
@@ -177,7 +177,7 @@ This changes WD01 and WD20 in FIN-PLAN-01: the USD ledger default stays, but the
 | F11 | Ghana replaces accounting depreciation with capital allowance: classes 1–3 reducing balance in pools, classes 4–5 straight line ([GRA][14]) | Tax book works by pool. Rates need the current Act |
 | F13 | Dynamics 365 can warn or stop when spending passes budget, by user group ([source][15]) | Check at purchase request, not after the bill arrives. Start with a warning |
 | F15 | Unrealised exchange losses, and exchange losses on dealings with residents, are not deductible (PwC summary, [source][16]) | Exchange differences need two labels: realised or not, resident or not |
-| F16 | Related-party dealings need an annual return within four months of year end; records are exempt up to USD 200,000 (EY summary of 2020 rules, [source][17]) | Mark related companies from day one. Confirm current rules |
+| F16 | Related-party dealings need an annual return within four months of year end; records are exempt up to USD 200,000 (EY summary of 2020 rules, [source][17]; regulation text in [FIN-R14](FIN-R14-group-companies.md)) | Mark related companies from day one. Confirm current rules |
 | F18 | IFRS 18 applies to years starting on or after 1 January 2027 ([IFRS][18]) | A full-IFRS company needs the new profit-and-loss groups from its first year in ORYX. Every account carries that group |
 
 ## 7. What makes it number one for pharmaceuticals
@@ -196,7 +196,7 @@ These stay the lead ideas from [FIN-R01](FIN-R01-benchmark.md) and are part of t
 
 | Milestone | Areas | Result |
 |---|---|---|
-| M0 Finish research | Group part of F16, open parts of F14, F15, F20 | Every area Ready |
+| M0 Finish research | Open parts of F14, F15, F20 | Every area Ready |
 | M1 Foundation and preview | F01, F02, basic F03, F05, F07, F17, F18, F19 | Setup wizard, practice company, demonstration story |
 | M2 Daily finance | Full F03, F05, F06, F08, F16 currency, F15 purchase and sales tax | A month of normal work, in shadow beside Tally |
 | M3 Full cost and assets | Full F07, F11, F14, F04 | Full batch profit |
@@ -217,11 +217,10 @@ Structure that cannot be added cheaply later goes into M1 even when unused: enti
 
 ## 10. Next research, in order
 
-Done on 2026-12-23: F09 and F10 ([FIN-R08](FIN-R08-trade-finance-loans-leases.md)); F04, F11 and F12 ([FIN-R10](FIN-R10-expenses-assets-projects.md)); F07 ([FIN-R07](FIN-R07-batch-costing.md)); F13 ([FIN-R13](FIN-R13-budgets.md)).
+Done on 2026-12-23: F09 and F10 ([FIN-R08](FIN-R08-trade-finance-loans-leases.md)); F04, F11 and F12 ([FIN-R10](FIN-R10-expenses-assets-projects.md)); F07 ([FIN-R07](FIN-R07-batch-costing.md)); F13 ([FIN-R13](FIN-R13-budgets.md)); group part of F16 ([FIN-R14](FIN-R14-group-companies.md)).
 
-1. F16 Group accounts and related companies.
-2. F15 Income tax and deferred tax support.
-3. F14 Payroll entry by cost centre; F20 import and interface standard; F03 supplier rebates.
+1. F15 Income tax and deferred tax support.
+2. F14 Payroll entry by cost centre; F20 import and interface standard; F03 supplier rebates.
 
 Each gets the FIN-R01 treatment: best product, its flaw, the ORYX answer, tests and customer questions.
 
