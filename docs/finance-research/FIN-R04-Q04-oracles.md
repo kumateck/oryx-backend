@@ -139,3 +139,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O107 | Paid memo has no provider invoice/value/currency/withholding evidence | Do not infer complete AP settlement from Boolean flag |
 | R04-O108 | Service provider also appears as Supplier or Vendor | Require verified legal-party mapping and prevent duplicate open items |
 | R04-O109 | One obligation appears as proforma, memo, execution, invoice and paid flag | Deduplicate economic recognition and preserve source lineage |
+
+
+## Q13 service proforma-to-memo and acceptance cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O110 | Approved proforma value differs from caller-supplied service memo agreed amounts | Surface controlled variance; require reason/approval, not silent mismatch |
+| R04-O111 | Proforma request persists but provider email delivery fails | Expose delivery failure/retry evidence without duplicate proforma |
+| R04-O112 | No configured service-proforma approval workflow | Confirm intended auto-approval policy; do not equate with financial/treasury approval |
+| R04-O113 | Execution accepted but consumed materials differ from memo allowance | Reconcile quantities/UOM/valuation and accepted service amount before AP |
+| R04-O114 | Proforma, memo, accepted execution and provider invoice describe one obligation | Match scope/currency/value/credits/retention/withholding and avoid duplicate AP |

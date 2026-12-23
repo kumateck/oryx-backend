@@ -160,3 +160,15 @@ Q11 qualifies R02 E029–E030 store procurement evidence. `MarkMemoItemAsPaid` s
 ## FIN-R04-Q12 service-provider memo paid flag
 
 Q12 revalidates R02 E073–E074. `ServiceMemoRepository.MarkServiceMemoAsPaid` sets only Boolean Paid for Issued or Completed memos; it does not create Payment rows or bank/withholding evidence. The controller permission pair is ViewMemo + CreatePurchaseOrder, not a treasury settlement record. The older Oct 22 repair note says Issued-only, while current code permits Issued or Completed. See Q12 exact pins; no production memo rows were inspected.
+
+
+## FIN-R04-Q13 — service proforma-to-memo value lineage
+
+Q13 source pins:
+- `ServiceProformaInvoice.cs` `871c4da76ba99bdfef84180726d6b128cc5f6ac1`; request/response contracts `ServiceProformaInvoiceRequests.cs` `284f8e053eb476d4e8ca24e53926800a018303f7`.
+- `ServiceProformaInvoiceRepository.cs` `780c295f329c87aa7ce6682bd6aa50576a6a5a6e`; controller `ServiceProformaInvoiceController.cs` `e1c7c5150414c9cf82a767e158de7b4036f6526d`.
+- `ServiceMemoRequests.cs` `7e796d8b3f1d53c6c8d34844c0f8a15195270e55`; `ServiceMemoRepository.cs` `67fadc3f47b1d433c05394f86b90f27b33f3abd4`; mapper `OryxMapper.cs` `43fc0962c68a7bb9f5e50652d1d635ea67f3b181`.
+- `JobOrderExecution.cs` `87f5fcd46ebc9924df0ad9fce2cc026e2930e648`; `JobOrderRepository.cs` `cb8cce762ad9488b158e978464a8be4ab3356715`; controller `JobOrderController.cs` `ca4a31502a2027c851a8794e5a8a1a69ed6f8368`.
+- `ServiceWorkflowIntegrityTests.cs` `779d3162ed92b71a2924dc8619739242fd476b19`; `ServicePermissionTests.cs` `72ad723fa2f131e41315da3afa26fa0c0f5e4eef`; `docs/approvals.md` `9aefac5bbaf7091e5fad855b1c1dd0629e639804`.
+
+Q13 confirms that a service memo requires an approved proforma and matching selected quotation/provider, but caller-supplied memo agreed amounts are not compared with the approved proforma's service charge/item totals. This is a missing reconciliation check in the inspected path; legitimate scope/acceptance variance is possible and the policy is unresolved. Proforma response can auto-approve when no workflow exists; this is not finance approval. Email failure after request persistence is swallowed. Execution completion, supervisor verification and requester acceptance capture operational service facts but do not create AP or Payment in the inspected path. Five proposed cases R04-O110–O114; no tests executed.

@@ -217,3 +217,8 @@ Q11 qualifies R02 E029–E030. MemoItem.PurchasedAt and Memo.Paid are operationa
 ## FIN-R04-Q12 — service-provider memo paid flag
 
 Q12 qualifies R02 E073–E074. The current service memo paid endpoint sets a Boolean for Issued or Completed status without creating Payment, provider invoice, tax/withholding or bank-settlement evidence. An older repair note specifies Issued-only, creating a product-policy discrepancy with current source. Five proposed cases R04-O105–O109 are added. Reconcile proforma, memo, accepted work, provider invoice and cash evidence to one economic obligation. See [Q12](FIN-R04-Q12-service-memo.md).
+
+
+## FIN-R04-Q13 — service proforma-to-memo value lineage and acceptance
+
+Q13 source-qualifies the service proforma, service memo and job-order execution chain. The approved proforma's service charge and item lines are not compared by the inspected CreateServiceMemo path with the caller-supplied AgreedServiceCharge/AgreedMaterialsCost; a controlled variance or accepted-work policy is therefore required before treating the memo as a final payable. Proforma response can auto-approve when no workflow exists, and email failure after request persistence is swallowed. Execution, supervisor verification and requester approval capture operational acceptance facts but do not create AP/Payment in the inspected methods. Five proposed cases R04-O110–O114 are added. See [Q13](FIN-R04-Q13-service-value-lineage.md).

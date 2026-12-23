@@ -69,3 +69,8 @@ Date: 2026-12-23. Status: proposed test specifications only. **No tests were exe
 ## Execution and acceptance gates
 
 These oracles must be converted into executable tests only after X01/X02 source and contract qualification, X03 accounting policy approval, synthetic fixture approval, and independent finance/QA review. Do not claim execution from test names or source inspection. No production data, bank credentials or real supplier details belong in fixtures.
+
+
+## Expanded FIN-R04 acceptance catalogue
+
+The detailed conditional scenario register is maintained in [FIN-R04-Q04-oracles.md](FIN-R04-Q04-oracles.md). Q01–Q13 currently define 114 proposed scenarios (R04-O01–O114). These are not execution results; all require the inherited X01/X02 source qualification, X03 accountant policy, X04 independent oracles, X05 migration evidence and X06 acceptance gates. Q13 adds service proforma-to-memo value lineage and accepted-service cases O110–O114.
