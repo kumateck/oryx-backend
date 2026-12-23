@@ -5707,7 +5707,7 @@ public partial class ReportRepository(
             .Select(e => new BatchTraceabilityDto
             {
                 No = 0,
-                EventType = "Consumed",
+                EventType = e.Quantity < 0 ? "Consumption reversed" : "Consumed",
                 EventDate = e.ConsumedAt ?? e.CreatedAt,
                 ToLocation = e.ConsumptionWarehouse.Name,
                 Quantity = e.Quantity,
