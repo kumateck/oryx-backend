@@ -1,0 +1,72 @@
+# FIN-R04-Q04 — Source-derived acceptance and reconciliation oracle expansion
+
+Date: 2026-12-23. Status: proposed specifications only. These are not executed tests, accounting-policy decisions or implementation authorization.
+
+## Source-specific cases
+
+| ID | Source path / behavior | Scenario | Expected result |
+|---|---|---|---|
+| R04-O41 | Inventory requisition create/update | Update an unsourced requisition and then attempt update after first item sourced | Pre-sourcing update permitted under current rule; post-sourcing change blocked; preserve audit snapshot requirement as an open design decision |
+| R04-O42 | Supplier quotation recorder | Submit a quotation with a supplier not currently AVL-approved for the material | Reject before quote price mutation |
+| R04-O43 | Supplier quotation recorder | Re-submit only a subset of quote lines | Only submitted, still-unprocessed lines change; omitted lines retain price/UOM |
+| R04-O44 | Supplier quotation recorder | Submit incompatible price UOM or nonpositive quote | Reject entire payload before partial mutation |
+| R04-O45 | Trusted-vendor memo | Attempt to use the same quotation line twice or choose a competing line twice | Reject duplicate use; preserve one chosen quote and set aside competing quote under existing rules |
+| R04-O46 | PO invoice CRUD | Create PO invoice with manufacturer not approved for the PO/material | Reject and create no invoice |
+| R04-O47 | PO invoice CRUD | Update PO invoice after downstream payment/receipt/invoice evidence exists | Must not silently rewrite the source snapshot; if current API permits it, record impact/controlled change gate before any implementation |
+| R04-O48 | PO invoice CRUD | Create two PO invoice documents with same supplier document code under same legal supplier | Determine DB/API uniqueness and duplicate behavior; no second payable may be silently created |
+| R04-O49 | ShipmentInvoiceCreation | Invoice quantity exceeds remaining PO quantity | Reject with no invoice or PO quantity change |
+| R04-O50 | ShipmentInvoiceCreation | Submitted invoice price differs from approved PO price | Persist PO price, UOM and currency snapshot; request payload must not override |
+| R04-O51 | Billing sheet create | Failure occurs after BillingSheet save but before approval initialization | Recovery detects persisted sheet without initialized workflow; no duplicate billing sheet and no silently unapproved progression |
+| R04-O52 | Billing-sheet charge payment | One selected charge missing or already paid while others are valid | Reject entire batch; no partial Payment rows and no charge marked paid |
+| R04-O53 | Billing-sheet charge payment | Same bank transfer reference applied to two distinct charges in one sheet | Permit if each charge identity is unique and batch is valid; preserve shared external bank reference without duplicate charge payment |
+| R04-O54 | Billing-sheet charge payment | Payment workflow configured; payment pending | Charge remains unpaid until final required stage approves |
+| R04-O55 | Generic payment | No workflow or zero-stage workflow | Existing convention auto-approves and logs reason; test configured tenant control policy separately |
+| R04-O56 | Payment review | Payable balance falls below pending payment amount before final approval | Reject approval; do not overpay |
+| R04-O57 | Payment/AP aging | BillingSheet lacks supplier or charge lacks currency | Exclude from AP aging only with visible warning and actionable reconciliation exception; never silently omit |
+| R04-O58 | Payment/AP aging | PurchaseOrderInvoice has multiple charge currencies | Separate AP lines by currency; do not collapse or convert without approved FX rule |
+| R04-O59 | Payment/AP aging | CustomerInvoice payment exists in shared Payment table | Include only in AR aging; never include in supplier AP totals |
+| R04-O60 | Payment/AP aging | Approved payment has no bank statement evidence | Include as approved operational payment, but do not mark bank-settled or reconciled |
+| R04-O61 | Receiving | StoreReceipt workflow absent and ledger balances agree | Apply current automatic receipt convention; separately record that operational stock posting is not finance approval |
+| R04-O62 | Receiving | StoreReceipt workflow absent but ledger balance is inconsistent | Keep receipt in receiving area for human reconciliation; do not auto-post |
+| R04-O63 | Receipt/memo alternate path | Memo payment creates a receipt and process fails between save and automatic receipt | Retry/recovery yields one stock transaction and one receipt effect; no duplicate stock |
+| R04-O64 | Ghana VAT | Standard-rated local purchase with taxable base GHS 100,000 | Illustrative tax components at effective date 1 Jan 2026: NHIL 2,500; GETFund 2,500; VAT 15,000; gross 120,000, subject to exact taxable/exempt status |
+| R04-O65 | Ghana withholding VAT | Buyer is an appointed withholding VAT agent and pays local standard-rated supplier | Calculate using effective approved GRA rule; issue credit certificate and reconcile withheld tax, supplier net settlement and tax remittance; block if appointment/rule version absent |
+
+## Reconciliation invariants added
+
+1. Every PO invoice must have a stable PO/supplier identity and a separate supplier-document identity; operational invoice code cannot be assumed to be the supplier's legal tax invoice number.
+2. Every BillingSheet AP aging line must identify supplier and currency or appear in an explicit warning queue; no silent exclusion.
+3. Approved Payment total, operational payable balance and bank-settled amount are separate measures. Only bank evidence can move a payment into the bank-reconciled bucket.
+4. Each BillingSheetCharge has at most one non-rejected linked Payment under the dedicated writer's rule. One bank reference may legitimately cover several charges; the statement allocation must split it across those charge identities.
+5. PO quantity invoiced cannot exceed ordered quantity; PO price/UOM/currency snapshot remains authoritative for shipment invoice creation.
+6. AP report total by supplier/currency must reconcile to the sum of its included source obligations less approved Payment rows, with warnings and excluded source rows reconciled separately.
+7. VAT/levy components and WHT amounts reconcile by effective rule, source invoice, payment event, return period and certificate/remittance; no rate can be inferred from current date alone.
+8. FIN-D001 management costing/packing list outputs remain unchanged when finance-only supplier tax or ledger scenarios are exercised.
+
+## Execution boundary
+
+No tests were executed in this tranche. These cases require relational PostgreSQL integration tests for transaction boundaries, unique constraints, concurrent writes and retry windows; in-memory tests alone are insufficient. Any accounting journal expected in an executable test remains blocked until the responsible accountant approves the recognition policy and tax owner approves the applicable statutory rule.
+
+
+## Additional treasury and FX cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O66 | Supplier bank account is edited by a user with CanManageSupplierContracts | Require independent verification and maker-checker policy before it can become payment-eligible; retain old/new values, actor, evidence and effective date |
+| R04-O67 | AP aging contains a foreign-currency line with no effective reporting rate | Surface an explicit incomplete-report status; zero-converted lines must not silently make the report appear complete |
+| R04-O68 | Exchange rate entered for same currency/effective date concurrently | Database uniqueness/transaction behavior prevents duplicate effective rate; conflicting corrections use controlled supersession, not silent overwrite |
+
+
+
+## Q05 supplier-credit and advance cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O69 | Attempt to use a customer Costing credit note for a supplier purchase return | Reject category mismatch; supplier AP credit requires its own supplier/source invoice/tax-linked record |
+| R04-O70 | Record a supplier advance before an invoice exists | Use a separately approved advance/prepayment lifecycle; do not force it through payable overpayment validation |
+| R04-O71 | Allocate an approved supplier credit to one or more open supplier invoices | Enforce supplier, currency, tax and amount compatibility; preserve remaining credit balance and allocation history |
+| R04-O72 | Supplier spend report includes an approved payment without a valid effective FX rate | Mark report incomplete and disclose unconverted amount; do not silently report a complete understated base total |
+| R04-O73 | Payment register is filtered with IsReceipt=false | Label as outgoing/non-customer-invoice payments, not supplier-only, unless payable party classification proves supplier |
+| R04-O74 | Supplier advance is paid and later allocated to a supplier invoice | Prevent double reduction of bank cash and AP; retain advance movement and invoice allocation trace |
+| R04-O75 | Supplier issues a refund against a prior advance or overpayment | Reconcile receipt to original supplier, currency, advance/overpayment and bank evidence; preserve audit trail |
+| R04-O76 | Supplier credit note changes taxable invoice amount | Preserve original invoice, credit-note tax components, effective tax rules, input-tax adjustment and supplier statement linkage |

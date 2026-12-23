@@ -56,3 +56,72 @@ FIN-R03 PR #2206 is merged to `desmond-latest`; merge commit `f89cd11a185bf0e46d
 ## External evidence to qualify
 
 Use primary official accounting, legal and regulatory material in FIN-R04-Q03. IFRS IAS 2, IAS 21, IFRS 9 and applicable financial reporting standards may inform policy but do not establish that a particular standard or tax rule applies to Entrance. Ghana Revenue Authority, Customs/ICUMS and other competent primary authorities must be checked for current applicability and effective dates. Incoterms and contract terms require exact edition, named place and legal interpretation. No rate, threshold or statutory conclusion is made in this document.
+
+
+## FIN-R04-Q02 source qualification addendum
+
+Additional exact source pins:
+| Source | Blob SHA | Qualified use |
+|---|---|---|
+| `APP/Repository/InventoryProcurementRepository.Requisitions.cs` | `67e6cd3ee34a3158642a1c3702460f8dbca58b64` | Requisition lifecycle and trusted/open-market sourcing |
+| `APP/Services/Materials/SupplierQuotationPriceRecorder.cs` | `1413a171bde454639950e33eb738876718741175` | AVL, quote UOM and partial response controls |
+| `APP/Repository/InventoryProcurementRepository.Memos.cs` | `386a1067e82a3b667681e4c5124c024dd3e8e1da` | Trusted vendor memo and alternate receipt path |
+| `APP/Repository/PaymentRepository.ReportData.cs` | `b0457f582cedc97df38ee84be7c4080296240318` | AP/AR aging source assembly and exclusions |
+| `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Charge payment atomicity and shared-reference test cases |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Auto-approval convention and approval recheck tests |
+| `docs/approvals.md` | `9aefac5bbaf7091e5fad855b1c1dd0629e639804` | Repository-wide missing/empty workflow convention |
+| `API/Controllers/PaymentController.cs` | `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b` | Payment routes and permissions |
+| `API/Controllers/ProcurementController.cs` | `910816592ace96b63acc03f9b4362298fdc598a8` | Procurement invoice routes and permissions |
+
+Clarifications:
+- Payment auto-approval with no/empty workflow is intentional and documented/tested; suitability for supplier disbursements remains a finance control decision, not a confirmed software defect.
+- Generic BillingSheet duplicate-reference checking is skipped because the dedicated route enforces charge-level idempotency and allows a shared bank reference across distinct charges. The test explicitly proves the shared-reference case. Verify DB constraints and all other callers before closure.
+- BillingSheet creation saves the document before calling approval initialization, creating a split failure boundary that requires recovery/idempotency qualification.
+- PO invoice create/update methods establish an operational object with PO, batch and charge data; legal supplier tax invoice verification and exact receipt matching are not proven by these methods.
+- AP aging aggregates approved operational Payment rows across BillingSheet, ShipmentInvoice and PurchaseOrderInvoice. It excludes malformed source rows with warnings and is not bank reconciliation or GL AP control reconciliation.
+
+## FIN-R04-Q03 statutory source pins
+- GRA VAT Administrative Guidelines for Act 1151, GRA/AG/25/002, issued 31 Dec 2025: https://gra.gov.gh/wp-content/uploads/2026/01/VAT-Guidelines-for-VAT-ACT-1151.pdf
+- GRA VAT page and 2026 reform notice: https://gra.gov.gh/domestic-tax/tax-types/vat/
+- GRA VAT withholding page: https://gra.gov.gh/domestic-tax/tax-types/vat-withholding/
+- GRA WHT page: https://gra.gov.gh/domestic-tax/tax-types/withholding-tax/
+- GRA import VAT page: https://gra.gov.gh/domestic-tax/tax-types/vat-on-imports-and-exports/
+- Ghana BRR portal summary of Companies Act 2019 (Act 992), s127: https://www.brr.gov.gh/search_detail.php?indexes_id=NTQ3Ng%3D%3D~The+Companies+Act,+2019+(+ACT+992)+~108~53
+
+A material inconsistency was identified: GRA's Act 1151 administrative guideline (31 Dec 2025) describes 7% VAT withholding and 8% residual taxable value, while the GRA VAT withholding web page still contains a 5.5% residual and legacy Act 870 references. Do not configure residual percentages until tax owner confirms current implementation and payer appointment status.
+
+
+## FIN-R04-Q02 additional treasury source pins
+
+| Source | Blob SHA | Finding |
+|---|---|---|
+| `APP/Repository/SupplierRelationshipRepository.Banking.cs` | `f841f14c9fe86ec9229dd3a7c011ed4d5347f284` | Supplier bank-detail CRUD; update has no explicit approval/version/LastUpdatedBy write in selected method |
+| `API/Controllers/SupplierController.Banking.cs` | `458c1fedc22aad86e95d1c6d2f84dcb50478a949` | All bank-detail routes use CanManageSupplierContracts |
+| `DOMAIN/Entities/Procurement/Suppliers/SupplierCommercial.cs` | `504aaf71ca5275934050680bc293fd5da102e58d` | SupplierBankDetail fields and bank-account request/DTO |
+| `INFRASTRUCTURE/Migrations/20260902121047_AddSupplierRelationshipManagement.cs` | `3fd1ccba7ae92a5c8fdefd4a94eb37874ed6150b` | Unique supplier/account/currency index |
+| `APP/Repository/PaymentRepository.Configuration.cs` | `e8b4ba71439c1225479780c3b965467b60fd6c5b` | Base currency and exchange-rate create/read behavior |
+| `APP/Repository/PaymentRepository.Reports.cs` | `0e596230c07bfae3629c4b40ceea8acb8d813c14` | AP/AR aging and cashflow report conversion |
+| `DOMAIN/Entities/Currencies/ExchangeRate.cs` | `43c773c84c0ec00c3e7aabf184a5be83385563ab` | RateToBase + EffectiveDate schema |
+
+The earlier "no supplier bank details" search inference is corrected: the model and CRUD routes exist. No dedicated bank statement import/reconciliation writer was found in the targeted code search. Bank master CRUD is not proof of beneficiary verification or settlement.
+
+
+## FIN-R04-Q05 supplier-credit and advance qualification
+
+Additional source pins:
+| Source | Blob SHA | Qualification |
+|---|---|---|
+| `APP/Services/Costing/CreditNoteService.cs` | `08233a7aacb3a176c73dd50c3044f5ff73183688` | Customer sales-return/rework credit note service |
+| `DOMAIN/Entities/Costing/CreditNote.cs` | `f48ba03b7007e2aeee52fffbb181903fd7d5a41d` | CreditNote belongs to CustomerId |
+| `API/Controllers/CreditNoteController.cs` | `350285816b894706efaf7588ec00fd4bc101b6a2` | Costing customer-return API |
+| `docs/credit-notes.md` | `437ab4ba450be990c1afb695f970ff02950d50e0` | Customer credit note does not affect stock or customer outstanding balance |
+| `APP/Repository/PaymentRepository.Register.cs` | `bb798de2b042cd8ac007852537a3bc982a2fe985` | IsReceipt=false includes every non-CustomerInvoice payable |
+| `DOMAIN/Entities/Payments/PaymentRegister.cs` | `873a527ca8b2312bb6285445ea2d8e4a304ad2e0` | Register response shape |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Four supported payable types; no supplier advance |
+| `APP/Repository/SupplierRelationshipRepository.Spend.cs` | `3107ce7710dc43d156fa06ca91d97248ff296bda` | Supplier spend is approved payment outflow, not AP accrual or bank settlement |
+
+Disposition:
+- Customer credit note is not a supplier credit; no supplier-credit entity/allocation found in targeted search.
+- No supplier-advance payable class or advance allocation lifecycle found in targeted payment dispatcher.
+- Outgoing payment register includes every non-AR payable; it is not supplier-only.
+- Supplier spend report is paid outflow and can understate base totals when FX warnings are ignored.
