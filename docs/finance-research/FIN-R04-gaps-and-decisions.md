@@ -21,15 +21,15 @@ Date: 2026-12-23. Status: open research register. Items below are not approved a
 | R04-G05 | Receipt automatic approval when no workflow configured | Receiving method explicitly supports automatic path | Owner: decide whether default automatic receipt is acceptable; map tenant configuration and authority |
 | R04-G06 | GRN split saves and receipt atomicity across all entry points | FIN-R02 identified split GRN saves; selected receiving method saves stock/log together | Engineering: all writers, transaction boundaries, crash/retry and reconciliation |
 | R04-G07 | Supplier advances, deposits and proforma payments | Payment model and R03 E004 route | Accountant: classification, open-item model, application and refund policy |
-| R04-G08 | Payment auto-approval when workflow missing/empty | RecordPayment explicitly auto-approves and logs reason | Finance/security: fail-closed or separately authorized policy; no automatic inference |
-| R04-G09 | BillingSheet duplicate payment-reference exception | Duplicate check excludes BillingSheet in selected method | Engineering: determine intended uniqueness and all alternate protections |
-| R04-G10 | Payment record vs payment instruction vs bank debit vs allocation | Payment schema stores operational method/reference/status | Treasury/engineering: bank evidence and independent settlement reconciliation |
+| R04-G08 | Supplier-disbursement suitability of missing/empty Payment workflow convention | Existing approval docs and regression test explicitly define auto-approval as intentional repository-wide behavior | Finance/security: decide whether supplier disbursement needs a mandatory configured workflow or separate treasury control; do not classify as a code defect |
+| R04-G09 | Complete BillingSheet charge payment idempotency and reference semantics | Dedicated route prevents a second non-rejected payment per charge; tests allow one bank reference across distinct charges | Engineering: verify PostgreSQL constraints and all alternate callers; shared reference across charges is an intentional supported case |
+| R04-G10 | Payment record vs payment instruction vs bank debit vs allocation | Payment entity lacks bank statement line/account/value-date/beneficiary match fields in inspected model; AP aging sums approved rows | Treasury/engineering: identify external bank integration, if any, and prove independent settlement reconciliation |
 | R04-G11 | Supplier beneficiary change verification | R02 selected supplier banking methods; no independent verification shown there | Finance/security: change approval, independent callback/evidence, cooling and audit |
 | R04-G12 | Supplier credit, refunds, debit notes and rejected goods | R03 E013–E016; exact refund writer unresolved | Finance + engineering: source linkage, reversal and cash refund distinction |
 | R04-G13 | Freight, clearing, duty, tax and ancillary charge allocation | SCM-13/15 and FIN-D001 P01–P05 | Finance: payee, capitalization, recoverability, allocation, rounding and FX |
 | R04-G14 | Title, risk, Incoterm and recognition date | Contract/Incoterm evidence not complete | Legal + accountant: per contract and applicable law; no generic assumption |
 | R04-G15 | Foreign currency and rate source across PI, invoice, clearing, payment and close | FIN-R03 functional/document currency proposal | Accountant: functional currency, rate hierarchy, date, precision and realized/unrealized FX |
-| R04-G16 | Ghana tax and withholding treatment for supplier invoices/services/imports | Not qualified in this tranche | Ghana tax specialist: current primary source, registration, recoverability and effective dates |
+| R04-G16 | Ghana tax and withholding treatment for supplier invoices/services/imports | GRA Act 1151 administrative guideline, GRA VAT/WHT/import pages and Companies Act s127 source pins added in FIN-R04-Q03; VAT withholding pages conflict on residual rate | Ghana tax specialist: resolve current Act 1151 implementation, supplier/buyer status, registration, exemptions, recoverability and effective dates before configuration |
 | R04-G17 | Supplier statement and AP control reconciliation | No complete end-to-end statement writer/source evidence | Finance: invoice/credit/payment/advance matching and aging |
 | R04-G18 | Budget commitment and PO encumbrance interaction | R03 proposal and existing approval structures | Controller: select memorandum/commitment policy and release on partial fulfillment/cancel |
 | R04-G19 | Service procurement lifecycle | Goods-focused operational evidence | Department owner: milestones, deliverables, service acceptance, retention and tax |
@@ -57,3 +57,12 @@ Date: 2026-12-23. Status: open research register. Items below are not approved a
 ## Required evidence before decision acceptance
 
 Each decision needs: source code and caller evidence, applicable supplier/customer contract, current primary legal/accounting source where relevant, exact policy owner, synthetic expected outcome, failure/exception behavior, independent reviewer, effective date and explicit acceptance record. No silence, existing code behavior or vendor benchmark constitutes approval.
+
+
+## Q02/Q03 updated dispositions
+- R04-G05 (receipt auto-approval) remains an intentional existing convention when StoreReceipt workflow is absent; finance and operations must decide whether that is suitable for Entrance and ensure it cannot be confused with AP recognition.
+- R04-G06 includes the separately persisted BillingSheet then approval-initialization boundary, in addition to the receipt save-path checks.
+- R04-G08 is reclassified from presumed missing-control defect to finance suitability decision for an intentional generic convention.
+- R04-G09 is reclassified: shared bank references across distinct BillingSheet charges are explicitly tested as valid; exact charge idempotency is the key.
+- R04-G10 requires external bank evidence qualification; approved Payment is not proof of settlement.
+- R04-G16 now has current Ghana source evidence, but the VAT withholding source inconsistency is an explicit blocker to rate configuration.
