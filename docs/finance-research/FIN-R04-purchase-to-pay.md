@@ -333,3 +333,8 @@ Q33 qualifies the one-time AddCashflowPayments backfills and production runbook.
 ## FIN-R04-Q34 — PO invoice valuation, line matching and due-date basis
 
 Q34 qualifies the separate PO invoice model. PO items carry material/UOM/quantity/price/currency, but invoice BatchItems carry only batch/manufacturer/quantity and lack a direct PO-item link. PurchaseOrderCharge carries amount and nullable currency; the shared payable resolver derives the payable from charges only. The create path checks manufacturer eligibility but does not perform quantity/price/currency matching. DueDate is based on record-creation date plus PO terms, with no supplier invoice date in the request/entity. Six proposed cases O237–O242 are added; R04-G03/G04/G13/G14 remain open. See [Q34](FIN-R04-Q34-po-invoice-valuation.md).
+
+
+## FIN-R04-Q35 — BillingSheet charge payee attribution and AP integrity
+
+Q35 confirms that BillingSheetCharge has no payee identity and Charge contains only Name/Description. PaymentRepository.ReportData.GetApLines assigns every charge to BillingSheet.SupplierId, so charges payable to a carrier, clearing agent or statutory authority would appear under the shipment supplier. Payment rows are linked to the charge but do not retain a payee/beneficiary snapshot. The charge-payment tests preserve one shared bank reference across multiple charges; Q22 remains controlling. Six proposed cases R04-O243–O248 are added. This advances R04-G13 and FIN-REVIEW-01 RV01-C04; FIN-D001 remains unchanged. See [Q35](FIN-R04-Q35-billingsheet-charge-payee.md).
