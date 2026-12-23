@@ -69,10 +69,11 @@ public sealed partial class LandedCostService
 
     /// <summary>
     /// Materials consumed on a production floor. Old records did not keep the production batch, so the floor tells them from what
-    /// R&amp;D trials and white placebo took straight from a store.
+    /// R&amp;D trials and white placebo took straight from a store. A quantity below zero is a leftover the store shelved, which
+    /// <see cref="Returned"/> already takes off from its return note.
     /// </summary>
     private async Task<List<Use>> Used(DateTime from, DateTime until) => (await db.MaterialBatchEvents.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
-        .Where(item => item.DeletedAt == null && item.Type == EventType.Consumed && (item.ConsumedAt ?? item.CreatedAt) >= from && (item.ConsumedAt ?? item.CreatedAt) < until
+        .Where(item => item.DeletedAt == null && item.Type == EventType.Consumed && item.Quantity > 0 && (item.ConsumedAt ?? item.CreatedAt) >= from && (item.ConsumedAt ?? item.CreatedAt) < until
             && (item.ProductionScheduleProductId != null || item.ConsumptionWarehouse.Type == WarehouseType.Production))
         .Select(item => new
         {

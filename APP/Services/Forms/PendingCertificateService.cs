@@ -108,6 +108,9 @@ public sealed class PendingCertificateService(
                     ? ProductAssayReportingRuntime.EffectiveCompliance(field, overrides[answer.FormField.FormSectionId])
                     : overrides[answer.FormField.FormSectionId];
             }
+            // As when the certificate is generated, a microbial limit decides the result whatever the preparer chose.
+            var microbialLimits = await Microbial.MicrobialLimitRuntime.Apply(db, response);
+            if (microbialLimits.IsFailure) return microbialLimits.Errors[0];
             response.CertificateNotes = string.IsNullOrWhiteSpace(notes) ? null : notes;
             response.CoaReturnKind = null;
             response.CoaReturnReason = null;
