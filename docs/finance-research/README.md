@@ -54,7 +54,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 ## FIN-R04 qualification addenda
 - [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md) — repository-pinned requisition, sourcing, PO invoice, shipment invoice, billing-sheet, receipt, payment and AP aging paths.
 - [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md) — GRA VAT Act 1151 guidance, WHT, import VAT, ICUMS and Companies Act accounting-record implications; includes an explicit conflicting-source gate.
-- [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 25 additional targeted cases, extending the 40 initial scenarios plus 28 qualification cases (68 total).
+- [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 25 additional targeted cases, extending the 40 initial scenarios plus 28 qualification cases (76 total).
 
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.

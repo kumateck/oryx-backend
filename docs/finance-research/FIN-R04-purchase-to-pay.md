@@ -178,3 +178,8 @@ FIN-R04 may be considered research-complete only when:
 6. Independent finance and QA reviewers record acceptance; implementation authorization remains separate.
 
 Next bounded tranche: FIN-R04-Q02 alternate writer and source-to-open-item trace; Q03 Ghana/local accounting and supplier-tax evidence; Q04 independent scenario and reconciliation oracle qualification. Do not reopen already recovered inventories or claim final closure before these are resolved.
+
+
+## FIN-R04-Q05 supplier credit and advance boundary
+
+The customer Costing credit note is not a supplier AP credit. The payment payable dispatcher supports BillingSheet, ShipmentInvoice, PurchaseOrderInvoice and CustomerInvoice only; no supplier advance class is established in the inspected source. The payment register's outgoing filter means non-CustomerInvoice, not supplier-only. Supplier spend reports approved paid outflows, not accrued AP or bank-cleared cash; missing FX conversions can be zeroed with warnings. See Q05 and oracles R04-O69–O76. These are bounded source findings and open finance design gates, not implementation authorization.

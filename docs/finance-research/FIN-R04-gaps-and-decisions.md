@@ -72,3 +72,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - Supplier bank-detail CRUD and a unique supplier/account/currency index are verified; independent beneficiary change verification, approval, change history and payment-time snapshot remain open.
 - Reporting exchange rates are implemented as currency + RateToBase + EffectiveDate. The AP/AR/cashflow report uses the latest rate on or before as-of date; this does not establish transaction-date accounting FX.
 - Missing FX rates are warnings, and the inspected AP aging builder sets rate to zero for the affected line. Data-quality warnings therefore require explicit review and cannot be ignored at signoff.
+
+
+## FIN-R04-Q05 additional open gates
+- Supplier credit/debit notes: no supplier AP credit document/allocation found in targeted source; define supplier return, price adjustment, rebate, overbilling and tax-credit processes.
+- Supplier advances: no payable type or independent advance allocation found; define recognition, approvals, settlement, allocation, refund and ageing.
+- Payment register classification: IsReceipt=false is all non-CustomerInvoice payables, not strictly supplier AP; decide whether future non-AP outflows need explicit categories.
+- Supplier spend report completeness: missing FX rate warning is accompanied by zero base conversion in totals; define blocking/incomplete status and preserve excluded amount visibility.
+- Customer credit-note separation: existing customer return note is explicitly not a customer-balance adjustment; its sales/AR financial effect is a separate customer-side scope and must not be repurposed for AP.

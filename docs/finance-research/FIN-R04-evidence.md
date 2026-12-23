@@ -104,3 +104,24 @@ A material inconsistency was identified: GRA's Act 1151 administrative guideline
 | `DOMAIN/Entities/Currencies/ExchangeRate.cs` | `43c773c84c0ec00c3e7aabf184a5be83385563ab` | RateToBase + EffectiveDate schema |
 
 The earlier "no supplier bank details" search inference is corrected: the model and CRUD routes exist. No dedicated bank statement import/reconciliation writer was found in the targeted code search. Bank master CRUD is not proof of beneficiary verification or settlement.
+
+
+## FIN-R04-Q05 supplier-credit and advance qualification
+
+Additional source pins:
+| Source | Blob SHA | Qualification |
+|---|---|---|
+| `APP/Services/Costing/CreditNoteService.cs` | `08233a7aacb3a176c73dd50c3044f5ff73183688` | Customer sales-return/rework credit note service |
+| `DOMAIN/Entities/Costing/CreditNote.cs` | `f48ba03b7007e2aeee52fffbb181903fd7d5a41d` | CreditNote belongs to CustomerId |
+| `API/Controllers/CreditNoteController.cs` | `350285816b894706efaf7588ec00fd4bc101b6a2` | Costing customer-return API |
+| `docs/credit-notes.md` | `437ab4ba450be990c1afb695f970ff02950d50e0` | Customer credit note does not affect stock or customer outstanding balance |
+| `APP/Repository/PaymentRepository.Register.cs` | `bb798de2b042cd8ac007852537a3bc982a2fe985` | IsReceipt=false includes every non-CustomerInvoice payable |
+| `DOMAIN/Entities/Payments/PaymentRegister.cs` | `873a527ca8b2312bb6285445ea2d8e4a304ad2e0` | Register response shape |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Four supported payable types; no supplier advance |
+| `APP/Repository/SupplierRelationshipRepository.Spend.cs` | `3107ce7710dc43d156fa06ca91d97248ff296bda` | Supplier spend is approved payment outflow, not AP accrual or bank settlement |
+
+Disposition:
+- Customer credit note is not a supplier credit; no supplier-credit entity/allocation found in targeted search.
+- No supplier-advance payable class or advance allocation lifecycle found in targeted payment dispatcher.
+- Outgoing payment register includes every non-AR payable; it is not supplier-only.
+- Supplier spend report is paid outflow and can understate base totals when FX warnings are ignored.

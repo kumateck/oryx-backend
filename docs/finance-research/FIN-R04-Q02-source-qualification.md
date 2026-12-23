@@ -160,3 +160,8 @@ Disposition: supplier bank master exists; previous statement that no supplier ba
 - These rates are reporting/base-currency conversions in the inspected path. They are not yet proven to be the authoritative transaction-date rates for supplier invoice recognition or settlement FX journals.
 
 Required decision: define source and rate type, effective date/time/time zone, quote direction, precision, approval, correction/reversal, transaction vs reporting purpose and warning treatment. A report with missing FX rates must not be presented as complete.
+
+
+## 2.8 Supplier credit, advances and payment-register boundary
+
+See [Q05 supplier credit, advance and payment-register qualification](FIN-R04-Q05-supplier-credits-advances.md). Exact source pins and the bounded distinctions are recorded there. The existing Costing credit note is a customer-return document, not a supplier AP credit. No supplier-advance payable class was identified in the targeted payable dispatcher. The outgoing payment-register filter is every non-CustomerInvoice payment, not a supplier-only classification.
