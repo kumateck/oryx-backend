@@ -133,3 +133,14 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q13-G03 — automatic proforma approval:** product/Finance owner must approve the no-workflow auto-approval risk treatment; it must not be represented as treasury approval.
 - **Q13-G04 — accepted service liability:** define final value from execution, verified completion, requester acceptance and actual consumed-material quantities/UOM/valuation.
 - **Q13-G05 — provider invoice and AP evidence:** obtain sanitized provider invoice, accepted work, tax/withholding/retention and Tally/bank match evidence.
+
+
+## FIN-R04-Q14 legacy payment writer gates
+- **Q14-G01:** confirm current/legacy scope of item shipment invoice and item billing charge flows.
+- **Q14-G02:** match item invoice/charge, supplier invoice, GRN and Tally source evidence.
+- **Q14-G03:** define Store Memo PurchasedAt and ServiceMemo Paid separately from payment instruction, approval and settlement.
+- **Q14-G04:** sanitized production extracts and supplier statements quantify legacy flags and overlap; no production data accessed.
+- **Q14-G05:** bank/cash evidence, reversals, partial allocations, FX and value dates.
+- **Q14-G06:** exhaustive desktop/API/import/job/migration/SQL/database writer inventory.
+- **Q14-G07:** resolve no-workflow Payment auto-approval under inherited maker-checker gates.
+- **Q14-G08:** independent authorization and actor/audit review for all mark-paid endpoints.
