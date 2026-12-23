@@ -83,3 +83,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-14: What tax adjustment and supporting evidence are required for sales return, re-work, damaged/short goods and post-approval cancellation?
 - D05-15: When an approved note is cancelled, what linked AR/tax reversal or replacement document is required while preserving its original serial/number?
 
+
+
+## Q05 additions — customer terms, due dates and credit enforcement
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G26 | Critical, V: current CommercialTransaction invoice generation stores invoice code/time but no TermsOfPaymentId or DueDate; Customer master has default terms | Define and snapshot terms/due-date basis for every legal customer invoice/open item while preserving commercial documents | AR + Sales + Engineering / R05 |
+| R05-G27 | High, V: legacy invoice due date uses explicit request terms or customer default and nullable DueDays; focused invoice tests do not cover terms/date behavior | Qualify override authority, due-date base date, inclusive boundaries, unknown terms and frozen snapshot with customer contract examples | AR + Finance / R05 |
+| R05-G28 | Critical, V/S: IsWithinCreditLimit has no production caller in focused source search; original roadmap says not to wire it into order flow automatically | Management must decide whether and where credit limits block quotations, customer PO approval, loading or dispatch, with override governance | Management + Finance / R05 |
+| R05-G29 | High, V: GetAvailableCredit converts using rates effective at DateTime.UtcNow and has no as-of argument | Approve FX date/source for live credit checks and separate historical credit reconstruction from current exposure | Finance + Treasury / R05,R08 |
+| R05-G30 | High, V: migration leaves ambiguous DueDays and invoice DueDate null; AR aging reports DueDateUnknown | Remediate terms from signed contracts or retain explicit unknown; do not infer zero-day terms | AR + Finance / R05,R12 |
+| R05-G31 | Critical, V: credit exposure uses legacy approved InvoiceAmounts and payments only; Q01 identified omitted CommercialTransaction invoices and CreditNotes | Reconcile unified exposure before enabling credit-limit enforcement; include credits, advances and other eligible open-item states | AR + Finance / R05 |
+
+## Additional decisions requiring Management/Finance evidence
+
+- D05-16: Which document/status is the credit-control gate: quotation acceptance, commercial invoice approval, customer PO reconciliation, loading, dispatch or another point?
+- D05-17: Can invoice-level payment terms override customer defaults; who may approve the override and what evidence is retained?
+- D05-18: Is DueDate calculated from invoice generation, issue, delivery, customer receipt or another contractual date?
+- D05-19: Which FX rate date/source converts open invoices into the customer's credit-limit currency?
+- D05-20: How are disputed invoices, deposits, unapplied receipts, credit notes, overdue balances and approved exceptions included in credit exposure?
+

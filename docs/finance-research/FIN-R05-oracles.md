@@ -93,3 +93,23 @@ These are proposed specifications only. They do not approve recognition date, ba
 | R05-O52 | Original invoice is voided or no original price is available | Block SalesReturn valuation; allow zero-value Rework only where operationally valid; do not invent a price |
 
 These are proposed specifications only. They do not approve tax treatment, AR posting, customer refund or revenue recognition.
+
+
+## Q05 — customer terms, due-date and credit-control scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O53 | Legacy Invoice uses customer default TermsOfPayment with DueDays | Snapshot selected terms and due date using the approved date basis; later customer-term edits do not rewrite issued invoice |
+| R05-O54 | CreateInvoice supplies an explicit TermsOfPaymentId different from customer default | Explicit override is retained with actor/reason/authority under approved policy; due date derives from selected terms |
+| R05-O55 | Customer has no terms or selected terms have null DueDays | Preserve null DueDate and report DueDateUnknown; do not assume due on receipt |
+| R05-O56 | Customer default terms change after legacy invoice creation | Existing Invoice.DueDate and TermsOfPaymentId remain unchanged; new invoices use the new effective terms |
+| R05-O57 | Legacy migration sees ambiguous terms name or inconsistent linked terms | Leave DueDays/DueDate unknown and raise data-quality exception; no guessed payment period |
+| R05-O58 | Current CommercialTransaction invoice is generated for a customer with default terms | Expose missing terms/due-date snapshot as a qualification gap; no fabricated DueDate or silent legacy Invoice duplicate |
+| R05-O59 | Additional order value exceeds current calculated credit limit | Behavior follows an explicitly approved gate/override policy; do not introduce an undocumented block into existing order workflow |
+| R05-O60 | Customer has open invoices from both commercial and legacy invoice populations | Unified credit exposure includes each eligible legal open item once, with credit/receipt allocations reconciled |
+| R05-O61 | Customer has approved credit note and outstanding legacy invoice | Exposure follows approved AR credit allocation; operational credit-note status alone must not silently change AR |
+| R05-O62 | Customer credit exposure includes foreign-currency invoices | Convert using approved FX date/source and preserve original-currency balances; missing rate blocks or warns per approved policy |
+| R05-O63 | Customer terms override or credit-limit exception is granted | Retain approver, reason, evidence, effective interval and immutable decision history |
+| R05-O64 | Customer credit exposure is reconstructed for a historical date | Use an approved historical event/snapshot model, not today's invoice/payment/terms/FX state |
+
+These are proposed specifications only. They do not authorize a credit block, customer terms override, revenue recognition date or journal policy.

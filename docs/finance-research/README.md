@@ -17,7 +17,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
-| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q04 qualify invoice/receivables, dispatch/POD, customer receipts and credit-note lifecycle; acceptance and implementation remain held |
+| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q05 qualify invoice/receivables, dispatch/POD, receipts, credit notes and customer credit/terms; acceptance and implementation remain held |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
 | FIN-R08 | Treasury, bank, FX | Pending |
@@ -118,8 +118,9 @@ Together they form one contiguous, unique range O01–O248. Local copies inside 
 - [Q02 — Dispatch, proof of delivery and invoice-report lineage](FIN-R05-Q02-dispatch-pod-revenue-boundary.md)
 - [Q03 — Customer receipts, payment application and bank settlement](FIN-R05-Q03-customer-receipt-settlement.md)
 - [Q04 — Sales-return credit-note lifecycle and original-sale lineage](FIN-R05-Q04-credit-note-lifecycle.md)
+- [Q05 — Customer terms, invoice due dates and credit-limit enforcement](FIN-R05-Q05-customer-credit-terms.md)
 - [Initial workstream scope and research method](FIN-R05-order-to-cash.md)
 - [Gaps and decision register](FIN-R05-gaps-and-decisions.md)
 - [Synthetic acceptance and reconciliation oracles](FIN-R05-oracles.md)
 
-Q01–Q04 are source-qualified research tranches only. The customer-invoice report includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Current and legacy dispatch/POD lineages, customer receipt settlement gaps, and credit-note batch/price lifecycle are documented. Approved credit notes still lack an AR open-item, tax adjustment and refund integration in the inspected paths. No policy, implementation, release or Tally cutover is authorized.
+Q01–Q05 are source-qualified research tranches only. The customer-invoice report includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Current and legacy dispatch/POD, customer receipt, credit-note and due-date/credit-control gaps are documented. CommercialTransaction invoices do not snapshot payment terms/due dates in the inspected path; credit-limit enforcement is not wired by the inspected method. No policy, implementation, release or Tally cutover is authorized.
