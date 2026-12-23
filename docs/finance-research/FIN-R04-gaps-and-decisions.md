@@ -80,3 +80,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - Payment register classification: IsReceipt=false is all non-CustomerInvoice payables, not strictly supplier AP; decide whether future non-AP outflows need explicit categories.
 - Supplier spend report completeness: missing FX rate warning is accompanied by zero base conversion in totals; define blocking/incomplete status and preserve excluded amount visibility.
 - Customer credit-note separation: existing customer return note is explicitly not a customer-balance adjustment; its sales/AR financial effect is a separate customer-side scope and must not be repurposed for AP.
+
+
+## FIN-R04-Q07 additional gates
+- **Q07-G01 — memo purchase reconciliation:** `MarkMemoItemAsPaid` creates a stock receipt without a Payment row. Reconcile this operational source to supplier cash/expense evidence and Tally; do not treat PurchasedAt as bank settlement.
+- **Q07-G02 — payment settlement:** Payment approval has no bank statement line or settlement identity. Define statement ingestion, allocation, matching, reversals, bank fees and unmatched balances.
+- **Q07-G03 — supplier beneficiary controls:** supplier bank CRUD is protected by contract-management permission and duplicate key only in the inspected path. Require independent account verification, maker/checker, effective-dated history and audit before disbursement.
+- **Q07-G04 — payment index and deployment:** verify the two payment-reference migrations are applied in each target DB and test concurrent BillingSheet charge payment under PostgreSQL. Rejected-reference reuse policy remains explicit.
+- **Q07-G05 — PO invoice correction:** define immutable supplier-document evidence, invoice number uniqueness, approval and post-recognition correction/reversal policy.
+- **Q07-G06 — complete writer inventory:** finish X01/X02 over every API, desktop/offline, background, import, raw SQL, repair and migration path. Search results alone are not closure.
