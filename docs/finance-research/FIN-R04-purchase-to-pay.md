@@ -297,3 +297,13 @@ Q27 qualifies the Payment state model, API mutation surface, duplicate-reference
 ## FIN-R04-Q28 — FX rate provenance and report completeness
 
 Q28 qualifies rate records, base-currency maintenance and three report conversion paths. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates cause aging to value lines at zero, cashflow to omit lines and supplier spend to sum null base amounts as zero, each with warnings. Rate records lack source/purpose/approval/correction metadata in the inspected contract; base currency is a mutable flag and rate maintenance uses CanRecordPayment. Six proposed cases O198–O203 are added. R04-G15 is expanded but remains open. See [Q28](FIN-R04-Q28-fx-valuation.md).
+
+
+## FIN-R04-Q29 — supplier invoice identity and duplicate payable prevention
+
+Q29 advances Q19-G04 by qualifying the three procurement document identities. PurchaseOrderInvoice create/update does not check duplicate Code and the model snapshot has no unique Code index. ShipmentInvoice creation checks Code in application code, but the snapshot has no unique Code index and the inspected update path does not recheck it. BillingSheet creation checks for an existing InvoiceId, but the snapshot's InvoiceId index is non-unique. PaymentRepository.Payables resolves BillingSheet, ShipmentInvoice and PurchaseOrderInvoice as separate payable types. These source findings expose concurrency and cross-document identity questions, not proof of production duplicates. Six proposed cases R04-O204–O209 are added; legal invoice meaning and no-double-count policy remain unresolved. See [Q29](FIN-R04-Q29-supplier-invoice-identity.md).
+
+
+## FIN-R04-Q30 — payment allocation integrity, concurrency and persistence failures
+
+Q30 confirms positive safeguards: RecordPayment validates positive amount, payable/currency identity and outstanding balance inside a Serializable relational transaction; ReviewPayment repeats the balance check before approval in its own Serializable transaction. PaymentBalanceQuery aggregates by currency and clamps outstanding to zero. However, RecordPayment maps every DbUpdateException to Payment.Duplicate, and the inspected PaymentRepositoryTests use EF InMemory without exercising RecordPayment, relational concurrency, serialization failures or concurrent approvals. There is no explicit overpayment/unapplied-credit disposition in the inspected balance contract. Six proposed cases R04-O210–O215 are added. Existing safeguards are not runtime-qualified until PostgreSQL concurrency tests execute. See [Q30](FIN-R04-Q30-payment-allocation-integrity.md).

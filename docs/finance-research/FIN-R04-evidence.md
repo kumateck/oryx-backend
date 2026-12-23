@@ -290,3 +290,42 @@ Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's pay
 Q28 exact pins: PaymentRepository.Reports `0e596230c07bfae3629c4b40ceea8acb8d813c14`; PaymentRepository.ReportData `b0457f582cedc97df38ee84be7c4080296240318`; SupplierRelationshipRepository.Spend `3107ce7710dc43d156fa06ca91d97248ff296bda`; PaymentRepository.Configuration `e8b4ba71439c1225479780c3b965467b60fd6c5b`; PaymentRepository.Register `bb798de2b042cd8ac007852537a3bc982a2fe985`; Currency `60f7c3e16be132bed3399f68a86a5a2f50057590`; ExchangeRate `43c773c84c0ec00c3e7aabf184a5be83385563ab`; PaymentController `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b`; PaymentRepositoryTests `d9d8f2b8015336a5b8950805645beea26b694333`; PaymentRegisterTests `19db193033c8bf422ae9066505d80502803de2f0`; migration `346fdceb361bdfcb31c12a290ef4ceb911f75429`.
 
 ExchangeRate records only currency, RateToBase and EffectiveDate plus inherited creation audit; no source, rate purpose, approval or correction lineage. Base currency is a mutable current flag. Rate creation and base-currency change use CanRecordPayment. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates are handled inconsistently: aging uses rate zero, cashflow skips the line, spend sums null base amounts as zero while warning. Six proposed cases O198–O203; no tests executed.
+
+
+## FIN-R04-Q29 — supplier invoice identity and duplicate payable prevention
+
+Baseline: `884def319f365b4740b95ec33089e7496e7f1108`; Q28 FX valuation/completeness is present on target. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/PurchaseOrders/PurchaseOrderInvoice.cs` | `aa39616db29f7ca0075d9235d8656abecd073bbc` | PO invoice code, PO link, batch and charges |
+| `DOMAIN/Entities/PurchaseOrders/Request/CreatePurchaseOrderInvoiceRequest.cs` | `8eb86384377e542b2f7c2a2311a517ee5d04e2d3` | Caller-supplied PO invoice code and lines |
+| `DOMAIN/Entities/PurchaseOrders/BillingSheet.cs` | `c37c1aec4435145c078c080568460f492a993300` | BillingSheet code and InvoiceId link |
+| `DOMAIN/Entities/Shipments/ShipmentDocument.cs` | `015b3254b73fda526b5a855ce0b20221bdf117ea` | ShipmentInvoice code/supplier/amount |
+| `APP/Repository/ProcurementRepository.cs` | `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7` | PO invoice create/update and BillingSheet create checks |
+| `APP/Services/Procurement/ShipmentInvoiceCreation.cs` | `98a85c704b787c98e65f560c9aaaf598222dd952` | ShipmentInvoice create-time Code check |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Three separate supplier payable resolvers |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Distinct PayableType identities |
+| `INFRASTRUCTURE/Migrations/ApplicationDbContextModelSnapshot.cs` | `ea72b561847efde8c6f49c5d1d97e4e85f31264f` | No unique PO invoice Code/ShipmentInvoice Code/BillingSheet InvoiceId index |
+| `API/Controllers/ProcurementController.cs` | `910816592ace96b63acc03f9b4362298a8` | PO invoice create/update/delete routes |
+| `tests/APP.Tests/Repository/BillingSheetPricingTests.cs` | `9e2c6e8ae3566e03b6fecb4c519e1c44f5e7868e` | Read/pricing tests, no duplicate InvoiceId case in inspected file |
+| `tests/APP.Tests/Repository/ShipmentInvoiceCreationTests.cs` | `73eeedb267a98841e43733e03e4b1f72b3728e98` | Creation tests, no duplicate Code case in inspected file |
+
+Observed: PO invoice create/update has no duplicate Code check and the model snapshot has no unique Code index; ShipmentInvoice create has an application-level duplicate Code check but no unique database index and update has no duplicate check; BillingSheet create checks InvoiceId in application code but snapshot index is non-unique. Payment resolves the three document types as separate payable classes. These findings establish bounded source behavior, not production duplicates or deployed index state. No tests executed.
+
+
+## FIN-R04-Q30 — payment allocation integrity, concurrency and persistence failures
+
+Baseline: `9be8ccf7b67331e4248f8a7fc0a73cf8b1ab755d`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `APP/Repository/PaymentRepository.cs` | `220ea3efa8b63ffae8ab70ed39b916adbc95907e` | Serializable record/review and overpayment checks; broad DbUpdateException mapping |
+| `APP/Repository/PaymentBalanceQuery.cs` | `bb2812445b7090918ff1f5ce78ac0951405d4b16` | Approved payment aggregation by currency; OutstandingBalance clamp |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Source payable totals/currency components |
+| `APP/Repository/PaymentRepository.ReportData.cs` | `b0457f582cedc97df38ee84be7c4080296240318` | AP payment sums by payable identity/currency |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Payment amount/currency/approval identity |
+| `API/Controllers/PaymentController.cs` | `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b` | Payment recording/review API |
+| `tests/APP.Tests/Repository/PaymentRepositoryTests.cs` | `d9d8f2b8015336a5b8950805645beea26b694333` | In-memory balance/AP aging tests, no record/concurrency tests |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Approval workflow tests, no concurrent approval test in inspected file |
+| `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated charge payment tests; Q22 controls |
+
+RecordPayment and ReviewPayment both use Serializable transactions for relational providers and recheck outstanding balances; PaymentBalanceQuery aggregates by currency and clamps outstanding at zero. RecordPayment maps any DbUpdateException from SaveChanges to Payment.Duplicate, which is broader than a duplicate-key error. Existing PaymentRepositoryTests use EF InMemory and do not exercise relational isolation/concurrency. No tests executed.
