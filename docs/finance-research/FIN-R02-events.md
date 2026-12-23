@@ -154,5 +154,19 @@ See [Q02 exact source and schema evidence](FIN-R02-qualification-02.md). Non-pos
 
 See [Q03 evidence and consolidated disposition](FIN-R02-qualification-03.md). Do not treat separate operational representations as independent obligations.
 
+## Consolidated closure refinements (FIN-R02-Q04)
+
+| ID | Event refinement | Writer evidence | Proposed economic boundary | Control |
+|---|---|---|---|---|
+| E113 | R&D store issue and immediate consumption | RndStockRequisitions L59–99; RndMaterialService L225–249 | One issue/consumption financial effect, project dimension; no second charge on weighing or test completion | Lot, trial, issue, signed consumption and original cost; R&D capitalization policy open |
+| E114 | R&D return, destruction and missing variance reconciliation | RndMaterialService L318–344 | Reverse returned portion at original approved cost; destroyed/missing classification not second inventory decrease | Reconciled lot once, negative consumption event, deviation and eligibility |
+| E115 | Supplier bank master create/edit/delete | SupplierRelationshipRepository.Banking L19–75; SupplierController.Banking L11–46 | No GL; controlled beneficiary configuration distinct from actual bank account or settlement | Verified beneficiary change, independent release, immutable version, restricted access |
+| E116 | Customer credit limits and exposure calculation | CustomerRepository.Credit L11–80 | Read-only exposure/control; not ECL or GL; reconcile invoice/credit route coverage | Legacy invoice amounts and current approved payments, preferred currency at current FX; separate provision policy |
+| E117 | QC sampling/result release/retest completion | MaterialSamplingRepository L15–45; ResponseFinalApproval L63–127; MaterialRetestCompletion | Quality eligibility not acquisition or new revenue; impairment evidence separate | Preserve readiness and QA authorization; identify actual consumed sample material before accounting |
+| E118 | Payroll compensation and approved statutory/bank advice exports | PayrollRepository.Compensation; PayrollRepository.Returns; PayrollControlTests L121–164 | Inputs and exported reports not separate cash/GL; approved pay liabilities and settlement separate | Effective dates, own-pay restriction, named preparer possible, restricted access and qualified statutory format |
+| E119 | Supplier spend summary | SupplierRelationshipRepository.Spend L10–82 | Read-only payment summary, not statutory expense or complete AP spend | Payment-date filter, three payable types, rate as of payment date, warnings for absent rates |
+
+[Individual 119-event disposition register](FIN-R02-event-disposition.md) and [consolidated exit](FIN-R02-closure.md) give source boundaries and residual gates.
+
 ## Required contract for next qualification
 For each row: identify action method and exact persisted source/change, alternate writer/repair/migration, before/after status, authoritative timestamp, owner, data completeness, effective valuation and tax rules, reversibility, mapping to canonical accounts, per-line dimensions, posting failure handling and exact expected journal(s). A V flag does not mean this work is finished. Cases with P or S must not be implemented as if observed. Reconcile every event once at document and economic-obligation level, not just event ID.
