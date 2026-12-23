@@ -148,3 +148,14 @@ The payment register is a receipt/payment event list keyed by PayableId and does
 The supplied AR `asOf` date affects aging buckets and FX rate resolution, but the source invoice query and approved-payment aggregation are not cutoff-filtered. This preserves FIN-R02 F01 as an open historical cutoff gate. A separate recorded-state report-history mechanism exists, but Q07 does not assume that the relevant AR/customer invoice endpoints are enrolled or that recorded-state equals accounting-effective history.
 
 No dedicated customer statement endpoint was identified in the bounded API/report search. Q07 therefore records a source completeness and reconciliation gap, not a claim that no external/manual statement exists. It adds R05-O77–O88; all remain proposed and unexecuted. See [Q07 source qualification](FIN-R05-Q07-customer-account-reconciliation.md).
+
+
+## 10. Q08 — CRM quotation submission, department orders and commercial price lineage
+
+Q08 qualifies the current CRM path described by the Entrance finished-goods workflow. It is a quantity/delivery request: submit creates one approved customer ProductionOrder and one department CPO per represented department, with CPO demand linked to the order. The current CRM quote does not snapshot a unit price or discount. Submitted edits update the same quotation/order/CPOs until full packing, with a packed-quantity floor but no explicit new quotation revision/reason/approval record in that route. Hold/release uses required notes and a separate history list.
+
+Commercial price is established later when Costing consolidates actual packing lists. The transaction stores the price source and pricing date, resolves the active customer agreement or effective Price List Master, applies the production-order discount, and prices actual packed quantities. The PFI/invoice then share that price snapshot; the customer PO must match the PFI exactly before the transaction becomes Approved.
+
+The repository also retains the earlier priced CustomerController quotation route and amendment workflow on the same CustomerQuotation entity. It has different price, approval, conversion and revision semantics. The CRM migration resets pre-existing root quotations to Draft and detaches old ProductionOrder source links, but does not remove the earlier route from the inspected API. The canonical Entrance route and binding price/acceptance point remain explicit decisions.
+
+Q08 adds R05-G43–G48 and R05-O89–O100; all scenarios are proposed and unexecuted. See [Q08 source qualification](FIN-R05-Q08-crm-quotation-order-price-lineage.md).

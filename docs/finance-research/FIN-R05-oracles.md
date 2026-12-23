@@ -153,3 +153,23 @@ These are proposed specifications only; they do not approve legal void, tax corr
 | R05-O88 | Customer statement is compared to AR control and Tally customer ledger | Opening + debits − credits/allocations ± adjustments = closing; subledger-to-control and Tally differences are itemized, owned and signed off |
 
 These are proposed specifications only. They do not approve recognition dates, statement legal form, FX policy, credit allocation or Tally cutover.
+
+
+## Q08 — CRM quotation, CPO and commercial price-lineage scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O89 | Draft CRM quotation contains products from Beta, Tablet and Syrup departments | Preserve requested packs/shipper/loose quantities and delivery dates; do not invent a selling price where the CRM route is quantity-only |
+| R05-O90 | Submit a CRM quotation with products in multiple departments | Create exactly one customer ProductionOrder and one active CPO per represented department; every CPO demand links to the correct order line |
+| R05-O91 | Duplicate or concurrent submission of the same CRM quotation | Do not create duplicate customer orders or duplicate CPO demands; preserve source quotation identity and idempotent result |
+| R05-O92 | Edit a submitted CRM quotation before packing is complete | Update the existing order and CPO demands consistently; preserve department grouping and fulfilment links |
+| R05-O93 | Reduce a submitted quotation line below packs already on packing lists | Reject without mutation; retain existing quantity, CPO demand and packing-list references |
+| R05-O94 | All products of a submitted quotation are fully packed | Refuse further quotation/order edits; retain final submitted demand and CPO history |
+| R05-O95 | Hold and release a CRM quotation | Require a note for each transition; held quote blocks edits/copy/delete/submit; retain actor/time/note history |
+| R05-O96 | Customer agreement or Price List Master changes after CRM submit but before commercial consolidation | Apply only the approved price-lock policy; store selected source, revision/agreement, pricing date, currency and PFI amount |
+| R05-O97 | Same customer order is accessed through CRM and earlier CustomerController quotation route | Enforce canonical route decision; no conflicting status, duplicate order, price overwrite or bypass of required revision/approval |
+| R05-O98 | Commercial transaction PFI/invoice is generated and sent | Invoice is generated from PFI price snapshot; PFI and packing lists are sent to customer, invoice remains internal as specified |
+| R05-O99 | Customer PO differs from PFI on packs, unit price, currency, line count or attachment | Refuse reconciliation; do not mark commercial transaction Approved or permit approved-order path |
+| R05-O100 | Customer PO exactly matches PFI after document approval | Require PO number/date/attachment and one-to-one line match; transition to Approved with actor/time evidence and preserve PFI/PO link |
+
+These are proposed specifications only. They do not approve customer acceptance, pre-PO production exposure, price-lock date or revenue recognition.
