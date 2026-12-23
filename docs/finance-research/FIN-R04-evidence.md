@@ -352,3 +352,10 @@ The CreditNote entity/service/controller is customer-only and links returned bat
 
 ## FIN-REVIEW-01 correction cross-reference
 RV01-C03 corrects the recorder self-review interpretation in Q25: the existing test's refusal is caused by a missing BillingSheet, not a self-review prohibition. A temporary local test with a valid BillingSheet succeeded in approving the recorder's own payment. See [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). This is a source-review correction, not a committed regression test or independent acceptance.
+
+
+## FIN-R04-Q32 correction RV01-C01 — raw/packaging receipt lineage and quantity
+
+Additional source pins: `APP/Repository/ProcurementRepository.cs` `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; `APP/Repository/WarehouseRepository.cs` `7802801553b5b2705ce95738e7dfcbf233cce27c`; `APP/Repository/MaterialRepository.cs` `eea81b4a5437753fd84b1c5697be099b4825e5b4`; `APP/Services/Procurement/ShortageReceiptPreparation.cs` `1599f6d82e560560a4bca0ef4bdbe33d0e4bce9e`; `DOMAIN/Entities/Warehouses/Warehouse.cs` `0b0ea38d12d4bd0defdd784c24d13cf61b1d5948`; `DOMAIN/Entities/Checklists/Checklist.cs` `00c31ef751a3ed7b5317ca69d38da1229115ae6f`; `DOMAIN/Entities/Shipments/ShipmentDocument.cs` `015b3254b73fda526b5a855ce0b20221bdf117ea`.
+
+The verified chain is ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN. Distributions may cover multiple invoice lines. Checklist accepts an optional ShipmentInvoiceId that the inspected create path does not compare with the distribution's invoice. General ordinary receipt creation does not reconcile the sum of physical batches to the distribution/invoice quantity; ShortageReceiptPreparation performs a specific make-up-delivery check only. See Q32 and FIN-REVIEW-01 RV01-C01. No tests executed.
