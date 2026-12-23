@@ -305,3 +305,13 @@ Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 ar
 - **Q32-G07:** Define ordinary raw/packaging physical count versus distributed/invoice quantity, partial receipt, overage/shortage, tolerance, rejected quantity and make-up delivery behavior.
 - **Q32-G08:** Make DistributedRequisitionMaterial.ShipmentInvoiceId authoritative for Checklist; reject or derive conflicting caller-supplied Checklist.ShipmentInvoiceId.
 - **Q32-G09:** Define exact per-invoice-line allocation of accepted physical batch quantities for distributions spanning multiple ShipmentInvoiceItems; reconcile ReceivedQuantity as derived evidence, not proof of receipt.
+
+
+## FIN-R04-Q32 GRN atomicity and supplier-receipt gates
+
+- **Q32-G01:** Make GRN header, batch assignment, checklist status and audit events one atomic transaction.
+- **Q32-G02:** Define idempotency/replay and reject already-linked batches except through governed correction.
+- **Q32-G03:** Validate missing/duplicate/ineligible batch IDs before persistence.
+- **Q32-G04:** Define eligible receipt/title/QC/ownership slice for GRNI/AP; GRN alone is not supplier invoice or settlement.
+- **Q32-G05:** Keep supplier GRN, internal production GRN, StoreReceipt and ItemGRN source classifications separate.
+- **Q32-G06:** Execute PostgreSQL failure-injection/concurrency tests and obtain sanitized GRN, PO, supplier invoice and Tally evidence; none accessed in Q32.
