@@ -170,3 +170,14 @@ By contrast, the Price List Master is a controlled revision: draft → review �
 CommercialTransactionLine retains the actual price, currency, source and agreement/list revision identity. Earlier quotation/order records retain amounts and some list revision IDs but not a customer agreement revision identity. Historical agreement reconstruction is therefore weaker than the transaction's own price snapshot.
 
 Q09 adds R05-G49–G54 and R05-O101–O112; all scenarios are proposed and unexecuted. See [Q09 source qualification](FIN-R05-Q09-pricing-agreement-governance.md).
+
+
+## 12. Q10 — Manual price overrides, discounts and production-order edit integrity
+
+Q10 qualifies the earlier priced quotation path and the generic production-order update route. The earlier quotation accepts manual UnitPrice and DiscountPercent, or resolves price from agreement/master. Conversion copies price, currency, list revision and discount into ProductionOrderProducts. Controlled amendments require reason, revision, approval and packed-quantity/stock safeguards.
+
+However, the generic ProductionOrder PUT is separately authorized by CanEditOrder. It replaces order lines from a request DTO that has no UnitPrice, DiscountPercent or fulfilled-quantity fields, re-resolves price and does not check quotation linkage, CPO synchronization, packing/fulfilment state or a live commercial transaction. This is a separate order-mutation path outside the controlled amendment contract.
+
+The legacy PFI snapshot uses saved ProductionOrder UnitPrice and applies its discount. The current CommercialTransaction pricing service resolves agreement/master price at consolidation date and applies the order discount; it does not read the stored UnitPrice. Q10 records the need for one authorized price-lock/source contract and consistent billing paths.
+
+Q10 adds R05-G55–G60 and R05-O113–O124; all scenarios are proposed and unexecuted. See [Q10 source qualification](FIN-R05-Q10-discount-price-override-controls.md).

@@ -193,3 +193,23 @@ These are proposed specifications only. They do not approve customer acceptance,
 | R05-O112 | Customer agreement changes between quotation, order and packing-list consolidation | Apply the approved price-lock contract; explain any difference with source agreement/master revision and effective date |
 
 These are proposed specifications only. They do not approve agreement governance, pricing exceptions, customer contract interpretation or accounting policy.
+
+
+## Q10 — manual price, discount and production-order edit scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O113 | Create a priced quotation with an explicit manual UnitPrice and DiscountPercent | Store the entered net/gross basis, currency, override reason/source and approval evidence; do not mislabel it as a list revision |
+| R05-O114 | Create a quotation with omitted UnitPrice and an active agreement/master price | Resolve the correct source, currency and revision; apply discount once and preserve source identity |
+| R05-O115 | Submit discount values below zero, above 100 or above an approved role threshold | Reject or route for required independent approval; never silently clamp or accept |
+| R05-O116 | Convert an approved quotation to a ProductionOrder | Carry unit price, discount, currency and source lineage exactly; order value reconciles to quotation |
+| R05-O117 | Amend a converted quotation with a price/discount change | Require reason, new immutable revision and approval; apply only after approval and preserve supersession history |
+| R05-O118 | Generic ProductionOrder PUT targets an order with SourceCustomerQuotationId | Refuse or route through controlled quotation amendment; do not bypass reason, approval, packed floor or stock checks |
+| R05-O119 | Generic ProductionOrder PUT targets a partially packed order | Preserve all fulfilled quantities, packing-list links and CPO demands; reject any reduction below already packed/departed quantity |
+| R05-O120 | Generic ProductionOrder PUT targets an order already in a CommercialTransaction or with customer PO reconciled | Refuse direct mutation or create an approved linked correction/revision; preserve existing commercial snapshot |
+| R05-O121 | Customer agreement/master price changes after quotation but before commercial consolidation | Apply the approved price-lock rule; any repricing is explicit, authorized and traceable to the correct source revision |
+| R05-O122 | Legacy ProformaInvoice path and CommercialTransaction path price the same authorized order/packing facts | Both produce the same approved net unit price, discount, currency and amount, or a documented route-specific contract blocks interchange |
+| R05-O123 | CommercialTransaction is recosted after a packing-list revision | Preserve prior price/discount snapshot and calculate new approved snapshot once; no discount reset or double application |
+| R05-O124 | Invoice is generated from approved PFI after discount/override | Invoice amount, currency, price source and discount reconcile exactly to the approved PFI and original customer authorization |
+
+These are proposed specifications only. They do not approve discount thresholds, manual override authority, price-lock date or accounting policy.
