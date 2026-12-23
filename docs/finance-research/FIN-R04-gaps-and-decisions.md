@@ -285,3 +285,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q30-G04:** Classify persistence exceptions by provider/constraint; distinguish duplicate from other persistence failures and define retryable errors.
 - **Q30-G05:** Define multi-currency payable allocation, precision and rounding for split-currency source documents.
 - **Q30-G06:** Obtain independent Finance/QA approval and sanitized bank/AP evidence; not accessed in Q30.
+
+
+## FIN-R04-Q31 supplier credit, advance, return and refund gates
+
+- **Q31-G01:** Classify supplier returns, rejected receipts, claims, credit/debit notes, rebates and refunds as distinct financial events.
+- **Q31-G02:** Define supplier advance asset recognition, authorization, bank settlement, invoice allocation, refund and unused balance.
+- **Q31-G03:** Define supplier credit note tax/VAT/withholding treatment, currency, original invoice linkage and allocation across open items.
+- **Q31-G04:** Define inbound refund evidence, bank reconciliation, supplier statement matching and balance recognition point.
+- **Q31-G05:** Obtain sanitized supplier return, credit/debit note, advance, refund bank advice and Tally vouchers; none accessed in Q31.
+- **Q31-G06:** Independent Finance/QA acceptance; Q05/Q18 research is supplemented, not policy-approved.
