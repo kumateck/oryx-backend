@@ -260,3 +260,26 @@ RecordPayment immediately sets Approved when Payment workflow is missing or has 
 Q26 exact pins: ProcurementRepository `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; PurchaseOrder `60c742a3d7d5fe65876b2faef30a2d8c8941ca80`; RevisedPurchaseOrder `c21ba12d1f8fc77741093d4e43959048e5d85906`; ProcurementController `910816592ace96b63acc03f9b4362298a8`; ShipmentInvoiceCreation `98a85c704b787c98e65f560c9aaaf598222dd952`; ShipmentDocument `015b3254b73fda526b5a855ce0b20221bdf117ea`; MaterialPipelineQuery `7ca1b271ac4f113344a343c89df451ab9bd3d09b`; MaterialPipelineQueryTests `108c52f4bb22e5fc38c46cc1dc9904d62136b20c`; ShipmentInvoiceCreationTests `73eeedb267a98841e43733e03e4b1f72b3728e98`.
 
 ShipmentInvoiceCreation increments PO line QuantityInvoiced and sets PartiallyLinked until every line is fully invoiced. Update/revise/delete guards reject only Linked, so PartiallyLinked POs remain mutable; line quantity revisions do not check QuantityInvoiced, and RemoveItem deletes the line. CancelPurchaseOrder sets Cancelled without inspected downstream invoice/receipt/payment checks. MaterialPipelineQuery excludes Cancelled/Revised POs. Six proposed cases O186–O191; no tests executed.
+
+
+## FIN-R04-Q27 — payment rejection, retry, reversal and payable integrity
+
+Baseline: `33d42aa0d210247f469d31df99e2e89011a9fb3c`; Q26 partially linked PO lifecycle is present on target. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Payment state and payable identity |
+| `DOMAIN/Entities/Payments/PaymentRequests.cs` | `0b6dfb062acfc97a2bcf08eb1d61aa5c7948fe73` | Record/review contracts |
+| `DOMAIN/Entities/Payments/PaymentDtos.cs` | `709d9763f44ee1b2adf93752e2f5a09b7a780920` | Detail DTO |
+| `DOMAIN/Entities/Payments/PaymentRegister.cs` | `873a527ca8b2312bb6285445ea2d8e4a304ad2e0` | Register state filters |
+| `APP/Repository/PaymentRepository.cs` | `220ea3efa8b63ffae8ab70ed39b916adbc95907e` | Record/review state transitions and duplicate query |
+| `APP/Repository/PaymentRepository.Read.cs` | `232caec229f940779fc9c08c7f56acd06b3d1766` | Payment detail read |
+| `APP/Repository/PaymentBalanceQuery.cs` | `bb2812445b7090918ff1f5ce78ac0951405d4b16` | Approved-only balance reduction |
+| `API/Controllers/PaymentController.cs` | `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b` | Exposed payment mutation routes |
+| `INFRASTRUCTURE/Migrations/20260902065334_AddCashflowPayments.cs` | `346fdceb361bdfcb31c12a290ef4ceb911f75429` | Payment table, FK/index baseline |
+| `INFRASTRUCTURE/Migrations/20260903121205_LinkBillingSheetChargePayments.cs` | `44d4a9eb961289b3f0b8edb945e77eceadf1f169` | Optional charge FK |
+| `INFRASTRUCTURE/Migrations/20261025160000_AllowSharedBillingChargeReference.cs` | `e324b353808738c6fe455f7d3cf7cf41db14221d` | Filtered unique reference index |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Existing approval tests; no actual rejection test in inspected file |
+| `tests/APP.Tests/Repository/PaymentRepositoryTests.cs` | `d9d8f2b8015336a5b8950805645beea26b694333` | 156 lines; no rejection/void/delete/retry test found in this file |
+| `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated BillingSheet payment path; Q22 remains controlling |
+
+Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's payment mutation surface is record and review; rejected/pending non-BillingSheet references remain in the duplicate identity query and unique index; PaymentBalanceQuery sums Approved rows only; PayableType/PayableId is polymorphic and has no direct FK to each payable table. Q27 is bounded and does not establish deployed data impact, exhaustive internal writers or external settlement outcomes. No tests executed.

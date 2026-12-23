@@ -246,3 +246,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q26-G04:** define cancelled/revised/deleted PO discoverability in procurement pipeline, AP, audit and historical reporting.
 - **Q26-G05:** obtain sanitized full/partial fulfilment, cancellation, supplier change, invoice correction and Tally/AP examples; none accessed.
 - **Q26-G06:** independent Procurement and Finance review approves transition matrix and regression oracles before implementation.
+
+
+## FIN-R04-Q27 payment rejection, retry, reversal and payable-integrity gates
+
+- **Q27-G01 — rejected-payment retry identity:** the non-BillingSheet duplicate query and filtered unique index include rejected/pending rows; define safe retry/reference reuse without deleting history.
+- **Q27-G02 — bank-return and failed-instruction lifecycle:** define evidence, returned/failed/recall/chargeback states and AP restoration point; Q21's approval-versus-settlement distinction remains controlling.
+- **Q27-G03 — immutable reversal:** define linked reversal/adjustment event and original-payment retention; no destructive edit/delete of approved payment evidence.
+- **Q27-G04 — polymorphic payable integrity:** define canonical source identity, orphan detection, soft-delete/amendment handling and anti-join reconciliation for PayableType/PayableId.
+- **Q27-G05 — status consistency:** define invariant between PaymentStatus, Approved, approval stages and balance/report inclusion; detect inconsistent rows.
+- **Q27-G06 — independent acceptance evidence:** obtain sanitized bank, supplier and Tally examples and independent Finance/QA approval; none accessed in Q27.
