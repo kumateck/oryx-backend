@@ -227,3 +227,8 @@ Q13 source-qualifies the service proforma, service memo and job-order execution 
 ## FIN-R04-Q14 — legacy payment writers and shared settlement register
 
 Q14 qualifies the four shared Payment payable types and bounded direct-write paths on separate ItemShipmentInvoice/ItemBillingSheetCharge, Store Memo/MemoItem and ServiceMemo records. Shared AP/AR balances count approved Payment rows; inspected legacy writers set Paid/PaidAt/PurchasedAt without shared Payment creation. Item charge batch update has partial-subset and duplicate/parent validation gaps; item invoice PaidAt is overwritable. Store memo marker is coupled to StockEntry receiving, not bank settlement; ServiceMemo Paid is operational status only. Eight proposed cases R04-O115–O122 are added. Raw SQL/import/job writer inventory is not exhaustive. See [Q14](FIN-R04-Q14-legacy-payment-writers.md).
+
+
+## FIN-R04-Q15 — ShipmentInvoice PaidAt versus shared Payment
+
+Q15 corrects the bounded Q14 writer inventory by qualifying the generic ShipmentInvoice single/bulk mark-paid routes. Unlike ItemShipmentInvoice, this is the same entity referenced by PayableType.ShipmentInvoice. The legacy writer sets PaidAt and linked BillingSheet.Status=Paid without Payment creation; shared balance/AP reports derive paid amounts only from approved Payment rows. This creates a source-confirmed status divergence and a potential duplicate-payment control risk. Five proposed cases R04-O123–O127 are added. See [Q15](FIN-R04-Q15-shipment-paid-divergence.md).

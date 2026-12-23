@@ -144,3 +144,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q14-G06:** exhaustive desktop/API/import/job/migration/SQL/database writer inventory.
 - **Q14-G07:** resolve no-workflow Payment auto-approval under inherited maker-checker gates.
 - **Q14-G08:** independent authorization and actor/audit review for all mark-paid endpoints.
+
+
+## FIN-R04-Q15 ShipmentInvoice PaidAt divergence gates
+- **Q15-G01:** decide authoritative status semantics for ShipmentInvoice.PaidAt versus shared Payment and BillingSheet.Status.
+- **Q15-G02:** obtain sanitized single/bulk direct-paid cases and match Payment rows, bank statements and Tally.
+- **Q15-G03:** define repair/migration for historical PaidAt rows without Payment reference; PaidAt alone is not settlement proof.
+- **Q15-G04:** define atomic bulk behavior for duplicate/missing/already-paid IDs and per-invoice audit evidence.
+- **Q15-G05:** reconcile parent BillingSheet.Status=Paid with charge-level Payment approvals and partial allocations.
