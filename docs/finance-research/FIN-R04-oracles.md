@@ -88,3 +88,17 @@ The detailed conditional scenario register is maintained in [FIN-R04-Q04-oracles
 | R04-O197 | Status/Approved disagreement | Inconsistent state is detected; register and balance cannot silently present contradictory financial states. |
 
 Q27 brings the catalogue to 197 proposed scenarios (R04-O01–O197). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
+
+
+## FIN-R04-Q28 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O198 | AP/AR aging line has no FX rate | Preserve original outstanding and mark report incomplete; no silent zero liability. |
+| R04-O199 | Supplier spend payment has no PaymentDate rate | Preserve original amount and mark base total incomplete. |
+| R04-O200 | Aging/cashflow asOf rate versus spend PaymentDate rate | Label valuation basis; do not imply transaction-date journal. |
+| R04-O201 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage. |
+| R04-O202 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility. |
+| R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval. |
+
+Q28 brings the catalogue to 203 proposed scenarios (R04-O01–O203). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
