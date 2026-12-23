@@ -102,3 +102,17 @@ Q27 brings the catalogue to 197 proposed scenarios (R04-O01–O197). Tests remai
 | R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval. |
 
 Q28 brings the catalogue to 203 proposed scenarios (R04-O01–O203). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
+
+
+## FIN-R04-Q29 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O204 | Duplicate PurchaseOrderInvoice Code | Apply the signed code scope and reject duplicate active document identity deterministically. |
+| R04-O205 | Concurrent ShipmentInvoice Code | Enforce uniqueness at the persistence boundary, not only a pre-insert check. |
+| R04-O206 | Concurrent BillingSheet per ShipmentInvoice | Enforce one-per-invoice if confirmed; no duplicate payable exposure. |
+| R04-O207 | Update-time code collision | Apply the same identity rule to updates as creates; preserve audit history. |
+| R04-O208 | Same supplier legal invoice represented across payable types | Resolve canonical legal invoice identity and recognize only approved distinct obligations. |
+| R04-O209 | Reuse after soft delete | Preserve historical identity and prevent deleted-but-paid source from being silently replaced or hidden. |
+
+Q29 brings the catalogue to 209 proposed scenarios (R04-O01–O209). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
