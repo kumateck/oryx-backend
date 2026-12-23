@@ -439,7 +439,7 @@ public class ProcurementController(IProcurementRepository repository) : Controll
     /// <param name="purchaseOrderId">The ID of the purchase order you want to send to a supplier as an email.</param>
     /// <returns>Returns a 204 no content response</returns>
     [HttpPost("purchase-order/proforma-invoice/{purchaseOrderId}")]
-    [PurchaseOrderPermission(PermissionKeys.CanSendForeignProformaInvoice, PermissionKeys.CanSendLocalProformaInvoice)]
+    [PurchaseOrderPermission(PermissionKeys.CanSendForeignProformaRequest, PermissionKeys.CanSendLocalProformaRequest)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> SendProformaInvoiceToSupplier(Guid purchaseOrderId)
@@ -470,7 +470,7 @@ public class ProcurementController(IProcurementRepository repository) : Controll
     /// <param name="purchaseOrderId">The ID of the purchase order to update.</param>
     /// <returns>Returns success or failure.</returns>
     [HttpPut("purchase-order/first-step/{purchaseOrderId}")]
-    [PurchaseOrderPermission(PermissionKeys.CanCreateForeignPurchaseOrder, PermissionKeys.CanCreateLocalPurchaseOrder)]
+    [PurchaseOrderPermission(PermissionKeys.CanSendForeignProformaInvoice, PermissionKeys.CanSendLocalProformaInvoice)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

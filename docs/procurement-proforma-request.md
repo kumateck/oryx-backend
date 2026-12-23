@@ -17,8 +17,17 @@ Each step that emails a supplier has a `POST …/without-email` twin that record
 step the same way without sending: the quotation request, this proforma request, the
 approved purchase order, the store's vendor quotation request and the service proforma
 request. The same checks apply (approval, open price comparison), but no email address
-is needed. The proforma twin uses `CanSendForeignProformaRequest` /
-`CanSendLocalProformaRequest`, the keys of the request screen.
+is needed.
+
+## Permissions
+
+Each step uses the keys of its own screen, chosen by the supplier's stored type:
+
+- Sending the request, or saving it without email: `CanSendForeignProformaRequest` /
+  `CanSendLocalProformaRequest`.
+- Recording the supplier's proforma (`PUT …/purchase-order/first-step/{purchaseOrderId}`):
+  `CanSendForeignProformaInvoice` / `CanSendLocalProformaInvoice`. These keys also allow
+  the proforma document to be attached to the purchase order.
 
 ## Approved vendor list and defaults
 

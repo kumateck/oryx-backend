@@ -36,7 +36,7 @@ public sealed class AttachmentPermissionAttribute : Attribute, IAsyncActionFilte
         ["ProductBatchNumber"] = ["CanIssueBmr"],
         ["ProductSTPNumber"] = ["CanCreateProductStp", "CanEditProductStp"],
         ["ProformaInvoice"] = ["CanGenerateProformaInvoice"],
-        ["PurchaseOrder"] = ["CanCreateForeignPurchaseOrder", "CanCreateLocalPurchaseOrder", "CanSendForeignProformaRequest", "CanSendLocalProformaRequest"],
+        ["PurchaseOrder"] = ["CanCreateForeignPurchaseOrder", "CanCreateLocalPurchaseOrder", "CanSendForeignProformaRequest", "CanSendLocalProformaRequest", "CanSendForeignProformaInvoice", "CanSendLocalProformaInvoice"],
         ["Service"] = ["CanCreateService", "CanEditService"],
         ["ShipmentDocument"] = ["CanCreateShipmentDocument", "CanEditShipmentDocument"],
         ["Signature"] = ["CanCreateSignatureSettings"],
