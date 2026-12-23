@@ -25,3 +25,6 @@ The repository contains Q02–Q35 qualification documents (34 files). Q01 is the
 ## Disposition
 
 This is a register correction only. The 248 scenarios remain proposed specifications, not executed tests, accounting policy approvals or independent acceptance. FIN-D001, inherited FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04, FIN-R04 X01–X06, all external evidence gates and Tally authority remain unchanged. No application code, schema, migration, production data or financial posting changed.
+
+
+Q35 adds R04-O243–O248 to the master register. The current canonical partition is O01–O40 and O192–O248 in `FIN-R04-oracles.md`, plus O41–O191 in `FIN-R04-Q04-oracles.md`, yielding 248 unique contiguous IDs. Q35 qualification is represented by the Q35 document; its six cases do not extend the Q04 detailed range.
