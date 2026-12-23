@@ -106,3 +106,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O92 | BillingSheet.Status is Paid but charge flags/Payment rows remain unpaid or pending | Do not equate sheet status with settlement |
 | R04-O93 | Legacy PaidAt row considered for migration | Require independently evidenced amount, currency, reference and bank/Tally match before creating Payment |
 | R04-O94 | Legacy endpoint is deprecated in future finance rollout | Verify desktop/API callers and backward compatibility before disabling |
+
+
+## Q10 store-item vendor P2P cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O95 | ItemShipmentInvoice.PaidAt set without Payment row | Preserve paid flag as operational evidence; reconcile settlement independently |
+| R04-O96 | ItemBillingSheetCharge.Paid set without Payment | Do not infer amount, currency or bank settlement from Boolean |
+| R04-O97 | Vendor and Supplier records may refer to same legal party | Require verified canonical party mapping; prevent duplicate open items |
+| R04-O98 | ItemGRN, ItemShipmentInvoice and ItemBillingSheet represent one store purchase | Preserve source lineage and avoid duplicate inventory/AP recognition |
+| R04-O99 | Consolidated AP includes store-item vendor obligations | Include only with qualified party, source, amount, currency, due date and settlement evidence |

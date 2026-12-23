@@ -202,3 +202,8 @@ Q08 revalidates FIN-R02 F01 against the current target: AP/AR source documents a
 ## FIN-R04-Q09 — legacy PaidAt writer mismatch
 
 Q09 identifies single and bulk shipment-invoice paid-flag endpoints that set `ShipmentInvoice.PaidAt` and `BillingSheet.Status` without creating Payment rows. ShipmentInvoice balance, AP aging and supplier spend instead derive paid amounts from approved Payment records. This is a source-confirmed state/reporting mismatch; production use and historical data impact are unknown. Five proposed scenarios R04-O90–O94 are added. Do not infer a bank payment or backfill a Payment from PaidAt alone. See [Q09](FIN-R04-Q09-legacy-paid-writer.md).
+
+
+## FIN-R04-Q10 — store-item vendor procurement
+
+Q10 qualifies the distinct Vendor / ItemShipmentInvoice / ItemBillingSheet path. Legacy invoice PaidAt and charge Paid flags do not create Payment records, and the current AP/supplier-spend report sources do not include this vendor aggregate. Five additional proposed scenarios R04-O95–O99 are added. Verified Vendor/Supplier identity mapping, Tally/bank reconciliation and unified AP disposition remain open. See [Q10](FIN-R04-Q10-store-vendor-p2p.md).
