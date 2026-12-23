@@ -246,3 +246,26 @@ Without a StoreReceipt workflow, DirectApprovals writes a system auto-approval l
 Q24 exact pins: Supplier `d14e61e4ed8a2a8d3dc6ff30812cfa50bff05274`; SupplierCommercial `504aaf71ca5275934050680bc293fd5da102e58d`; PurchaseOrderInvoice `aa39616db29f7ca0075d9235d8656abecd073bbc`; CreatePurchaseOrderInvoiceRequest `8eb86384377e542b2f7c2a2311a517ee5d04e2d3`; BillingSheet `c37c1aec4435145c078c080568460f492a993300`; CreateBillingSheetRequest `6db7f1089592e8572009b32b537bb9cb5d2afd04`; ShipmentDocument `015b3254b73fda526b5a855ce0b20221bdf117ea`; CreateShipmentDocumentRequest `64c926f753a29c03481f60a94d475b586372f123`; Payment `f0627a7079b809dea0d3b945b9f6653f5d38d60f`; PaymentRequests `0b6dfb062acfc97a2bcf08eb1d61aa5c7948fe73`; Ghana tax research Q03 `33753b8dce7be5aa2bddc852ead0b623f64a4fe8`; PaymentRepository.Payables `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a`; PaymentBalanceQuery `bb2812445b7090918ff1f5ce78ac0951405d4b16`.
 
 The inspected supplier, payable and Payment contracts do not expose tax identity, line tax components, gross/net remittance, WHT liability, retention or certificate/remittance fields. Q03 statutory applicability/rate conflicts and tax-owner approval remain open. Seven proposed cases O174–O180; no tests executed.
+
+
+## FIN-R04-Q25 — payment rejection, retry, reversal and payable integrity
+
+Baseline: `3f7352061b89f456cf2e1e2143f4d32f9952fb57`; current branch head at tranche start. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Payment state and payable identity |
+| `DOMAIN/Entities/Payments/PaymentRequests.cs` | `0b6dfb062acfc97a2bcf08eb1d61aa5c7948fe73` | Record/review contracts |
+| `DOMAIN/Entities/Payments/PaymentDtos.cs` | `709d9763f44ee1b2adf93752e2f5a09b7a780920` | Detail DTO |
+| `DOMAIN/Entities/Payments/PaymentRegister.cs` | `873a527ca8b2312bb6285445ea2d8e4a304ad2e0` | Register state filters |
+| `APP/Repository/PaymentRepository.cs` | `220ea3efa8b63ffae8ab70ed39b916adbc95907e` | Record/review state transitions and duplicate query |
+| `APP/Repository/PaymentRepository.Read.cs` | `232caec229f940779fc9c08c7f56acd06b3d1766` | Payment detail read |
+| `APP/Repository/PaymentBalanceQuery.cs` | `bb2812445b7090918ff1f5ce78ac0951405d4b16` | Approved-only balance reduction |
+| `API/Controllers/PaymentController.cs` | `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b` | Exposed payment mutation routes |
+| `INFRASTRUCTURE/Migrations/20260902065334_AddCashflowPayments.cs` | `346fdceb361bdfcb31c12a290ef4ceb911f75429` | Payment table, FK/index baseline |
+| `INFRASTRUCTURE/Migrations/20260903121205_LinkBillingSheetChargePayments.cs` | `44d4a9eb961289b3f0b8edb945e77eceadf1f169` | Optional charge FK |
+| `INFRASTRUCTURE/Migrations/20261025160000_AllowSharedBillingChargeReference.cs` | `e324b353808738c6fe455f7d3cf7cf41db14221d` | Filtered unique reference index |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Existing approval tests; no actual rejection test in inspected file |
+| `tests/APP.Tests/Repository/PaymentRepositoryTests.cs` | `d9d8f2b8015336a5b8950805645beea26b694333` | 156 lines; no rejection/void/delete/retry test found in this file |
+| `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated BillingSheet payment path; Q22 remains controlling |
+
+Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's payment mutation surface is record and review; rejected/pending non-BillingSheet references remain in the duplicate identity query and unique index; PaymentBalanceQuery sums Approved rows only; PayableType/PayableId is polymorphic and has no direct FK to each payable table. Q25 is bounded and does not establish deployed data impact, exhaustive internal writers or external settlement outcomes. No tests executed.
