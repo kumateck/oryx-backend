@@ -1,5 +1,7 @@
 # FIN-R04-Q19 — Receipt-to-invoice matching and parallel payable lineage
 
+> **Correction (2026-12-23):** raw and packaging materials use a separate receipt route (distribution, checklist, material batch and GRN) linked to shipment invoices. The StoreReceipt path serves store items. See [RV01-C01](FIN-REVIEW-01-corrections.md).
+
 Date: 2026-12-23. Baseline: `4728b96206bc41d1ef76e960d94b8bb41732a4b5` (Q18 merged). Status: bounded source qualification; no implementation authorization.
 
 ## Exact source pins

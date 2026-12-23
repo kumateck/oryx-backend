@@ -1,5 +1,7 @@
 # FIN-R04-Q08 — Reverification of AP/AR historical cutoff and payment-writer inventory
 
+> **Correction (2026-12-23):** ORYX already has recorded-state report history. Finance endpoints do not use it, finance-table coverage is unconfirmed, and it does not provide accounting-date balances. See [RV01-C06](FIN-REVIEW-01-corrections.md).
+
 Date: 2026-12-23. Target: `desmond-latest`, baseline `4c1a8bbc51961a00048800780c6f9c8d926f1463` (merged PR #2211). Status: source-confirmed defect candidate and bounded writer inventory. Research only; no code changes or tests executed.
 
 ## 1. Source pins

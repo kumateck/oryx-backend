@@ -295,3 +295,10 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q31-G04:** Define inbound refund evidence, bank reconciliation, supplier statement matching and balance recognition point.
 - **Q31-G05:** Obtain sanitized supplier return, credit/debit note, advance, refund bank advice and Tally vouchers; none accessed in Q31.
 - **Q31-G06:** Independent Finance/QA acceptance; Q05/Q18 research is supplemented, not policy-approved.
+
+## FIN-REVIEW-01 corrections
+Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 are tracked in [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). In particular, RV01-D01/D02 require owner disposition; Q25 maker-checker gates remain open.
+
+
+## FIN-REVIEW-01 correction register
+RV01-C01–C07, T01–T06 and D01–D05 are documented in [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). They correct or extend earlier research; they do not close FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04 or FIN-R04 X01–X06. Payment self-review and raw/packaging receipt lineage require owner disposition and independent acceptance.

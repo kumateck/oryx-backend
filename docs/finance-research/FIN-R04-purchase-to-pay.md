@@ -281,7 +281,7 @@ Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirem
 
 ## FIN-R04-Q25 — Payment auto-approval and maker-checker suitability
 
-Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; existing test definitions cover recorder self-review rejection. The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
+Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance, but a recorder named on the open stage can approve their own payment (see [RV01-C03](FIN-REVIEW-01-corrections.md)). The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
 
 
 ## FIN-R04-Q26 — partially linked PO mutation and cancellation
