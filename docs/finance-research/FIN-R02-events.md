@@ -101,5 +101,22 @@ Stable event IDs are research identifiers, not API names or approved account cod
 | E079 | Tally opening balances and historical import | P | Balanced migration journal + subledger details without duplication | Reconcile TB, AP/AR, bank, inventory/WIP, assets, tax, payroll |
 | E080 | Intercompany transfer/consolidation | P | Reciprocal intercompany entries and elimination only across verified legal entities | Internal department move is not intercompany |
 
+## Successor baseline extensions (FIN-R02-Q01)
+
+| ID | Source action | Evidence pointer (see Q01 index) | Proposed financial treatment (not approved) | Control / boundary |
+|---|---|---|---|---|
+| E081 | Exception intake / cancel; customer return, rejection, transport damage including shortage | FinishedGoodsExceptions.cs Log/Cancel; CustomerHoldings.cs | Restricted custody, no automatic credit/revenue reversal; evaluate ownership, recoverability and original sale | QuarantinedReturnQuantity; cancel only undecided; recall cannot cancel; reconcile physical vs short quantity |
+| E082 | Exception repackage or rework to department | FinishedGoodsExceptions.cs; FinishedGoodsRepackagings.cs | Custody only at move; eligible incremental cost or loss under approved policy | Original quantity/batch, department transfer, no credit solely for rework |
+| E083 | Department return of repaired own packs / new FG transfer | docs/returns-and-customer-transfers.md; FinishedGoodsRepackagings.cs | Restore saleable inventory only on eligible receipt and valuation assessment; not new sale | New transfer note; retain original cost identity and avoid duplicate receipt |
+| E084 | Customer-owned repaired goods load/unload/dispatch/deliver | FinishedGoodsExceptions.Shipments.cs | No-charge return; no new AR or revenue merely on shipment | RLD/RWB, no packing list/invoice; release restriction on dispatch; POD and failure/cancellation reconciliation |
+| E085 | Exception destruction / complete | FinishedGoodsExceptions.cs | Write-down/derecognition once if owned and carrying cost remains; customer custody may have different obligation | Destruction reference; recall recovery linkage; no repeated loss |
+| E086 | Customer-to-customer transfer / reverse log | CustomerStockTransfers.cs; CustomerHoldings.cs | Custody reassignment only; no new AR, sale, inventory movement or ownership change inferred | From/to/date/qty, computed holdings check, correction reverse link; monetary assignment only under approved policy |
+| E087 | Recall recovery and exception overlapping closure | FinishedGoodsWorkflow.Recalls.cs; FinishedGoodsExceptions.cs | Same loss/recovery obligation once across both workflows; provisions subject to policy | Trace recall, recovery, exception, settlement and credit; preserve destruction-only rule |
+| E088 | Inventory procurement memo item marked paid; stock entry and approval submission | InventoryProcurementRepository.Memos.cs | Operational purchased/payment flag; no bank posting on flag alone | Each item; all-paid memo status; may trigger next workflow; link vendor invoice/payment proof |
+| E089 | Direct approval vs auto receipt of memo stock | InventoryProcurementRepository.Receiving.cs | Receipt may establish inventory/GRNI based on ownership policy; one economic receipt on either route | Same stock entry identity, transaction log, rejection before receipt; reconcile alternate writers |
+| E090 | Base currency flag change / effective-dated rate configuration | PaymentRepository.Configuration.cs; PaymentBalanceQuery.cs | Configuration only; no retrospective journal rewrite | Positive rate/date uniqueness; base rate 1; as-of lookup; historical balances independently reconstructable |
+
+See [qualification evidence and controls](FIN-R02-qualification-01.md). IDs are refinements, not independent obligations or approved journals.
+
 ## Required contract for next qualification
 For each row: identify action method and exact persisted source/change, alternate writer/repair/migration, before/after status, authoritative timestamp, owner, data completeness, effective valuation and tax rules, reversibility, mapping to canonical accounts, per-line dimensions, posting failure handling and exact expected journal(s). A V flag does not mean this work is finished. Cases with P or S must not be implemented as if observed. Reconcile every event once at document and economic-obligation level, not just event ID.
