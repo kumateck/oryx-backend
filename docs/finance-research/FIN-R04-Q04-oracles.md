@@ -317,3 +317,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O201 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage |
 | R04-O202 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility |
 | R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval |
+
+
+## Q34 PO invoice valuation and line matching cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O237 | Batch/receipt line is invoiced against a PO | Link exact PO item/material/UOM and consume remaining quantity once |
+| R04-O238 | Supplier invoice unit price, UOM or currency differs from approved PO | Apply approved tolerance or require authorized variance |
+| R04-O239 | Payable value assembled from invoice lines and typed charges | Every component has explicit value, currency and source; no amount inferred from batch quantity |
+| R04-O240 | PO invoice charge has missing/mixed/conflicting currency | Block or use an explicitly supported multi-currency contract |
+| R04-O241 | Due date derived for supplier invoice | Use approved contractual source date and preserve evidence; no silent record-creation date |
+| R04-O242 | FOB/CIF/freight/insurance/duty/tax/ancillary allocation | Allocate once to correct payable/cost object without altering FIN-D001 outputs |

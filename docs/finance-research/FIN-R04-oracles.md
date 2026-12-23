@@ -184,3 +184,17 @@ Q32 now contributes nine cases R04-O222–O230 and the programme catalogue total
 | R04-O236 | Legacy item charge paid flag | Do not treat ItemBillingSheetCharge.Paid as Payment or bank settlement. |
 
 Q33 brings the catalogue to 236 proposed scenarios (R04-O01–O236). Tests and migration execution remain outstanding.
+
+
+## FIN-R04-Q34 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O237 | PO invoice batch line lacks exact PO item link | Require exact PO item/material/UOM linkage |
+| R04-O238 | Invoiced price/UOM/currency differs from PO | Authorized tolerance/variance approval |
+| R04-O239 | Payable amount assembled from charge rows | Explicit invoice line and typed charge sources, each with currency |
+| R04-O240 | Missing/mixed/conflicting charge currency | Block or use approved multi-currency treatment |
+| R04-O241 | Due-date basis | Use approved invoice/receipt/acceptance date, not implicit record creation date |
+| R04-O242 | Ancillary charge allocation | Allocate once; preserve protected FG costing |
+
+Q34 brings the catalogue to 242 proposed scenarios (R04-O01–O242). Tests remain unexecuted.
