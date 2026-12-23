@@ -33,3 +33,23 @@ Date: 2026-12-23. Status: proposed specifications only. **No tests executed; no 
 ## Acceptance boundary
 
 Passing these scenarios would establish only the tested source identity and reconciliation behavior. It would not approve IFRS framework, Ghana tax, revenue recognition, credit-note legal treatment, FX policy, chart accounts, period rules, production deployment or Tally cutover. Independent Finance/legal review and inherited FIN-R02/R03 gates remain mandatory.
+
+
+## Q02 — dispatch, POD and invoice-register scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O17 | Customer-invoice report includes approved CommercialTransaction and eligible non-voided legacy Invoice records | Each population appears once under its documented eligibility rule; invoice report remains distinct from AR aging and customer credit |
+| R05-O18 | CommercialTransaction invoice is generated but status is not Approved, or invoice code/date is absent | It is excluded from the current customer-invoice report; no inference that invoice creation alone means accepted customer order |
+| R05-O19 | Legacy Invoice proforma line totals agree or disagree with saved InvoiceAmounts | Use line detail only when per-currency totals reconcile; otherwise preserve saved invoice amount as customer-owed total |
+| R05-O20 | Goods are loaded before CommercialTransaction approval | Loading/custody may be recorded, but waybill issue and dispatch remain blocked until transaction approval |
+| R05-O21 | One CommercialTransaction is fulfilled by several partial LoadingRecords and waybills | Every loading line preserves packing-list/batch identity; cumulative loaded quantity cannot silently exceed allocation; each waybill represents actual loaded packs |
+| R05-O22 | Waybill is issued but not dispatched | No stock issue or delivery claim; retain ReadyForDispatch and distinguish document creation from physical departure |
+| R05-O23 | Waybill dispatch is retried or a batch quantity is no longer eligible/available | Dispatch occurs once; exact batch quantity is issued once; ineligible or unreconciled stock blocks departure |
+| R05-O24 | POD status Delivered with line totals equal loaded quantity | Require one POD line per waybill line and exact full quantity; retain receiver, reference, time and condition evidence |
+| R05-O25 | POD status PartiallyDelivered with some but not all packs | Require explanatory notes; store exact delivered quantities; outstanding/damaged/short quantities remain explicit and are not silently recognized as accepted |
+| R05-O26 | POD status DeliveryExceptions | Require explanatory notes and per-line quantities; retain exception state even when coarse waybill workflow status advances |
+| R05-O27 | Packing list spans multiple waybills, one with partial/exception POD | Packing-list POD-completion marker must not be interpreted as full quantity acceptance; reconcile delivered vs loaded vs remaining quantities per batch |
+| R05-O28 | Credit note is prepared against a partially delivered commercial or legacy sale | Sold-batch quantity and original invoice price trace to the correct source; prevent credit beyond eligible delivered/sold quantity; keep AR credit allocation and refund separate |
+
+These are proposed specifications only; they do not assert revenue recognition or statutory journal outcomes.

@@ -17,7 +17,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
-| FIN-R05 | Order-to-cash | **Research in progress:** Q01 establishes the commercial-transaction invoice versus legacy Invoice receivable boundary and the separate credit-note lifecycle; acceptance and implementation remain held |
+| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q02 qualify invoice/receivables populations, credit notes and dispatch/POD source lineage; acceptance and implementation remain held |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
 | FIN-R08 | Treasury, bank, FX | Pending |
@@ -115,8 +115,9 @@ Together they form one contiguous, unique range O01–O248. Local copies inside 
 
 ## FIN-R05 — Order-to-Cash
 - [Q01 — Commercial transaction invoices, receivables and credit-note boundary](FIN-R05-Q01-commercial-invoice-receivables.md)
+- [Q02 — Dispatch, proof of delivery and invoice-report lineage](FIN-R05-Q02-dispatch-pod-revenue-boundary.md)
 - [Initial workstream scope and research method](FIN-R05-order-to-cash.md)
 - [Gaps and decision register](FIN-R05-gaps-and-decisions.md)
 - [Synthetic acceptance and reconciliation oracles](FIN-R05-oracles.md)
 
-Q01 is a source-qualified first tranche only. It identifies an apparent split between CommercialTransaction invoice codes and the legacy Invoice/Payment/AR population, and confirms that customer credit notes are not integrated into the current outstanding-balance calculation. This is a repository-path finding, not proof of deployed balances, legal revenue recognition, or customer-specific accounting policy. FIN-R05 remains in progress; no policy, implementation, release or Tally cutover is authorized.
+Q01–Q02 are source-qualified research tranches only. The customer-invoice report includes both current CommercialTransaction and earlier Invoice populations, while the selected AR aging and customer-credit paths still enumerate the legacy Invoice population. Current shipping uses CommercialTransaction-linked LoadingRecord/ShipmentWaybill records; the older finished-goods workflow uses invoice-linked ProductionOrderWaybill records. POD/dispatch evidence does not itself settle revenue recognition. No policy, implementation, release or Tally cutover is authorized.
