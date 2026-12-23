@@ -128,3 +128,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O102 | ItemGRN contains invoice number and quantity but no amount/currency | Do not use as complete AP source without matched legal invoice evidence |
 | R04-O103 | One store purchase appears in quotation, memo, ItemGRN and/or ItemShipmentInvoice | Deduplicate by economic purchase and quantity/receipt lineage |
 | R04-O104 | ItemGRN updated or soft-deleted after finance matching | Preserve audit evidence and require controlled correction for recognized open item |
+
+
+## Q12 service-provider memo cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O105 | Issued service memo marked Paid without Payment/bank evidence | Keep operational flag separate from AP and bank-settled balances |
+| R04-O106 | Completed service memo marked Paid | Verify current source behavior and require product-owner policy on permitted states |
+| R04-O107 | Paid memo has no provider invoice/value/currency/withholding evidence | Do not infer complete AP settlement from Boolean flag |
+| R04-O108 | Service provider also appears as Supplier or Vendor | Require verified legal-party mapping and prevent duplicate open items |
+| R04-O109 | One obligation appears as proforma, memo, execution, invoice and paid flag | Deduplicate economic recognition and preserve source lineage |
