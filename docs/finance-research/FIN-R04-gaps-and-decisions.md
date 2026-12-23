@@ -202,3 +202,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q21-G04:** define returned/reversed payment treatment, linked reversal events, supplier notification and AP restoration.
 - **Q21-G05:** obtain sanitized bank statement, transfer advice, cheque, cash voucher, card settlement and Tally examples; none accessed.
 - **Q21-G06:** independent Finance/Treasury review approves settlement-state model and method-specific acceptance cases.
+
+
+## FIN-R04-Q22 StoreReceipt auto-approval and batch-posting gates
+- **Q22-G01:** decide whether no-workflow StoreReceipt auto-approval is acceptable by store/procurement class; define mandatory workflow where needed.
+- **Q22-G02:** define bulk upload atomicity or partial-success contract, per-entry status/result reporting and retry/idempotency.
+- **Q22-G03:** define reconciliation queue/escalation for pending StockEntry rows blocked by ledger validation.
+- **Q22-G04:** separate memo PurchasedAt, supplier payment approval, bank settlement and physical stock receipt in status and reconciliation.
+- **Q22-G05:** obtain live tenant workflow configuration and sanitized successful/rejected/ledger-blocked receipt examples; none accessed.

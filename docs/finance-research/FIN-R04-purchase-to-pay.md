@@ -262,3 +262,8 @@ Q20 qualifies AP aging and supplier spend as distinct views, not a complete supp
 ## FIN-R04-Q21 — payment approval versus external settlement
 
 Q21 qualifies the distinction between internal approval and bank/cash/cheque/card settlement. Final approval marks Payment.Approved and approved Payments immediately reduce payable balances, but the inspected Payment model/request/schema do not carry bank transaction/statement-line identity, bank value/clearing date, settlement state or method-specific evidence. Seven proposed cases O155–O161 are added. Bank statements, transfer advice, cheque/cash/card evidence and external treasury controls remain unqualified. See [Q21](FIN-R04-Q21-bank-settlement-evidence.md).
+
+
+## FIN-R04-Q22 — StoreReceipt auto-approval and batch posting
+
+Q22 qualifies the StoreReceipt DirectApproval type and its two inspected callers. Without a configured workflow, the system records an automatic approval and posts stock; bulk UploadStockItems persists the batch then processes receipts one by one, silently skipping ledger-blocked entries while returning Success without itemized outcomes. MarkMemoItemAsPaid persists PurchasedAt and StockEntry before automatic posting, so its success does not necessarily mean stock is posted. Explicit approve/reject tests exist, but the automatic batch path was not covered by inspected tests. Five proposed cases O162–O166 are added. See [Q22](FIN-R04-Q22-store-receipt-auto-approval.md).
