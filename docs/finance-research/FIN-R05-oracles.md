@@ -213,3 +213,23 @@ These are proposed specifications only. They do not approve agreement governance
 | R05-O124 | Invoice is generated from approved PFI after discount/override | Invoice amount, currency, price source and discount reconcile exactly to the approved PFI and original customer authorization |
 
 These are proposed specifications only. They do not approve discount thresholds, manual override authority, price-lock date or accounting policy.
+
+
+## Q11 — customer advance, unapplied receipt and refund scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O125 | Customer pays a deposit before a commercial/legacy invoice exists | Record one customer advance with receipt evidence and approved liability treatment; do not require a fictitious invoice |
+| R05-O126 | Customer advance is later applied to one invoice | Create an explicit allocation; reduce the invoice balance once and retain the original receipt identity |
+| R05-O127 | One customer receipt is split across several invoices with a remainder | Preserve one receipt parent, multiple allocations and visible unapplied remainder; total allocation cannot exceed receipt |
+| R05-O128 | Customer pays more than the invoice balance | Preserve excess as unapplied credit/advance or process an approved refund; never silently discard it at zero outstanding |
+| R05-O129 | Approved sales-return credit note is applied to original invoice or future customer balance | Preserve credit-note identity and separate approved AR allocation; no cash refund is implied |
+| R05-O130 | Approved credit note is refunded in cash/bank transfer | Create linked refund record with approval, beneficiary, original credit note/invoice and bank evidence; retain credit note history |
+| R05-O131 | Previously approved customer receipt is returned by bank or cheque | Record linked reversal/returned-cheque event; restore receivable or customer advance correctly without deleting original receipt |
+| R05-O132 | Bank chargeback arrives after receipt was allocated to multiple invoices | Reverse only the affected receipt allocation amounts; restore open items and retain unapplied/remaining receipt balance |
+| R05-O133 | Refund is retried after timeout or duplicate bank instruction | Idempotency prevents duplicate cash outflow; same refund identity returns the prior disposition |
+| R05-O134 | Refund beneficiary/account differs from original remitter or customer master | Require independently verified authorization and retain reason/evidence; block unauthorized diversion |
+| R05-O135 | Advance, unapplied receipt, credit note and refund appear on customer statement | Show each as a distinct dated event with opening, applied, unapplied, refunded and closing balances by currency |
+| R05-O136 | Customer receipt/refund/credit activity is reconciled to bank and Tally | Reconcile receipt, allocation, reversal, refund, AR and cash/bank vouchers by stable IDs; unexplained differences block acceptance |
+
+These are proposed specifications only. They do not approve advance recognition, refund authority, tax treatment or journal policy.
