@@ -125,3 +125,8 @@ Disposition:
 - No supplier-advance payable class or advance allocation lifecycle found in targeted payment dispatcher.
 - Outgoing payment register includes every non-AR payable; it is not supplier-only.
 - Supplier spend report is paid outflow and can understate base totals when FX warnings are ignored.
+
+
+## FIN-R04-Q06 event crosswalk baseline
+
+Q06 maps inherited R02 events E001–E017 to R03 route classes and Q02–Q05 source observations. It explicitly preserves the distinction between operational events, supplier legal invoices, AP obligations, payment approvals, bank settlement, supplier credits and advances. It does not close FIN-R03 X01–X06/A01–A04 or authorize posting.
