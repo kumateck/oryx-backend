@@ -104,3 +104,21 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-19: Which FX rate date/source converts open invoices into the customer's credit-limit currency?
 - D05-20: How are disputed invoices, deposits, unapplied receipts, credit notes, overdue balances and approved exceptions included in credit exposure?
 
+
+
+## Q06 additions — invoice supersession, cancellation and void
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G32 | Critical, V: current CommercialTransaction cancellation retains invoice code/history but uses transaction Status=Cancelled rather than legacy Invoice.Voided | Define legal cancellation/void evidence and customer invoice register representation for current commercial documents | Finance + Legal / R05 |
+| R05-G33 | High, V: current Recost snapshots superseded PFI/invoice/line values in CommercialTransactionRevision, then clears active invoice fields | Link each superseded commercial invoice to any legal/open-item/credit adjustment identity; prove no lost or duplicate receivable | AR + Engineering / R05 |
+| R05-G34 | Critical, V: legacy invoice void is blocked after dispatch or non-rejected payment and requires financial credit/reversal | Trace the required credit-note, AR allocation, tax correction, refund and bank/Tally chain after dispatch/payment | Finance + AR + Tax / R05,R09 |
+| R05-G35 | High, V: customer invoice report includes only Approved current CommercialTransaction invoice, not each superseded revision; legacy report excludes Voided invoices | Define invoice register history and current-vs-superseded visibility; reconcile original, replacement and credit documents | AR + Audit / R05,R11 |
+| R05-G36 | High, S: inspected tests cover operational recost/void but not end-to-end AR/tax/Tally reconciliation | Add paired fixtures across invoice, revision, dispatch, payment, credit note, refund and customer statement | QA + Finance / R05,R12 |
+
+## Additional decisions requiring Finance/legal/tax evidence
+
+- D05-21: What legal document and evidence cancels a commercial invoice before customer PO reconciliation?
+- D05-22: When a current invoice is superseded by recost, must it be formally voided, credited or marked superseded for tax/customer register purposes?
+- D05-23: What exact credit/reversal and tax correction is required after an older invoice has dispatched or received payment?
+- D05-24: How are prior-period, closed-period and already-reported invoices corrected without rewriting original evidence?

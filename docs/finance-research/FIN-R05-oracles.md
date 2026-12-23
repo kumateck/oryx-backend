@@ -113,3 +113,23 @@ These are proposed specifications only. They do not approve tax treatment, AR po
 | R05-O64 | Customer credit exposure is reconstructed for a historical date | Use an approved historical event/snapshot model, not today's invoice/payment/terms/FX state |
 
 These are proposed specifications only. They do not authorize a credit block, customer terms override, revenue recognition date or journal policy.
+
+
+## Q06 — invoice supersession, cancellation and void scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O65 | Current CommercialTransaction with generated PFI/invoice is cancelled before customer PO reconciliation | Require reason/version and goods unloaded; preserve original codes/history, release packing lists and exclude cancelled row from active customer invoice report |
+| R05-O66 | Current CommercialTransaction cancellation attempted after customer PO reconciliation or while goods remain loaded | Refuse cancellation; require unload before cancellation and prohibit post-PO cancellation through this path |
+| R05-O67 | Packing list changes after current PFI/invoice generation | Set RecostRequired; block send/PO progression; require all lists re-approved and damaged loading packs replaced before recost |
+| R05-O68 | Current commercial recost supersedes issued PFI/invoice | Snapshot old document numbers, timestamps, lines, prices, currency and send/approval history; clear active fields and preserve revision number |
+| R05-O69 | New PFI/invoice is generated after recost | Generate R-number suffix, require new approval and customer sending; never reuse superseded document number or approval |
+| R05-O70 | Rejected current commercial documents are corrected | Require rejection reason, recost or cancellation; preserve rejected snapshot and ensure PO reconciliation is repeated when rejection followed a matched PO |
+| R05-O71 | Legacy Invoice is voided before dispatch and without a non-rejected payment | Require finance evidence; void invoice and waybills, clear proforma issued-invoice link, preserve history and allow controlled reissue |
+| R05-O72 | Legacy Invoice void is attempted after dispatch | Block void and require financial credit/reversal workflow |
+| R05-O73 | Legacy Invoice void is attempted after pending/approved non-rejected CustomerInvoice payment | Block void; do not treat pending or approved payment as if no receipt existed |
+| R05-O74 | Legacy invoice void then replacement invoice is issued | Preserve both invoice records, only replacement is active; no duplicate AR open item or lost payment evidence |
+| R05-O75 | Approved credit note or refund follows a dispatched/paid legacy invoice | Link credit/reversal to original open item and batch; reconcile tax, refund and bank evidence; do not erase invoice |
+| R05-O76 | Customer invoice report and Tally register after recost, cancellation, void and reissue | Show current eligible invoice once and retain superseded/voided history with links; reconcile original/replacement/credit amounts and customer balance |
+
+These are proposed specifications only; they do not approve legal void, tax correction, AR reversal or closed-period treatment.
