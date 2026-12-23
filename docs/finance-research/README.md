@@ -18,17 +18,20 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
 | FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q12 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void, account reconciliation, CRM quotation/order lineage, pricing governance, discount/order-edit controls, customer advances/refunds and Tally/ledger handoff; independent acceptance and implementation remain held |
-| FIN-R06 | Inventory and landed cost | Pending |
-| FIN-R07 | Manufacturing and batch costing | Pending |
-| FIN-R08 | Treasury, bank, FX | Pending |
-| FIN-R09 | Ghana tax/statutory localization | Pending |
-| FIN-R10 | Payroll, assets, expenses, budgets | Pending |
-| FIN-R11 | Close, reporting, audit and controls | Pending |
-| FIN-R12 | Tally migration and retirement | Pending |
+| FIN-R06 | Inventory and landed cost | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R07 | Manufacturing and batch costing | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R08 | Treasury, bank, FX | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R09 | Ghana tax/statutory localization | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R10 | Payroll, assets, expenses, budgets | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R11 | Close, reporting, audit and controls | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R12 | Tally migration and retirement | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 
 ## FIN-R05 bounded research exit assessment
 - [Bounded source-research exit assessment and independent acceptance handoff](FIN-R05-exit-assessment.md)
 - Twelve source-qualified tranches Q01–Q12 are documented; 72 gaps and 148 proposed scenarios are registered. Independent Finance/QA acceptance remains open; no implementation or Tally cutover is authorized.
+
+## FIN-PLAN-01 — Working defaults and first demonstration release
+- [Working defaults, existing-source map, worked USD example, build order and customer questions](FIN-PLAN-01-first-release.md). Proposal only: usable for design and synthetic demonstrations, not for official books.
 
 ## FIN-R01 deliverables — Benchmark
 - [Benchmark: best of each product, flaws, ORYX response and order of work](FIN-R01-benchmark.md) — start here.

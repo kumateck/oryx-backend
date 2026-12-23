@@ -43,7 +43,7 @@ Rules used:
 | R01-C04 | Quality losses | SAP: lowest-value procedures. D365: batch blocking | No opened page showed a reject, expiry or recall decision leading to a proposed accounting entry | Each quality decision proposes an entry with evidence. Finance approves. Finance never changes quality status | Quarantine → rejected → destroyed records one loss, not two |
 | R01-C05 | Invoice matching | Oracle: four-way match using accepted quantity †. SAP: invoice block until the inspection decision † | SAP notes report blocks not applied and not released †; cause and fix status are not public. An empty Oracle tolerance allows unlimited variance † | Pay only the quantity QA accepted, by batch. The QA decision itself releases the hold. An empty tolerance means zero | 30 receipts with part acceptance and late rejection: nothing payable above the accepted quantity without a named exception |
 | R01-C06 | Supplier bank changes | D365: approval workflow, old value stays live until approved | An import setting can allow changes without approval †. Oracle's account check is informational and does not stop payment † | One controlled route for screen, import and API. A call-back, a second person and a waiting period | 20 attack attempts: no payment to an unapproved account |
-| R01-C07 | Payment approval | Oracle: every payment run stops for approval when enabled | Business Central automatically approves a requester who is also an approver †. **ORYX today:** a named recorder can approve their own payment | The recorder cannot approve. A small firm may use a named, limited, dated exception reviewed by an outsider | Try 12 conflicting role pairs, delegation and administrator |
+| R01-C07 | Payment approval | Oracle: every payment run stops for approval when enabled | Business Central automatically approves a requester who is also an approver †. **ORYX today:** a named recorder can approve their own payment | The recorder cannot approve. A small firm may use a named, limited, dated exception reviewed by an outsider; a large one gets no exception | Try 12 conflicting role pairs, delegation and administrator |
 | R01-C08 | Bank matching | D365: statement checks. Tally: payment file and return file | D365 takes the first match by default; a setting can require manual matching †. Odoo 19 creates no journal for a payment when no outstanding account is set † | Match automatically only when there is one candidate. Post released payments to "in transit" | 1,000 lines with 60 look-alike pairs: no wrong match |
 | R01-C09 | Foreign currency | Oracle: a missing rate stops the payment run | TallyPrime shows an unadjusted difference until the user records a journal †. ERPNext has open reports of double, missed and unbalanced exchange entries † | A missing rate stops posting. Each rate has a source, type, date and approver. Advances keep their own rates | 50 scenarios against an independent calculation: zero difference |
 | R01-C10 | Credit control | D365: rules, hold list, reasons and release workflow | NetSuite warns at fulfilment but does not block †. D365 blocking rules cover sales orders only † | One open item per legal invoice. Check exposure at order approval and again just before dispatch | An invoice becomes overdue after order approval: dispatch is held |
@@ -92,13 +92,13 @@ In order of value to a pharmaceutical manufacturer:
 - Proven volume, audited reference customers and a large pool of trained accountants.
 - Tally's price and familiarity.
 
-Do not promise these. "Number one" should first mean number one for a mid-size medicine manufacturer in Ghana, then nearby markets.
+Do not promise these. "Number one" should first mean number one for medicine manufacturers in Ghana, starting with a large one, then nearby markets.
 
 ## 7. Product by product
 
 | Product | Best at | Main caution for this customer |
 |---|---|---|
-| SAP S/4HANA | One journal; quality-linked invoice block; depth of costing | Size and cost (judgement). Some support notes show quality, return and credit links failing in certain cases |
+| SAP S/4HANA | One journal; quality-linked invoice block; depth of costing | Realistic at this customer's size. Cost and long projects (judgement). Some support notes show quality, return and credit links failing in certain cases |
 | Oracle Fusion | Late cost, tax rules, four-way match, payment runs | Important controls are optional |
 | Dynamics 365 Finance | Credit control, supplier bank workflow, reconciliation workspace | Inventory close time; reconciliation page does not list inventory |
 | NetSuite | Close checklist, multiple books | Credit warning only at fulfilment; reopening affects later periods; cloud only (not checked here) |
@@ -113,7 +113,7 @@ Do not promise these. "Number one" should first mean number one for a mid-size m
 | Marg ERP | Medicine trade and expiry returns | Little evidence of manufacturing finance or Ghana use |
 | Model N, Vistex | Pharmaceutical rebates and chargebacks | Specialist tools, not an ERP |
 
-**Likely real shortlist for a mid-size Ghana manufacturer (judgement):** Tally with spreadsheets, Business Central or Sage X3 through a partner, Odoo with add-ons, and SAP Business One.
+**Likely real shortlist (judgement).** For a large Ghana manufacturer, which is the first customer: SAP S/4HANA, Oracle, Dynamics 365, Sage X3, or staying with Tally and spreadsheets. For smaller ones: Business Central, Odoo with add-ons, and SAP Business One.
 
 ## 8. Ghana findings that change the design
 
@@ -159,8 +159,8 @@ One case supports step 7. A University of Sheffield report on Birmingham City Co
 ## 11. Questions that need people
 
 **Owner**
-- May a recorder approve their own payment? Recommendation: no, with the limited exception in C07 (RV01-D01).
-- Is the first target market mid-size medicine manufacturers in Ghana?
+- May a recorder approve their own payment? Recommendation: no, and no exception at this customer's size (RV01-D01).
+- Answered 2026-12-23: the first customer is a large manufacturer that deals in USD. See [FIN-PLAN-01](FIN-PLAN-01-first-release.md).
 
 **Accountant**
 - Full IFRS or IFRS for SMEs? This decides expected credit loss and IFRS 18.

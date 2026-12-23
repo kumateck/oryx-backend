@@ -101,7 +101,7 @@ Prices are vendor list prices where opened. They exclude implementation, tax and
 
 | Product | Fit | Deployment | Price model seen | Ghana evidence | Commonly reported or documented failing |
 |---|---|---|---|---|---|
-| **SAP S/4HANA, Oracle Fusion, Dynamics 365 Finance** | Strongest breadth and control. Likely too heavy for one mid-size plant (inference) | Oracle is cloud only (general knowledge, not checked here). Others vary | Not collected | SAP: pages could not be opened. Oracle: none found. Dynamics: not on the tax country list, global features allowed (V [20]) | High-profile overruns (section 6) |
+| **SAP S/4HANA, Oracle Fusion, Dynamics 365 Finance** | Strongest breadth and control. Realistic for a large manufacturer; likely too heavy for a small plant (inference) | Oracle is cloud only (general knowledge, not checked here). Others vary | Not collected | SAP: pages could not be opened. Oracle: none found. Dynamics: not on the tax country list, global features allowed (V [20]) | High-profile overruns (section 6) |
 | **NetSuite** | Mid-size, multi-company | Cloud | Not collected | Rate updates only (V [22][23]) | Needs a steady connection (inference) |
 | **Business Central** | Strong mid-size finance. Manufacturing is in Premium. Pharma needs a partner add-on | Cloud or on-site | $80 Essentials, $110 Premium, $8 Team, per user per month, paid yearly (V [38]) | Partner localisation (V [27]) | Depends on partner quality. Limits in row 2 |
 | **SAP Business One** | Small and mid-size, often with a pharma add-on | Cloud or on-site (U) | Not found | A 2020-21 list of 50 localisations showed South Africa and not Ghana (U) | Not verified |
@@ -116,7 +116,7 @@ Prices are vendor list prices where opened. They exclude implementation, tax and
 | **Tally** | Familiar, low cost, works offline. The incumbent | Desktop, with remote options (U) | Page not opened | Old Ghana VAT help exists for Tally.ERP 9 (V [43], thin). No E-VAT connector evidence found | Sections 2 and 4 |
 | **Infor, IFS** | Not studied for this market | – | – | No evidence found | – |
 
-**Reading of the market (inference).** The likely real shortlist is Tally plus spreadsheets, Business Central or Sage X3 through a partner, Odoo with add-ons, and perhaps SAP Business One. ORYX competes on doing three things together: medicine batches, Ghana tax, and on-site running. None of the pages opened showed one product doing all three natively. That is not proof that none does.
+**Reading of the market (inference).** For a small or mid-size plant, the likely real shortlist is Tally plus spreadsheets, Business Central or Sage X3 through a partner, Odoo with add-ons, and perhaps SAP Business One. ORYX competes on doing three things together: medicine batches, Ghana tax, and on-site running. None of the pages opened showed one product doing all three natively. That is not proof that none does.
 
 ---
 
