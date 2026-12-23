@@ -18,13 +18,13 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
 | FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q12 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void, account reconciliation, CRM quotation/order lineage, pricing governance, discount/order-edit controls, customer advances/refunds and Tally/ledger handoff; independent acceptance and implementation remain held |
-| FIN-R06 | Inventory and landed cost | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R06 | Inventory and landed cost | Product comparison and tests in Annex A. Late rebates: [FIN-R16](FIN-R16-payroll-import-rebates.md). Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R07 | Manufacturing and batch costing | Open costing points researched: [FIN-R07](FIN-R07-batch-costing.md). Product comparison in Annex A. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R08 | Treasury, bank, FX | Trade finance, loans and leases researched: [FIN-R08](FIN-R08-trade-finance-loans-leases.md). Bank and currency in Annex B. Group and related companies: [FIN-R14](FIN-R14-group-companies.md). Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R09 | Ghana tax/statutory localization | Income tax and deferred tax: [FIN-R15](FIN-R15-income-tax.md). VAT and withholding in Annex E. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R10 | Payroll, assets, expenses, budgets | Expenses, assets and projects researched: [FIN-R10](FIN-R10-expenses-assets-projects.md). Budgets researched: [FIN-R13](FIN-R13-budgets.md). Payroll entries pending. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R11 | Close, reporting, audit and controls | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R12 | Tally migration and retirement | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R10 | Payroll, assets, expenses, budgets | Expenses, assets and projects researched: [FIN-R10](FIN-R10-expenses-assets-projects.md). Budgets researched: [FIN-R13](FIN-R13-budgets.md). Payroll entries: [FIN-R16](FIN-R16-payroll-import-rebates.md). Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R11 | Close, reporting, audit and controls | Product comparison and tests in Annex D. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R12 | Tally migration and retirement | Import standard: [FIN-R16](FIN-R16-payroll-import-rebates.md). Tally move in Annex E. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 
 ## FIN-R05 bounded research exit assessment
 - [Bounded source-research exit assessment and independent acceptance handoff](FIN-R05-exit-assessment.md)
