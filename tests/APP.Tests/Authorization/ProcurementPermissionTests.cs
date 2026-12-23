@@ -83,6 +83,57 @@ public sealed class ProcurementPermissionTests
         Assert.False(await Allowed(create, new() { ["request"] = new CreatePurchaseOrderRequest { SupplierId = local.Id } }));
     }
 
+    /// <summary>The request screen's key sends the request; the response screen's key records and attaches the proforma. Neither does the other's task.</summary>
+    [Theory]
+    [InlineData(PermissionKeys.CanSendForeignProformaRequest, SupplierType.Foreign, true, false, true)]
+    [InlineData(PermissionKeys.CanSendLocalProformaRequest, SupplierType.Local, true, false, true)]
+    [InlineData(PermissionKeys.CanSendLocalProformaRequest, SupplierType.Foreign, false, false, true)]
+    [InlineData(PermissionKeys.CanSendForeignProformaInvoice, SupplierType.Foreign, false, true, true)]
+    [InlineData(PermissionKeys.CanSendLocalProformaInvoice, SupplierType.Local, false, true, true)]
+    [InlineData(PermissionKeys.CanSendLocalProformaInvoice, SupplierType.Foreign, false, false, true)]
+    [InlineData(PermissionKeys.CanViewForeignProformaRequest, SupplierType.Foreign, false, false, false)]
+    public async Task Proforma_steps_use_the_key_of_their_screen(string key, SupplierType type, bool sends, bool records, bool attaches)
+    {
+        var user = Guid.NewGuid();
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, new Actor(user));
+        var role = new Role { Id = Guid.NewGuid(), Name = "role", NormalizedName = "ROLE", DisplayName = "role" };
+        db.Roles.Add(role);
+        db.Users.Add(new User { Id = user, UserName = "u", Email = "u@example.com", FirstName = "U", LastName = "U" });
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user, RoleId = role.Id });
+        var claim = new IdentityRoleClaim<Guid> { Id = Interlocked.Increment(ref _claimId), RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = key };
+        db.RoleClaims.Add(claim);
+        db.PermissionTypes.Add(new PermissionType { Id = Guid.NewGuid(), Key = key, RoleClaimId = claim.Id, Type = "Access" });
+        var supplier = new Supplier { Id = Guid.NewGuid(), Name = "Supplier", Type = type };
+        var order = new PurchaseOrder { Id = Guid.NewGuid(), Code = "PO-1", SupplierId = supplier.Id };
+        db.Suppliers.Add(supplier);
+        db.PurchaseOrders.Add(order);
+        await db.SaveChangesAsync();
+
+        async Task<bool> Allowed(IAsyncActionFilter filter, Dictionary<string, object> arguments)
+        {
+            var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(db).BuildServiceProvider() };
+            http.Items["Sub"] = user.ToString();
+            var action = new ActionContext(http, new RouteData(), new ActionDescriptor());
+            var executing = new ActionExecutingContext(action, new List<IFilterMetadata>(), arguments!, controller: null!);
+            var ran = false;
+            await filter.OnActionExecutionAsync(executing, () =>
+            {
+                ran = true;
+                return Task.FromResult(new ActionExecutedContext(action, new List<IFilterMetadata>(), controller: null!));
+            });
+            if (!ran) Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(executing.Result).StatusCode);
+            return ran;
+        }
+
+        IAsyncActionFilter Guard(string name) => Assert.Single(typeof(ProcurementController).GetMethods().Where(method => method.Name == name)
+            .SelectMany(method => method.GetCustomAttributes<PurchaseOrderPermissionAttribute>()));
+        var target = new Dictionary<string, object> { ["purchaseOrderId"] = order.Id };
+        Assert.Equal(sends, await Allowed(Guard(nameof(ProcurementController.SendProformaInvoiceToSupplier)), target));
+        Assert.Equal(sends, await Allowed(Guard(nameof(ProcurementController.SaveProformaRequestWithoutEmail)), target));
+        Assert.Equal(records, await Allowed(Guard(nameof(ProcurementController.UpdatePurchaseOrderFirstStep)), target));
+        Assert.Equal(attaches, await Allowed(new AttachmentPermissionAttribute(), new() { ["modelType"] = "PurchaseOrder", ["modelId"] = order.Id }));
+    }
+
     [Fact]
     public void Every_procurement_write_names_its_key_and_cancel_is_granted_to_revisers()
     {
@@ -106,7 +157,9 @@ public sealed class ProcurementPermissionTests
             [nameof(ProcurementController.CheckPurchaseOrder)] = (PermissionKeys.CanCheckForeignPurchaseOrder, PermissionKeys.CanCheckLocalPurchaseOrder),
             [nameof(ProcurementController.SendPurchaseOrderToSupplier)] = (PermissionKeys.CanSendApprovedForeignPurchaseOrder, PermissionKeys.CanSendApprovedLocalPurchaseOrder),
             [nameof(ProcurementController.SavePurchaseOrderWithoutEmail)] = (PermissionKeys.CanSendApprovedForeignPurchaseOrder, PermissionKeys.CanSendApprovedLocalPurchaseOrder),
+            [nameof(ProcurementController.SendProformaInvoiceToSupplier)] = (PermissionKeys.CanSendForeignProformaRequest, PermissionKeys.CanSendLocalProformaRequest),
             [nameof(ProcurementController.SaveProformaRequestWithoutEmail)] = (PermissionKeys.CanSendForeignProformaRequest, PermissionKeys.CanSendLocalProformaRequest),
+            [nameof(ProcurementController.UpdatePurchaseOrderFirstStep)] = (PermissionKeys.CanSendForeignProformaInvoice, PermissionKeys.CanSendLocalProformaInvoice),
         };
         foreach (var (name, keys) in orders)
         {
