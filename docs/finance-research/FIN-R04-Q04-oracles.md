@@ -245,3 +245,16 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O159 | Cheque issued but not cleared, later cleared/voided | Date-specific outstanding-cheque, clearance and void states |
 | R04-O160 | Cash Payment recorded | Voucher, recipient acknowledgement and cashbook reconciliation |
 | R04-O161 | Method-specific payment evidence package | Validate evidence type/reference/amount/currency/beneficiary/date |
+
+
+## Q22 billing-sheet charge allocation cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O162 | Generic parent BillingSheet Payment without charge link | Require explicit allocation or classify unapplied; do not silently settle charge |
+| R04-O163 | Parent-level unallocated Payment then charge-specific payment | Prevent duplicate settlement; resolve allocation |
+| R04-O164 | Multiple charge Payments share one bank reference | Reconcile aggregate bank transfer to separate charge Payment rows |
+| R04-O165 | Charge partly paid | Define partial allocation and Paid flag semantics |
+| R04-O166 | Parent sheet has multiple currencies | Maintain separate currency allocations; no unapproved FX netting |
+| R04-O167 | Charge-specific pending Payment is rejected | Keep charge unpaid and permit corrected replacement |
+| R04-O168 | Charge amount amended after linked Payment | Preserve original allocation; require controlled adjustment/reversal |

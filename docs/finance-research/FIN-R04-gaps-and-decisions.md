@@ -202,3 +202,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q21-G04:** define returned/reversed payment treatment, linked reversal events, supplier notification and AP restoration.
 - **Q21-G05:** obtain sanitized bank statement, transfer advice, cheque, cash voucher, card settlement and Tally examples; none accessed.
 - **Q21-G06:** independent Finance/Treasury review approves settlement-state model and method-specific acceptance cases.
+
+
+## FIN-R04-Q22 billing-sheet charge allocation gates
+- **Q22-G01:** define whether BillingSheet Payment must be charge-specific or may be parent-level; define generic route allocation.
+- **Q22-G02:** define full/partial charge payment semantics, Paid flag meaning and pending/rejected replacement behavior.
+- **Q22-G03:** define shared bank reference matching for one bank transfer covering multiple charge Payment rows.
+- **Q22-G04:** define multi-currency allocation, discounts, withholding, fees and unapplied amounts.
+- **Q22-G05:** reconcile historical parent-level Payments lacking BillingSheetChargeId against charge balances with sanitized billing-sheet and bank/Tally evidence.
+- **Q22-G06:** independent Finance review approves charge allocation equations and regression oracles before implementation.
