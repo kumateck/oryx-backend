@@ -13,7 +13,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 ## Programme register
 | ID | Scope | Disposition |
 |---|---|---|
-| FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
+| FIN-R01 | Global benchmarking and target architecture | [Benchmark](FIN-R01-benchmark.md) and annexes A–E prepared for review: best approach, documented flaw, ORYX response and proof test per area; vendor demonstrations, tax and accounting decisions remain open |
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
@@ -30,7 +30,17 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 - [Bounded source-research exit assessment and independent acceptance handoff](FIN-R05-exit-assessment.md)
 - Twelve source-qualified tranches Q01–Q12 are documented; 72 gaps and 148 proposed scenarios are registered. Independent Finance/QA acceptance remains open; no implementation or Tally cutover is authorized.
 
-## FIN-R01 initial benchmark decision record (directional)
+## FIN-R01 deliverables — Benchmark
+- [Benchmark: best of each product, flaws, ORYX response and order of work](FIN-R01-benchmark.md) — start here.
+- [Annex A — inventory value, landed cost and batch cost](FIN-R01-A-inventory-costing.md)
+- [Annex B — purchase-to-pay, bank and foreign currency](FIN-R01-B-payables-treasury.md)
+- [Annex C — receivables, revenue, returns and rebates](FIN-R01-C-receivables-revenue.md)
+- [Annex D — ledger, close, controls and reporting](FIN-R01-D-ledger-close-controls.md)
+- [Annex E — Ghana tax, rival products, Tally migration and GxP boundary](FIN-R01-E-tax-market-migration.md)
+
+These replace the vendor evidence behind the earlier directional comparison below. They approve no policy, product or implementation.
+
+### FIN-R01 initial benchmark decision record (directional)
 The prior comparison considered SAP S/4HANA (material ledger and actual costing), Oracle Fusion (subledger accounting), Dynamics 365 (dimensions/reconciliation), Infor and Sage X3 (manufacturing), IFS (assets/maintenance), NetSuite (consolidation), Odoo (accountant experience), ERPNext (perpetual inventory), TallyPrime (migration baseline). This is a capability inspiration set, not a measured ranking or a license review. No competitor UI or code should be copied. Retain source-native integration instead of a permanent Tally dependency. Obtain current official product documentation, licensing and fit evidence in the corresponding workstreams. IFRS/IFRS for SMEs applicability, Ghana localization and tax rates must be checked by the finance owner against current primary sources; do not hardcode tax rates from this document.
 
 ## FIN-R02 deliverables
