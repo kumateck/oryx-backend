@@ -277,3 +277,8 @@ Q23 qualifies the StoreReceipt DirectApproval type and its two inspected callers
 ## FIN-R04-Q24 — supplier tax identity and withholding settlement
 
 Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirements in Q03. The inspected contracts expose supplier identity/country/currency and gross charge/payment amounts, but no visible effective-dated TIN/VAT/WHT profile, line-level VAT/levy components, gross/net settlement split, WHT liability, retention or certificate/remittance evidence. Net-only supplier payments can leave gross AP residuals; gross payment recording does not separately represent tax remittance. Production practice is unverified. Seven proposed cases O174–O180 are added. Tax appointment, rates, thresholds and external evidence remain open. See [Q24](FIN-R04-Q24-tax-withholding-settlement.md).
+
+
+## FIN-R04-Q25 — Payment auto-approval and maker-checker suitability
+
+Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; existing test definitions cover recorder self-review rejection. The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
