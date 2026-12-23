@@ -222,3 +222,8 @@ Q12 qualifies R02 E073–E074. The current service memo paid endpoint sets a Boo
 ## FIN-R04-Q13 — service proforma-to-memo value lineage and acceptance
 
 Q13 source-qualifies the service proforma, service memo and job-order execution chain. The approved proforma's service charge and item lines are not compared by the inspected CreateServiceMemo path with the caller-supplied AgreedServiceCharge/AgreedMaterialsCost; a controlled variance or accepted-work policy is therefore required before treating the memo as a final payable. Proforma response can auto-approve when no workflow exists, and email failure after request persistence is swallowed. Execution, supervisor verification and requester approval capture operational acceptance facts but do not create AP/Payment in the inspected methods. Five proposed cases R04-O110–O114 are added. See [Q13](FIN-R04-Q13-service-value-lineage.md).
+
+
+## FIN-R04-Q14 — legacy payment writers and shared settlement register
+
+Q14 qualifies the four shared Payment payable types and bounded direct-write paths on separate ItemShipmentInvoice/ItemBillingSheetCharge, Store Memo/MemoItem and ServiceMemo records. Shared AP/AR balances count approved Payment rows; inspected legacy writers set Paid/PaidAt/PurchasedAt without shared Payment creation. Item charge batch update has partial-subset and duplicate/parent validation gaps; item invoice PaidAt is overwritable. Store memo marker is coupled to StockEntry receiving, not bank settlement; ServiceMemo Paid is operational status only. Eight proposed cases R04-O115–O122 are added. Raw SQL/import/job writer inventory is not exhaustive. See [Q14](FIN-R04-Q14-legacy-payment-writers.md).

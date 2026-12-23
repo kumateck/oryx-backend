@@ -150,3 +150,17 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O112 | No configured service-proforma approval workflow | Confirm intended auto-approval policy; do not equate with financial/treasury approval |
 | R04-O113 | Execution accepted but consumed materials differ from memo allowance | Reconcile quantities/UOM/valuation and accepted service amount before AP |
 | R04-O114 | Proforma, memo, accepted execution and provider invoice describe one obligation | Match scope/currency/value/credits/retention/withholding and avoid duplicate AP |
+
+
+## Q14 legacy payment-writer and settlement cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O115 | ItemShipmentInvoice marked paid twice/date corrected | Preserve settlement event history; require authorized correction/reversal |
+| R04-O116 | ItemBillingSheet charge batch contains missing/duplicate/already-paid/cross-sheet IDs | Atomic rejection or explicit per-item outcome; no silent partial success |
+| R04-O117 | Legacy item paid marker queried in AP/Payment balances | Show legacy status separately; no double count or false settlement inference |
+| R04-O118 | Store memo item purchased; receipt pending approval | Parent Paid derives correctly; receipt and cash settlement remain separate |
+| R04-O119 | ServiceMemo marked paid | Require actor/date/reference/payment linkage or classify as operational-only |
+| R04-O120 | Same supplier obligation represented by legacy source and shared Payment | Deduplicate stable source identity and reconcile tax/credits/retention/currency |
+| R04-O121 | Payment auto-approved because workflow missing/empty | Approval status cannot imply bank/cash settlement |
+| R04-O122 | Shared Payment rejected after record | Exclude from balances/reports; separately reverse/reconcile any actual disbursement |

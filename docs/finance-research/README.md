@@ -16,7 +16,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
-| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q13 qualification documents; independent acceptance and release gates remain open |
+| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q14 qualification documents; independent acceptance and release gates remain open |
 | FIN-R05 | Order-to-cash | Pending |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
@@ -60,6 +60,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Q11 store memo and ItemGRN source qualification](FIN-R04-Q11-store-memo-grn.md) — separates paid flags, receipt creation, invoice references and valued AP evidence for store purchases.
 - [Q12 service-provider memo paid flag](FIN-R04-Q12-service-memo.md) — revalidates FIN-R02 E073–E074 and documents the service memo Paid flag, missing settlement evidence and stale state contract.
 - [Q13 service proforma-to-memo value lineage](FIN-R04-Q13-service-value-lineage.md) — qualifies provider proforma approval, caller-supplied memo values, execution acceptance and service-liability evidence.
+- [Q14 legacy payment writers](FIN-R04-Q14-legacy-payment-writers.md) — distinguishes shared Payment rows from item-shipment, store-memo and service-memo paid markers and identifies direct writers.
 - [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md) — repository-pinned requisition, sourcing, PO invoice, shipment invoice, billing-sheet, receipt, payment and AP aging paths.
 - [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md) — GRA VAT Act 1151 guidance, WHT, import VAT, ICUMS and Companies Act accounting-record implications; includes an explicit conflicting-source gate.
 - [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 36 additional targeted cases across Q02–Q05, extending the 40 initial scenarios to 76 proposed cases.
@@ -72,7 +73,7 @@ Each future requirement must reference a stable event ID and source evidence, re
 ## FIN-R04 deliverables — Purchase-to-Pay
 - [Comprehensive P2P research](FIN-R04-purchase-to-pay.md) — bounded lifecycle research from demand and sourcing through receipt, invoice, AP, payment, settlement and reconciliation; proposed accounting treatment separated from approved policy.
 - [Pinned evidence register](FIN-R04-evidence.md) — FIN-R02/R03 baseline and selected ORYX source pins, observed behavior and remaining source qualification.
-- [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — 22 open gaps and 12 decision subjects; no silent closure of inherited gates.
-- [Synthetic acceptance oracles](FIN-R04-oracles.md) — 40 conditional scenarios and reconciliation equations; tests not executed.
+- [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — recorded research gaps, decision subjects and tranche-specific gates; no silent closure of inherited gates.
+- [Synthetic acceptance oracles](FIN-R04-oracles.md) — 122 conditional scenarios and reconciliation equations; tests not executed.
 
-FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02–Q05 add source qualification, statutory evidence and 36 further proposed oracles (76 total); Q07 adds eight proposed writer/settlement cases (84 total); Q08 adds five historical-cutoff cases (89 total); Q09 adds five legacy-paid-writer cases (94 total); Q10 adds five store-vendor P2P cases (99 total); Q11 adds five memo/ItemGRN cases (104 total); Q12 adds five service-provider memo cases (109 total); Q13 adds five service proforma/value-lineage cases (114 total). Tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
+FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02–Q05 add source qualification, statutory evidence and 36 further proposed oracles (76 total); Q07 adds eight proposed writer/settlement cases (84 total); Q08 adds five historical-cutoff cases (89 total); Q09 adds five legacy-paid-writer cases (94 total); Q10 adds five store-vendor P2P cases (99 total); Q11 adds five memo/ItemGRN cases (104 total); Q12 adds five service-provider memo cases (109 total); Q13 adds five service proforma/value-lineage cases (114 total); Q14 adds eight legacy payment-writer cases (122 total). Tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
