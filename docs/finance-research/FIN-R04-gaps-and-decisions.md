@@ -184,3 +184,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q19-G03:** map ShipmentInvoiceItem, PO QuantityInvoiced, ShipmentDocument, ShipmentDiscrepancy, StockEntry/StoreReceipt and ItemGrn to canonical receipt/lot events.
 - **Q19-G04:** confirm whether PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct obligations, parent/child records or legacy alternatives; define unique supplier invoice identity and no-double-count policy.
 - **Q19-G05:** obtain sanitized PO, supplier invoice, delivery note, GRN, discrepancy, billing-sheet and Tally samples for complete and partial-delivery cases.
+
+
+## FIN-R04-Q20 supplier statement and AP control gates
+- **Q20-G01:** define supplier statement format, statement date/balance semantics, currency, opening/closing balance and evidence.
+- **Q20-G02:** define historical AP cutoff across source recognition, approval date, PaymentDate, bank value date and FX rate date.
+- **Q20-G03:** define invoice/credit/payment matching, tolerances, duplicate detection, disputes, unapplied cash/credits and adjustment approval.
+- **Q20-G04:** obtain sanitized supplier statements matched to ORYX invoices/payments, bank statements and Tally for local and foreign suppliers.
+- **Q20-G05:** reconcile AP aging source coverage and supplier spend scope, including legacy item/store/service writers and soft-delete/correction lineage.
+- **Q20-G06:** independent Finance review approves reconciliation equations and historical-as-of cases before implementation or execution.
