@@ -293,3 +293,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O183 | Incoming CustomerInvoice receipt has no workflow | Decide whether incoming and outgoing payments may share automatic approval |
 | R04-O184 | Configured workflow assigns recorder as approver | Reject self-review and keep payment pending |
 | R04-O185 | Payable balance changes before final approval | Recheck balance and reject overpayment |
+
+
+## Q26 partially linked PO lifecycle cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O186 | Cancel PartiallyLinked PO with invoice/receipt evidence | Block or preserve residual, received, invoiced and payable obligations |
+| R04-O187 | Cancel fully Linked PO with AP/Payment history | Preserve procurement source and liability/settlement evidence |
+| R04-O188 | Reduce PartiallyLinked PO line quantity below QuantityInvoiced | Reject or controlled amendment preserving original quantity/slice |
+| R04-O189 | Remove/reassign/change-source PO line with invoice/receipt/stock evidence | Preserve immutable line and downstream source lineage |
+| R04-O190 | Soft-delete PartiallyLinked PO | Preserve discoverability in procurement, AP and audit or block deletion |
+| R04-O191 | Create further ShipmentInvoice after PO cancellation/revision | Enforce consistent residual quantity/lifecycle without duplicate receipt/invoice |

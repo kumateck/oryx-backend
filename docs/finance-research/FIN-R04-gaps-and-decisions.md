@@ -237,3 +237,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q25-G04:** verify role assignments, separation of duties, delegation, self-review and privileged override for CanRecordPayment/CanApprovePayment.
 - **Q25-G05:** obtain sanitized tenant workflow configuration and Payment approval/action-log samples, including system-auto-approved outgoing payments.
 - **Q25-G06:** approve method-specific controls for bank transfer, cheque, cash, card and other; keep approval distinct from settlement.
+
+
+## FIN-R04-Q26 partially linked PO lifecycle gates
+- **Q26-G01:** define whether partially linked POs may be edited, revised, cancelled or deleted and permitted residual quantity rules.
+- **Q26-G02:** define immutable PO line revisions and amendment treatment after invoiced, shipped, received, accepted or paid quantity.
+- **Q26-G03:** require cross-document checks for ShipmentInvoice, ShipmentDocument, discrepancy, StockEntry/GRN, PurchaseOrderInvoice, BillingSheet and Payment before cancellation/deletion.
+- **Q26-G04:** define cancelled/revised/deleted PO discoverability in procurement pipeline, AP, audit and historical reporting.
+- **Q26-G05:** obtain sanitized full/partial fulfilment, cancellation, supplier change, invoice correction and Tally/AP examples; none accessed.
+- **Q26-G06:** independent Procurement and Finance review approves transition matrix and regression oracles before implementation.

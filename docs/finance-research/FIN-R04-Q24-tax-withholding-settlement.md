@@ -32,7 +32,10 @@ Payment and RecordPaymentRequest store one Amount and CurrencyId with method, Pa
 
 If an operator records only net cash transferred where tax was withheld, gross supplier AP may remain outstanding by the withheld portion. If the operator records the gross amount as paid, the model has no separate representation of the tax liability/remittance and certificate evidence. Source contracts do not establish which convention is used in production; sanitized Tally and supplier evidence is required.
 
-### Ghana statutory applicability
+### Tax identity separation from payroll
+The repository also contains employee tax identity and PAYE logic: `EmployeeCompensation.TinNumber` is an employee compensation field, and `PayTax` calculates employee PAYE using employee `PayTaxStatus` and payroll rules. This is not a supplier tax profile, supplier WHT category, VAT-withholding-agent appointment or supplier tax-certificate/remittance model. Employee TIN/PAYE fields must not be treated as supplier tax coverage or reused as evidence of supplier withholding compliance. Supplementary pins: EmployeeCompensation `c464376ddb4474851c8b6b30c04081509d9ca27b`; PayTax `cda6a11e0ec028830bf35c2365a8da5a5419a576`; PayrollRules `b6097ccacb34c4e6d756cc6ae832280f40606fc5`; payroll documentation `e30fae7095c22d047036655781b86e6cdd0a445a`.
+
+## Ghana statutory applicability
 Q03 records VAT 15%, NHIL 2.5% and GETFund Levy 2.5% under Act 1151 administrative guidance effective 1 January 2026, subject to classification/exemptions. It also records appointed-agent VAT withholding and income-tax WHT categories, thresholds and certificate/remittance obligations, together with source conflicts and applicability caveats. Whether Entrance is appointed as a withholding agent, supplier residency/legal form, supply category, annual threshold aggregation, exemption and tax point must be established per transaction and effective date. Q24 does not restate or approve statutory rates.
 
 ### Tax and statement reconciliation
