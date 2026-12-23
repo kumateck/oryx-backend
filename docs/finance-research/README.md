@@ -16,7 +16,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
-| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q31 qualification documents; independent acceptance and release gates remain open |
+| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q32 qualification documents; independent acceptance and release gates remain open |
 | FIN-R05 | Order-to-cash | Pending |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
@@ -52,6 +52,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Proposed decisions and release gates](FIN-R03-decision-gates.md)
 
 ## FIN-R04 qualification addenda
+- [Q32 GRN atomicity, invoice lineage and receipt quantity](FIN-R04-Q32-grn-atomicity.md) — qualifies two-save GRN creation, shipment-invoice distribution lineage, checklist mismatch and ordinary receipt quantity controls.
 - [Q31 supplier credits, advances, returns and refunds](FIN-R04-Q31-supplier-credits-advances.md) — separates customer credit notes and internal production returns from missing supplier AP credit/advance/refund events.
 - [Q30 payment allocation integrity, concurrency and persistence failures](FIN-R04-Q30-payment-allocation-integrity.md) — qualifies overpayment rechecks, Serializable transaction boundaries, multi-currency allocation and exception handling.
 - [Q29 supplier invoice identity and duplicate payable prevention](FIN-R04-Q29-supplier-invoice-identity.md) — qualifies PO invoice/ShipmentInvoice/BillingSheet code uniqueness, concurrent duplicate risks and separate payable identities.
