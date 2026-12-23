@@ -74,3 +74,17 @@ These oracles must be converted into executable tests only after X01/X02 source 
 ## Expanded FIN-R04 acceptance catalogue
 
 The detailed conditional scenario register is maintained in [FIN-R04-Q04-oracles.md](FIN-R04-Q04-oracles.md). Q01–Q24 currently define 180 proposed scenarios (R04-O01–O180). These are conditional oracles, not execution results; all remain subject to inherited X01/X02 source qualification, X03 accountant policy, X04 independent oracles, X05 migration evidence and X06 acceptance gates. Q13 adds service proforma-to-memo O110–O114; Q14 adds legacy payment writers O115–O122; Q15 adds ShipmentInvoice PaidAt divergence O123–O127; Q16 adds paid-payable mutation/deletion O128–O132; Q17 adds supplier-beneficiary controls O133–O137; Q18 adds supplier-return boundary O138–O142; Q19 adds receipt/invoice matching O143–O147; Q20 adds supplier statement/AP control O148–O154; Q21 adds payment approval/settlement evidence O155–O161; Q22 adds billing-sheet charge allocation O162–O168; Q23 adds StoreReceipt auto-approval/batch-posting O169–O173; Q24 adds supplier tax/withholding settlement O174–O180.
+
+
+## FIN-R04-Q25 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O181 | Reject pending payment | Original payment and review evidence remain visible; no AP reduction or claim of settlement. |
+| R04-O182 | Retry after external failure | Retry is linked to original attempt; identity policy prevents duplicate cash/AP effects and preserves failed attempt. |
+| R04-O183 | Duplicate reference across statuses | Pending/approved/rejected non-BillingSheet rows enforce payable/reference uniqueness under concurrent retries. |
+| R04-O184 | Bank return after approval | Original approved payment remains immutable; evidenced return links to reversal/adjustment and restores AP once under policy. |
+| R04-O185 | Orphan polymorphic payable | Unresolvable PayableType/PayableId is quarantined/reported and cannot silently disappear from AP reconciliation. |
+| R04-O186 | Status/Approved disagreement | Inconsistent state is detected; register and balance cannot silently present contradictory financial states. |
+
+Q25 brings the catalogue to 186 proposed scenarios (R04-O01–O186). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
