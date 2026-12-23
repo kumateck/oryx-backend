@@ -1,0 +1,180 @@
+# FIN-R04 — Comprehensive Purchase-to-Pay research
+
+Date: 2026-12-23. Status: **bounded research tranche; proposed controls and accounting treatments only; not accepted accounting policy or implementation authorization.**
+
+## 1. Baseline, authority and scope
+
+Target: ORYX backend branch `desmond-latest`. Research branch originates from verified target head `f89cd11a185bf0e46d45cec73ad734a75466ef38` (merged FIN-R03 PR #2206). FIN-R03's five deliverables and README were retrieved from that target. FIN-R02 closure and individual event dispositions remain controlling inputs. FIN-D001 is binding and unchanged.
+
+FIN-R04 covers the buyer-side purchase-to-pay lifecycle from approved demand through supplier settlement and AP reconciliation: requisition, source/AVL eligibility, RFQ/quotation/award, purchase order and amendments, supplier acknowledgement, shipment/import charges, receiving and acceptance, supplier invoice/credit, liability, advance, payment, bank evidence, allocation and close. Local, foreign, goods, services and approved direct procurement are considered separately. It does not decide Ghana tax rates, statutory filing, functional currency, chart of accounts, legal title, Incoterms interpretation, or payment initiation authority.
+
+**Authority distinctions:** ORYX operational documents remain the source of operational facts; Tally remains the financial system of record until signed migration/cutover. Research proposals are not accounting approval. No application code, schema, migration, live data, deployment or test execution is included.
+
+## 2. Non-negotiable preservation
+
+1. Preserve FIN-D001: existing finished-goods packing list, commercial costing, customer pricing and outputs, PFI/invoice/credit, stock allocation, partial receipt, batch substitution, dispatch and approved layouts must not be redesigned to deliver P2P.
+2. Do not reinterpret protected materials-only management schedules as statutory inventory valuation. Statutory valuation is a separate, explicitly reconciled layer.
+3. Preserve original procurement, supplier, invoice, charge, receipt, batch, currency, UOM, approval and revision evidence. No destructive correction, silent overwrite or retroactive master-data substitution.
+4. A requisition, RFQ, award, PO, proforma, email, shipment document, GRN, accepted stock, supplier invoice, approved payment, bank transfer and bank statement are distinct facts. No one status implies another.
+5. No purchase or payment may bypass effective supplier/manufacturer/material qualification, applicable approvals or financial authority. No emergency bypass is assumed.
+6. No GL posting is inferred from document existence or status alone. Every candidate event must resolve through FIN-R03 event identity, recognition slot, rule version, period and independently approved policy; it may resolve to no-post or blocked.
+7. Preserve source UOM and commercial basis; normalize once under the approved material/supplier purchase-unit policy. Never infer a conversion, FX rate, tax treatment or zero value.
+
+## 3. Evidence method and source limitations
+
+This tranche reuses FIN-R02 and FIN-R03 rather than repeating generic inventory. Selected current source files were retrieved from `desmond-latest`: `APP/Repository/ProcurementRepository.cs`, `APP/Repository/InventoryProcurementRepository.Receiving.cs`, `APP/Repository/PaymentRepository.cs`, `APP/Repository/PaymentRepository.Payables.cs`, `DOMAIN/Entities/Payments/Payment.cs`, `DOMAIN/Entities/PurchaseOrders/PurchaseOrder.cs`, `DOMAIN/Entities/PurchaseOrders/PurchaseOrderInvoice.cs`, `DOMAIN/Entities/PurchaseOrders/RevisedPurchaseOrder.cs`, supplier and purchase-unit contracts, and existing procurement tests/docs. These are targeted inspections, not an exhaustive audit of every writer, SQL path, desktop caller, migration, permission, approval configuration or live record. File hashes and baseline are indexed in `FIN-R04-evidence.md`.
+
+The current source model demonstrates existing operational behavior, not necessarily a defect or deployed production outcome. Method-level observations must be verified against all callers, schema constraints, tests, actual tenant configuration and sanitized records before any implementation decision.
+
+## 4. Lifecycle and proposed control model
+
+### 4.1 Demand and requisition
+
+- Preserve originating department, requester, material/service identity, specification/grade, required quantity and source UOM, required-by date, destination/site, cost centre/project where applicable, reason, budget reference, attachments and revision.
+- A requisition is demand and approval evidence, not a supplier commitment, stock receipt, AP liability or GL posting.
+- Consolidation across requisitions is allowed only when legal entity, specification, manufacturer/source eligibility, pack/UOM, destination, need date, currency and commercial terms remain compatible and each originating demand allocation is preserved.
+- Changes after award/PO creation must calculate residual demand and commitments; never reopen or consume unrelated quotation rows.
+- Distinguish cancelled demand from fulfilled, reserved, ordered, received, rejected, returned and outstanding quantities.
+
+### 4.2 Supplier, manufacturer and sourcing eligibility
+
+- Resolve supplier legal identity separately from manufacturer, manufacturer site, supplier site, payment beneficiary and delivery destination.
+- Enforce the exact effective material/specification/grade + manufacturer/site + supplier/site + pack/UOM + destination/activity approval required by the applicable AVL and quality agreement.
+- Qualification evidence may be collected before eligibility; it does not grant sourcing or purchasing authority.
+- No material-specific RFQ, award or PO may proceed when mandatory source qualification is absent, expired, suspended or mismatched. No silent substitution.
+- Supplier commercial terms, tax registrations, bank beneficiary and quality/regulatory qualification are separate versioned facts with distinct reviewers and effective dates.
+- Bank detail changes require independently verified beneficiary evidence and controlled approval; a user who edits supplier details must not thereby authorize payment to the new beneficiary.
+
+### 4.3 RFQ, quotation and award
+
+- Retain RFQ scope, recipients, issue/response timestamps, supplier response, quote revision, expiry, currency, price UOM/denominator, pack, manufacturer/site, lead time, freight/insurance, tax/duty, payment/delivery terms, Incoterm/place where applicable, capacity and attachments.
+- Compare normalized commercial price without discarding the original quote basis or non-price qualification. Landed-cost estimates are estimates until actual evidence and approved policy resolve them.
+- Award must identify exact winning supplier, manufacturer/site, quote revision, material/spec, quantity, source unit and normalized capacity, price basis, delivery schedule, destination and approving authority.
+- Losing offers remain historical alternatives; they cannot be reopened or converted into a new award automatically.
+- A direct or replenishment order requires an explicitly approved procurement route and equivalent source/demand/authority evidence. It is not a means to avoid RFQ, AVL or approval controls.
+
+### 4.4 Purchase order and supplier response
+
+- PO is the authorized buyer order, not the requisition, award, proforma, receipt, invoice or payment.
+- Preserve stable PO and line identities, immutable submitted/approved/issued revision snapshots, exact award and demand allocation, schedule, legal parties, currency, price basis, taxes/charges, payment terms and document digest.
+- Each change request is a full candidate snapshot with a semantic before/after diff, base revision, reason, actor, source evidence and impact assessment. Validate all operations together before committing. Never partially mutate live lines and then record revision history.
+- Assess impact on award capacity, remaining demand, receipts, quality status, invoices, advances, payment, budget commitment, permits, Incoterms, claims and supplier acknowledgement. Previously effective terms remain authoritative until a valid approved amendment becomes effective.
+- Separate internal approval, document issue/delivery evidence, supplier acknowledgement and contractual effectiveness. Email sent does not prove delivery or acceptance. Supplier proposed changes are not approved changes.
+- A legal supplier/buyer identity change is not a simple PO reassignment; require a controlled replacement/novation analysis and specialist decision.
+- Cancellation is prospective for residual quantities/obligations only. Preserve already received, accepted, invoiced, paid, in-transit and claimed portions.
+
+### 4.5 Shipment, import and ancillary charges
+
+- Preserve PI, commercial invoice, packing list, bill of lading/air waybill, insurance, freight, customs/ICUMS, permits, clearing/billing sheets, waybill, arrival and delivery evidence with exact shipment and PO schedule links.
+- Record Incoterm version, named place, contract, title/control/risk transfer evidence and date separately. Shipment, customs clearance, arrival, receipt and acceptance are not interchangeable recognition dates.
+- Distinguish supplier invoice, carrier/insurer/clearing-agent invoice, statutory duty/tax, disbursement, recoverable tax, refundable deposit and bank settlement. Each payee and obligation is independent.
+- Estimate landed cost for procurement decisions; actual eligible cost allocation must reference source charge, currency/rate, allocation basis, recipient lots/lines, rounding remainder and approval.
+- A billing sheet or charge payment must not be capitalized twice when the same amount appears on supplier invoice, shipment invoice or later settlement. A no-charge shortage make-up must not create a second supplier liability.
+- Preserve FIN-D001 operational USD cost calculations and reports. Statutory recognition, FX and valuation require their own approved rule and bridge.
+
+### 4.6 Receipt, inspection and acceptance
+
+- Distinguish delivery/physical custody, receipt recording, quarantine, sampling, QA/QC disposition, acceptance, stock posting and ownership/title. Only eligible shelf stock is available for issue under the existing stock rules.
+- Receipt must bind exact PO line/schedule, supplier/manufacturer/site, material/spec/grade, lot/batch, expiry/retest, received quantity and UOM, pack conversion, location, condition, evidence and receiver.
+- Support partial receipts, over/under delivery tolerance, damaged/short/extra goods, rejected goods, quarantine, return to supplier and no-charge replacement with distinct quantity and financial effects.
+- No AP liability should be inferred solely from a stock row, nor inventory value solely from a supplier invoice. Contract and accounting policy determine recognition; QA acceptance and physical receipt are source facts.
+- Service receipts require milestone/work evidence and authorized service acceptance, not inventory stock.
+- Current targeted receiving code has an automatic receipt path when no receipt approval workflow is configured; the receipt/stock/transaction log are saved together in that path. This is a verified code behavior at the inspected revision, not evidence that all tenants use it. FIN-R04 requires an explicit policy decision whether automatic operational receipt is acceptable and how finance evidence/approval is kept distinct.
+
+### 4.7 Supplier invoice, credit and matching
+
+- Register original supplier document number, supplier/legal entity, issue/due/tax dates, currency, amounts, tax/charge lines, PO/line/schedule, shipment, receipt/acceptance and attachment digest. Preserve original and corrected document versions.
+- Duplicate detection must use supplier legal identity, document type/number/date/currency/amount and source aliases; amount-only or filename-only matching is insufficient. Conflicts require investigation, not silent suppression.
+- Three-way match (PO, receipt/acceptance, invoice) is a baseline candidate for goods; services require PO/milestone acceptance/invoice. Additional quality/specification, batch, tax and import evidence may make the control four-way or risk-specific. This is a proposed control pattern, not a blanket legal requirement.
+- Match quantity, price basis/UOM, currency, tax, freight/charges, discounts, tolerances and cumulative prior invoices/credits/receipts. Recheck at approval and posting under concurrency. Partial invoices and partial receipts are independently allocated; no invoice count or document count can prove full quantity coverage.
+- Block or route exception for missing receipt where receipt is mandatory, price/quantity/tax mismatch, invalid supplier/source, duplicate, expired quote, wrong currency, missing FX/tax evidence, closed period, missing PO, unmatched advance or unauthorized beneficiary.
+- Credit notes, debit notes, supplier refunds, rejected-goods credits and price adjustments reference original liability/receipt/lot and reverse only the supported portion. Do not delete or rewrite original invoice/journal.
+
+### 4.8 Accounts payable and accruals
+
+- Distinguish approved invoice, recognized AP liability, due item, payment proposal, payment approval, payment instruction, bank debit, supplier allocation and reconciliation.
+- Goods received but not invoiced may create GRNI/accrual only under an approved recognition policy and exact receipt/title slice. Invoice before receipt may be an advance, deposit or exception, not automatically inventory/AP.
+- Supplier advances are separate open items by supplier, currency, contract/PO and payment purpose; apply against exact invoices/obligations through immutable allocations. No advance may be silently expensed or counted as a second liability.
+- Reconcile AP subledger to control account by legal entity, book, currency and period. Retain unapplied credits, debit balances, disputed items, withholding, deductions and supplier statements with accountable resolution.
+- Do not net unrelated suppliers, customers, companies or currencies without approved legal right and accounting policy.
+
+### 4.9 Payment and settlement
+
+- Existing `Payment` is polymorphic across BillingSheet, ShipmentInvoice, PurchaseOrderInvoice and CustomerInvoice. It stores amount/currency/date/method/reference/payable identity, recorder, status and approval rows. This is a payment record against an operational payable, not by itself bank proof or GL settlement.
+- The inspected `RecordPayment` path starts a Serializable transaction, validates positive amount, reference, currency, payable balance and overpayment; duplicate reference checking is absent for BillingSheet in that method. It auto-approves when no Payment workflow or no stages are configured and records an approval log. This must be treated as a critical control qualification item, not assumed acceptable finance authorization.
+- Payable totals are resolved from source charge/amount rows for each payable type. The selected method does not establish complete supplier open-item allocation, bank-statement matching, beneficiary verification, payment batch controls or all alternate writers.
+- Payment approval is not payment execution; recorded payment is not proof of bank debit; bank debit is not proof of supplier allocation or final reconciliation. Require external bank evidence ID, account/currency, value date, beneficiary, amount, reference, statement line and match status for settlement.
+- Maker/checker, payment batch totals, dual authorization, beneficiary change cooling/verification, duplicate instruction detection, rejected/returned transfers, partial settlement, fees, FX and reconciliation must be separately qualified. Do not initiate bank payments in this research phase.
+
+### 4.10 Period-end and supplier reconciliation
+
+- Reconcile PO commitments, receipts, accepted/rejected quantities, GRNI, supplier invoices/credits, AP open items, advances, payments, bank evidence, allocations, FX differences and landed cost by entity/book/currency and cutoff.
+- Identify unmatched receipts/invoices, invoice-without-receipt, received-not-invoiced, payment-without-invoice, advance not applied, duplicate source aliases, supplier statement differences and stale commitments.
+- Use a source capture watermark and anti-join over all writers; late events are not hidden by a completed close.
+- Closed periods require controlled reopen or approved current-period adjustment; no silent backdating. Unresolved material differences block signoff.
+- Tally remains authoritative until the separate FIN-R12 migration/cutover gate is signed.
+
+## 5. Proposed accounting treatment matrix (not approved)
+
+| Economic event | Candidate treatment to qualify | Key guard |
+|---|---|---|
+| Approved requisition / RFQ / award | No GL; optional budget encumbrance only if approved | No liability from intent |
+| PO approved/issued | Commitment memorandum/control only if policy requires; not AP or inventory | No double-count against award/encumbrance |
+| Supplier advance paid | Dr supplier advances / Cr cash or bank on actual settlement | Actual bank evidence and open-item identity |
+| Eligible goods receipt/title transfer, invoice absent | Dr inventory or GRNI clearing / Cr GRNI or accrued liability per policy | Legal title and recognition rule; not merely GRN |
+| Supplier invoice matched to receipt | Clear GRNI and recognize AP; separate recoverable tax/expense/asset components | Exact matched slice; no duplicate receipt accrual |
+| Supplier invoice before receipt | AP/advance/deposit/expense classification only under contract and policy | No automatic inventory |
+| Service accepted and invoiced | Dr appropriate expense/asset/prepayment / Cr AP | Approved service acceptance |
+| Freight/insurance/clearing charge | Allocate to eligible landed-cost layer, expense or recoverable tax as policy dictates | One source charge, one economic allocation |
+| Supplier credit / return | Reduce liability and/or inventory/expense/claim to extent supported | Reference original obligation and returned lot |
+| Payment approved but not executed | No cash journal | Approval alone is not settlement |
+| Bank debit confirmed | Dr AP/advance/fees/FX as applicable / Cr bank | Exact bank statement line; allocation distinct |
+| FX difference | Recognize only under approved rate and monetary-item policy | Frozen original rate and settlement/period-end rate |
+| GRNI/AP reconciliation | Reclassification/adjustment only with evidence and approval | No plug journal |
+
+The table is a research hypothesis. No account names, tax recoverability, inventory title date, expense classification, functional currency, rate source or journal rule is approved by it.
+
+## 6. Initial event crosswalk
+
+FIN-R03 E001–E017 route to R04. Maintain those stable IDs and their original R02 source evidence. This tranche refines the control questions, not the event catalogue identity:
+
+- E001 requisition / sourcing demand — non-posting.
+- E002 approved PO / commitment — normally non-posting to statutory GL unless a separately approved encumbrance subsystem is selected.
+- E003 supplier proforma — evidence only; not final AP.
+- E004 advance — settlement/open-item route; actual bank evidence required.
+- E005 supplier invoice — AP candidate only after legal and matching qualification.
+- E006 shipment/transport — custody/title evidence, not itself AP.
+- E007 ancillary charges — liability/landed-cost/expense candidate by payee and source invoice.
+- E008 charge settlement — settlement evidence, not a second charge.
+- E009 clearing/arrival — source/title/charge evidence; distinct from receipt and payment.
+- E010 distribution/waybill — no duplicate acquisition.
+- E011 goods receipt — quantity/custody/value evidence; GRNI only if approved recognition rule.
+- E012 QA release/stock availability — no new acquisition.
+- E013 rejection/return — claim/credit/impairment candidate with original lot and supplier linkage.
+- E014 discrepancy/shortage — claim or accrual only when obligation and evidence qualify.
+- E015 no-charge make-up — fulfillment of prior claim, no second AP.
+- E016 supplier credit/refund — unresolved writer/source evidence; exact reversal and cash refund distinct.
+- E017 PO correction/cancellation — prospective commitment change; not reversal of posted AP without explicit financial adjustment.
+
+## 7. Residuals and dependencies carried
+
+- FIN-R02 remains bounded/partially qualified, not exhaustive closure. Preserve X01–X06.
+- FIN-R03 remains proposed, not formally accepted; its 119-event routing, 30 conditional oracles and 12 proposed decisions are not executed tests or accounting approvals.
+- Exact alternate writers, raw SQL/import/repair routes, desktop contract and permission coverage remain open.
+- Supplier invoice/credit/refund writers and payment/bank settlement evidence require end-to-end tracing.
+- Receipt automatic-approval behavior, split save boundaries, receipt/invoice matching and all tenant workflow configurations require qualification.
+- Legal entity, chart, accounting framework, functional currency, fiscal calendar, accrual/title policy, FX, tax and payment authority require accountant/controller and relevant specialist decisions.
+- Tally data completeness, AP opening items, advances, supplier balances and signed cutover remain FIN-R12 gates.
+- FIN-D001 protected regression oracles are proposed only; baseline capture and independent acceptance remain open.
+
+## 8. Exit criteria and next work
+
+FIN-R04 may be considered research-complete only when:
+1. Every R04-owned FIN-R03 event and applicable R02 gap has a specific source pin, applicability, owner and disposition.
+2. All material purchase, receipt, invoice, credit, advance, payment and settlement writers—including desktop, import, SQL, repair and alternate paths—are mapped to canonical economic identities and commit boundaries.
+3. Source-to-AP/GRNI/advance/payment/landed-cost routes are reconciled with no duplicate economic recognition.
+4. Primary legal/accounting evidence and qualified local policy review settle recognition, tax, FX and title questions or explicitly gate them.
+5. Independent synthetic golden oracles cover normal, partial, duplicate, mismatch, cancellation, return, concurrency, retry, late evidence, closed period and FIN-D001 protected equivalence.
+6. Independent finance and QA reviewers record acceptance; implementation authorization remains separate.
+
+Next bounded tranche: FIN-R04-Q02 alternate writer and source-to-open-item trace; Q03 Ghana/local accounting and supplier-tax evidence; Q04 independent scenario and reconciliation oracle qualification. Do not reopen already recovered inventories or claim final closure before these are resolved.

@@ -53,3 +53,12 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
+
+
+## FIN-R04 deliverables — Purchase-to-Pay
+- [Comprehensive P2P research](FIN-R04-purchase-to-pay.md) — bounded lifecycle research from demand and sourcing through receipt, invoice, AP, payment, settlement and reconciliation; proposed accounting treatment separated from approved policy.
+- [Pinned evidence register](FIN-R04-evidence.md) — FIN-R02/R03 baseline and selected ORYX source pins, observed behavior and remaining source qualification.
+- [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — 22 open gaps and 12 decision subjects; no silent closure of inherited gates.
+- [Synthetic acceptance oracles](FIN-R04-oracles.md) — 40 conditional scenarios and reconciliation equations; tests not executed.
+
+FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.

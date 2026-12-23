@@ -1,0 +1,71 @@
+# FIN-R04 — Synthetic Purchase-to-Pay acceptance and reconciliation oracles
+
+Date: 2026-12-23. Status: proposed test specifications only. **No tests were executed and no accounting policy is approved.** All amounts and identities are synthetic.
+
+## Oracle rules
+
+- Every case carries entity/book, source event ID, stable source identity, revision, recognition slot, accounting date, document/functional currency, rule version and evidence hash.
+- Expected journals remain conditional on accountant-approved policy. These cases first test source identity, no-duplicate, quantity/value reconciliation, authorization and blocked/no-post outcomes.
+- Use exact decimal arithmetic, approved currency precision, deterministic allocation remainder and independent calculation. Never use binary floating point.
+- Compare FIN-D001 operational outputs before/after any future integration using identical sanitized fixtures; no change to existing packing list, costing, invoice or dispatch behavior is accepted through this workstream.
+
+## Core scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O01 | Approved requisition and RFQ only | No AP, inventory or cash journal; optional commitment only if approved policy exists |
+| R04-O02 | PO approved/issued, supplier has not acknowledged | Preserve internal approval and issue evidence separately; no receipt/AP/cash |
+| R04-O03 | Supplier proposes changed quantity, price or source | Proposal does not mutate PO or award; new candidate revision and approval required |
+| R04-O04 | Partial PO receipt across two schedules | Received, outstanding, rejected and cancelled residual quantities reconcile independently |
+| R04-O05 | Receipt with no configured approval workflow | Execute only the owner-approved policy; current automatic behavior must be explicitly qualified; no assumption of finance approval |
+| R04-O06 | Receipt committed but process crashes before finance intent delivery | Source commit and durable intent recover without duplicate stock or missing accounting obligation |
+| R04-O07 | Supplier invoice for partially received goods | Match only eligible received/title quantity; residual remains open or exception per policy |
+| R04-O08 | Invoice quantity exceeds accepted cumulative receipt | Block or route tolerance exception; no silent over-invoicing |
+| R04-O09 | Same invoice submitted under changed filename/alias | Duplicate economic identity detected; no second AP |
+| R04-O10 | Two concurrent invoices/payment attempts for same remaining amount | Constraint/locking prevents over-allocation and duplicate recognition |
+| R04-O11 | Invoice price/UOM denominator differs from awarded quote | Preserve original bases; normalized comparison and explicit approved variance; no inferred conversion |
+| R04-O12 | Supplier invoice before goods receipt | No automatic inventory; classify as advance/deposit/other only under approved policy |
+| R04-O13 | Receipt before supplier invoice | GRNI/accrual only if legal/accounting recognition gate is satisfied; exact receipt slice |
+| R04-O14 | Freight/clearing invoice covers multiple suppliers/lots | Allocate once with source charge, approved basis, frozen rate and deterministic remainder |
+| R04-O15 | Charge appears on supplier invoice and clearing bill | Detect overlap/duplicate source charge; do not capitalize twice |
+| R04-O16 | No-charge make-up for shortage | Fulfill original claim/quantity; no new AP or duplicate cost |
+| R04-O17 | Rejected lot and supplier return | Reverse/claim only exact supported quantity/value; preserve original receipt and QA decision |
+| R04-O18 | Supplier credit note after partial payment | Reduce exact open item; cash refund/offset separately evidenced |
+| R04-O19 | Supplier advance followed by invoice | Apply advance to exact invoice portion once; remaining AP reconciles |
+| R04-O20 | Payment approved but no bank debit evidence | No bank settlement journal and no claim that supplier was paid |
+| R04-O21 | Bank debit with unknown/unmatched reference | Cash movement may be evidenced; leave unapplied suspense/exception per policy, do not guess supplier |
+| R04-O22 | Duplicate bank statement line imported | Stable bank evidence identity prevents duplicate cash movement |
+| R04-O23 | Supplier beneficiary changed immediately before payment | Hold pending independent beneficiary verification and separate payment approval |
+| R04-O24 | Payment currency differs from invoice currency | Block unless approved conversion/settlement terms and rate evidence exist |
+| R04-O25 | Foreign currency invoice settled at different rate | Preserve transaction rate; realize difference only under approved functional-currency policy |
+| R04-O26 | Supplier statement includes unrecorded invoice/credit | Open reconciliation exception; do not create AP solely from statement without source validation |
+| R04-O27 | PO cancelled after partial receipt/invoice | Cancel only unfulfilled residual; preserve accepted receipt, liability, payment and claim |
+| R04-O28 | Invoice/credit arrives after period close | Apply approved current-period adjustment or controlled reopen; never silently backdate |
+| R04-O29 | Supplier/site/AVL qualification expires after PO issue | Prevent new sourcing/issue as policy requires; assess existing contract and receipts separately, no retroactive rewrite |
+| R04-O30 | Duplicate source writers represent same receipt/invoice | Canonical economic slot maps aliases to one effect; mismatch quarantined |
+| R04-O31 | Unauthorized user approves invoice or payment | Deny; retain attempted action audit and no posting |
+| R04-O32 | Payment workflow missing or empty | Enforce approved fail-closed/alternative control; current auto-approval behavior cannot be treated as accepted policy |
+| R04-O33 | BillingSheet repeated payment reference | Verify uniqueness across all payable types and concurrent retries; no duplicate settlement |
+| R04-O34 | Partial supplier invoice with mixed tax/charges/currencies | Independently reconcile each source amount and currency; block unsupported tax/FX assumptions |
+| R04-O35 | FIN-D001 same-input regression | Existing packing list, commercial price, landed/material cost, product cost schedule, invoice/credit and dispatch outputs remain equivalent |
+| R04-O36 | Reversal after invoice/receipt/payment posted | Linked reversal/adjustment only; original journal and source evidence immutable |
+| R04-O37 | Tenant/entity boundary | No supplier, PO, invoice, bank, open-item or journal cross-entity leakage |
+| R04-O38 | Late or out-of-order event delivery | Recognition slot and effective date preserve one economic effect; reconciliation detects missing/late events |
+| R04-O39 | Failed/ambiguous external payment instruction | No false settlement; retain uncertain state and reconcile against bank evidence |
+| R04-O40 | AP close anti-join | Every source receipt/invoice/credit/payment/statement obligation appears exactly once or in an owned unresolved exception |
+
+## Reconciliation equations
+
+- PO ordered = received + open residual + explicitly cancelled residual, adjusted only by approved revision and unit conversion.
+- Receipt quantity = accepted + quarantined + rejected/returned + other explicitly dispositioned quantity; no unclassified residual.
+- Invoice quantity/value = matched receipt/service slice + approved variance + unmatched exception; cumulative invoice allocation cannot exceed eligible source obligation.
+- AP open balance = recognized supplier liability − approved credits/debits − allocated settlements, in original currency and functional-currency carrying basis as policy requires.
+- Advance open balance = actual paid advance − immutable invoice/obligation applications − evidenced refund; never apply twice.
+- GRNI balance = eligible received-not-invoiced obligations less matched invoice clearings and approved adjustments.
+- Payment amount = allocated supplier open-item portions + unapplied remainder + separately identified fees/FX; bank statement total reconciles independently.
+- Landed cost charge allocation sum = eligible charge amount after explicitly classified tax/recoverable/non-capitalizable portions and deterministic rounding; every allocated portion has one source charge ID.
+- Supplier statement difference = supplier-reported balance less ORYX AP open items and explained reconciling items; unexplained difference remains open.
+
+## Execution and acceptance gates
+
+These oracles must be converted into executable tests only after X01/X02 source and contract qualification, X03 accounting policy approval, synthetic fixture approval, and independent finance/QA review. Do not claim execution from test names or source inspection. No production data, bank credentials or real supplier details belong in fixtures.
