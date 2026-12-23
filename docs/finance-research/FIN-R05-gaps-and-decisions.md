@@ -205,3 +205,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-45: May generic ProductionOrder PUT edit a quotation-linked order, or must all such changes use the quotation amendment route?
 - D05-46: How must existing negotiated discounts and fulfilled quantities be preserved through any authorized order correction?
 - D05-47: Which one net-price and rounding contract must be shared by legacy PFI and CommercialTransaction billing?
+
+
+## Q11 additions — customer advances, unapplied receipts and refunds
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G61 | Critical, V/S: bounded model/API search found no customer advance, deposit or unapplied receipt entity/endpoint | Define and implement a customer-level advance/unapplied receipt ledger with liability, currency and allocation semantics | Treasury + AR / R05,R08 |
+| R05-G62 | Critical, V: RecordPayment requires one existing payable; CustomerInvoice resolves only to a legacy Invoice | Support pre-invoice receipt and current commercial invoice allocation without inventing a payable or duplicate cash event | AR + Engineering / R05 |
+| R05-G63 | High, V: overpayment is rejected and balance queries floor outstanding at zero; no residual customer credit is exposed | Preserve overpayment/unapplied remainder or route it to an explicit refund/advance workflow | AR + Treasury / R05 |
+| R05-G64 | Critical, V/S: PaymentStatus has only Pending/Approved/Rejected and RecordPayment is positive-only; no customer refund/chargeback/reversal API was identified | Define approved refund, returned cheque and chargeback lifecycle linked to original receipt and bank evidence | Treasury + Finance / R05,R08 |
+| R05-G65 | Critical, V: approved operational CreditNote has no AR open-item or refund link and docs state it does not change customer outstanding | Define credit-note allocation, customer credit and cash refund as distinct linked financial events | Finance + AR + Tax / R05,R09 |
+| R05-G66 | High, S: focused tests do not cover customer advances, refunds, chargebacks or statement/Tally reconciliation | Add end-to-end customer credit and refund fixtures with bank/Tally evidence and idempotent reversal cases | QA + Finance / R05,R12 |
+
+## Additional decisions requiring Finance/Treasury evidence
+
+- D05-48: How is money received before an invoice classified, held, recognized and later allocated or refunded?
+- D05-49: Can one customer receipt be allocated to several invoices and can unapplied balances be retained across periods?
+- D05-50: What authorization, beneficiary validation, bank evidence and approval are required for a customer refund?
+- D05-51: How are returned cheques, chargebacks and reversed transfers represented and reconciled to the original receipt?
+- D05-52: Does an approved credit note reduce the original invoice, become future customer credit or trigger cash refund, and who authorizes that choice?
+- D05-53: How are foreign-currency advances, receipts and refunds valued and how are FX differences reconciled?

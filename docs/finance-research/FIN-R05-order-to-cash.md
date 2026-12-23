@@ -181,3 +181,12 @@ However, the generic ProductionOrder PUT is separately authorized by CanEditOrde
 The legacy PFI snapshot uses saved ProductionOrder UnitPrice and applies its discount. The current CommercialTransaction pricing service resolves agreement/master price at consolidation date and applies the order discount; it does not read the stored UnitPrice. Q10 records the need for one authorized price-lock/source contract and consistent billing paths.
 
 Q10 adds R05-G55–G60 and R05-O113–O124; all scenarios are proposed and unexecuted. See [Q10 source qualification](FIN-R05-Q10-discount-price-override-controls.md).
+
+
+## 13. Q11 — Customer advances, unapplied receipts, refunds and chargebacks
+
+Q11 qualifies whether the current customer receipt model can represent cash received before invoice, excess customer credit or cash returned to a customer. The Payment writer accepts only positive amounts against one existing payable; CustomerInvoice resolves only to a non-voided legacy Invoice. Amounts above current outstanding are rejected. The selected balance calculations floor outstanding at zero and do not expose an unapplied remainder.
+
+Payment has only Pending/Approved/Rejected states and no refund, reversal, chargeback or bank-settlement identity. The inspected PaymentController has no customer advance, receipt-allocation, refund or chargeback endpoint. Approved operational credit notes also have no AR open-item/refund link; the docs explicitly state they do not change customer outstanding balance.
+
+A bounded search found no CustomerAdvance, CustomerDeposit, CustomerRefund, UnappliedReceipt or customer Chargeback source model/API. This does not exclude manual/external bank processes. Q11 adds R05-G61–G66 and R05-O125–O136; all scenarios are proposed and unexecuted. See [Q11 source qualification](FIN-R05-Q11-customer-advances-refunds.md).

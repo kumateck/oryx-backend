@@ -17,7 +17,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q35 qualification documents; independent acceptance and release gates remain open |
-| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q10 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void, account reconciliation, CRM quotation/order lineage, pricing governance and discount/order-edit controls; acceptance and implementation remain held |
+| FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q11 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void, account reconciliation, CRM quotation/order lineage, pricing governance, discount/order-edit controls and customer advances/refunds; acceptance and implementation remain held |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
 | FIN-R08 | Treasury, bank, FX | Pending |
@@ -124,8 +124,9 @@ Together they form one contiguous, unique range O01–O248. Local copies inside 
 - [Q08 — CRM quotation submission, department orders and commercial price lineage](FIN-R05-Q08-crm-quotation-order-price-lineage.md)
 - [Q09 — Customer pricing agreements and Price List Master governance](FIN-R05-Q09-pricing-agreement-governance.md)
 - [Q10 — Manual price overrides, discounts and production-order edit integrity](FIN-R05-Q10-discount-price-override-controls.md)
+- [Q11 — Customer advances, unapplied receipts, refunds and chargebacks](FIN-R05-Q11-customer-advances-refunds.md)
 - [Initial workstream scope and research method](FIN-R05-order-to-cash.md)
 - [Gaps and decision register](FIN-R05-gaps-and-decisions.md)
 - [Synthetic acceptance and reconciliation oracles](FIN-R05-oracles.md)
 
-Q01–Q10 are source-qualified research tranches only. The customer-invoice register includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Dispatch/POD, receipts, credit notes, terms, invoice correction/void, account reconciliation, CRM quotation/order, pricing governance and discount/order-edit controls are documented. Historical AR cutoff, canonical open-item identity, unapplied customer credit, statement semantics, canonical quotation route, agreement approval/history, price-lock policy, discount authority, order-edit integrity and Tally reconciliation remain unresolved. No policy, implementation, release or Tally cutover is authorized.
+Q01–Q11 are source-qualified research tranches only. The customer-invoice register includes both invoice populations, while selected AR/credit paths use legacy Invoice records. Dispatch/POD, receipts, credit notes, terms, invoice correction/void, account reconciliation, CRM quotation/order, pricing, discount/order-edit and customer advance/refund gaps are documented. Historical AR cutoff, canonical open-item identity, customer advances, unapplied credit, refunds, statement semantics, canonical quotation route, agreement approval/history, price-lock policy and Tally reconciliation remain unresolved. No policy, implementation, release or Tally cutover is authorized.
