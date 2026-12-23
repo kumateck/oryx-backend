@@ -119,6 +119,8 @@ public class FinishedGoodsRecallDetailDto : FinishedGoodsRecallSummaryDto
     public List<FinishedGoodsTraceDto> Consignments { get; set; } = [];
     public List<FinishedGoodsRecallRecoveryDto> Recoveries { get; set; } = [];
     public List<FinishedGoodsRecallStockDto> Stocks { get; set; } = [];
+    /// <summary>Packs of the batch customers passed to one another, so the recall reaches whoever has them.</summary>
+    public List<CustomerStockTransferDto> CustomerTransfers { get; set; } = [];
     public decimal OnSiteYield { get; set; }
     public decimal DispatchedYield { get; set; }
     public decimal RecoveredYield { get; set; }

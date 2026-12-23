@@ -65,6 +65,8 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
         var record = await db.FinishedGoodsRepackagings.Include(item => item.FinishedGoodsTransferNote).ThenInclude(note => note.ProductPacking)
             .ThenInclude(packing => packing.PackingLists).ThenInclude(row => row.Uom).FirstOrDefaultAsync(item => item.Id == id);
         if (record is null) return Error.NotFound("Repackaging.NotFound", "The returned shippers were not found.");
+        if (record.Source == FinishedGoodsRepackagingSource.CustomerReturn)
+            return Error.Validation("Repackaging.Customer", $"The packs on {record.Code} go straight back to the customer. Finish the record instead of sending a transfer note.");
         if (record.BatchManufacturingRecordId != batchId) return Error.Validation("Repackaging.Batch", "The returned shippers are not of this batch.");
         var remaining = record.Quantity - await Resent(db, id);
         if (remaining <= 0) return Error.Conflict("Repackaging.Complete", "Everything on this repackaging record has already been sent again.");
@@ -84,8 +86,8 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
         var query = await Visible();
         if (open.HasValue)
             query = open.Value
-                ? query.Where(item => item.DamagedQuantity + item.NoLabelQuantity > item.ResentNotes.Where(note => note.ReturnedAt == null).Sum(note => note.TotalQuantity))
-                : query.Where(item => item.DamagedQuantity + item.NoLabelQuantity <= item.ResentNotes.Where(note => note.ReturnedAt == null).Sum(note => note.TotalQuantity));
+                ? query.Where(item => item.CompletedAt == null && item.DamagedQuantity + item.NoLabelQuantity > item.ResentNotes.Where(note => note.ReturnedAt == null).Sum(note => note.TotalQuantity))
+                : query.Where(item => item.CompletedAt != null || item.DamagedQuantity + item.NoLabelQuantity <= item.ResentNotes.Where(note => note.ReturnedAt == null).Sum(note => note.TotalQuantity));
         if (departmentId.HasValue) query = query.Where(item => item.DepartmentId == departmentId);
         if (division.HasValue) query = query.Where(item => item.BatchManufacturingRecord.ProductionScheduleProduct.Product.Division == division);
         if (!string.IsNullOrWhiteSpace(search))
@@ -112,6 +114,14 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
         return record is null ? Error.NotFound("Repackaging.NotFound", "The returned shippers were not found.") : (await Describe([record])).Single();
     }
 
+    /// <summary>A production user of a department other than the record's. The store and others act for every department.</summary>
+    internal static async Task<bool> OtherDepartment(ApplicationDbContext db, FinishedGoodsRepackaging record)
+    {
+        var actor = db.CurrentActorId;
+        var department = await db.Users.AsNoTracking().Where(user => user.Id == actor).Select(user => new { user.DepartmentId, Type = (DepartmentType?)user.Department.Type }).FirstOrDefaultAsync();
+        return department?.Type == DepartmentType.Production && department.DepartmentId != record.DepartmentId;
+    }
+
     private async Task<IQueryable<FinishedGoodsRepackaging>> Visible()
     {
         var actor = context.CurrentActorId;
@@ -119,7 +129,7 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
         var query = context.FinishedGoodsRepackagings.AsNoTracking().AsSplitQuery()
             .Include(item => item.FinishedGoodsTransferNote).ThenInclude(note => note.ProductPacking).ThenInclude(packing => packing.PackingLists).ThenInclude(row => row.Uom)
             .Include(item => item.BatchManufacturingRecord).ThenInclude(batch => batch.ProductionScheduleProduct).ThenInclude(batch => batch.Product)
-            .Include(item => item.Department).Include(item => item.CreatedBy).Include(item => item.LoadingRecord).Include(item => item.AllocateProductionOrder)
+            .Include(item => item.Department).Include(item => item.CreatedBy).Include(item => item.LoadingRecord).Include(item => item.AllocateProductionOrder).Include(item => item.FinishedGoodsException).ThenInclude(item => item.Customer)
             .Include(item => item.ResentNotes).AsQueryable();
         if (department is null) return query.Where(item => false);
         return department.Type == DepartmentType.Production ? query.Where(item => item.DepartmentId == department.DepartmentId) : query;
@@ -142,7 +152,8 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
             return new FinishedGoodsRepackagingDto
             {
                 Id = record.Id, Code = record.Code, Source = record.Source, FinishedGoodsTransferNoteId = record.FinishedGoodsTransferNoteId, TransferNoteNumber = note?.TransferNoteNumber,
-                LoadingRecordCode = record.LoadingRecord?.Code, PackingListCode = record.AllocateProductionOrder?.Code, BatchManufacturingRecordId = record.BatchManufacturingRecordId,
+                LoadingRecordCode = record.LoadingRecord?.Code, ExceptionCode = record.FinishedGoodsException?.Code, CustomerName = record.FinishedGoodsException?.Customer?.Name,
+                Rework = record.Rework, RepackedQuantity = record.RepackedQuantity, CompletedAt = record.CompletedAt, CompletionNotes = record.CompletionNotes, PackingListCode = record.AllocateProductionOrder?.Code, BatchManufacturingRecordId = record.BatchManufacturingRecordId,
                 ProductionScheduleProductId = record.BatchManufacturingRecord.ProductionScheduleProductId,
                 ProductionActivityId = runs.FirstOrDefault(run => run.ProductionScheduleProductId == record.BatchManufacturingRecord.ProductionScheduleProductId)?.Id,
                 ProductionActivityStepId = note?.ProductionActivityStepId,
@@ -150,7 +161,7 @@ public sealed class FinishedGoodsRepackagings(ApplicationDbContext context)
                 DepartmentId = record.DepartmentId, DepartmentName = record.Department?.Name, ProductPackingId = note?.ProductPackingId, UoMId = note?.UoMId,
                 PackingStyle = note?.ProductPacking?.Name ?? note?.PackingStyleSnapshot, UnitsPerPack = (note is null ? null : FinishedGoodsUnits.UnitsPerPack(note)) ?? record.UnitsPerPack,
                 PacksPerShipper = note is null ? null : FinishedGoodsUnits.PacksPerShipper(note), DamagedQuantity = record.DamagedQuantity, NoLabelQuantity = record.NoLabelQuantity,
-                ResentQuantity = resent, RemainingQuantity = Math.Max(0, record.Quantity - resent), Notes = record.Notes, CreatedAt = record.CreatedAt,
+                ResentQuantity = resent, RemainingQuantity = record.CompletedAt.HasValue ? 0 : Math.Max(0, record.Quantity - resent), Notes = record.Notes, CreatedAt = record.CreatedAt,
                 CreatedByName = record.CreatedBy is null ? null : $"{record.CreatedBy.FirstName} {record.CreatedBy.LastName}".Trim(),
                 ResentNotes = record.ResentNotes.OrderBy(item => item.CreatedAt).Select(item => new FinishedGoodsRepackagingNoteDto
                 {

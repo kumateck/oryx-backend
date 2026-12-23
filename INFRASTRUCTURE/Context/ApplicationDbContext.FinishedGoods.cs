@@ -29,6 +29,7 @@ public partial class ApplicationDbContext
         repackaging.HasOne(item => item.AllocateProductionOrder).WithMany().HasForeignKey(item => item.AllocateProductionOrderId).OnDelete(DeleteBehavior.Restrict);
         repackaging.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
         repackaging.HasMany(item => item.ResentNotes).WithOne(note => note.Repackaging).HasForeignKey(note => note.RepackagingId).OnDelete(DeleteBehavior.Restrict);
+        repackaging.HasOne(item => item.FinishedGoodsException).WithMany(item => item.Repackagings).HasForeignKey(item => item.FinishedGoodsExceptionId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<DOMAIN.Entities.ProductionSchedules.ProductionExtraPacking>().HasOne(item => item.Repackaging).WithMany()
             .HasForeignKey(item => item.RepackagingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<FinishedGoodsRecall>().HasIndex(r => r.Code).IsUnique();

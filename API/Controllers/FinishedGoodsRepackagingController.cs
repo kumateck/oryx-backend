@@ -13,7 +13,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/finished-goods-repackaging")]
 [Tags("ProductionSchedule")]
-public class FinishedGoodsRepackagingController(FinishedGoodsRepackagings repackagings) : ControllerBase
+public class FinishedGoodsRepackagingController(FinishedGoodsRepackagings repackagings, FinishedGoodsExceptions exceptions) : ControllerBase
 {
     /// <summary>The records, newest first. `open` keeps those still to send again (true) or finished (false).</summary>
     [HttpGet]
@@ -31,5 +31,16 @@ public class FinishedGoodsRepackagingController(FinishedGoodsRepackagings repack
     {
         var result = await repackagings.Get(id);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Finishes a customer's returned packs, which then go straight back to that customer.</summary>
+    [HttpPut("{id:guid}/complete")]
+    [Authorize(PermissionKeys.CanCompleteReturnRepackaging)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> CompleteReturnRepackaging(Guid id, [FromBody] CompleteRepackagingRequest request)
+    {
+        var result = await exceptions.Complete(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 }
