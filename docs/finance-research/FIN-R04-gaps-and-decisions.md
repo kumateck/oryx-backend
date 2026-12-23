@@ -246,3 +246,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q26-G04:** define cancelled/revised/deleted PO discoverability in procurement pipeline, AP, audit and historical reporting.
 - **Q26-G05:** obtain sanitized full/partial fulfilment, cancellation, supplier change, invoice correction and Tally/AP examples; none accessed.
 - **Q26-G06:** independent Procurement and Finance review approves transition matrix and regression oracles before implementation.
+
+
+## FIN-R04-Q27 FX valuation and completeness gates
+- **Q27-G01:** approve functional currency, quote convention, rate types and distinct transaction/payment/closing/average-rate purposes.
+- **Q27-G02:** define authoritative rate sources, evidence retention, timing, precision, rounding, stale-rate limits and correction/supersession.
+- **Q27-G03:** define missing-rate report behavior; preserve original amounts and mark base totals incomplete or blocked from signoff.
+- **Q27-G04:** reconcile AP/AR/cashflow as-of valuation and supplier spend payment-date valuation; define realized/unrealized FX separately.
+- **Q27-G05:** define effective-dated base-currency change control and historical report reproducibility.
+- **Q27-G06:** define separate rate/base-currency permissions, maker-checker and role grants; obtain sanitized Tally/bank/rate-source samples.

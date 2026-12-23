@@ -287,3 +287,8 @@ Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets 
 ## FIN-R04-Q26 — partially linked PO mutation and cancellation
 
 Q26 identifies that ShipmentInvoiceCreation transitions POs through PartiallyLinked to Linked based on cumulative QuantityInvoiced, but update/revise/delete guards block only fully Linked orders. PartiallyLinked orders can be revised, quantities changed without comparison to QuantityInvoiced, lines removed, soft-deleted or cancelled. Cancellation has no inspected downstream invoice/receipt/payment checks; pipeline queries exclude Cancelled/Revised POs while invoice/AP sources remain separate. Six proposed cases O186–O191 are added. See [Q26](FIN-R04-Q26-po-partial-link-lifecycle.md).
+
+
+## FIN-R04-Q27 — FX rate provenance and report completeness
+
+Q27 qualifies rate records, base-currency maintenance and three report conversion paths. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates cause aging to value lines at zero, cashflow to omit lines and supplier spend to sum null base amounts as zero, each with warnings. Rate records lack source/purpose/approval/correction metadata in the inspected contract; base currency is a mutable flag and rate maintenance uses CanRecordPayment. Six proposed cases O192–O197 are added. R04-G15 is expanded but remains open. See [Q27](FIN-R04-Q27-fx-valuation.md).
