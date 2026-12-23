@@ -287,3 +287,8 @@ Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets 
 ## FIN-R04-Q26 — partially linked PO mutation and cancellation
 
 Q26 identifies that ShipmentInvoiceCreation transitions POs through PartiallyLinked to Linked based on cumulative QuantityInvoiced, but update/revise/delete guards block only fully Linked orders. PartiallyLinked orders can be revised, quantities changed without comparison to QuantityInvoiced, lines removed, soft-deleted or cancelled. Cancellation has no inspected downstream invoice/receipt/payment checks; pipeline queries exclude Cancelled/Revised POs while invoice/AP sources remain separate. Six proposed cases O186–O191 are added. See [Q26](FIN-R04-Q26-po-partial-link-lifecycle.md).
+
+
+## FIN-R04-Q27 — payment rejection, retry, reversal and payable integrity
+
+Q27 qualifies the Payment state model, API mutation surface, duplicate-reference behavior, payable-balance predicate, payment schema migrations and existing payment tests. The entity has Pending/Approved/Rejected states only. The inspected controller exposes record and review but no dedicated cancel/void/reversal/returned-settlement route. Rejection updates status and approval evidence; the balance query includes only Approved rows. Non-BillingSheet duplicate identity is checked across existing statuses and enforced by the filtered unique index; rejected/pending references therefore remain occupied. The polymorphic PayableType/PayableId pair has no direct FK to its source tables. Six proposed cases R04-O192–O197 are added. These findings do not prove production impact or exhaustive writer coverage. See [Q27](FIN-R04-Q27-payment-rejection-reversal.md).
