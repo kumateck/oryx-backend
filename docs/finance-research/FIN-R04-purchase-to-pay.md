@@ -247,3 +247,8 @@ Q17 qualifies SupplierBankDetail CRUD and the Payment entity. Bank details are m
 ## FIN-R04-Q18 — supplier-return and internal-return boundary
 
 Q18 positively distinguishes the inspected return mechanisms: MaterialReturnNote/ProductionFullReturn returns production-issued material to departmental stores; RecoverableItemReport returns issued store items against an internal requisition; ItemGrn records item/supplier/invoice number/quantity metadata. None is a supplier-return document or supplier AP credit. ItemGrn update/soft-delete methods do not reconcile linked invoice/payment/stock records in the inspected paths. Five proposed cases O138–O142 are added. Supplier acceptance, tax-credit, refund and external process evidence remain open. See [Q18](FIN-R04-Q18-supplier-return-boundary.md).
+
+
+## FIN-R04-Q19 — supplier statement reconciliation and AP control
+
+Q19 qualifies AP aging and supplier spend as distinct views, not a complete supplier statement reconciliation. AP aging uses BillingSheet charges, ShipmentInvoices and PurchaseOrderInvoice charges, offset by approved Payment sums. The inspected historical asOf date is not applied to source documents or PaymentDate in the AP line/payment-sum builder, so later approved payments may affect historical balances. Supplier spend summary reports approved payment outflows for three payable classes and does not include invoice/credit/opening-balance reconciliation. Missing FX rate warnings coexist with zero base conversion, and payable balances clamp overpayment to zero. Seven proposed cases O143–O149 are added. External statements, bank and Tally matching remain unresolved. See [Q19](FIN-R04-Q19-supplier-statement-reconciliation.md).

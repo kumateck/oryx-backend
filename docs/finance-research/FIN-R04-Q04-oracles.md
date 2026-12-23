@@ -208,3 +208,16 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O140 | ItemGrn updated/deleted after linked invoice, stock movement or Payment | Controlled correction/reversal; preserve source history |
 | R04-O141 | Genuine supplier return against invoice, PO/GRN and lot | Supplier acceptance, valuation, tax decision, AP credit note and explicit allocation |
 | R04-O142 | Supplier refunds cash after credit/overpayment | Separate refund receipt and bank evidence; reconcile credit/advance; do not infer settlement |
+
+
+## Q19 supplier statement and AP control cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O143 | Historical AP aging before later-approved Payment | Exclude post-cutoff Payment from historical balance |
+| R04-O144 | Supplier statement reconciled to AP invoices, credits and payments | Matched/unmatched/disputed/duplicate/timing lines with evidence |
+| R04-O145 | Supplier statement includes absent invoice or credit | Controlled investigation; no automatic posting |
+| R04-O146 | AP aging line has missing FX rate | Preserve original currency and visibly flag unconverted base amount |
+| R04-O147 | Approved payments exceed payable | Expose governed overpayment/unapplied balance separately |
+| R04-O148 | Supplier spend compared with AP and bank/Tally | Reconcile payment-only scope and timing/currency differences |
+| R04-O149 | Payment in transit across supplier statement date | Classify timing difference with payment and bank evidence |

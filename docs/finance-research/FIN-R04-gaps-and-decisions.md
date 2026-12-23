@@ -176,3 +176,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q18-G03:** map ItemGrn, ItemShipmentInvoice, ItemBillingSheet, stock movements and Payment into one economic-purchase/receipt lineage; define safe GRN correction/deletion.
 - **Q18-G04:** obtain sanitized supplier-return, credit-note, refund and Tally/bank examples; none supplied/accessed.
 - **Q18-G05:** establish external/manual/offline supplier-return workflow; targeted code search is not exhaustive.
+
+
+## FIN-R04-Q19 supplier statement and AP control gates
+- **Q19-G01:** define supplier statement format, statement date/balance semantics, currency, opening/closing balance and evidence.
+- **Q19-G02:** define historical AP cutoff across source recognition, approval date, PaymentDate, bank value date and FX rate date.
+- **Q19-G03:** define invoice/credit/payment matching, tolerances, duplicate detection, disputes, unapplied cash/credits and adjustment approval.
+- **Q19-G04:** obtain sanitized supplier statements matched to ORYX invoices/payments, bank statements and Tally for local and foreign suppliers.
+- **Q19-G05:** reconcile AP aging source coverage and supplier spend scope, including legacy item/store/service writers and soft-delete/correction lineage.
+- **Q19-G06:** independent Finance review approves reconciliation equations and historical-as-of cases before implementation or execution.
