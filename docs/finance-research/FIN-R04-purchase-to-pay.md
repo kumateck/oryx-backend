@@ -267,3 +267,8 @@ Q21 qualifies the distinction between internal approval and bank/cash/cheque/car
 ## FIN-R04-Q22 — billing-sheet charge allocation and parent payable
 
 Q22 qualifies the dedicated charge payment writer against the generic Payment route. The dedicated route creates one full-charge Payment per charge and stores BillingSheetChargeId; the generic route can record a parent BillingSheet Payment without a charge link. PaymentBalanceQuery aggregates approved payments by parent payable/currency, not charge. Therefore parent-level payments reduce aggregate outstanding without proving which charge they settle, and charge-level duplicate checks only find linked payments. Seven proposed cases O162–O168 are added. Allocation policy, historical unlinked payments and external bank/Tally evidence remain unresolved. See [Q22](FIN-R04-Q22-charge-allocation.md).
+
+
+## FIN-R04-Q23 — StoreReceipt auto-approval and batch posting
+
+Q23 qualifies the StoreReceipt DirectApproval type and its two inspected callers. Without a configured workflow, the system records an automatic approval and posts stock; bulk UploadStockItems persists the batch then processes receipts one by one, silently skipping ledger-blocked entries while returning Success without itemized outcomes. MarkMemoItemAsPaid persists PurchasedAt and StockEntry before automatic posting, so its success does not necessarily mean stock is posted. Explicit approve/reject tests exist, but the automatic batch path was not covered by inspected tests. Five proposed cases O169–O173 are added. See [Q23](FIN-R04-Q23-store-receipt-auto-approval.md).
