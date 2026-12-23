@@ -117,3 +117,14 @@ Q04 qualifies the operational credit-note source rather than repeating the high-
 Pending and approved SalesReturn notes reserve the credited quantity. Rejected and cancelled notes release it. Approval assigns the official annual number only at final approval; a later cancellation retains that number. The operational docs explicitly state that the credit note does not change stock or customer outstanding balance, and the selected AR/credit queries do not apply the note to an open item.
 
 This means the operational quantity/price calculation is substantially specified, while the legal credit, AR allocation, tax adjustment, refund and cancellation reversal remain unqualified. Q04 adds R05-O41–O52; all are proposed and unexecuted. See [Q04 source qualification](FIN-R05-Q04-credit-note-lifecycle.md).
+
+
+## 7. Q05 — Customer terms, invoice due dates and credit-limit enforcement
+
+Q05 compares the legacy Invoice due-date contract with the current CommercialTransaction invoice path. Legacy CreateInvoice selects an explicit terms override or the customer's default TermsOfPayment, stores the chosen terms and freezes a nullable DueDate from DueDays. Ambiguous migrated terms remain unknown.
+
+The current CommercialTransaction invoice method stores invoice code/time/actor but no terms or due date, even though Customer has a default TermsOfPaymentId. The customer invoice register can list that commercial invoice, but the selected AR aging path has no due-date record for it.
+
+Q05 also confirms that GetAvailableCredit is a calculation over the legacy invoice/payment population and current FX rates. IsWithinCreditLimit is not called by the inspected order-creation paths; the original roadmap explicitly reserved automatic enforcement as a management decision. Do not add a block until exposure completeness and the precise enforcement stage are approved.
+
+Q05 adds R05-O53–O64; all remain proposed and unexecuted. See [Q05 source qualification](FIN-R05-Q05-customer-credit-terms.md).
