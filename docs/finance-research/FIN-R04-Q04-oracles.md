@@ -317,3 +317,12 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O201 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage |
 | R04-O202 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility |
 | R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval |
+
+
+## Q32 additional receipt quantity and invoice-lineage cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O228 | Ordinary receipt quantity mismatch | Reconcile physical batch sum to distributed and invoice-line quantities; apply approved tolerance/shortage/overage routing |
+| R04-O229 | Checklist invoice link differs from distribution invoice | Reject mismatch or derive authoritative invoice ID from distribution |
+| R04-O230 | Distribution spans multiple ShipmentInvoiceItems | Preserve exact per-line batch attribution without double-counting |

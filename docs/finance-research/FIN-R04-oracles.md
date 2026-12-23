@@ -159,3 +159,10 @@ Q31 brings the catalogue to 221 proposed scenarios (R04-O01–O221). Tests remai
 | R04-O227 | Receipt versus AP recognition | Pending/quarantined GRN alone does not recognize AP; apply approved title/invoice/QC policy. |
 
 Q32 brings the catalogue to 227 proposed scenarios (R04-O01–O227). Tests remain unexecuted; PostgreSQL atomicity and external receipt evidence remain open.
+
+
+| R04-O228 | Ordinary receipt quantity mismatch | Sum physical batch quantities against distributed quantity and invoice-line allocations; under/over receipt follows explicit tolerance and shortage/overage routing rather than silently marking all allocated quantity received. |
+| R04-O229 | Checklist invoice-link mismatch | If Checklist.ShipmentInvoiceId differs from DistributedRequisitionMaterial.ShipmentInvoiceId, reject or derive from authoritative distribution; do not create contradictory lineage. |
+| R04-O230 | Multi-line distribution attribution | A distribution covering several ShipmentInvoiceItems retains exact per-line allocation of accepted physical batch quantities; no invoice line is double-counted or left without disposition. |
+
+Q32 extends the catalogue to 230 proposed scenarios (R04-O01–O230). These are not executed test results.

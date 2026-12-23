@@ -375,3 +375,10 @@ Baseline: `be0144153b78426003352a8150d81a0eb956ec11`. Exact source pins:
 | `tests/APP.Tests/Repository/GrnListReadTests.cs` | `9b8edae75743268ca7efa0b02b6cbe6bd3c08a67` | Read projection tests |
 
 CreateGrn commits the GRN header before loading/validating all MaterialBatchIds, then separately links batches and changes quarantine/checklist state. Missing or duplicate IDs can therefore return after the header save; failure on the second save can leave a persisted header without intended links. Already-linked batches are not excluded and can be reassigned on replay. The inspected header has no supplier invoice/amount/currency/settlement data. Internal WhitePlacebo GRNs are created inside Serializable transaction; StoreReceipt and ItemGRN are distinct paths. No tests executed.
+
+
+## FIN-R04-Q32 additional receipt-lineage pins and findings
+
+Additional pins: ProcurementRepository `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7` (ConfirmDistribution); WarehouseRepository `7802801553b5b2705ce95738e7dfcbf233cce27c` (CreateChecklist transaction); MaterialRepository `eea81b4a5437753fd84b1c5697be099b4825e5b4` (batch creation/number validation); ShortageReceiptPreparation `1599f6d82e560560a4bca0ef4bdbe33d0e4bce9e`; Warehouse `0b0ea38d12d4bd0defdd784c24d13cf61b1d5948`; Checklist `00c31ef751a3ed7b5317ca69d38da1229115ae6f`; ShipmentDocument `015b3254b73fda526b5a855ce0b20221bdf117ea`.
+
+ConfirmDistribution creates a distribution with a ShipmentInvoiceId and per-invoice-line quantity allocations. CreateChecklist is transactional but accepts a separate optional caller-supplied ShipmentInvoiceId without checking it against the distribution's authoritative invoice. Ordinary checklist creation creates batches but does not generally reconcile the sum of physical batch quantities against the distribution and invoice-line allocations; the shortage/make-up path has a specific quantity reconciliation. ShipmentInvoiceItem.ReceivedQuantity is separately maintained and is not proof of physical receipt. Q32 adds O228–O230 and gates G07–G09; no tests executed.

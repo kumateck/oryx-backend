@@ -309,3 +309,9 @@ Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 ar
 - **Q32-G04:** Define eligible receipt/title/QC/ownership slice for GRNI/AP; GRN alone is not supplier invoice or settlement.
 - **Q32-G05:** Keep supplier GRN, internal production GRN, StoreReceipt and ItemGRN source classifications separate.
 - **Q32-G06:** Execute PostgreSQL failure-injection/concurrency tests and obtain sanitized GRN, PO, supplier invoice and Tally evidence; none accessed in Q32.
+
+
+### Q32 additional receipt quantity and lineage gates
+- **Q32-G07:** Define ordinary raw/packaging physical count versus distributed/invoice quantity, partial receipt, overage/shortage, tolerance, rejected quantity and make-up delivery behavior.
+- **Q32-G08:** Make the distribution's ShipmentInvoiceId authoritative for Checklist and validate any optional caller-supplied invoice reference.
+- **Q32-G09:** Define exact per-invoice-line allocation of batches when a distribution spans multiple ShipmentInvoiceItems; reconcile ShipmentInvoiceItem.ReceivedQuantity as derived evidence rather than proof of physical receipt.
