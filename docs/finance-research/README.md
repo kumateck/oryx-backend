@@ -15,7 +15,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 |---|---|---|
 | FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
-| FIN-R03 | Ledger and accounting architecture | Not released; may prepare design only after R02 residual disposition |
+| FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
 | FIN-R04 | Purchase-to-pay | Pending |
 | FIN-R05 | Order-to-cash | Pending |
 | FIN-R06 | Inventory and landed cost | Pending |
@@ -43,6 +43,13 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 
 - [Consolidated discovery closure and R03 research inputs](FIN-R02-closure.md)
 - [Individual event disposition register (119 IDs)](FIN-R02-event-disposition.md)
+
+## FIN-R03 deliverables
+- [Architecture and primary benchmark evidence](FIN-R03-architecture.md)
+- [Conceptual ledger and accounting control contract](FIN-R03-ledger-contract.md)
+- [119 individual candidate event routing crosswalk](FIN-R03-event-routing.md)
+- [30 conditional illustrative posting and failure oracles](FIN-R03-posting-oracles.md)
+- [Proposed decisions and release gates](FIN-R03-decision-gates.md)
 
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
