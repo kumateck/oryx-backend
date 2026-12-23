@@ -118,5 +118,55 @@ Stable event IDs are research identifiers, not API names or approved account cod
 
 See [qualification evidence and controls](FIN-R02-qualification-01.md). IDs are refinements, not independent obligations or approved journals.
 
+## Alternate writer refinements (FIN-R02-Q02)
+
+| ID | Operation | Evidence (pinned links below) | Financial boundary (proposal, unless source fact) | Required control |
+|---|---|---|---|---|
+| E091 | FG opening stock direct spreadsheet import | ProductController L630–643; ProductRepository L1425–1637 | Opening balance or controlled adjustment, not current-period production, consumption, revenue or new purchase | Permission, source-file/row/run provenance, duplicate/reimport detection; synthetic BMR/BPR/FGTN distinguish migration |
+| E092 | Legacy direct material stock upload | MaterialController L1175–1191 | No posting; endpoint rejects and directs to draft migration | Desktop still exposes mutation; verify error and no state change |
+| E093 | Opening material migration replacement | StockMigrationRepository L523–548, 558–639 | Opening stock bridge against signed Tally valuation; physical replacement is not automatically ordinary P&L write-off | Preserve previous shelf qty/status and loaded lots, avoid booking removal/addition as unrelated losses/receipts |
+| E094 | Approved material top-up match or separate lot | StockMigrationRepository.TopUps L91–139, 162–203; StockMigrationRepository L552–639 | Quantity correction/opening adjustment with approved valuation distinct from landed-cost top-up | Match material, batch, normalized AR, dates by month, UOM, department; warnings are not duplicate prohibition |
+| E095 | Item damage/missing create/update/delete | DamagedStocksRepository L16–36, 67–118 | Recognize owned inventory loss once; correction delta or linked reversal, classification correction even when qty unchanged if financially needed | Report ID + transaction version, batch valuation where available, quantity ledger tie, permission |
+| E096 | Stock adjustment approved writer for item/material/FG | StockAdjustmentRepository L406–529 | Approved signed variance only, subject to ownership/valuation | Separate item transaction/bin card/InventoryLedger representations of same variance; FG recall/quarantine/stale/allocation controls |
+| E097 | Material discrepancy approved then reconcile | StockDiscrepancyService L51–108 | One approved/reconciled variance; report and approval alone not new stock | Reconcile by report ID; stale snapshot, consumed/reserved/assigned floor; one economic effect notwithstanding bin and audit records |
+| E098 | Post-issue material repair apply | IssuedMaterialRepairService.Post L20–81; IssuedMaterialRepairService L62–106 | Correct issue/return cost layers only where quantity/cost obligation changes; not second original issue | Audit ID/line/allocation + shelf/reservation/movement/card, idempotency, signed variance not gross reissue |
+| E099 | Reservation rebind / unstart reserve release / cancel unissued leftover | ReservationRepairService L57–91; UnstartReservationRepairService.Apply L32–59; UnstartLeftoverRepairService.Apply L34–61 | No GL for unused hold or unissued request only; update commitments, preserve existing posted history | Proof of no issue/consumption, stale token, request ID, audit receipt; exception blocked if actual flow exists |
+| E100 | Material counting unit conversion | MaterialRepository.CountingUnit L20–96 | No monetary event from mathematically equivalent units alone; preserve original source quantity/UOM and cost basis | Preview hash, permissions, conversion and value invariance; lot/bin/shelf not rewritten by this path |
+| E101 | Unlimited water background reset | WaterStockMaintenanceService L11–61 | Exclude sentinel quantity from automatic asset recognition; actual utilities costing follows independently approved policy | Code and batch identity separate from real purchased water; hourly direct update is not receipt, reversal or consumption |
+| E102 | Full return / leftover / transfer receipt | MaterialRepository.FullReturnReceipt L1–108; LeftoverReceipt L1–124; TransferReceipt L1–95 | Physical return or relocation is not supplier/customer refund or new purchase; reconcile WIP/stock only at approved valuation boundary | Receipt/assignment identity and original issue/transfer; don't count movement and receiving again |
+
+See [Q02 exact source and schema evidence](FIN-R02-qualification-02.md). Non-posting paths are intentionally represented; do not implement as journal triggers.
+
+## Financial obligation and operational writer refinements (FIN-R02-Q03)
+
+| ID | Event refinement | Writer evidence | Proposed economic boundary | Control |
+|---|---|---|---|---|
+| E103 | Manual shipment invoice paid (single/bulk) | ProcurementRepository L2376–2444 | Operational status only; no new settlement inferred | PaidAt and billing status vs Payment rows and bank; bulk direct update has no explicit transaction in the method |
+| E104 | Item shipment invoice/clearing bill/charge payment flags | ItemRepository L389–426, L800–835; PaymentRepository.Payables L9–21 | Separate indirect AP obligations; flags not cash; not supported by current payable switch | Match invoice, charge, payee, currency, actual settlement; no duplicate from logistics and service |
+| E105 | Commercial transaction invoice code vs earlier Invoice entity | CommercialTransactionService.CustomerOrders L22–138; ReportRepository.CustomerInvoices L57–87; PaymentRepository.ReportData L70–104 | Unify receivable obligations across routes, not duplicate invoice; actual control transfer policy independent | Preserve approved commercial document, frozen currency/line values and earlier source IDs |
+| E106 | Item GRN document create/edit/delete | ItemGrnRepository L14–25, L47–68 | Document-only writer in this method; no quantity receipt inferred from GRN alone | Match to actual accepted StockEntry and ledger; avoid duplicate acquisition, linked correction if posted |
+| E107 | Separate material batch spreadsheet import | MaterialController L1003–1015; MaterialRepository L3555–3696 | Approved cutover/correction only for imported physical quantities; no new purchase from import alone | Live alternate route despite legacy material upload disabled; origin, duplicates, status/aggregate reconciliation |
+| E108 | Batch aggregate maintenance SQL | MaterialRepository L4462–4535; MaterialController L1301–1310 | No new consumption/receipt from recomputation of aggregate; investigate actual historical mismatches | Source events/shelves, before-after diff and controlled correction; exclude unlimited materials |
+| E109 | Job consumption log and completion embedded consumption | JobExecutionRepository L151–243 | Consumption attribution evidence; not a second stock decrement or expense automatically | Match actual issue, external item, custody and cost center; reconcile duplicate lines and partial job |
+| E110 | Payroll cancel approved but not processed | PayrollRepository.Runs L191–232 | If accrual previously posted, approved linked reversal/correction; no settlement from processed status | Retain prior decision and historical gross-to-net, period lock, bank reconciliation |
+| E111 | Customer delivery POD partial or exception | ShippingService.Waybills L41–129 | No repeated COGS merely on POD; revenue/control timing per signed policy; shortage separately assessed | Waybill/batch line dispatched and delivered packs; exception / return / credit dedupe |
+| E112 | Item shipment invoice or billing sheet soft delete and edit; shipment invoice update/delete | ItemRepository L353–427, L748–835; ProcurementRepository L2343–2373, L2459–2480 | No destructive rewriting of posted liability; correct via approved linked reversal when already recognized | Freeze financial source amounts and prior versions, cutoff effects; operational controls preserved |
+
+See [Q03 evidence and consolidated disposition](FIN-R02-qualification-03.md). Do not treat separate operational representations as independent obligations.
+
+## Consolidated closure refinements (FIN-R02-Q04)
+
+| ID | Event refinement | Writer evidence | Proposed economic boundary | Control |
+|---|---|---|---|---|
+| E113 | R&D store issue and immediate consumption | RndStockRequisitions L59–99; RndMaterialService L225–249 | One issue/consumption financial effect, project dimension; no second charge on weighing or test completion | Lot, trial, issue, signed consumption and original cost; R&D capitalization policy open |
+| E114 | R&D return, destruction and missing variance reconciliation | RndMaterialService L318–344 | Reverse returned portion at original approved cost; destroyed/missing classification not second inventory decrease | Reconciled lot once, negative consumption event, deviation and eligibility |
+| E115 | Supplier bank master create/edit/delete | SupplierRelationshipRepository.Banking L19–75; SupplierController.Banking L11–46 | No GL; controlled beneficiary configuration distinct from actual bank account or settlement | Verified beneficiary change, independent release, immutable version, restricted access |
+| E116 | Customer credit limits and exposure calculation | CustomerRepository.Credit L11–80 | Read-only exposure/control; not ECL or GL; reconcile invoice/credit route coverage | Legacy invoice amounts and current approved payments, preferred currency at current FX; separate provision policy |
+| E117 | QC sampling/result release/retest completion | MaterialSamplingRepository L15–45; ResponseFinalApproval L63–127; MaterialRetestCompletion | Quality eligibility not acquisition or new revenue; impairment evidence separate | Preserve readiness and QA authorization; identify actual consumed sample material before accounting |
+| E118 | Payroll compensation and approved statutory/bank advice exports | PayrollRepository.Compensation; PayrollRepository.Returns; PayrollControlTests L121–164 | Inputs and exported reports not separate cash/GL; approved pay liabilities and settlement separate | Effective dates, own-pay restriction, named preparer possible, restricted access and qualified statutory format |
+| E119 | Supplier spend summary | SupplierRelationshipRepository.Spend L10–82 | Read-only payment summary, not statutory expense or complete AP spend | Payment-date filter, three payable types, rate as of payment date, warnings for absent rates |
+
+[Individual 119-event disposition register](FIN-R02-event-disposition.md) and [consolidated exit](FIN-R02-closure.md) give source boundaries and residual gates.
+
 ## Required contract for next qualification
 For each row: identify action method and exact persisted source/change, alternate writer/repair/migration, before/after status, authoritative timestamp, owner, data completeness, effective valuation and tax rules, reversibility, mapping to canonical accounts, per-line dimensions, posting failure handling and exact expected journal(s). A V flag does not mean this work is finished. Cases with P or S must not be implemented as if observed. Reconcile every event once at document and economic-obligation level, not just event ID.

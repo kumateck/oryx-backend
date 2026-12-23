@@ -44,3 +44,12 @@ D01 entity, fiscal year and functional/reporting currencies; D02 accounting fram
 
 ## Successor baseline additions
 G29–G33 and D16–D19 are registered in [FIN-R02-Q01](FIN-R02-qualification-01.md#additional-gaps--explicit-decisions). Existing Q01/Q02 remain partially qualified; Q03–Q06 remain open. No prior gap is waived.
+
+## Alternate writer additions
+G34–G38 and D20–D22 are registered in [FIN-R02-Q02](FIN-R02-qualification-02.md#added-gaps). Q01/Q02 materially advanced but not passed. All other gates remain open.
+
+## Financial obligation additions
+G39–G44 and D23–D28 are registered in [FIN-R02-Q03](FIN-R02-qualification-03.md#3-added-critical-gap-dispositions). Q01/Q02 remain partially qualified; Q03–Q06 open.
+
+## Consolidated discovery additions
+G45–G49 and D29–D33 are registered in [FIN-R02 consolidated closure](FIN-R02-closure.md#additional-residual-gaps-and-decisions). R02-X01–X06 named remaining obligations; no gate deemed passed beyond source-pin and initial scope inventory. No implementation release.
