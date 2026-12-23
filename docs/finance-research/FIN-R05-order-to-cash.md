@@ -128,3 +128,12 @@ The current CommercialTransaction invoice method stores invoice code/time/actor 
 Q05 also confirms that GetAvailableCredit is a calculation over the legacy invoice/payment population and current FX rates. IsWithinCreditLimit is not called by the inspected order-creation paths; the original roadmap explicitly reserved automatic enforcement as a management decision. Do not add a block until exposure completeness and the precise enforcement stage are approved.
 
 Q05 adds R05-O53–O64; all remain proposed and unexecuted. See [Q05 source qualification](FIN-R05-Q05-customer-credit-terms.md).
+
+
+## 8. Q06 — Customer invoice recost, supersession, cancellation and legacy void
+
+Q06 qualifies correction and retirement behavior across the current CommercialTransaction workflow and the older Invoice workflow. Current recost stores the previous PFI/invoice codes, timestamps, priced lines and sending/approval metadata in CommercialTransactionRevision, clears active invoice fields, and requires a new suffixed document and approval. Current cancellation is allowed only before customer PO reconciliation and after any loaded goods have been unloaded; it retains the cancelled transaction and document codes.
+
+The legacy Invoice path allows void only while the packing list is undispatched and no non-rejected CustomerInvoice payment exists. It voids linked waybills and clears the proforma's active invoice link. After dispatch or payment it explicitly requires financial credit/reversal. Q04 shows the operational CreditNote is not itself an AR adjustment.
+
+Q06 therefore identifies the missing end-to-end supersession/void → AR → tax → customer statement/Tally chain. It adds R05-O65–O76; all remain proposed and unexecuted. See [Q06 source qualification](FIN-R05-Q06-invoice-revision-void.md).
