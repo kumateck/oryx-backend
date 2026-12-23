@@ -74,3 +74,17 @@ These oracles must be converted into executable tests only after X01/X02 source 
 ## Expanded FIN-R04 acceptance catalogue
 
 The detailed conditional scenario register is maintained in [FIN-R04-Q04-oracles.md](FIN-R04-Q04-oracles.md). Q01–Q26 currently define 191 proposed scenarios (R04-O01–O191). These are conditional oracles, not execution results; all remain subject to inherited X01/X02 source qualification, X03 accountant policy, X04 independent oracles, X05 migration evidence and X06 acceptance gates. Q13 adds service proforma-to-memo O110–O114; Q14 adds legacy payment writers O115–O122; Q15 adds ShipmentInvoice PaidAt divergence O123–O127; Q16 adds paid-payable mutation/deletion O128–O132; Q17 adds supplier-beneficiary controls O133–O137; Q18 adds supplier-return boundary O138–O142; Q19 adds receipt/invoice matching O143–O147; Q20 adds supplier statement/AP control O148–O154; Q21 adds payment approval/settlement evidence O155–O161; Q22 adds billing-sheet charge allocation O162–O168; Q23 adds StoreReceipt auto-approval/batch-posting O169–O173; Q24 adds supplier tax/withholding settlement O174–O180; Q25 adds Payment auto-approval/maker-checker O181–O185; Q26 adds partially linked PO lifecycle O186–O191.
+
+
+## FIN-R04-Q27 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O192 | Reject pending payment | Original payment and review evidence remain visible; no AP reduction or claim of settlement. |
+| R04-O193 | Retry after external failure | Retry is linked to original attempt; identity policy prevents duplicate cash/AP effects and preserves failed attempt. |
+| R04-O194 | Duplicate reference across statuses | Pending/approved/rejected non-BillingSheet rows enforce payable/reference uniqueness under concurrent retries. |
+| R04-O195 | Bank return after approval | Original approved payment remains immutable; evidenced return links to reversal/adjustment and restores AP once under policy. |
+| R04-O196 | Orphan polymorphic payable | Unresolvable PayableType/PayableId is quarantined/reported and cannot silently disappear from AP reconciliation. |
+| R04-O197 | Status/Approved disagreement | Inconsistent state is detected; register and balance cannot silently present contradictory financial states. |
+
+Q27 brings the catalogue to 197 proposed scenarios (R04-O01–O197). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
