@@ -117,3 +117,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O97 | Vendor and Supplier records may refer to same legal party | Require verified canonical party mapping; prevent duplicate open items |
 | R04-O98 | ItemGRN, ItemShipmentInvoice and ItemBillingSheet represent one store purchase | Preserve source lineage and avoid duplicate inventory/AP recognition |
 | R04-O99 | Consolidated AP includes store-item vendor obligations | Include only with qualified party, source, amount, currency, due date and settlement evidence |
+
+
+## Q11 memo and ItemGRN cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O100 | MemoItem.PurchasedAt set and StockEntry created | Require separate payment and receipt evidence; do not infer Payment row |
+| R04-O101 | Memo.Paid becomes true after all MemoItems have PurchasedAt | Treat as aggregate operational status, not bank-cleared settlement |
+| R04-O102 | ItemGRN contains invoice number and quantity but no amount/currency | Do not use as complete AP source without matched legal invoice evidence |
+| R04-O103 | One store purchase appears in quotation, memo, ItemGRN and/or ItemShipmentInvoice | Deduplicate by economic purchase and quantity/receipt lineage |
+| R04-O104 | ItemGRN updated or soft-deleted after finance matching | Preserve audit evidence and require controlled correction for recognized open item |
