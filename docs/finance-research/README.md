@@ -26,6 +26,10 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R11 | Close, reporting, audit and controls | Pending |
 | FIN-R12 | Tally migration and retirement | Pending |
 
+## FIN-R05 bounded research exit assessment
+- [Bounded source-research exit assessment and independent acceptance handoff](FIN-R05-exit-assessment.md)
+- Twelve source-qualified tranches Q01–Q12 are documented; 72 gaps and 148 proposed scenarios are registered. Independent Finance/QA acceptance remains open; no implementation or Tally cutover is authorized.
+
 ## FIN-R01 initial benchmark decision record (directional)
 The prior comparison considered SAP S/4HANA (material ledger and actual costing), Oracle Fusion (subledger accounting), Dynamics 365 (dimensions/reconciliation), Infor and Sage X3 (manufacturing), IFS (assets/maintenance), NetSuite (consolidation), Odoo (accountant experience), ERPNext (perpetual inventory), TallyPrime (migration baseline). This is a capability inspiration set, not a measured ranking or a license review. No competitor UI or code should be copied. Retain source-native integration instead of a permanent Tally dependency. Obtain current official product documentation, licensing and fit evidence in the corresponding workstreams. IFRS/IFRS for SMEs applicability, Ghana localization and tax rates must be checked by the finance owner against current primary sources; do not hardcode tax rates from this document.
 
