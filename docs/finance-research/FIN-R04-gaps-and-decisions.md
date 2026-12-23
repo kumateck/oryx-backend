@@ -275,3 +275,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q29-G04 — canonical legal invoice identity:** resolve Q19-G04 and cross-document parent/child lineage; prevent duplicate AP when one supplier invoice appears in multiple payable types.
 - **Q29-G05 — identity immutability:** define code changes and soft-delete/reuse after Payment, receipt, stock, tax or statement evidence; Q16 remains controlling.
 - **Q29-G06 — external acceptance evidence:** obtain sanitized supplier invoices, PO invoices, shipment invoices, billing sheets and Tally AP vouchers; independent Procurement/Finance review required.
+
+
+## FIN-R04-Q30 payment allocation/concurrency gates
+
+- **Q30-G01:** Define whether pending payments reserve payable balance immediately or only on approval; use one consistent model across record, approval, reports and settlement.
+- **Q30-G02:** Validate Serializable behavior on the supported PostgreSQL version with concurrent recording and approval integration tests.
+- **Q30-G03:** Define overpayment, unapplied cash, supplier credit balance, refund and offset handling; retain original Payment amounts.
+- **Q30-G04:** Classify persistence exceptions by provider/constraint; distinguish duplicate from other persistence failures and define retryable errors.
+- **Q30-G05:** Define multi-currency payable allocation, precision and rounding for split-currency source documents.
+- **Q30-G06:** Obtain independent Finance/QA approval and sanitized bank/AP evidence; not accessed in Q30.
