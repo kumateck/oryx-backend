@@ -164,3 +164,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O120 | Same supplier obligation represented by legacy source and shared Payment | Deduplicate stable source identity and reconcile tax/credits/retention/currency |
 | R04-O121 | Payment auto-approved because workflow missing/empty | Approval status cannot imply bank/cash settlement |
 | R04-O122 | Shared Payment rejected after record | Exclude from balances/reports; separately reverse/reconcile any actual disbursement |
+
+
+## Q15 ShipmentInvoice PaidAt divergence cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O123 | Single legacy mark-paid sets PaidAt without Payment | Expose divergence; PaidAt is not settlement proof |
+| R04-O124 | Bulk mark-paid includes valid, missing, duplicate and already-paid IDs | Atomic rejection or explicit per-item outcomes |
+| R04-O125 | Payment approved while PaidAt null, or PaidAt set while Payment absent/pending/rejected | Separate and reconcile statuses; prevent duplicate payment |
+| R04-O126 | Linked BillingSheet.Status set Paid while charge Payments are partial/pending | Reconcile charge-level approval and partial allocation |
+| R04-O127 | No-charge make-up invoice included in mark-paid | Reject without changing related paid markers |

@@ -176,3 +176,10 @@ Q13 confirms that a service memo requires an approved proforma and matching sele
 
 ## FIN-R04-Q14 — legacy payment writer boundary
 Exact source pins and bounded findings are recorded in [Q14](FIN-R04-Q14-legacy-payment-writers.md). Shared Payment has four payable types and approved Payment rows alone feed shared balances/AP reports. Distinct ItemShipmentInvoice/ItemBillingSheetCharge, Store Memo/MemoItem and ServiceMemo paid markers are written directly without creating shared Payment rows. The item charge writer permits a partial subset update; item invoice PaidAt can be overwritten. Store memo item purchase creates a StockEntry; service memo sets an operational Paid flag. Eight proposed cases R04-O115–O122. Tests not executed; targeted search is not an exhaustive writer inventory.
+
+
+## FIN-R04-Q15 — generic ShipmentInvoice PaidAt divergence
+
+Q15 source pins: ProcurementRepository `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; ProcurementController `910816592ace96b63acc03f9b4362298fdc598a8`; IProcurementRepository `94d73cfced72e65e7e61e881cccd1f9cec8dc1df`; ShipmentDocument model `015b3254b73fda526b5a855ce0b20221bdf117ea`; DTO `505d00f79fa814370baa87b51418246dec973fec`; shared payable resolver `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a`; report data `b0457f582cedc97df38ee84be7c4080296240318`; balance query `bb2812445b7090918ff1f5ce78ac0951405d4b16`; R02 event register `5882f7e605fbde0dc9b819a243067811825c1341`.
+
+Q15 expands existing FIN-R02 E103. Single/bulk MarkShipmentInvoiceAsPaid writes PaidAt and linked BillingSheet.Status=Paid without creating Payment. Critically, this is the same ShipmentInvoice model supported by PayableType.ShipmentInvoice (unlike Q14's separate ItemShipmentInvoice). AP and balance reports subtract approved Payment rows only, so legacy PaidAt can coexist with full outstanding balance; approved Payment can also coexist with null PaidAt. Bulk writer does not verify all IDs exist or provide per-item results. Five proposed cases O123–O127; no tests executed.
