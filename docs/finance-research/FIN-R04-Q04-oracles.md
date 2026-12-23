@@ -219,3 +219,16 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O145 | ShipmentInvoice created after physical receipt/discrepancy | Reconcile PO, supplier invoice, delivery, receipt, lot/UOM and frozen price |
 | R04-O146 | PurchaseOrderInvoice and ShipmentInvoice/BillingSheet for same supplier invoice identity | Determine distinct versus duplicate obligations; prevent double AP/payment |
 | R04-O147 | Partial deliveries and invoice revisions across shipment documents | Reconcile cumulative received, invoiced, accepted and payable quantities |
+
+
+## Q20 supplier statement and AP control cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O148 | Historical AP aging before later-approved Payment | Exclude post-cutoff Payment from historical balance |
+| R04-O149 | Supplier statement reconciled to AP invoices, credits and payments | Matched/unmatched/disputed/duplicate/timing lines with evidence |
+| R04-O150 | Supplier statement includes absent invoice or credit | Controlled investigation; no automatic posting |
+| R04-O151 | AP aging line has missing FX rate | Preserve original currency and visibly flag unconverted base amount |
+| R04-O152 | Approved payments exceed payable | Expose governed overpayment/unapplied balance separately |
+| R04-O153 | Supplier spend compared with AP and bank/Tally | Reconcile payment-only scope and timing/currency differences |
+| R04-O154 | Payment initiated/approved/bank value date straddles statement date | Classify in-transit timing difference with payment and bank evidence |

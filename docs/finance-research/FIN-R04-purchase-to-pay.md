@@ -252,3 +252,8 @@ Q18 positively distinguishes the inspected return mechanisms: MaterialReturnNote
 ## FIN-R04-Q19 — receipt-to-invoice matching and parallel payable identities
 
 Q19 finds that ShipmentInvoiceCreation validates cumulative PO quantity and snapshots PO pricing, but uses request-supplied ReceivedQuantity without querying independent StoreReceipt/StockEntry/GRN evidence. ShipmentDocument and ShipmentDiscrepancy provide separate shipment evidence paths. PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct shared payable types, but their economic relationship and potential overlap remain unconfirmed. Five proposed cases O143–O147 are added. See [Q19](FIN-R04-Q19-receipt-invoice-match.md).
+
+
+## FIN-R04-Q20 — supplier statement reconciliation and AP control
+
+Q20 qualifies AP aging and supplier spend as distinct views, not a complete supplier statement reconciliation. AP aging uses BillingSheet charges, ShipmentInvoices and PurchaseOrderInvoice charges, offset by approved Payment sums. The inspected historical asOf date is not applied to source documents or PaymentDate in the AP line/payment-sum builder, so later approved payments may affect historical balances. Supplier spend summary reports approved payment outflows for three payable classes and does not include invoice/credit/opening-balance reconciliation. Missing FX rate warnings coexist with zero base conversion, and payable balances clamp overpayment to zero. Seven proposed cases O148–O154 are added. External statements, bank and Tally matching remain unresolved. See [Q20](FIN-R04-Q20-supplier-statement-reconciliation.md).
