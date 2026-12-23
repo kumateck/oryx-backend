@@ -262,3 +262,8 @@ Q20 qualifies AP aging and supplier spend as distinct views, not a complete supp
 ## FIN-R04-Q21 — payment approval versus external settlement
 
 Q21 qualifies the distinction between internal approval and bank/cash/cheque/card settlement. Final approval marks Payment.Approved and approved Payments immediately reduce payable balances, but the inspected Payment model/request/schema do not carry bank transaction/statement-line identity, bank value/clearing date, settlement state or method-specific evidence. Seven proposed cases O155–O161 are added. Bank statements, transfer advice, cheque/cash/card evidence and external treasury controls remain unqualified. See [Q21](FIN-R04-Q21-bank-settlement-evidence.md).
+
+
+## FIN-R04-Q22 — billing-sheet charge allocation and parent payable
+
+Q22 qualifies the dedicated charge payment writer against the generic Payment route. The dedicated route creates one full-charge Payment per charge and stores BillingSheetChargeId; the generic route can record a parent BillingSheet Payment without a charge link. PaymentBalanceQuery aggregates approved payments by parent payable/currency, not charge. Therefore parent-level payments reduce aggregate outstanding without proving which charge they settle, and charge-level duplicate checks only find linked payments. Seven proposed cases O162–O168 are added. Allocation policy, historical unlinked payments and external bank/Tally evidence remain unresolved. See [Q22](FIN-R04-Q22-charge-allocation.md).
