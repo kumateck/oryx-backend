@@ -160,3 +160,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q16-G03:** define deletion policy with Payment history; AP reports must not silently omit a paid/part-paid source.
 - **Q16-G04:** define BillingSheet top-up semantics, allocation priority and approval after prior partial/full payments.
 - **Q16-G05:** obtain sanitized mutation histories and supplier statement/Tally evidence.
+
+
+## FIN-R04-Q17 supplier beneficiary controls
+- **Q17-G01:** define supplier beneficiary verification, evidence standards, independent approver and activation rules.
+- **Q17-G02:** define separate view/manage permissions, masking, audit retention and encryption requirements; verify deployed controls.
+- **Q17-G03:** define immutable beneficiary revision and Payment snapshot/link contract, including pending payments when beneficiary changes.
+- **Q17-G04:** obtain sanitized supplier bank confirmation and change-history evidence; no live bank details accessed.
+- **Q17-G05:** confirm external bank portal/manual treasury control or supplier payment export and authoritative settlement proof.
