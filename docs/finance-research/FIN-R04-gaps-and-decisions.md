@@ -211,3 +211,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q22-G04:** define multi-currency allocation, discounts, withholding, fees and unapplied amounts.
 - **Q22-G05:** reconcile historical parent-level Payments lacking BillingSheetChargeId against charge balances with sanitized billing-sheet and bank/Tally evidence.
 - **Q22-G06:** independent Finance review approves charge allocation equations and regression oracles before implementation.
+
+
+## FIN-R04-Q23 StoreReceipt auto-approval and batch-posting gates
+- **Q23-G01:** decide whether no-workflow StoreReceipt auto-approval is acceptable by store/procurement class; define mandatory workflow where needed.
+- **Q23-G02:** define bulk upload atomicity or partial-success contract, per-entry status/result reporting and retry/idempotency.
+- **Q23-G03:** define reconciliation queue/escalation for pending StockEntry rows blocked by ledger validation.
+- **Q23-G04:** separate memo PurchasedAt, supplier payment approval, bank settlement and physical stock receipt in status and reconciliation.
+- **Q23-G05:** obtain live tenant workflow configuration and sanitized successful/rejected/ledger-blocked receipt examples; none accessed.

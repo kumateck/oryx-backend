@@ -258,3 +258,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O166 | Parent sheet has multiple currencies | Maintain separate currency allocations; no unapproved FX netting |
 | R04-O167 | Charge-specific pending Payment is rejected | Keep charge unpaid and permit corrected replacement |
 | R04-O168 | Charge amount amended after linked Payment | Preserve original allocation; require controlled adjustment/reversal |
+
+
+## Q23 StoreReceipt auto-approval and batch-posting cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O169 | Bulk upload includes a ledger-blocked receipt | Explicit per-row outcomes; no undifferentiated success |
+| R04-O170 | No StoreReceipt workflow configured | Record system auto-approval provenance; distinguish from supplier payment approval/settlement |
+| R04-O171 | Memo PurchasedAt/StockEntry saved but automatic receipt is ledger-blocked | Expose pending receipt; do not imply stock is available |
+| R04-O172 | Per-entry conflict after earlier batch receipts posted | Deterministic partial-commit report and idempotent retry |
+| R04-O173 | StoreReceipt workflow configured | Keep entries pending until authorized approval; rejected entries do not affect stock |
