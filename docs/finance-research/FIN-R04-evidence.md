@@ -352,3 +352,10 @@ The CreditNote entity/service/controller is customer-only and links returned bat
 
 ## FIN-REVIEW-01 correction cross-reference
 RV01-C03 corrects the recorder self-review interpretation in Q25: the existing test's refusal is caused by a missing BillingSheet, not a self-review prohibition. A temporary local test with a valid BillingSheet succeeded in approving the recorder's own payment. See [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). This is a source-review correction, not a committed regression test or independent acceptance.
+
+
+## FIN-R04-Q32 — GRN creation atomicity, replay and supplier-receipt boundary
+
+Q32 pins: WarehouseRepository `7802801553b5b2705ce95738e7dfcbf233cce27c`; WarehouseController `f91a315bd96c4c3bbe8faccdf11d6584d48bafd9`; Grn model `9ebba994c18b91ae00275a02d1071c31edc3b59a`; MaterialBatch `dff60e8e90a2beb2bef069acae4c23b3c70389d7`; WhitePlaceboService.Posting `bf5622a9ac5cb160cac764ece5fcb1276c7ddae8`; StoreReceipt Receiving `76f424a63f57d8bfe0121d2a8eb5ef7827174eaf`; Memo receiving `386a1067e82a3b667681e4c5124c024dd3e8e1da`; ItemGrnRepository `8847cec6d1e621c2fab2ccc7934939c39c402c0f`; receiving controller `1d84531164cf3f8143802de925bbc9c056907419`; ItemGrnController `87f67bc4257b92c5fff97994c1b0262a92b7f840`; permission tests `67860eea0fdf48f1326885b01284cf004ee8b12c`; GRN list tests `02912a433abdcab67dbe7d48a2d59c563aa8a063` and `9b8edae75743268ca7efa0b02b6cbe6bd3c08a67`.
+
+CreateGrn saves the header before validating all MaterialBatchIds, then separately saves batch links/quarantine/checklist state without an explicit encompassing transaction. Missing/duplicate IDs or second-save failure can leave an orphan header; replay can reassign an already-linked batch. Internal production GRN uses a separate Serializable transaction; StoreReceipt and ItemGRN are distinct. GRN header is not supplier invoice value or settlement evidence. Six proposed cases O222–O227; no tests executed.

@@ -317,3 +317,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O201 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage |
 | R04-O202 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility |
 | R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval |
+
+
+## Q32 GRN atomicity and receipt-recognition cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O222 | Missing/duplicate batch IDs | No persisted empty GRN header or partial batch/checklist mutation |
+| R04-O223 | Failure between header and batch linking | Atomic rollback leaves no orphan header or partial links |
+| R04-O224 | GRN request replay | Return original GRN or deterministic conflict; never duplicate/reassign batches |
+| R04-O225 | Concurrent GRN assignment | Only one GRN can claim the same MaterialBatch |
+| R04-O226 | Internal production GRN isolation | Internal output GRN never creates supplier AP |
+| R04-O227 | Receipt versus AP recognition | Pending/quarantined GRN alone does not recognize AP; apply approved title/invoice/QC policy |
