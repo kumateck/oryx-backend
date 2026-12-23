@@ -1,0 +1,39 @@
+# ORYX financial management research programme
+Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals first, adaptable to other manufacturers.
+
+## Standing instructions
+- All finance research changes originate from backend demo and target demo via documentation-only PRs. No application, database, deployment or production data changes in research PRs.
+- The existing operational applications remain authoritative for operational facts. Tally remains the financial system of record until signed reconciliation and cutover.
+- Native double-entry finance is the proposed direction, not approved implementation. Separate source evidence, design proposals, accountant-approved policies and executed acceptance.
+- Preserve legacy documents, permissions, revision history, batch traceability, UOMs, and workflow behavior. Research must not silently redefine a business transition.
+- The coding agent must read the applicable findings, event catalogue, gaps and decisions before implementation. Never implement an illustrative posting as an approved accounting rule.
+
+- **FIN-D001 is binding:** preserve the existing FG packing-list, commercial costing and customer-confirmed management cost outputs. Separate statutory accounting valuation; no silent workflow or calculation replacement. Read [protected FG and costing requirements](FIN-D001-protected-fg-costing.md) before all workstream designs.
+
+## Programme register
+| ID | Scope | Disposition |
+|---|---|---|
+| FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
+| FIN-R02 | Repository financial discovery | Evidence-backed partial closure submitted; residual source qualification explicit |
+| FIN-R03 | Ledger and accounting architecture | Not released; may prepare design only after R02 residual disposition |
+| FIN-R04 | Purchase-to-pay | Pending |
+| FIN-R05 | Order-to-cash | Pending |
+| FIN-R06 | Inventory and landed cost | Pending |
+| FIN-R07 | Manufacturing and batch costing | Pending |
+| FIN-R08 | Treasury, bank, FX | Pending |
+| FIN-R09 | Ghana tax/statutory localization | Pending |
+| FIN-R10 | Payroll, assets, expenses, budgets | Pending |
+| FIN-R11 | Close, reporting, audit and controls | Pending |
+| FIN-R12 | Tally migration and retirement | Pending |
+
+## FIN-R01 initial benchmark decision record (directional)
+The prior comparison considered SAP S/4HANA (material ledger and actual costing), Oracle Fusion (subledger accounting), Dynamics 365 (dimensions/reconciliation), Infor and Sage X3 (manufacturing), IFS (assets/maintenance), NetSuite (consolidation), Odoo (accountant experience), ERPNext (perpetual inventory), TallyPrime (migration baseline). This is a capability inspiration set, not a measured ranking or a license review. No competitor UI or code should be copied. Retain source-native integration instead of a permanent Tally dependency. Obtain current official product documentation, licensing and fit evidence in the corresponding workstreams. IFRS/IFRS for SMEs applicability, Ghana localization and tax rates must be checked by the finance owner against current primary sources; do not hardcode tax rates from this document.
+
+## FIN-R02 deliverables
+- [Discovery and closure assessment](FIN-R02-discovery.md)
+- [Financial event catalogue](FIN-R02-events.md)
+- [Gap and decision register](FIN-R02-gaps.md)
+- [Pinned evidence index and remaining inspection scope](FIN-R02-evidence.md)
+
+## Handoff rule
+Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
