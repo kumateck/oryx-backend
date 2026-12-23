@@ -247,3 +247,8 @@ Q17 qualifies SupplierBankDetail CRUD and the Payment entity. Bank details are m
 ## FIN-R04-Q18 — supplier-return and internal-return boundary
 
 Q18 positively distinguishes the inspected return mechanisms: MaterialReturnNote/ProductionFullReturn returns production-issued material to departmental stores; RecoverableItemReport returns issued store items against an internal requisition; ItemGrn records item/supplier/invoice number/quantity metadata. None is a supplier-return document or supplier AP credit. ItemGrn update/soft-delete methods do not reconcile linked invoice/payment/stock records in the inspected paths. Five proposed cases O138–O142 are added. Supplier acceptance, tax-credit, refund and external process evidence remain open. See [Q18](FIN-R04-Q18-supplier-return-boundary.md).
+
+
+## FIN-R04-Q19 — receipt-to-invoice matching and parallel payable identities
+
+Q19 finds that ShipmentInvoiceCreation validates cumulative PO quantity and snapshots PO pricing, but uses request-supplied ReceivedQuantity without querying independent StoreReceipt/StockEntry/GRN evidence. ShipmentDocument and ShipmentDiscrepancy provide separate shipment evidence paths. PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct shared payable types, but their economic relationship and potential overlap remain unconfirmed. Five proposed cases O143–O147 are added. See [Q19](FIN-R04-Q19-receipt-invoice-match.md).
