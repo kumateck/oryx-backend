@@ -145,3 +145,8 @@ Q08 reverified FIN-R02 F01 against current `desmond-latest` source. `GetApLines`
 ## FIN-R04-Q09 legacy PaidAt alternate writer
 
 Q09 identifies two active Procurement API endpoints (single and bulk) that set `ShipmentInvoice.PaidAt` and associated `BillingSheet.Status` without creating Payment rows. The current ShipmentInvoice balance, AP aging and supplier spend paths instead derive paid amounts from approved Payment rows. This can produce an operational “paid” state with a full Payment-derived outstanding balance. The mismatch is source-confirmed; production use and data impact are unknown. Do not backfill Payment from PaidAt without independent amount/currency/bank/Tally evidence.
+
+
+## FIN-R04-Q10 store-item vendor P2P
+
+Q10 identifies a separate ItemShipmentInvoice / ItemBillingSheet / ItemBillingSheetCharge path whose party is Vendor rather than Supplier. ItemShipmentInvoice.PaidAt and ItemBillingSheetCharge.Paid are written without Payment rows; the current Payment payable dispatcher, AP report and supplier spend report do not include these store-item vendor aggregates. The party mapping, actual cash/bank/Tally evidence and opening-item treatment remain unqualified. Do not merge Vendor and Supplier identities or backfill Payment from flags alone.

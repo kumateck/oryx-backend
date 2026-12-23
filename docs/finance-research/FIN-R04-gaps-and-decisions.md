@@ -101,3 +101,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q09-G03 — bulk paid-flag atomicity:** the bulk endpoint performs two set-based updates without an explicit transaction and does not verify all IDs matched. Test all-or-nothing behavior and missing IDs.
 - **Q09-G04 — BillingSheet state alignment:** distinguish BillingSheet.Status=Paid from individual BillingSheetCharge.Paid and approved charge-linked Payment rows.
 - **Q09-G05 — endpoint consumer migration:** qualify desktop/API consumers and authorize a backward-compatible deprecation plan before disabling legacy PaidAt endpoints.
+
+
+## FIN-R04-Q10 store-item vendor P2P gates
+- **Q10-G01 — Vendor/Supplier identity:** establish legal-entity equivalence only from verified evidence; current Vendor and Supplier models are distinct.
+- **Q10-G02 — store paid-flag reconciliation:** reconcile ItemShipmentInvoice.PaidAt and ItemBillingSheetCharge.Paid against vendor statements, bank/cash evidence and Tally.
+- **Q10-G03 — store source overlap:** map ItemGRN, ItemShipmentInvoice, ItemBillingSheet and memo records to one economic purchase without duplicate AP/inventory.
+- **Q10-G04 — enterprise AP coverage:** decide and document whether store-item vendor obligations join native AP or a controlled separate adapter; do not silently exclude them.
+- **Q10-G05 — store writer inventory:** complete import, receipt, repair, desktop/offline and background writer qualification for store procurement.
