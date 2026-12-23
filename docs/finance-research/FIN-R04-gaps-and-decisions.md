@@ -228,3 +228,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q24-G04:** define gross AP, net supplier remittance, VAT-WHT, income-tax WHT, retention and tax payable/certificate/remittance events.
 - **Q24-G05:** obtain sanitized supplier invoices, VAT/E-VAT evidence, WHT certificates, tax receipts, Tally postings and bank evidence.
 - **Q24-G06:** independent Ghana tax adviser/accountant approves rates, thresholds, exemptions, certificates, statutory calendars and regression cases.
+
+
+## FIN-R04-Q25 Payment auto-approval and maker-checker gates
+- **Q25-G01:** decide whether outgoing supplier payments require an independent approval stage in every tenant; determine whether no-workflow auto-approval may reduce AP.
+- **Q25-G02:** define fail-safe behavior for missing/zero-stage Approval configuration and configuration-drift monitoring.
+- **Q25-G03:** decide whether incoming CustomerInvoice receipts may share the same automatic approval default as outgoing supplier disbursements.
+- **Q25-G04:** verify role assignments, separation of duties, delegation, self-review and privileged override for CanRecordPayment/CanApprovePayment.
+- **Q25-G05:** obtain sanitized tenant workflow configuration and Payment approval/action-log samples, including system-auto-approved outgoing payments.
+- **Q25-G06:** approve method-specific controls for bank transfer, cheque, cash, card and other; keep approval distinct from settlement.

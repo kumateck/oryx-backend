@@ -282,3 +282,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O178 | Payment recorded net of WHT | Reconcile gross AP, net transfer and WHT liability/certificate |
 | R04-O179 | Tax rate/threshold/appointment/exemption changes | Apply legally effective rule and preserve historical version |
 | R04-O180 | Supplier credit note/refund reverses taxed/withheld purchase | Linked tax adjustment and certificate correction |
+
+
+## Q25 Payment auto-approval and maker-checker cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O181 | Outgoing supplier Payment recorded with no workflow | Require explicit Finance/Security acceptance or independent approval before AP reduction |
+| R04-O182 | Approval record exists with zero stages | Detect configuration drift and apply approved fail-safe policy |
+| R04-O183 | Incoming CustomerInvoice receipt has no workflow | Decide whether incoming and outgoing payments may share automatic approval |
+| R04-O184 | Configured workflow assigns recorder as approver | Reject self-review and keep payment pending |
+| R04-O185 | Payable balance changes before final approval | Recheck balance and reject overpayment |
