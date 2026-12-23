@@ -193,3 +193,7 @@ Q06 maps the 17 P2P event IDs E001–E017 in the inherited R02 register to R03 r
 ## FIN-R04-Q07 — alternate writers, schema and settlement
 
 Q07 qualifies the Payment reference index, BillingSheet charge-specific identity, PO invoice mutability, memo PurchasedAt alternate writer, StoreReceipt automatic posting, supplier bank-detail CRUD, and the distinction between Payment approval and bank settlement. Eight additional proposed cases R04-O77–O84 are added. These observations remain bounded to the inspected source pins; live PostgreSQL schema, complete writer inventory, desktop/offline contracts, bank reconciliation and production behavior are not qualified. See [Q07](FIN-R04-Q07-writer-qualification.md).
+
+## FIN-R04-Q08 — historical cutoff and writer inventory
+
+Q08 revalidates FIN-R02 F01 against the current target: AP/AR source documents and approved payment sums are not historically filtered by the requested `asOf` date. This affects historical aging and cashflow reliability. Five proposed temporal acceptance cases R04-O85–O89 are added. The focused payment-writer search found one application insertion path through `PaymentRepository.RecordPayment`, with the BillingSheet writer delegating to it; the search remains bounded and does not close X01/X02. See [Q08](FIN-R04-Q08-historical-cutoff.md).

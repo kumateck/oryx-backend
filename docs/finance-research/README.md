@@ -54,6 +54,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 ## FIN-R04 qualification addenda
 - [Q06 Purchase-to-Pay event and implementation crosswalk](FIN-R04-Q06-event-crosswalk.md) — maps R02 E001–E017 and R03 route boundaries to FIN-R04 source findings and inherited release gates.
 - [Q07 alternate writers, database constraints and settlement evidence](FIN-R04-Q07-writer-qualification.md) — qualifies memo receipts, payment-reference identity, supplier bank CRUD and the missing bank-settlement link.
+- [Q08 historical AP/AR cutoff and Payment writer inventory](FIN-R04-Q08-historical-cutoff.md) — revalidates FIN-R02 F01 against current source and adds temporal acceptance cases.
 - [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md) — repository-pinned requisition, sourcing, PO invoice, shipment invoice, billing-sheet, receipt, payment and AP aging paths.
 - [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md) — GRA VAT Act 1151 guidance, WHT, import VAT, ICUMS and Companies Act accounting-record implications; includes an explicit conflicting-source gate.
 - [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 36 additional targeted cases across Q02–Q05, extending the 40 initial scenarios to 76 proposed cases.
@@ -69,4 +70,4 @@ Each future requirement must reference a stable event ID and source evidence, re
 - [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — 22 open gaps and 12 decision subjects; no silent closure of inherited gates.
 - [Synthetic acceptance oracles](FIN-R04-oracles.md) — 40 conditional scenarios and reconciliation equations; tests not executed.
 
-FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02–Q05 add source qualification, statutory evidence and 36 further proposed oracles (76 total); Q07 adds eight proposed writer/settlement cases (84 total). Tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
+FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02–Q05 add source qualification, statutory evidence and 36 further proposed oracles (76 total); Q07 adds eight proposed writer/settlement cases (84 total); Q08 adds five historical-cutoff cases (89 total). Tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.

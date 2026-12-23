@@ -89,3 +89,7 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q07-G04 — payment index and deployment:** verify the two payment-reference migrations are applied in each target DB and test concurrent BillingSheet charge payment under PostgreSQL. Rejected-reference reuse policy remains explicit.
 - **Q07-G05 — PO invoice correction:** define immutable supplier-document evidence, invoice number uniqueness, approval and post-recognition correction/reversal policy.
 - **Q07-G06 — complete writer inventory:** finish X01/X02 over every API, desktop/offline, background, import, raw SQL, repair and migration path. Search results alone are not closure.
+
+
+## FIN-R04-Q08 high-priority historical reporting gate
+- **Q08-G01 / FIN-R02 F01 — historical AP/AR cutoff:** current `asOf` is used for due-date buckets and FX, but not for source-document inclusion or approved payment sums. Later-dated/backdated payments, later approvals, later invoice voids and later credits can distort prior-period reports. Require signed temporal semantics, reconstructable event history, AP/AR/cashflow parity and PostgreSQL regression before historical close use.

@@ -84,3 +84,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O82 | Supplier bank details are changed | Require independent verification, maker/checker, effective-dated history and before/after audit |
 | R04-O83 | PO invoice is edited/deleted after recognition | Require immutable source evidence and controlled financial correction/reversal |
 | R04-O84 | StoreReceipt auto-posts without workflow | Prove single stock/ledger effect under retry and crash recovery; no automatic AP recognition |
+
+
+## Q08 historical cutoff cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O85 | AP asOf date precedes PaymentDate | Later payment does not reduce earlier AP balance |
+| R04-O86 | PaymentDate precedes asOf but approval occurs after asOf | Apply signed historical approval/recognition-time policy, not current Approved flag |
+| R04-O87 | Invoice/document created after asOf | Exclude from earlier historical position |
+| R04-O88 | Invoice voided or credited after asOf | Earlier historical position reflects earlier valid state; later correction appears in its effective period |
+| R04-O89 | AP aging, AR aging and cashflow use the same historical cutoff | Reconcile to consistent source/open-item snapshots |
