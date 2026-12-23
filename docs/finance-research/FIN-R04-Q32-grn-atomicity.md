@@ -73,3 +73,23 @@ The inspected WarehousePermissionTests qualify the raw/packaging permission attr
 ## Disposition
 
 Q32 identifies a source-confirmed two-save GRN creation boundary and missing-batch/replay/reassignment qualification gaps, while preserving the separate transactional internal-production GRN and StoreReceipt paths. It advances R04-G06/Q14-G06 but does not close them: alternate writer, offline/import/raw SQL, deployed DB, production reconciliation and external supplier/title evidence remain unresolved. Q23/Q10/Q11 remain authoritative for store receiving; Q19 remains authoritative for receipt-to-invoice matching. FIN-D001, FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04 and FIN-R04 X01–X06 remain open. Tally remains the financial system of record pending signed FIN-R12 cutover. No code/schema/migration/production data/posting changes; no tests executed.
+
+
+## Correction RV01-C01 — upstream receipt lineage and quantity qualification
+
+Correction baseline: `993114907b8c4c2a123513dede6f9691a47d8a59`. The raw/packaging receipt chain is explicitly linked to its upstream distribution source. ProcurementRepository.ConfirmDistribution creates DistributedRequisitionMaterial with ShipmentInvoiceId and MaterialItemDistribution rows carrying ShipmentInvoiceItemId and allocated quantity:
+
+`ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN`.
+
+A distribution can contain several invoice-line allocations. MaterialBatch has a ChecklistId/GrnId path rather than a direct ShipmentInvoiceItemId, so line-level receipt attribution must be derived through the distribution allocation.
+
+WarehouseRepository.CreateChecklist starts a relational transaction, creates the checklist, creates material batches, marks the distribution Checked and saves; MaterialRepository.CreateMaterialBatchWithoutBatchMovement saves within that ambient context transaction. However, CreateChecklist accepts a caller-supplied optional Checklist.ShipmentInvoiceId and the inspected method does not compare it with the authoritative DistributedRequisitionMaterial.ShipmentInvoiceId.
+
+ShortageReceiptPreparation compares counted batch quantity to allocated invoice-line quantity only for a make-up delivery. Ordinary checklist creation does not perform a general sum-of-batches versus distributed/invoice quantity match. ShipmentInvoiceItem.ReceivedQuantity is separately maintained and is not proof that physical quantity was received.
+
+Additional proposed acceptance scenarios:
+- **R04-O228:** ordinary receipt physical quantity reconciles to distribution/invoice allocation with explicit shortage/overage handling.
+- **R04-O229:** Checklist.ShipmentInvoiceId is derived from or validated against the authoritative distribution.
+- **R04-O230:** multi-line distribution preserves exact invoice-line allocation for accepted batches.
+
+Gates Q32-G07–G09 require approved quantity tolerance, authoritative invoice lineage and per-line batch attribution. No tests executed.
