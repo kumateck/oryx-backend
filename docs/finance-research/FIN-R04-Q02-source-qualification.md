@@ -130,3 +130,38 @@ Observed behavior:
 ## 6. Release position
 
 Q02 improves source qualification but does not close FIN-R04. No source code was modified, no tests were executed, no production data was accessed, and no bank or tax filing action was taken. Keep FIN-D001, FIN-R02 X01–X06, FIN-R03 acceptance gates and FIN-R12 cutover holds intact.
+
+
+## 2.7 Supplier beneficiary master and foreign-exchange configuration
+
+Additional source pins:
+- `APP/Repository/SupplierRelationshipRepository.Banking.cs`, blob `f841f14c9fe86ec9229dd3a7c011ed4d5347f284`.
+- `API/Controllers/SupplierController.Banking.cs`, blob `458c1fedc22aad86e95d1c6d2f84dcb50478a949`.
+- `DOMAIN/Entities/Procurement/Suppliers/SupplierCommercial.cs`, blob `504aaf71ca5275934050680bc293fd5da102e58d`.
+- `INFRASTRUCTURE/Migrations/20260902121047_AddSupplierRelationshipManagement.cs`, blob `3fd1ccba7ae92a5c8fdefd4a94eb37874ed6150b`.
+- `APP/Repository/PaymentRepository.Configuration.cs`, blob `e8b4ba71439c1225479780c3b965467b60fd6c5b`.
+- `APP/Repository/PaymentRepository.Reports.cs`, blob `0e596230c07bfae3629c4b40ceea8acb8d813c14`.
+- `DOMAIN/Entities/Currencies/ExchangeRate.cs`, blob `43c773c84c0ec00c3e7aabf184a5be83385563ab`.
+
+### Supplier bank details — observed
+- Supplier has a child collection of `SupplierBankDetail`; fields include bank, account name/number, SWIFT, IBAN, branch address and currency.
+- API exposes GET/POST/PUT/DELETE under `/{supplierId}/bank-details`, all protected by `CanManageSupplierContracts`.
+- Repository enforces same-supplier + account-number + currency duplicate checks; the migration adds a unique index on those three columns. This is identity uniqueness, not independent beneficiary verification.
+- Create records `CreatedById`. Update checks supplier ownership and currency, applies new details and saves; the inspected method accepts `userId` but does not set `LastUpdatedById`, create a separate approval, record old/new bank details or require independent verification. Delete is soft-delete and records `LastDeletedById`.
+- No bank-change cooling period, out-of-band supplier confirmation, dual approval, effective-dated beneficiary history, payment-time beneficiary snapshot or bank account verification evidence was demonstrated in these methods.
+
+Disposition: supplier bank master exists; previous statement that no supplier bank-detail model was found is superseded. The remaining gap is change governance and proof that a payment goes to the independently verified, effective beneficiary. Treat this as a high-priority treasury/security policy gate, not proof that unauthorized changes have occurred.
+
+### Exchange rates and cashflow conversion — observed
+- ExchangeRate stores currency, decimal RateToBase and EffectiveDate.
+- Setting base currency uses a Serializable transaction and unsets existing base flags before setting the chosen currency.
+- AddExchangeRate validates positive rate, currency, base currency rate of 1 and rejects a duplicate currency/effective-date row at repository level. It records CreatedById but the selected method does not show a separate rate approval, source quotation, bid/ask direction, rate type or correction/reversal history.
+- AP/AR aging and cashflow summary convert outstanding source-derived balances using the most recent rate effective on or before the report's as-of date. Missing rate is returned as a data-quality warning; the aging builder assigns zero rate to the affected line, which means report totals can be understated if users ignore warnings.
+- These rates are reporting/base-currency conversions in the inspected path. They are not yet proven to be the authoritative transaction-date rates for supplier invoice recognition or settlement FX journals.
+
+Required decision: define source and rate type, effective date/time/time zone, quote direction, precision, approval, correction/reversal, transaction vs reporting purpose and warning treatment. A report with missing FX rates must not be presented as complete.
+
+
+## 2.8 Supplier credit, advances and payment-register boundary
+
+See [Q05 supplier credit, advance and payment-register qualification](FIN-R04-Q05-supplier-credits-advances.md). Exact source pins and the bounded distinctions are recorded there. The existing Costing credit note is a customer-return document, not a supplier AP credit. No supplier-advance payable class was identified in the targeted payable dispatcher. The outgoing payment-register filter is every non-CustomerInvoice payment, not a supplier-only classification.
