@@ -2122,6 +2122,132 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanViewFinanceCompanies",
+    "name": "Can View Finance Companies",
+    "description": "Allows the user to  view finance companies."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanCreateFinanceCompany",
+    "name": "Can Create Finance Company",
+    "description": "Allows the user to  create finance company."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanAssignFinanceCompanyAccess",
+    "name": "Can Assign Finance Company Access",
+    "description": "Allows the user to  assign finance company access."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanViewFinanceAccounts",
+    "name": "Can View Finance Accounts",
+    "description": "Allows the user to  view finance accounts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanCreateFinanceAccount",
+    "name": "Can Create Finance Account",
+    "description": "Allows the user to  create finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanEditFinanceAccount",
+    "name": "Can Edit Finance Account",
+    "description": "Allows the user to  edit finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanCloseFinanceAccount",
+    "name": "Can Close Finance Account",
+    "description": "Allows the user to  close finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanEditFinanceAccountRoles",
+    "name": "Can Edit Finance Account Roles",
+    "description": "Allows the user to  edit finance account roles."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanViewFinanceRates",
+    "name": "Can View Finance Rates",
+    "description": "Allows the user to  view finance rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanCreateFinanceRate",
+    "name": "Can Create Finance Rate",
+    "description": "Allows the user to  create finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanApproveFinanceRate",
+    "name": "Can Approve Finance Rate",
+    "description": "Allows the user to  approve finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanRejectFinanceRate",
+    "name": "Can Reject Finance Rate",
+    "description": "Allows the user to  reject finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanViewFinanceEntries",
+    "name": "Can View Finance Entries",
+    "description": "Allows the user to  view finance entries."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanCreateFinanceEntry",
+    "name": "Can Create Finance Entry",
+    "description": "Allows the user to  create finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanApproveFinanceEntry",
+    "name": "Can Approve Finance Entry",
+    "description": "Allows the user to  approve finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanRejectFinanceEntry",
+    "name": "Can Reject Finance Entry",
+    "description": "Allows the user to  reject finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanReverseFinanceEntry",
+    "name": "Can Reverse Finance Entry",
+    "description": "Allows the user to  reverse finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Statements",
+    "key": "CanViewFinanceStatements",
+    "name": "Can View Finance Statements",
+    "description": "Allows the user to  view finance statements."
+  },
+  {
+    "module": "Finance",
     "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",

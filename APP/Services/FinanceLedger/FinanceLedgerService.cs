@@ -1,0 +1,229 @@
+using APP.Utils;
+using DOMAIN.Entities.FinanceLedger;
+using INFRASTRUCTURE.Context;
+using Microsoft.EntityFrameworkCore;
+using SHARED;
+
+namespace APP.Services.FinanceLedger;
+
+/// <summary>
+/// The only code that writes ledger entries. An entry is prepared by one person and posted by another; after that it
+/// never changes. The database repeats the rules that must hold whatever code runs. See docs/finance-ledger.md.
+/// </summary>
+public sealed class FinanceLedgerService(ApplicationDbContext db)
+{
+    private const decimal Largest = 1_000_000_000_000_000m;
+    private static readonly Error NoEntry = Error.NotFound("FinanceLedger.Entry", "The entry was not found.");
+
+    internal static Error ReasonRefused(bool required, string reason) =>
+        required && string.IsNullOrEmpty(reason) ? Error.Validation("FinanceLedger.Reason", "Give the reason.")
+        : reason?.Length > 500 ? Error.Validation("FinanceLedger.Reason", "Keep the reason within 500 characters.") : null;
+
+    public async Task<Result<Paginateable<List<FinanceEntrySummaryDto>>>> Entries(Guid companyId, FinanceEntryStatus? status, int page, int pageSize,
+        string searchQuery, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var search = searchQuery?.Trim().ToLower();
+        var entries = db.FinanceEntries.AsNoTracking().Where(item => item.CompanyId == companyId && (status == null || item.Status == status));
+        if (!string.IsNullOrEmpty(search))
+        {
+            var number = int.TryParse(search, out var parsed) ? parsed : (int?)null;
+            entries = entries.Where(item => item.Reason.ToLower().Contains(search) || number != null && item.Number == number);
+        }
+        return await FinanceLedgerPages.Of(entries.OrderByDescending(item => item.Date).ThenByDescending(item => item.CreatedAt).ThenBy(item => item.Id)
+            .Select(item => new FinanceEntrySummaryDto
+            {
+                Id = item.Id, Number = item.Number, Date = item.Date, Reason = item.Reason, Status = item.Status, Total = item.Lines.Sum(line => line.Debit),
+                CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
+            }), page, pageSize);
+    }
+
+    public async Task<Result<FinanceEntryDto>> Entry(Guid companyId, Guid id, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var entry = await db.FinanceEntries.AsNoTracking().Where(item => item.Id == id && item.CompanyId == companyId).Select(item => new FinanceEntryDto
+        {
+            Id = item.Id, Number = item.Number, Date = item.Date, Reason = item.Reason, Status = item.Status, Total = item.Lines.Sum(line => line.Debit),
+            CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
+            DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt,
+            DecisionReason = item.DecisionReason,
+            Reverses = item.ReversesEntry == null ? null
+                : new FinanceEntryLinkDto { Id = item.ReversesEntry.Id, Number = item.ReversesEntry.Number, Status = item.ReversesEntry.Status },
+            ReversedBy = db.FinanceEntries.Where(other => other.ReversesEntryId == item.Id && other.Status != FinanceEntryStatus.Rejected)
+                .Select(other => new FinanceEntryLinkDto { Id = other.Id, Number = other.Number, Status = other.Status }).FirstOrDefault(),
+            Lines = item.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLineDto
+            {
+                Id = line.Id, AccountId = line.AccountId, AccountNumber = line.Account.Number, AccountName = line.Account.Name, Debit = line.Debit,
+                Credit = line.Credit, CurrencyAmount = line.CurrencyAmount, Note = line.Note,
+                Currency = new FinanceOptionDto { Id = line.Currency.Id, Name = line.Currency.Name, Symbol = line.Currency.Symbol },
+                Rate = line.Rate == null ? null : line.Rate.Rate, RateDate = line.Rate == null ? null : line.Rate.Date,
+            }).ToList(),
+        }).FirstOrDefaultAsync();
+        return entry is null ? NoEntry : entry;
+    }
+
+    public Task<Result<Guid>> Create(Guid companyId, CreateFinanceEntryRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanCreateFinanceEntry, actor, companyId, async () =>
+        {
+            if (await Sent(companyId, request.RequestId) is { } sent) return sent;
+            var reason = request.Reason?.Trim();
+            if (request.RequestId == Guid.Empty) return Error.Validation("FinanceLedger.Request", "The form is missing its request number. Open it again.");
+            if (ReasonRefused(true, reason) is { } refused) return refused;
+            var lines = request.Lines ?? [];
+            if (lines.Count is < 2 or > 500) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
+            if (lines.Any(line => !Enum.IsDefined(line.Side) || line.Amount <= 0 || line.Amount > Largest || decimal.Round(line.Amount, 10) != line.Amount))
+                return Error.Validation("FinanceLedger.Amount", "Every line needs debit or credit and an amount above zero with at most 10 decimals.");
+            if (lines.Any(line => line.Note?.Trim().Length > 300)) return Error.Validation("FinanceLedger.Note", "Keep each line note within 300 characters.");
+            var period = await OpenPeriod(companyId, request.Date);
+            if (period.IsFailure) return period.Error;
+
+            var accountIds = lines.Select(line => line.AccountId).Distinct().ToList();
+            var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && accountIds.Contains(item.Id)).ToListAsync();
+            if (accounts.Count != accountIds.Count) return Error.Validation("FinanceLedger.Account", "Choose an account of this company on every line.");
+            if (accounts.FirstOrDefault(item => item.ClosedAt != null) is { } closed)
+                return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
+
+            var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
+            var rates = new Dictionary<Guid, FinanceRate>();
+            foreach (var currency in lines.Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
+            {
+                var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
+                if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
+                var oldest = request.Date.AddDays(-company.RateMaxAgeDays);
+                var rate = await db.FinanceRates.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved
+                        && item.Date <= request.Date && item.Date >= oldest && (item.BaseCurrencyId == currency || item.QuoteCurrencyId == currency))
+                    .OrderByDescending(item => item.Date).FirstOrDefaultAsync();
+                if (rate is null)
+                    return Error.Validation("FinanceLedger.RateMissing",
+                        $"There is no approved rate for {name} from {oldest:d MMMM yyyy} to {request.Date:d MMMM yyyy}. Add one and have it approved first.");
+                rates[currency] = rate;
+            }
+
+            var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
+            foreach (var line in lines)
+            {
+                var rate = rates.GetValueOrDefault(line.CurrencyId);
+                var amount = InLedger(line.Amount, line.CurrencyId, rate, company.LedgerDecimals);
+                if (amount <= 0) return Error.Validation("FinanceLedger.Amount", $"Line {entry.Lines.Count + 1} is worth nothing in the ledger currency.");
+                entry.Lines.Add(new FinanceEntryLine
+                {
+                    Id = Guid.NewGuid(), Order = entry.Lines.Count + 1, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.Amount,
+                    RateId = rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
+                    Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
+                });
+            }
+            var (debit, credit) = (entry.Lines.Sum(line => line.Debit), entry.Lines.Sum(line => line.Credit));
+            if (debit != credit)
+                return Error.Validation("FinanceLedger.Balance",
+                    $"The entry does not balance in the ledger currency: debit {debit:#,##0.00########}, credit {credit:#,##0.00########}, difference {Math.Abs(debit - credit):#,##0.00########}.");
+            db.FinanceEntries.Add(entry);
+            await db.SaveChangesAsync();
+            return entry.Id;
+        });
+
+    /// <summary>One unit of the base currency is worth Rate units of the quote currency, so the direction decides multiply or divide.</summary>
+    internal static decimal InLedger(decimal amount, Guid currency, FinanceRate rate, int decimals) => Math.Round(
+        rate is null ? amount : rate.BaseCurrencyId == currency ? amount * rate.Rate : amount / rate.Rate, decimals, MidpointRounding.AwayFromZero);
+
+    /// <summary>Prepares the opposite of a posted entry, with the same amounts and rates. It is posted only when another person approves it.</summary>
+    public Task<Result<Guid>> Reverse(Guid companyId, Guid id, ReverseFinanceEntryRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanReverseFinanceEntry, actor, companyId, async () =>
+        {
+            if (await Sent(companyId, request.RequestId) is { } sent) return sent;
+            var reason = request.Reason?.Trim();
+            if (request.RequestId == Guid.Empty) return Error.Validation("FinanceLedger.Request", "The form is missing its request number. Open it again.");
+            if (ReasonRefused(true, reason) is { } refused) return refused;
+            var original = await db.FinanceEntries.AsNoTracking().Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+            if (original is null) return NoEntry;
+            if (original.Status != FinanceEntryStatus.Posted) return Error.Conflict("FinanceLedger.NotPosted", "Only a posted entry can be reversed.");
+            if (original.ReversesEntryId is not null) return Error.Conflict("FinanceLedger.Reversal", "This entry is itself a reversal. Prepare a new entry instead.");
+            if (request.Date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
+            if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
+                return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
+            var period = await OpenPeriod(companyId, request.Date);
+            if (period.IsFailure) return period.Error;
+            var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
+            entry.ReversesEntryId = id;
+            entry.Lines = original.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLine
+            {
+                Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
+                RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note,
+            }).ToList();
+            db.FinanceEntries.Add(entry);
+            await db.SaveChangesAsync();
+            return entry.Id;
+        });
+
+    public Task<Result<Guid>> Approve(Guid companyId, Guid id, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanApproveFinanceEntry, actor, companyId, async () =>
+        {
+            var waiting = await Waiting(companyId, id);
+            if (waiting.IsFailure) return waiting.Error;
+            var entry = waiting.Value;
+            if (entry.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve an entry you prepared.");
+            var period = await OpenPeriod(companyId, entry.Date);
+            if (period.IsFailure) return period.Error;
+            var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
+            // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
+            (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
+            await db.SaveChangesAsync();
+            return entry.Id;
+        });
+
+    /// <summary>Refuses an entry that waits for approval. The person who prepared it may withdraw it this way too.</summary>
+    public Task<Result<Guid>> Reject(Guid companyId, Guid id, FinanceDecisionRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanRejectFinanceEntry, actor, companyId, async () =>
+        {
+            var reason = request?.Reason?.Trim();
+            if (ReasonRefused(true, reason) is { } refused) return refused;
+            var waiting = await Waiting(companyId, id);
+            if (waiting.IsFailure) return waiting.Error;
+            var entry = waiting.Value;
+            (entry.Status, entry.DecidedAt, entry.DecidedById, entry.DecisionReason) = (FinanceEntryStatus.Rejected, DateTime.UtcNow, actor, reason);
+            await db.SaveChangesAsync();
+            return entry.Id;
+        });
+
+    /// <summary>Closing balance of every account that has one or had movement, from posted entries dated up to the day.</summary>
+    public async Task<Result<FinanceTrialBalanceDto>> TrialBalance(Guid companyId, DateOnly asOf, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var currency = await db.FinanceCompanies.Where(item => item.Id == companyId)
+            .Select(item => new FinanceOptionDto { Id = item.LedgerCurrency.Id, Name = item.LedgerCurrency.Name, Symbol = item.LedgerCurrency.Symbol }).SingleAsync();
+        var totals = await db.FinanceEntryLines.AsNoTracking()
+            .Where(line => line.Entry.CompanyId == companyId && line.Entry.Status == FinanceEntryStatus.Posted && line.Entry.Date <= asOf)
+            .GroupBy(line => line.AccountId).Select(group => new { group.Key, Balance = group.Sum(line => line.Debit - line.Credit) }).ToListAsync();
+        var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId).ToDictionaryAsync(item => item.Id);
+        var lines = totals.Select(total => new FinanceTrialBalanceLineDto
+        {
+            AccountId = total.Key, Number = accounts[total.Key].Number, Name = accounts[total.Key].Name, Type = accounts[total.Key].Type,
+            Debit = Math.Max(0, total.Balance), Credit = Math.Max(0, -total.Balance),
+        }).OrderBy(line => line.Number, StringComparer.Ordinal).ToList();
+        return new FinanceTrialBalanceDto
+        {
+            AsOf = asOf, Currency = currency, Lines = lines, TotalDebit = lines.Sum(line => line.Debit), TotalCredit = lines.Sum(line => line.Credit),
+        };
+    }
+
+    private static FinanceEntry Prepare(Guid companyId, Guid requestId, DateOnly date, Guid periodId, string reason, Guid actor) => new()
+    {
+        Id = Guid.NewGuid(), CompanyId = companyId, RequestId = requestId, Date = date, PeriodId = periodId, Reason = reason, CreatedAt = DateTime.UtcNow, CreatedById = actor,
+    };
+
+    private async Task<Guid?> Sent(Guid companyId, Guid requestId) =>
+        await db.FinanceEntries.Where(item => item.CompanyId == companyId && item.RequestId == requestId).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
+
+    private async Task<Result<FinanceEntry>> Waiting(Guid companyId, Guid id)
+    {
+        var entry = await db.FinanceEntries.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+        if (entry is null) return NoEntry;
+        return entry.Status == FinanceEntryStatus.AwaitingApproval ? entry : Error.Conflict("FinanceLedger.Decided", "This entry is already decided.");
+    }
+
+    private async Task<Result<FinancePeriod>> OpenPeriod(Guid companyId, DateOnly date)
+    {
+        var period = await db.FinancePeriods.AsNoTracking().FirstOrDefaultAsync(item => item.CompanyId == companyId && item.StartDate <= date && item.EndDate >= date);
+        if (period is null) return Error.Validation("FinanceLedger.Period", $"{date:d MMMM yyyy} is outside this company's financial periods.");
+        return period.Status == FinancePeriodStatus.Open ? period : Error.Conflict("FinanceLedger.PeriodClosed", $"The period of {date:MMMM yyyy} is not open.");
+    }
+}

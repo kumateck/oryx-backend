@@ -1341,6 +1341,42 @@ public static class PermissionKeys
     public const string CanViewMaterialCostSchedule = "CanViewMaterialCostSchedule";
     /// <summary>See and print what the materials used in production in a month cost, by product.</summary>
     public const string CanViewProductCostingSchedule = "CanViewProductCostingSchedule";
+    /// <summary>See the finance ledger companies one has access to.</summary>
+    public const string CanViewFinanceCompanies = "CanViewFinanceCompanies";
+    /// <summary>Create a finance ledger company.</summary>
+    public const string CanCreateFinanceCompany = "CanCreateFinanceCompany";
+    /// <summary>Choose who may work in a finance ledger company.</summary>
+    public const string CanAssignFinanceCompanyAccess = "CanAssignFinanceCompanyAccess";
+    /// <summary>See the chart of accounts.</summary>
+    public const string CanViewFinanceAccounts = "CanViewFinanceAccounts";
+    /// <summary>Add a ledger account.</summary>
+    public const string CanCreateFinanceAccount = "CanCreateFinanceAccount";
+    /// <summary>Rename a ledger account.</summary>
+    public const string CanEditFinanceAccount = "CanEditFinanceAccount";
+    /// <summary>Close a ledger account to new entries.</summary>
+    public const string CanCloseFinanceAccount = "CanCloseFinanceAccount";
+    /// <summary>Choose what a ledger account is used for by posting rules.</summary>
+    public const string CanEditFinanceAccountRoles = "CanEditFinanceAccountRoles";
+    /// <summary>See the ledger exchange rates.</summary>
+    public const string CanViewFinanceRates = "CanViewFinanceRates";
+    /// <summary>Enter a ledger exchange rate.</summary>
+    public const string CanCreateFinanceRate = "CanCreateFinanceRate";
+    /// <summary>Approve a ledger exchange rate another person entered.</summary>
+    public const string CanApproveFinanceRate = "CanApproveFinanceRate";
+    /// <summary>Reject a ledger exchange rate.</summary>
+    public const string CanRejectFinanceRate = "CanRejectFinanceRate";
+    /// <summary>See ledger entries.</summary>
+    public const string CanViewFinanceEntries = "CanViewFinanceEntries";
+    /// <summary>Prepare a ledger entry.</summary>
+    public const string CanCreateFinanceEntry = "CanCreateFinanceEntry";
+    /// <summary>Post a ledger entry another person prepared.</summary>
+    public const string CanApproveFinanceEntry = "CanApproveFinanceEntry";
+    /// <summary>Reject a ledger entry waiting for approval.</summary>
+    public const string CanRejectFinanceEntry = "CanRejectFinanceEntry";
+    /// <summary>Prepare the reversal of a posted ledger entry.</summary>
+    public const string CanReverseFinanceEntry = "CanReverseFinanceEntry";
+    /// <summary>See the trial balance.</summary>
+    public const string CanViewFinanceStatements = "CanViewFinanceStatements";
     /// <summary>See and print credit notes for goods customers returned.</summary>
     public const string CanViewCreditNotes = "CanViewCreditNotes";
     /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
@@ -2904,6 +2940,24 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanSetFreeZonesRate);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewMaterialCostSchedule);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewProductCostingSchedule);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanViewFinanceCompanies);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanCreateFinanceCompany);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanAssignFinanceCompanyAccess);
+        addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanViewFinanceAccounts);
+        addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanCreateFinanceAccount);
+        addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanEditFinanceAccount);
+        addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanCloseFinanceAccount);
+        addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanEditFinanceAccountRoles);
+        addPermission(PermissionModules.Finance, "Ledger Exchange Rates", PermissionKeys.CanViewFinanceRates);
+        addPermission(PermissionModules.Finance, "Ledger Exchange Rates", PermissionKeys.CanCreateFinanceRate);
+        addPermission(PermissionModules.Finance, "Ledger Exchange Rates", PermissionKeys.CanApproveFinanceRate);
+        addPermission(PermissionModules.Finance, "Ledger Exchange Rates", PermissionKeys.CanRejectFinanceRate);
+        addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanViewFinanceEntries);
+        addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanCreateFinanceEntry);
+        addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanApproveFinanceEntry);
+        addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanRejectFinanceEntry);
+        addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanReverseFinanceEntry);
+        addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanViewFinanceStatements);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);

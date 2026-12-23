@@ -1,0 +1,164 @@
+using System.ComponentModel.DataAnnotations;
+using DOMAIN.Entities.Currencies;
+using DOMAIN.Entities.Users;
+
+namespace DOMAIN.Entities.FinanceLedger;
+
+/// <summary>
+/// A set of books. Every other finance ledger record names its company. These records do not extend BaseEntity: ledger
+/// rows are never soft-deleted, and a deleted-row filter would hide that something is missing.
+/// </summary>
+public class FinanceCompany
+{
+    public Guid Id { get; set; }
+    [Required, StringLength(200)] public string LegalName { get; set; }
+    public FinanceCompanyKind Kind { get; set; }
+    public Guid LedgerCurrencyId { get; set; }
+    public Currency LedgerCurrency { get; set; }
+    /// <summary>Decimals of the ledger currency. Every ledger amount is rounded to it once, when the line is written.</summary>
+    public int LedgerDecimals { get; set; } = 2;
+    /// <summary>How many days an approved exchange rate may be used after its date.</summary>
+    public int RateMaxAgeDays { get; set; } = 7;
+    /// <summary>The number the last posted entry took.</summary>
+    public int LastEntryNumber { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public List<FinanceCompanyMember> Members { get; set; } = [];
+    public List<FinancePeriod> Periods { get; set; } = [];
+}
+
+public enum FinanceCompanyKind { Practice, Official }
+
+/// <summary>A person allowed into one company's books. The permission key says what they may do there.</summary>
+public class FinanceCompanyMember
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    public Guid UserId { get; set; }
+    public User User { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+}
+
+public class FinancePeriod
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    /// <summary>The year the financial year starts in.</summary>
+    public int Year { get; set; }
+    public int Number { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public FinancePeriodStatus Status { get; set; }
+}
+
+public enum FinancePeriodStatus { Open, Closing, Closed }
+
+public class FinanceAccount
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    [Required, StringLength(20)] public string Number { get; set; }
+    [Required, StringLength(200)] public string Name { get; set; }
+    public FinanceAccountType Type { get; set; }
+    /// <summary>What the account is for, so posting rules never name an account number. One account per role.</summary>
+    public FinanceAccountRole? Role { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public Guid? ClosedById { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Guid? UpdatedById { get; set; }
+    public int Version { get; set; }
+}
+
+public enum FinanceAccountType { Asset, Liability, Equity, Income, Expense }
+
+public enum FinanceAccountRole
+{
+    Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
+    WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
+    UnabsorbedOverhead, ExchangeDifference,
+}
+
+/// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>
+public class FinanceRate
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    public Guid BaseCurrencyId { get; set; }
+    public Currency BaseCurrency { get; set; }
+    public Guid QuoteCurrencyId { get; set; }
+    public Currency QuoteCurrency { get; set; }
+    public decimal Rate { get; set; }
+    public DateOnly Date { get; set; }
+    [Required, StringLength(200)] public string Source { get; set; }
+    public FinanceDecision Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
+}
+
+public enum FinanceDecision { AwaitingApproval, Approved, Rejected }
+
+/// <summary>
+/// An entry waits for approval, then is posted or rejected. After that decision the database refuses any change to it or
+/// its lines; a posted entry is corrected by a second entry that reverses it.
+/// </summary>
+public class FinanceEntry
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    /// <summary>Set by the client, so sending the same form twice makes one entry.</summary>
+    public Guid RequestId { get; set; }
+    /// <summary>Given when posted.</summary>
+    public int? Number { get; set; }
+    public DateOnly Date { get; set; }
+    public Guid PeriodId { get; set; }
+    public FinancePeriod Period { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; }
+    public FinanceEntryStatus Status { get; set; }
+    public Guid? ReversesEntryId { get; set; }
+    public FinanceEntry ReversesEntry { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
+    public List<FinanceEntryLine> Lines { get; set; } = [];
+}
+
+public enum FinanceEntryStatus { AwaitingApproval, Posted, Rejected }
+
+public class FinanceEntryLine
+{
+    public Guid Id { get; set; }
+    public Guid EntryId { get; set; }
+    public FinanceEntry Entry { get; set; }
+    public int Order { get; set; }
+    public Guid AccountId { get; set; }
+    public FinanceAccount Account { get; set; }
+    /// <summary>Ledger currency. Exactly one of the two sides is above zero.</summary>
+    public decimal Debit { get; set; }
+    public decimal Credit { get; set; }
+    /// <summary>The amount as written on the document, in its own currency.</summary>
+    public Guid CurrencyId { get; set; }
+    public Currency Currency { get; set; }
+    public decimal CurrencyAmount { get; set; }
+    /// <summary>The approved rate used. Empty when the line is already in the ledger currency.</summary>
+    public Guid? RateId { get; set; }
+    public FinanceRate Rate { get; set; }
+    [StringLength(300)] public string Note { get; set; }
+}
