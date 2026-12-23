@@ -89,3 +89,18 @@ Clarifications:
 - Ghana BRR portal summary of Companies Act 2019 (Act 992), s127: https://www.brr.gov.gh/search_detail.php?indexes_id=NTQ3Ng%3D%3D~The+Companies+Act,+2019+(+ACT+992)+~108~53
 
 A material inconsistency was identified: GRA's Act 1151 administrative guideline (31 Dec 2025) describes 7% VAT withholding and 8% residual taxable value, while the GRA VAT withholding web page still contains a 5.5% residual and legacy Act 870 references. Do not configure residual percentages until tax owner confirms current implementation and payer appointment status.
+
+
+## FIN-R04-Q02 additional treasury source pins
+
+| Source | Blob SHA | Finding |
+|---|---|---|
+| `APP/Repository/SupplierRelationshipRepository.Banking.cs` | `f841f14c9fe86ec9229dd3a7c011ed4d5347f284` | Supplier bank-detail CRUD; update has no explicit approval/version/LastUpdatedBy write in selected method |
+| `API/Controllers/SupplierController.Banking.cs` | `458c1fedc22aad86e95d1c6d2f84dcb50478a949` | All bank-detail routes use CanManageSupplierContracts |
+| `DOMAIN/Entities/Procurement/Suppliers/SupplierCommercial.cs` | `504aaf71ca5275934050680bc293fd5da102e58d` | SupplierBankDetail fields and bank-account request/DTO |
+| `INFRASTRUCTURE/Migrations/20260902121047_AddSupplierRelationshipManagement.cs` | `3fd1ccba7ae92a5c8fdefd4a94eb37874ed6150b` | Unique supplier/account/currency index |
+| `APP/Repository/PaymentRepository.Configuration.cs` | `e8b4ba71439c1225479780c3b965467b60fd6c5b` | Base currency and exchange-rate create/read behavior |
+| `APP/Repository/PaymentRepository.Reports.cs` | `0e596230c07bfae3629c4b40ceea8acb8d813c14` | AP/AR aging and cashflow report conversion |
+| `DOMAIN/Entities/Currencies/ExchangeRate.cs` | `43c773c84c0ec00c3e7aabf184a5be83385563ab` | RateToBase + EffectiveDate schema |
+
+The earlier "no supplier bank details" search inference is corrected: the model and CRUD routes exist. No dedicated bank statement import/reconciliation writer was found in the targeted code search. Bank master CRUD is not proof of beneficiary verification or settlement.

@@ -46,3 +46,13 @@ Date: 2026-12-23. Status: proposed specifications only. These are not executed t
 ## Execution boundary
 
 No tests were executed in this tranche. These cases require relational PostgreSQL integration tests for transaction boundaries, unique constraints, concurrent writes and retry windows; in-memory tests alone are insufficient. Any accounting journal expected in an executable test remains blocked until the responsible accountant approves the recognition policy and tax owner approves the applicable statutory rule.
+
+
+## Additional treasury and FX cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O66 | Supplier bank account is edited by a user with CanManageSupplierContracts | Require independent verification and maker-checker policy before it can become payment-eligible; retain old/new values, actor, evidence and effective date |
+| R04-O67 | AP aging contains a foreign-currency line with no effective reporting rate | Surface an explicit incomplete-report status; zero-converted lines must not silently make the report appear complete |
+| R04-O68 | Exchange rate entered for same currency/effective date concurrently | Database uniqueness/transaction behavior prevents duplicate effective rate; conflicting corrections use controlled supersession, not silent overwrite |
+
