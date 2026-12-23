@@ -62,3 +62,38 @@ FIN-R05 cannot be considered complete until:
 8. inherited R02/R03/R04 gates and external Finance/legal evidence are explicitly dispositioned.
 
 No research completion alone authorizes implementation, changes Tally authority, or closes inherited gates.
+
+
+## 4. Q02 — Dispatch, proof of delivery and invoice-report lineage
+
+Q02 follows the commercial invoice through the current ShippingService workflow and compares it with the older invoice-linked FinishedGoodsWorkflow. It also qualifies the customer-invoice report population and the semantics of partial/exception POD.
+
+### 4.1 Customer invoice report is not AR aging
+
+`ReportRepository.GetCustomerInvoices` deliberately combines two populations: approved CommercialTransaction records with a generated invoice code/date, and earlier non-voided `Invoice` records. For commercial transactions it uses the transaction's invoice-generation timestamp and commercial line amounts. For the earlier route it uses the invoice's saved currency amounts; it uses proforma line detail only when the per-currency line totals agree with saved invoice amounts within the source tolerance, otherwise it falls back to the saved totals.
+
+This report is an invoice register/report, not proof that either population is represented in PaymentRepository AR aging or customer credit exposure. Q01 remains correct about the selected AR/credit paths; Q02 narrows the scope: at least one customer-invoice report already merges both invoice populations.
+
+### 4.2 Current CommercialTransaction shipping lineage
+
+The current shipping model is `CommercialTransaction → LoadingRecord → LoadingRecordLine → ShipmentWaybill → ShipmentWaybillLine`. A transaction may be loaded across multiple loading records. Loading can occur before customer-order approval; waybill issue and dispatch wait until that approval. One waybill is issued per loading record from actual loaded packs; issuing it does not move stock. Dispatch issues the loaded quantity batch-by-batch once, and marks the shipment in transit.
+
+POD records per-line delivered packs. Delivered requires all loaded packs; PartiallyDelivered requires some but not all; delivery exceptions require notes. For any non-InTransit POD status, the coarse waybill Status becomes Delivered. The packing-list DeliveredAt marker is set when all its waybills have a POD/status other than ReadyForDispatch. That marker therefore means all waybills have a POD/status submission, not that all dispatched packs were accepted. Per-line delivered quantity and granular ShipmentStatus must remain authoritative for reconciliation.
+
+The current ShipmentWaybill links to LoadingRecord and does not have a direct InvoiceId in the inspected entity; LoadingRecord links to CommercialTransaction, which holds invoice code/generation metadata.
+
+### 4.3 Older invoice-linked finished-goods workflow
+
+The older FinishedGoodsWorkflow creates a ProductionOrderWaybill linked to a legacy Invoice. It requires the invoice to belong to the packing-list allocation and a verified customer PO. Commercial clearance requires an issued invoice, confirmation of payment or credit terms, reason and customer authorization reference. Dispatch also requires loading, costing confirmation, commercial clearance, the invoice-linked waybill and eligible batch stock. Delivery records receiver, POD reference, condition and accepted/damaged/short quantities summing exactly to dispatched quantity.
+
+The older void path refuses simple invoice void after dispatch or after a non-rejected CustomerInvoice payment exists; dispatched or paid invoices require financial credit/reversal. This is a second lineage, not a synonym for current ShipmentWaybill workflow.
+
+### 4.4 Credit-note batch lineage
+
+The sold-batch query derives sold quantity from non-ready shipment waybills (using delivered packs when the waybill has advanced, otherwise loaded packs) or from dispatched packing lists without waybills. Pricing resolves approved CommercialTransaction invoice lines first and falls back to the latest non-voided legacy Invoice linked to the proforma. Pending-approval and approved sales-return quantities are counted against sold quantities. This preserves operational batch/price lineage but does not allocate a credit to an AR open item or record a refund/bank settlement.
+
+### 4.5 Q02 conclusion
+
+The invoice report combines both invoice populations, but the selected AR aging/credit paths do not. Current and older dispatch paths carry different invoice links. Dispatch and POD are distinct; a coarse DeliveredAt/Status can mean POD recorded even where some goods were short or excepted. No source inspection establishes legal transfer of control or revenue recognition policy. Q02 adds proposed scenarios R05-O17–O28; all remain unexecuted.
+
+See [Q02 source qualification](FIN-R05-Q02-dispatch-pod-revenue-boundary.md).

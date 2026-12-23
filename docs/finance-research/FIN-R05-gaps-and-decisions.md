@@ -33,3 +33,15 @@ FIN-R05 does not close or waive:
 - FIN-R09 Ghana tax/statutory, FIN-R08 treasury/FX and FIN-R12 Tally migration/cutover dependencies.
 
 Tally remains the financial system of record. No implementation, journal posting, policy adoption, deployment or authority switch is approved by this register.
+
+
+## Q02 additions — dispatch, POD and report lineage
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G09 | Critical, V: CustomerInvoices report merges CommercialTransaction and legacy Invoice populations, but selected AR aging and customer-credit queries use legacy Invoice only | Reconcile invoice-register totals to AR open items by legal invoice identity, currency, customer, period and payment/credit state; no assumption that invoice report equals receivables | AR + Engineering / R05 |
+| R05-G10 | Critical, V: current ShipmentWaybill links to LoadingRecord/CommercialTransaction; older ProductionOrderWaybill links to legacy Invoice | Map both shipment lineages to invoice, packing list, batch, customer and legal document; establish one canonical shipment/delivery slice without shadow invoices | FG + Finance + Engineering / R05 |
+| R05-G11 | High, V: non-InTransit POD sets waybill coarse Status=Delivered; packing-list DeliveredAt means all waybills have POD, including partial/exception outcomes | Preserve granular ShipmentStatus and delivered quantities in financial source contract; never infer full customer acceptance from coarse DeliveredAt/Status | FG + AR / R05 |
+| R05-G12 | Critical, V/S: dispatch and POD record separate batch quantities, but no accounting recognition policy is evidenced | Finance/legal approve contract-specific control-transfer event, acceptance/shortage/damage treatment, effective date and partial-delivery allocation | Finance + Legal / R05 |
+| R05-G13 | High, V: credit-note sold-batch lookup uses waybill/POD or dispatched packing-list quantity and resolves commercial/legacy invoice price | Reconcile sales-return quantities and value to original invoice/open item, including partial delivery, multiple loading records and multiple waybills | AR + FG / R05 |
+| R05-G14 | High, S: old and current dispatch workflows coexist with different invoice links and void/dispatch controls | Inventory active tenants, callers, migration history and deployed usage; obtain matched invoice, packing list, loading, waybill, POD, credit note and Tally examples | Engineering + Finance / R05 |
