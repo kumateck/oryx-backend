@@ -190,3 +190,14 @@ Q11 qualifies whether the current customer receipt model can represent cash rece
 Payment has only Pending/Approved/Rejected states and no refund, reversal, chargeback or bank-settlement identity. The inspected PaymentController has no customer advance, receipt-allocation, refund or chargeback endpoint. Approved operational credit notes also have no AR open-item/refund link; the docs explicitly state they do not change customer outstanding balance.
 
 A bounded search found no CustomerAdvance, CustomerDeposit, CustomerRefund, UnappliedReceipt or customer Chargeback source model/API. This does not exclude manual/external bank processes. Q11 adds R05-G61–G66 and R05-O125–O136; all scenarios are proposed and unexecuted. See [Q11 source qualification](FIN-R05-Q11-customer-advances-refunds.md).
+
+
+## 14. Q12 — Tally handoff, ledger boundary and customer subledger reconciliation
+
+Q12 verifies the boundary between ORYX operational finance records and the financial system of record. The inspected invoice, commercial transaction, payment and credit-note models store operational documents and approval/pricing facts, but no general-ledger journal, chart-account, accounting-period or Tally voucher identity was found. The bounded source search found no Tally connector, voucher export or GL posting API.
+
+The existing AR/AP aging and cashflow summary are calculated from operational invoices/charges and approved payments. Cashflow summary groups projected outstanding inflows/outflows by due-date buckets; it is not a bank ledger, posted cash ledger, trial balance or GL-based cashflow statement.
+
+FIN-R02 F07 records no demonstrated general ledger and G20 requires signed Tally export/reconciliation. FIN-R03 proposes a native accounting architecture, but its decision and release gates remain open; its routes and journal oracles are conditional research artifacts. FIN-D001 remains binding and protects the existing finished-goods management costing and documents.
+
+Q12 adds R05-G67–G72 and R05-O137–O148; all scenarios are proposed and unexecuted. See [Q12 source qualification](FIN-R05-Q12-tally-ledger-handoff.md). Tally remains the financial system of record until independent reconciliation and cutover are signed.

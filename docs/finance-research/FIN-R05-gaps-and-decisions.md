@@ -226,3 +226,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-51: How are returned cheques, chargebacks and reversed transfers represented and reconciled to the original receipt?
 - D05-52: Does an approved credit note reduce the original invoice, become future customer credit or trigger cash refund, and who authorizes that choice?
 - D05-53: How are foreign-currency advances, receipts and refunds valued and how are FX differences reconciled?
+
+
+## Q12 additions — Tally handoff and ledger boundary
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G67 | Critical, V/S: bounded application-code search found no Tally connector, voucher export or accounting sync endpoint | Obtain actual Tally export and define a controlled, idempotent handoff/reconciliation contract; keep Tally authoritative until signed cutover | Finance + Integration / R05,R12 |
+| R05-G68 | Critical, V: inspected invoice, commercial, payment and credit-note models contain no GL journal/chart/period/posting identity | Do not treat operational status as accounting posting; complete separately accepted ledger design and source adapters | Finance Architecture / R03 |
+| R05-G69 | High, V: customer invoice, receipt and credit reports expose operational facts without a common accounting voucher/posting reference | Establish immutable cross-system event, voucher, open-item and correction identifiers for drill-through and reconciliation | Finance + Engineering / R05,R11 |
+| R05-G70 | High, V: cashflow summary projects outstanding AR/AP from operational open lines; it is not a bank/GL cashflow statement | Label projections correctly and reconcile to posted cash/bank and GL reports once authorized | Treasury + Reporting / R08,R11 |
+| R05-G71 | Critical, V/P: FIN-R02 G20 requires approved Tally chart/TB/open-item/bank/stock/WIP/assets/tax/payroll export; no export or opening-balance reconciliation was inspected | Obtain signed Tally data and reconcile every control account/open item with no balancing plug | Finance + Migration / R12 |
+| R05-G72 | Critical, V: FIN-R03 architecture, ledger contract and journal oracles are proposed; X01–X06/A01–A04 remain open | Complete independent policy, architecture, writer coverage, golden oracle and cutover acceptance before implementation or Tally retirement | Finance + QA + Project / R03,R12 |
+
+## Additional decisions requiring Finance and project-owner evidence
+
+- D05-54: Which ORYX customer events are exported to Tally, at what lifecycle boundary, with which stable source/voucher identities and idempotency rules?
+- D05-55: What exact signed conditions permit Tally to cease being the financial system of record, and what rollback authority applies?
+- D05-56: Which legal entity/book, chart, account, tax and dimension mappings apply to invoice, revenue, receipt, credit, refund and reversal events?
+- D05-57: What approved Tally export and opening balance/history scope is available, and how are AP/AR open items, bank, inventory/WIP, assets, tax and payroll reconciled?
+- D05-58: What reconciliation cadence, tolerance, owner, independent reviewer and exception escalation are required during coexistence/shadow mode?
+- D05-59: Is the future accounting authority a native ORYX ledger or another approved platform, and how will duplicate posting to Tally be prevented during transition?
