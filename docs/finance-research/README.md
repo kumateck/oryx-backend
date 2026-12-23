@@ -21,7 +21,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R06 | Inventory and landed cost | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R07 | Manufacturing and batch costing | Open costing points researched: [FIN-R07](FIN-R07-batch-costing.md). Product comparison in Annex A. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R08 | Treasury, bank, FX | Trade finance, loans and leases researched: [FIN-R08](FIN-R08-trade-finance-loans-leases.md). Bank and currency in Annex B. Group and related companies: [FIN-R14](FIN-R14-group-companies.md). Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R09 | Ghana tax/statutory localization | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R09 | Ghana tax/statutory localization | Income tax and deferred tax: [FIN-R15](FIN-R15-income-tax.md). VAT and withholding in Annex E. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R10 | Payroll, assets, expenses, budgets | Expenses, assets and projects researched: [FIN-R10](FIN-R10-expenses-assets-projects.md). Budgets researched: [FIN-R13](FIN-R13-budgets.md). Payroll entries pending. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R11 | Close, reporting, audit and controls | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R12 | Tally migration and retirement | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
