@@ -382,3 +382,19 @@ CreateGrn commits the GRN header before loading/validating all MaterialBatchIds,
 Correction baseline: `993114907b8c4c2a123513dede6f9691a47d8a59`. Source pins: `APP/Repository/ProcurementRepository.cs` `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; `APP/Repository/WarehouseRepository.cs` `7802801553b5b2705ce95738e7dfcbf233cce27c`; `APP/Repository/MaterialRepository.cs` `eea81b4a5437753fd84b1c5697be099b4825e5b4`; `APP/Services/Procurement/ShortageReceiptPreparation.cs` `1599f6d82e560560a4bca0ef4bdbe33d0e4bce9e`; `DOMAIN/Entities/Warehouses/Warehouse.cs` `0b0ea38d12d4bd0defdd784c24d13cf61b1d5948`; `DOMAIN/Entities/Checklists/Checklist.cs` `00c31ef751a3ed7b5317ca69d38da1229115ae6f`; `DOMAIN/Entities/Shipments/ShipmentDocument.cs` `015b3254b73fda526b5a855ce0b20221bdf117ea`.
 
 The verified chain is ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN. A distribution may span several invoice lines. Checklist accepts an optional ShipmentInvoiceId that the inspected create path does not compare with the distribution's invoice. General ordinary receipt creation does not reconcile the sum of physical batches to the distribution/invoice quantity; ShortageReceiptPreparation performs a specific make-up-delivery check only. See FIN-REVIEW-01 RV01-C01. No tests executed.
+
+
+## FIN-R04-Q33 — cashflow migration backfills and approval/direct mutation classification
+
+Baseline: `cc8c33e6ad05d53293816a5aa2858d67ef7492fd`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `INFRASTRUCTURE/Migrations/20260902065334_AddCashflowPayments.cs` | `346fdceb361bdfcb31c12a290ef4ceb911f75429` | DueDays parser, invoice currency inference and PO/shipment/billing due-date backfills |
+| `docs/cashflow-production-migration.md` | `1bb816e4eeaedbd7bf6745014ad0e63afa42bff4` | Expand-only runbook and read-only validation |
+| `APP/Repository/ApprovalRepository.cs` | `1df9bfbb74811e10839fba482bfd90c6210b629e` | RepeatableRead workflow update |
+| `APP/Services/Approvals/PendingApprovalAssignees.cs` | `0a83c2e31c19d20dfb5470ef55a7fd359d4ab630` | Pending approval-stage reassignment |
+| `APP/Repository/ItemRepository.cs` | `cf10bb0af29fb3b9fa211dfdaba70ef5708d4cd2` | Previously registered legacy ItemBillingSheetCharge.Paid writer |
+| `APP/Repository/PaymentRepository.cs` | `220ea3efa8b63ffae8ab70ed39b916adbc95907e` | Payment state transition boundary |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Existing approval tests; no workflow reassignment test in inspected file |
+
+The migration only fills null fields. TermsOfPayment names are mapped only for due-on-receipt/COD and net-N; ShipmentInvoice currency is inferred only from complete homogeneous item currencies; PO, shipment and BillingSheet due dates use different base dates and require all-lines agreement where applicable. The runbook's current validation queries omit unresolved PurchaseOrderInvoice/ShipmentInvoice/BillingSheet due dates and ShipmentInvoice.CurrencyId. Approval workflow reassignment changes pending PaymentApproval assignees only, not Payment.Status/Approved. Bounded set-based/raw SQL searches found no runtime direct update/delete of Payment or supplier payable tables; the known ItemBillingSheetCharge.Paid path remains Q14. No tests or migrations executed.
