@@ -232,3 +232,16 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O152 | Approved payments exceed payable | Expose governed overpayment/unapplied balance separately |
 | R04-O153 | Supplier spend compared with AP and bank/Tally | Reconcile payment-only scope and timing/currency differences |
 | R04-O154 | Payment initiated/approved/bank value date straddles statement date | Classify in-transit timing difference with payment and bank evidence |
+
+
+## Q21 payment approval and settlement evidence cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O155 | Payment approved but bank transfer not cleared | Distinguish approval/in-transit from settlement |
+| R04-O156 | Bank statement transaction has no ORYX Payment | Unmatched investigation; no automatic payable posting |
+| R04-O157 | ORYX Payment lacks bank match by cutoff | Retain in-transit status with age/owner/evidence |
+| R04-O158 | Transfer returned/reversed after approval | Preserve original and link reversal evidence; restore AP through controlled event |
+| R04-O159 | Cheque issued but not cleared, later cleared/voided | Date-specific outstanding-cheque, clearance and void states |
+| R04-O160 | Cash Payment recorded | Voucher, recipient acknowledgement and cashbook reconciliation |
+| R04-O161 | Method-specific payment evidence package | Validate evidence type/reference/amount/currency/beneficiary/date |
