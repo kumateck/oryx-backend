@@ -93,3 +93,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 
 ## FIN-R04-Q08 high-priority historical reporting gate
 - **Q08-G01 / FIN-R02 F01 — historical AP/AR cutoff:** current `asOf` is used for due-date buckets and FX, but not for source-document inclusion or approved payment sums. Later-dated/backdated payments, later approvals, later invoice voids and later credits can distort prior-period reports. Require signed temporal semantics, reconstructable event history, AP/AR/cashflow parity and PostgreSQL regression before historical close use.
+
+
+## FIN-R04-Q09 additional alternate-writer gates
+- **Q09-G01 — legacy PaidAt reconciliation:** compare every ShipmentInvoice.PaidAt record to approved Payment rows, supplier statements, bank evidence and Tally.
+- **Q09-G02 — no blind Payment backfill:** PaidAt alone has no amount, currency, method, reference or bank proof; preserve it as legacy evidence until independently qualified.
+- **Q09-G03 — bulk paid-flag atomicity:** the bulk endpoint performs two set-based updates without an explicit transaction and does not verify all IDs matched. Test all-or-nothing behavior and missing IDs.
+- **Q09-G04 — BillingSheet state alignment:** distinguish BillingSheet.Status=Paid from individual BillingSheetCharge.Paid and approved charge-linked Payment rows.
+- **Q09-G05 — endpoint consumer migration:** qualify desktop/API consumers and authorize a backward-compatible deprecation plan before disabling legacy PaidAt endpoints.
