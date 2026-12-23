@@ -137,3 +137,14 @@ Q06 qualifies correction and retirement behavior across the current CommercialTr
 The legacy Invoice path allows void only while the packing list is undispatched and no non-rejected CustomerInvoice payment exists. It voids linked waybills and clears the proforma's active invoice link. After dispatch or payment it explicitly requires financial credit/reversal. Q04 shows the operational CreditNote is not itself an AR adjustment.
 
 Q06 therefore identifies the missing end-to-end supersession/void → AR → tax → customer statement/Tally chain. It adds R05-O65–O76; all remain proposed and unexecuted. See [Q06 source qualification](FIN-R05-Q06-invoice-revision-void.md).
+
+
+## 9. Q07 — Customer account statement, AR completeness and reconciliation
+
+Q07 compares the customer invoice register, receipt register, AR aging and credit-status calculation. The invoice register includes current CommercialTransaction invoices and legacy Invoice records, but reports invoice activity only. The selected AR aging and customer credit calculations use legacy Invoice records and approved CustomerInvoice payments; they do not include current CommercialTransaction invoices or approved credit-note allocations in the inspected paths.
+
+The payment register is a receipt/payment event list keyed by PayableId and does not show a linked legal invoice number, allocation parent, bank-cleared state or resulting open-item balance. The AR line uses ProformaInvoice.Code as its displayed document code rather than Invoice.Code. Overpayments are clamped from invoice outstanding rather than carried as an unapplied customer credit in these calculations.
+
+The supplied AR `asOf` date affects aging buckets and FX rate resolution, but the source invoice query and approved-payment aggregation are not cutoff-filtered. This preserves FIN-R02 F01 as an open historical cutoff gate. A separate recorded-state report-history mechanism exists, but Q07 does not assume that the relevant AR/customer invoice endpoints are enrolled or that recorded-state equals accounting-effective history.
+
+No dedicated customer statement endpoint was identified in the bounded API/report search. Q07 therefore records a source completeness and reconciliation gap, not a claim that no external/manual statement exists. It adds R05-O77–O88; all remain proposed and unexecuted. See [Q07 source qualification](FIN-R05-Q07-customer-account-reconciliation.md).

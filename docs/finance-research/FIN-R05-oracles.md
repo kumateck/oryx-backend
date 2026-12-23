@@ -133,3 +133,23 @@ These are proposed specifications only. They do not authorize a credit block, cu
 | R05-O76 | Customer invoice report and Tally register after recost, cancellation, void and reissue | Show current eligible invoice once and retain superseded/voided history with links; reconcile original/replacement/credit amounts and customer balance |
 
 These are proposed specifications only; they do not approve legal void, tax correction, AR reversal or closed-period treatment.
+
+
+## Q07 — customer statement and AR reconciliation scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O77 | One customer has current CommercialTransaction invoices and legacy Invoice records in the same period | Invoice register and canonical open-item view include each legal invoice exactly once; AR totals reconcile across both lineages |
+| R05-O78 | One legacy invoice is split across departments/currencies in the invoice register | Department/currency detail sums exactly to frozen invoice amounts; statement preserves invoice identity and currency without conversion loss |
+| R05-O79 | One invoice has partial approved receipt, pending receipt and rejected receipt | Only policy-eligible receipt events reduce open balance; each receipt links to the exact invoice and status/effective date |
+| R05-O80 | Approved sales-return credit note relates to an original invoice and batch | Statement shows credit entitlement separately from AR allocation; balance changes only after approved allocation/financial effect |
+| R05-O81 | Customer pays more than all eligible open invoices | Excess amount remains a visible unapplied customer credit/advance or approved refund; it is not silently discarded by a zero balance clamp |
+| R05-O82 | AR aging is requested before a later invoice and before a later payment | Neither later event changes the earlier balance; source inclusion and FX use the explicitly approved cutoff basis |
+| R05-O83 | Payment is entered before cutoff but approved after cutoff, or approved before cutoff but bank-settled after cutoff | Historical view applies separately approved receipt, approval and settlement event-date semantics; no implicit use of current Approved flag |
+| R05-O84 | Invoice is voided, superseded or credit-adjusted after the requested cutoff | Earlier statement preserves the then-valid open item; later view shows linked correction without erasing history |
+| R05-O85 | Legacy Invoice.Code differs from ProformaInvoice.Code | Customer-facing statement and AR detail show the legal invoice number and proforma reference in distinct fields |
+| R05-O86 | Customer invoice register, payment register, AR aging and credit status are reconciled | Each report is derived from one consistent source population or documented bridge; totals reconcile by customer/currency with explained differences |
+| R05-O87 | Customer has balances in multiple currencies and a preferred reporting currency | Preserve original-currency opening/activity/closing balances; translate only using approved dated FX basis with rate/source disclosed |
+| R05-O88 | Customer statement is compared to AR control and Tally customer ledger | Opening + debits − credits/allocations ± adjustments = closing; subledger-to-control and Tally differences are itemized, owned and signed off |
+
+These are proposed specifications only. They do not approve recognition dates, statement legal form, FX policy, credit allocation or Tally cutover.
