@@ -2,7 +2,7 @@
 Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals first, adaptable to other manufacturers.
 
 ## Standing instructions
-- All finance research changes originate from backend demo and target demo via documentation-only PRs. No application, database, deployment or production data changes in research PRs.
+- All finance research PRs target backend `desmond-latest` (founder directive 2026-12-23, supersedes demo). Originate new research branches from the verified target head for clean documentation-only diffs. No application, database, deployment or production data changes in research PRs.
 - The existing operational applications remain authoritative for operational facts. Tally remains the financial system of record until signed reconciliation and cutover.
 - Native double-entry finance is the proposed direction, not approved implementation. Separate source evidence, design proposals, accountant-approved policies and executed acceptance.
 - Preserve legacy documents, permissions, revision history, batch traceability, UOMs, and workflow behavior. Research must not silently redefine a business transition.
@@ -14,7 +14,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | ID | Scope | Disposition |
 |---|---|---|
 | FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
-| FIN-R02 | Repository financial discovery | Evidence-backed partial closure submitted; residual source qualification explicit |
+| FIN-R02 | Repository financial discovery | Evidence-backed partial closure; successor baseline Q01 adds exception/custody/receipt/FX boundaries; residual gates explicit |
 | FIN-R03 | Ledger and accounting architecture | Not released; may prepare design only after R02 residual disposition |
 | FIN-R04 | Purchase-to-pay | Pending |
 | FIN-R05 | Order-to-cash | Pending |
@@ -34,6 +34,8 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Financial event catalogue](FIN-R02-events.md)
 - [Gap and decision register](FIN-R02-gaps.md)
 - [Pinned evidence index and remaining inspection scope](FIN-R02-evidence.md)
+
+- [Successor baseline qualification and closure assessment](FIN-R02-qualification-01.md)
 
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.

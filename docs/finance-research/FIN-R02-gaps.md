@@ -41,3 +41,6 @@ D01 entity, fiscal year and functional/reporting currencies; D02 accounting fram
 - Q04 reconciliation oracles: opening balances, subledger and inventory/WIP tie to GL, tax/payroll and bank settlement agree, no duplicate or orphan events, repeatable period reports.
 - Q05 migration: sanitized Tally export, dry runs, controlled parallel comparison, discrepancies signed, audit-read-only archive, rollback plan and cutover signoff.
 - Q06 release: independent role/SoD test, relational isolation/retry tests, actual source/target reconciliation and permission review. No implementation release by this research PR.
+
+## Successor baseline additions
+G29–G33 and D16–D19 are registered in [FIN-R02-Q01](FIN-R02-qualification-01.md#additional-gaps--explicit-decisions). Existing Q01/Q02 remain partially qualified; Q03–Q06 remain open. No prior gap is waived.
