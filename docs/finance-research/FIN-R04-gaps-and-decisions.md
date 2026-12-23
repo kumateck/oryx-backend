@@ -228,3 +228,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q24-G04:** define gross AP, net supplier remittance, VAT-WHT, income-tax WHT, retention and tax payable/certificate/remittance events.
 - **Q24-G05:** obtain sanitized supplier invoices, VAT/E-VAT evidence, WHT certificates, tax receipts, Tally postings and bank evidence.
 - **Q24-G06:** independent Ghana tax adviser/accountant approves rates, thresholds, exemptions, certificates, statutory calendars and regression cases.
+
+
+## FIN-R04-Q25 partially linked PO lifecycle gates
+- **Q25-G01:** define whether partially linked POs may be edited, revised, cancelled or deleted and permitted residual quantity rules.
+- **Q25-G02:** define immutable PO line revisions and amendment treatment after invoiced, shipped, received, accepted or paid quantity.
+- **Q25-G03:** require cross-document checks for ShipmentInvoice, ShipmentDocument, discrepancy, StockEntry/GRN, PurchaseOrderInvoice, BillingSheet and Payment before cancellation/deletion.
+- **Q25-G04:** define cancelled/revised/deleted PO discoverability in procurement pipeline, AP, audit and historical reporting.
+- **Q25-G05:** obtain sanitized full/partial fulfilment, cancellation, supplier change, invoice correction and Tally/AP examples; none accessed.
+- **Q25-G06:** independent Procurement and Finance review approves transition matrix and regression oracles before implementation.

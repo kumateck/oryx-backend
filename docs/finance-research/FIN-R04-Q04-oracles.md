@@ -282,3 +282,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O178 | Payment recorded net of WHT | Reconcile gross AP, net transfer and WHT liability/certificate |
 | R04-O179 | Tax rate/threshold/appointment/exemption changes | Apply legally effective rule and preserve historical version |
 | R04-O180 | Supplier credit note/refund reverses taxed/withheld purchase | Linked tax adjustment and certificate correction |
+
+
+## Q25 partially linked PO lifecycle cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O181 | Cancel PartiallyLinked PO with invoice/receipt evidence | Block or preserve residual, received, invoiced and payable obligations |
+| R04-O182 | Cancel fully Linked PO with AP/Payment history | Preserve procurement source and liability/settlement evidence |
+| R04-O183 | Reduce PartiallyLinked PO line quantity below QuantityInvoiced | Reject or controlled amendment preserving original quantity/slice |
+| R04-O184 | Remove/reassign/change-source PO line with invoice/receipt/stock evidence | Preserve immutable line and downstream source lineage |
+| R04-O185 | Soft-delete PartiallyLinked PO | Preserve discoverability in procurement, AP and audit or block deletion |
+| R04-O186 | Create further ShipmentInvoice after PO cancellation/revision | Enforce consistent residual quantity/lifecycle without duplicate receipt/invoice |

@@ -277,3 +277,8 @@ Q23 qualifies the StoreReceipt DirectApproval type and its two inspected callers
 ## FIN-R04-Q24 — supplier tax identity and withholding settlement
 
 Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirements in Q03. The inspected contracts expose supplier identity/country/currency and gross charge/payment amounts, but no visible effective-dated TIN/VAT/WHT profile, line-level VAT/levy components, gross/net settlement split, WHT liability, retention or certificate/remittance evidence. Net-only supplier payments can leave gross AP residuals; gross payment recording does not separately represent tax remittance. Production practice is unverified. Seven proposed cases O174–O180 are added. Tax appointment, rates, thresholds and external evidence remain open. See [Q24](FIN-R04-Q24-tax-withholding-settlement.md).
+
+
+## FIN-R04-Q25 — partially linked PO mutation and cancellation
+
+Q25 identifies that ShipmentInvoiceCreation transitions POs through PartiallyLinked to Linked based on cumulative QuantityInvoiced, but update/revise/delete guards block only fully Linked orders. PartiallyLinked orders can be revised, quantities changed without comparison to QuantityInvoiced, lines removed, soft-deleted or cancelled. Cancellation has no inspected downstream invoice/receipt/payment checks; pipeline queries exclude Cancelled/Revised POs while invoice/AP sources remain separate. Six proposed cases O181–O186 are added. See [Q25](FIN-R04-Q25-po-partial-link-lifecycle.md).
