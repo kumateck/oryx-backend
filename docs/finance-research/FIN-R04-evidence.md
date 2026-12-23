@@ -349,3 +349,25 @@ Baseline: `6bd36bda516a4e566e82d6418a1479c29331f070`. Exact source pins:
 | `APP/Repository/VendorRepository.cs` | `693d6ecfec3fe1568a5d4977fecf37d7539356c1` | Separate store Vendor master |
 
 The CreditNote entity/service/controller is customer-only and links returned batches to customer invoices/original selling prices; MaterialReturnNote is an internal production return; Payment supports three supplier payable document classes and CustomerInvoice only. No supplier advance/credit/refund/debit-note entity appeared in the inspected supplier/payment directories; indexed code searches for SupplierAdvance, SupplierCreditNote, VendorCredit, SupplierRefund, SupplierDebitNote and SupplierReturn returned no code matches. This is bounded negative evidence, not exhaustive proof of absence. No tests executed.
+
+
+## FIN-R04-Q32 — GRN creation atomicity, replay and supplier-receipt boundary
+
+Baseline: `be0144153b78426003352a8150d81a0eb956ec11`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `APP/Repository/WarehouseRepository.cs` | `7802801553b5b2705ce95738e7dfcbf233cce27c` | Two-save CreateGrn header/batch-link writer |
+| `API/Controllers/WarehouseController.cs` | `f91a315bd96c4c3bbe8faccdf11d6584d48bafd9` | POST /warehouse/grn caller |
+| `DOMAIN/Entities/Grns/Grn.cs` | `9ebba994c18b91ae00275a02d1071c31edc3b59a` | GRN header fields and status |
+| `DOMAIN/Entities/Materials/Batch/MaterialBatch.cs` | `dff60e8e90a2beb2bef069acae4c23b3c70389d7` | GrnId, quarantine, receipt dates and batch quantity |
+| `APP/Services/Materials/WhitePlaceboService.Posting.cs` | `bf5622a9ac5cb160cac764ece5fcb1276c7ddae8` | Internal GRN writer with Serializable transaction |
+| `APP/Repository/InventoryProcurementRepository.Receiving.cs` | `76f424a63f57d8bfe0121d2a8eb5ef7827174eaf` | StoreReceipt posting and inventory commit |
+| `APP/Repository/InventoryProcurementRepository.Memos.cs` | `386a1067e82a3b667681e4c5124c024dd3e8e1da` | Memo payment flag and StockEntry creation |
+| `APP/Repository/ItemGrnRepository.cs` | `8847cec6d1e621c2fab2ccc7934939c39c402c0f` | Separate ItemGRN record |
+| `API/Controllers/InventoryProcurementController.Receiving.cs` | `1d84531164cf3f8143802de925bbc9c056907419` | Store receipt approve/reject endpoints |
+| `API/Controllers/ItemGrnController.cs` | `87f67bc4257b92c5fff97994c1b0262a92b7f840` | ItemGRN receiving-area API |
+| `tests/APP.Tests/Authorization/WarehousePermissionTests.cs` | `67860eea0fdf48f1326885b01284cf004ee8b12c` | GRN permission tests only |
+| `tests/APP.Tests/Repository/GrnListQueryTests.cs` | `02912a433abdcab67dbe7d48a2d59c563aa8a063` | Read query tests |
+| `tests/APP.Tests/Repository/GrnListReadTests.cs` | `9b8edae75743268ca7efa0b02b6cbe6bd3c08a67` | Read projection tests |
+
+CreateGrn commits the GRN header before loading/validating all MaterialBatchIds, then separately links batches and changes quarantine/checklist state. Missing or duplicate IDs can therefore return after the header save; failure on the second save can leave a persisted header without intended links. Already-linked batches are not excluded and can be reassigned on replay. The inspected header has no supplier invoice/amount/currency/settlement data. Internal WhitePlacebo GRNs are created inside Serializable transaction; StoreReceipt and ItemGRN are distinct paths. No tests executed.
