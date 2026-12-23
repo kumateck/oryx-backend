@@ -30,6 +30,9 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 - [Bounded source-research exit assessment and independent acceptance handoff](FIN-R05-exit-assessment.md)
 - Twelve source-qualified tranches Q01–Q12 are documented; 72 gaps and 148 proposed scenarios are registered. Independent Finance/QA acceptance remains open; no implementation or Tally cutover is authorized.
 
+## FIN-PLAN-02 — Complete finance module
+- [Twenty areas checked against published process lists, new-company setup, currency rules, milestones and remaining research](FIN-PLAN-02-complete-module.md). Research design only.
+
 ## FIN-PLAN-01 — Working defaults and first demonstration release
 - [Working defaults, existing-source map, worked USD example, build order and customer questions](FIN-PLAN-01-first-release.md). Proposal only: usable for design and synthetic demonstrations, not for official books.
 

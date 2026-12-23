@@ -2,6 +2,8 @@
 
 Date: 2026-12-23. Source baseline: `desmond-latest` at `f4e6a00e`. Status: proposal. It releases no code, approves no accounting policy and does not retire Tally. [FIN-D001](FIN-D001-protected-fg-costing.md) is unchanged.
 
+> This is milestone 1 of the [complete finance module](FIN-PLAN-02-complete-module.md), not the whole module.
+
 ## 1. Purpose
 
 The research has many open questions. Waiting for every answer would stop progress. This plan does three things:
@@ -38,6 +40,7 @@ Consequences:
 - Each rate stores both currencies, its direction, source, type and date.
 - **Do not rely on the existing base-currency flag.** `SetBaseCurrency` only moves the flag. It does not convert the stored `RateToBase` values, so earlier rates would be read against the wrong currency after a change. The ledger needs its own currency and its own rate pairs.
 - IAS 21 determines functional currency from the facts of the business, such as the currency that drives prices and costs. The accountant must confirm USD, and which currency the filed statements use.
+- Ghana rules on USD records and USD sales to residents are in [FIN-PLAN-02 section 5](FIN-PLAN-02-complete-module.md). The customer's approvals must be seen before a shadow run.
 
 ## 3. What ORYX already has
 
@@ -66,7 +69,7 @@ One document needs care: `docs/payment-register.md` says recorder self-review is
 
 | ID | Question | Working default | Why | Who confirms | Needed by |
 |---|---|---|---|---|---|
-| WD01 | Ledger currency | USD | Owner: the business deals in USD | Accountant | S |
+| WD01 | Ledger currency | USD; invoice and tax currency are separate settings | Owner: the business deals in USD | Accountant, plus the approvals in FIN-PLAN-02 section 5 | S |
 | WD02 | Reporting framework | Full IFRS; keep data that also supports IFRS for SMEs | The fuller data set can produce the smaller one | Accountant | S |
 | WD03 | Legal entities | One entity and one book; entity stored on every row | Cheap now, costly later | Customer | S |
 | WD04 | Financial year | Calendar year, twelve monthly periods, configurable | Common starting point | Customer | S |
@@ -85,7 +88,7 @@ One document needs care: `docs/payment-register.md` says recorder self-review is
 | WD17 | Invoice layout | No change | FIN-D001 | Tax adviser and owner | C |
 | WD18 | E-VAT | Store the submission state; no live connection | GRA approval is per taxpayer system | GRA and tax adviser | C |
 | WD19 | VAT withholding | Supported, switched off until appointment is known | Applies to appointed agents only | Customer | S |
-| WD20 | Exchange rate | Bank of Ghana daily mid rate, entered and approved; a missing rate stops the entry | Public and dated | Accountant | S |
+| WD20 | Exchange rate | Bank of Ghana interbank rate, entered and approved; a missing rate stops the entry | Act 915 s.21(2) names it for tax | Accountant | S |
 | WD21 | Bank | File in, file out; no direct connection | Works with any bank | Customer | S |
 | WD22 | Late cost after close | Current open period, linked to the original | Closed figures never change | Accountant | S |
 | WD23 | Payroll entry | One summary journal per approved run; no names in finance | Protects pay data | HR and finance | S |
