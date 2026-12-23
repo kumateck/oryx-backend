@@ -329,3 +329,23 @@ Baseline: `9be8ccf7b67331e4248f8a7fc0a73cf8b1ab755d`. Exact source pins:
 | `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated charge payment tests; Q22 controls |
 
 RecordPayment and ReviewPayment both use Serializable transactions for relational providers and recheck outstanding balances; PaymentBalanceQuery aggregates by currency and clamps outstanding at zero. RecordPayment maps any DbUpdateException from SaveChanges to Payment.Duplicate, which is broader than a duplicate-key error. Existing PaymentRepositoryTests use EF InMemory and do not exercise relational isolation/concurrency. No tests executed.
+
+
+## FIN-R04-Q31 — supplier credits, advances, returns and refunds
+
+Baseline: `6bd36bda516a4e566e82d6418a1479c29331f070`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/Costing/CreditNote.cs` | `f48ba03b7007e2aeee52fffbb181903fd7d5a41d` | CustomerId, customer invoice and sales-return/rework lines |
+| `APP/Services/Costing/CreditNoteService.cs` | `08233a7aacb3a176c73dd50c3044f5ff73183688` | Customer sold-batch and original-price credit rules |
+| `APP/Services/Costing/CreditNoteService.Queries.cs` | `6e0fb0ca41c85be9ebc5962761b7804f76ad0b10` | Customer shipment/invoice/batch linkage |
+| `API/Controllers/CreditNoteController.cs` | `350285816b894706efaf7588ec00fd4bc101b6a2` | Customer credit-note API and permissions |
+| `DOMAIN/Entities/Materials/MaterialReturnNote.cs` | `c5e1c714307de7bf09c511ebb1f103d2fcf23a2a` | Internal production-linked return |
+| `APP/Repository/MaterialRepository.FullReturnReceipt.cs` | `d1044a9a8718697dacfb7bb9e8a92f6098cb93de` | Internal return receipt/stock ledger |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | PayableType enum |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Supported payable source dispatcher |
+| `APP/Repository/CustomerRepository.Credit.cs` | `9ce158dab8961798d947dd6166b819fe59cf5241` | Customer credit limit and invoice payments |
+| `DOMAIN/Entities/Procurement/Suppliers/Supplier.cs` | `d14e61e4ed8a2a8d3dc6ff30812cfa50bff05274` | Supplier master |
+| `APP/Repository/VendorRepository.cs` | `693d6ecfec3fe1568a5d4977fecf37d7539356c1` | Separate store Vendor master |
+
+The CreditNote entity/service/controller is customer-only and links returned batches to customer invoices/original selling prices; MaterialReturnNote is an internal production return; Payment supports three supplier payable document classes and CustomerInvoice only. No supplier advance/credit/refund/debit-note entity appeared in the inspected supplier/payment directories; indexed code searches for SupplierAdvance, SupplierCreditNote, VendorCredit, SupplierRefund, SupplierDebitNote and SupplierReturn returned no code matches. This is bounded negative evidence, not exhaustive proof of absence. No tests executed.
