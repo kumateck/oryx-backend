@@ -108,3 +108,12 @@ The inspected Payment model stores amount, currency, PaymentDate, method, free-t
 One Payment row applies to one payable. The unique reference index is scoped to PayableType + PayableId + Reference, not a unique external bank receipt across the customer. This permits the same reference on multiple invoice IDs but does not prove that such rows are valid portions of one bank receipt. The current payment register's receipt filter and AR/credit calculations still consume only legacy CustomerInvoice Payment rows.
 
 Q03 identifies a customer receipt identity/allocation/settlement gap. It adds proposed scenarios R05-O29–O40; all are unexecuted. See [Q03 source qualification](FIN-R05-Q03-customer-receipt-settlement.md). FIN-R04-Q21/Q25 and R02 historical-cutoff gates remain inherited, not reopened or closed.
+
+
+## 6. Q04 — Sales-return credit-note lifecycle and original-sale lineage
+
+Q04 qualifies the operational credit-note source rather than repeating the high-level AR gap. The sold-batch query resolves both current CommercialTransaction and older ProformaInvoice/Invoice pricing, uses exact batch quantity and applies the discount on current commercial lines. SalesReturn creates a monetary note at the original selling price; Rework is zero-value.
+
+Pending and approved SalesReturn notes reserve the credited quantity. Rejected and cancelled notes release it. Approval assigns the official annual number only at final approval; a later cancellation retains that number. The operational docs explicitly state that the credit note does not change stock or customer outstanding balance, and the selected AR/credit queries do not apply the note to an open item.
+
+This means the operational quantity/price calculation is substantially specified, while the legal credit, AR allocation, tax adjustment, refund and cancellation reversal remain unqualified. Q04 adds R05-O41–O52; all are proposed and unexecuted. See [Q04 source qualification](FIN-R05-Q04-credit-note-lifecycle.md).

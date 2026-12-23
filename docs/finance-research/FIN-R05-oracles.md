@@ -73,3 +73,23 @@ These are proposed specifications only; they do not assert revenue recognition o
 | R05-O40 | Customer receipt register, invoice open items, bank statement and Tally receipt vouchers are reconciled | Reconcile by stable receipt ID, allocation ID, invoice/open-item ID, currency, value date and status; unexplained difference blocks acceptance |
 
 These are proposed specifications only. They do not approve recognition date, bank settlement policy, journal mapping or Tally cutover.
+
+
+## Q04 — credit-note lifecycle and reconciliation scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O41 | SalesReturn against current CommercialTransaction invoice line with discount | Snapshot the correct original invoice identity/date, currency and discount-adjusted selling price; amount equals returned quantity × effective unit price |
+| R05-O42 | SalesReturn against earlier ProformaInvoice/Invoice route | Resolve latest eligible non-voided invoice and original proforma price; preserve original invoice lineage and currency |
+| R05-O43 | Rework return | Operational quantity is recorded, credit amount remains zero and no sales-price/AR credit is created by re-work alone |
+| R05-O44 | Partial POD: 30 loaded, 28 delivered | Credit eligibility follows exact per-line delivered quantity for POD-complete waybill, not loaded quantity or packing-list DeliveredAt alone |
+| R05-O45 | Waybill dispatched but POD not yet recorded | Loaded packs may be operationally eligible under the current rule; financial revenue/credit recognition remains separately gated |
+| R05-O46 | Two SalesReturn notes are created while the first awaits approval | Pending quantity is reserved; combined pending/approved sales returns cannot exceed eligible sold packs |
+| R05-O47 | Credit note is rejected with reason | No official number is assigned; rejected quantity is released for another note; no AR credit is posted |
+| R05-O48 | Multi-stage credit-note approval completes | Assign one annual serial/number only on final approval; preserve approver signature and original line snapshots |
+| R05-O49 | Approved credit note is later cancelled | Preserve its number and cancellation evidence; restore operational return eligibility; require linked financial/tax reversal if an accounting effect had been recognized |
+| R05-O50 | Same batch has multiple notes across pending, approved, rejected and cancelled states | Only pending/approved SalesReturn quantities reserve the operational creditable quantity; rejected/cancelled quantities are released exactly once |
+| R05-O51 | SalesReturn lines span invoices with different currencies | Refuse mixed currencies on one note; split notes by currency without losing batch/invoice lineage |
+| R05-O52 | Original invoice is voided or no original price is available | Block SalesReturn valuation; allow zero-value Rework only where operationally valid; do not invent a price |
+
+These are proposed specifications only. They do not approve tax treatment, AR posting, customer refund or revenue recognition.

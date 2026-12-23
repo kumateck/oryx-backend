@@ -64,3 +64,22 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-09: Can one external receipt settle multiple invoices, and can one invoice be settled by multiple external receipts? Define allocation order and stable identity.
 - D05-10: How are customer deposits/advances, unapplied balances, overpayments, refunds and chargebacks represented and reconciled?
 - D05-11: Which evidence is required for bank transfer, cheque, cash and card, including bank account, statement line, value date and cleared/returned status?
+
+
+## Q04 additions — credit-note lifecycle and financial application
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G21 | Critical, V: CreditNote is operational and explicitly does not change customer outstanding balance; selected AR/credit queries omit it | Define legal credit entitlement and post-approval allocation to original open item/customer credit/refund, including tax and effective date | Finance + AR + Tax / R05,R09 |
+| R05-G22 | High, V: CreditNoteLine stores invoice number/date and original price snapshots but no inspected InvoiceId, CommercialTransactionId or open-item identity | Link each credit line to stable invoice/open-item source identity plus packing list and batch/quantity; retain text snapshots for print/history | AR + Engineering / R05 |
+| R05-G23 | High, V: sold-batch query uses loaded packs before POD and DeliveredPacks when coarse waybill status is Delivered | Preserve granular POD state and exact accepted/returned quantity; do not infer delivered/sold quantity from coarse status alone | FG + AR / R05 |
+| R05-G24 | High, V: pending/approved SalesReturn notes reserve quantity; rejected/cancelled notes release it; approved cancellation retains the number | Distinguish operational quantity release from financial reversal of an already-approved credit; retain immutable correction chain | Finance + FG / R05 |
+| R05-G25 | High, S: focused credit-note and AR source paths do not demonstrate a statement/tax/refund integration | Trace rendered credit note, customer statement, Ghana tax reporting, cash refund and Tally voucher for matched examples | Finance + Tax + Treasury / R05,R09,R12 |
+
+## Additional decisions requiring Finance/legal/tax evidence
+
+- D05-12: Does approval of a SalesReturn credit note create a legal customer credit and at what date, or is a further customer/finance authorization required?
+- D05-13: How must an approved credit note be allocated across original invoice balances, customer account credit, future invoices and refunds?
+- D05-14: What tax adjustment and supporting evidence are required for sales return, re-work, damaged/short goods and post-approval cancellation?
+- D05-15: When an approved note is cancelled, what linked AR/tax reversal or replacement document is required while preserving its original serial/number?
+
