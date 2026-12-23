@@ -232,3 +232,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O152 | Approved payments exceed payable | Expose governed overpayment/unapplied balance separately |
 | R04-O153 | Supplier spend compared with AP and bank/Tally | Reconcile payment-only scope and timing/currency differences |
 | R04-O154 | Payment initiated/approved/bank value date straddles statement date | Classify in-transit timing difference with payment and bank evidence |
+
+
+## Q21 StoreReceipt auto-approval and batch-posting cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O155 | Bulk upload includes a ledger-blocked receipt | Explicit per-row outcomes; no undifferentiated success |
+| R04-O156 | No StoreReceipt workflow configured | Record system auto-approval provenance; distinguish from supplier payment approval/settlement |
+| R04-O157 | Memo PurchasedAt/StockEntry saved but automatic receipt is ledger-blocked | Expose pending receipt; do not imply stock is available |
+| R04-O158 | Per-entry conflict after earlier batch receipts posted | Deterministic partial-commit report and idempotent retry |
+| R04-O159 | StoreReceipt workflow configured | Keep entries pending until authorized approval; rejected entries do not affect stock |

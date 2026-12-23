@@ -193,3 +193,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q20-G04:** obtain sanitized supplier statements matched to ORYX invoices/payments, bank statements and Tally for local and foreign suppliers.
 - **Q20-G05:** reconcile AP aging source coverage and supplier spend scope, including legacy item/store/service writers and soft-delete/correction lineage.
 - **Q20-G06:** independent Finance review approves reconciliation equations and historical-as-of cases before implementation or execution.
+
+
+## FIN-R04-Q21 StoreReceipt auto-approval and batch-posting gates
+- **Q21-G01:** decide whether no-workflow StoreReceipt auto-approval is acceptable by store/procurement class; define mandatory workflow where needed.
+- **Q21-G02:** define bulk upload atomicity or partial-success contract, per-entry status/result reporting and retry/idempotency.
+- **Q21-G03:** define reconciliation queue/escalation for pending StockEntry rows blocked by ledger validation.
+- **Q21-G04:** separate memo PurchasedAt, supplier payment approval, bank settlement and physical stock receipt in status and reconciliation.
+- **Q21-G05:** obtain live tenant workflow configuration and sanitized successful/rejected/ledger-blocked receipt examples; none accessed.
