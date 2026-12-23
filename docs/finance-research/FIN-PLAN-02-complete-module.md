@@ -51,7 +51,7 @@ The Microsoft lists add three points the APQC groups do not name: supplier rebat
 | F04 | Expenses and petty cash | Claims, staff advances, floats, receipts, limits | None | Ready |
 | F05 | Receivables | Invoice, debit and credit notes, receipts, advances, refunds, withholding certificates, statements | Invoices, credit notes, payments | Ready |
 | F06 | Credit and collections | Limits, hold and release, reminders, promises, disputes, expected credit loss | Limit shown, not enforced | Ready |
-| F07 | Inventory and batch costing | Value by stock state, landed cost, late cost, WIP, labour, overhead, by-products, rework, normal and abnormal loss, write-down | Landed cost, material-only schedules | Part |
+| F07 | Inventory and batch costing | Value by stock state, landed cost, late cost, WIP, labour, overhead, by-products, rework, normal and abnormal loss, write-down | Landed cost, material-only schedules | Ready |
 | F08 | Bank and cash | Accounts, statements, matching, cheques, mobile money, transfers, cash forecast | Payment register | Ready |
 | F09 | Trade finance | Letters of credit, import collections, margin deposits, bank charges, facility limits, guarantees | None | Ready |
 | F10 | Loans and leases | Schedules, interest, covenants, lease assets and liabilities, borrowing cost in assets | None | Ready |
@@ -66,7 +66,7 @@ The Microsoft lists add three points the APQC groups do not name: supplier rebat
 | F19 | Controls and audit | Separation of duties, one permission per task, change log, auditor access, retention | Approvals, activity logs | Ready |
 | F20 | Data in and out | Import with row errors, export, documented interface, Tally move and archive | Module-specific imports | Part |
 
-**Result:** 14 areas are ready to design and 6 are partly ready (F07, F13–F16, F20). Inside F16, group accounts are still to study. F09 and F10 are covered in [FIN-R08](FIN-R08-trade-finance-loans-leases.md); F04, F11 and F12 in [FIN-R10](FIN-R10-expenses-assets-projects.md). F03 is ready, but supplier rebates inside it are not yet studied. "Ready" still leaves named questions for the customer, bank and accountant.
+**Result:** 15 areas are ready to design and 5 are partly ready (F13–F16, F20). F07 is covered in [FIN-R07](FIN-R07-batch-costing.md). Inside F16, group accounts are still to study. F09 and F10 are covered in [FIN-R08](FIN-R08-trade-finance-loans-leases.md); F04, F11 and F12 in [FIN-R10](FIN-R10-expenses-assets-projects.md). F03 is ready, but supplier rebates inside it are not yet studied. "Ready" still leaves named questions for the customer, bank and accountant.
 
 ## 4. Easy for a new company
 
@@ -196,7 +196,7 @@ These stay the lead ideas from [FIN-R01](FIN-R01-benchmark.md) and are part of t
 
 | Milestone | Areas | Result |
 |---|---|---|
-| M0 Finish research | Group part of F16, open parts of F07, F13–F15, F20 | Every area Ready |
+| M0 Finish research | Group part of F16, open parts of F13–F15, F20 | Every area Ready |
 | M1 Foundation and preview | F01, F02, basic F03, F05, F07, F17, F18, F19 | Setup wizard, practice company, demonstration story |
 | M2 Daily finance | Full F03, F05, F06, F08, F16 currency, F15 purchase and sales tax | A month of normal work, in shadow beside Tally |
 | M3 Full cost and assets | Full F07, F11, F14, F04 | Full batch profit |
@@ -217,13 +217,12 @@ Structure that cannot be added cheaply later goes into M1 even when unused: enti
 
 ## 10. Next research, in order
 
-Done on 2026-12-23: F09 and F10 ([FIN-R08](FIN-R08-trade-finance-loans-leases.md)); F04, F11 and F12 ([FIN-R10](FIN-R10-expenses-assets-projects.md)).
+Done on 2026-12-23: F09 and F10 ([FIN-R08](FIN-R08-trade-finance-loans-leases.md)); F04, F11 and F12 ([FIN-R10](FIN-R10-expenses-assets-projects.md)); F07 ([FIN-R07](FIN-R07-batch-costing.md)).
 
-1. F07 open costing points: unit conversion, by-products, movements that bypass normal events.
-2. F13 Budgets.
-3. F16 Group accounts and related companies.
-4. F15 Income tax and deferred tax support.
-5. F14 Payroll entry by cost centre; F20 import and interface standard; F03 supplier rebates.
+1. F13 Budgets.
+2. F16 Group accounts and related companies.
+3. F15 Income tax and deferred tax support.
+4. F14 Payroll entry by cost centre; F20 import and interface standard; F03 supplier rebates.
 
 Each gets the FIN-R01 treatment: best product, its flaw, the ORYX answer, tests and customer questions.
 
