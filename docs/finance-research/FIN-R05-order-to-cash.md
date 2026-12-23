@@ -97,3 +97,14 @@ The sold-batch query derives sold quantity from non-ready shipment waybills (usi
 The invoice report combines both invoice populations, but the selected AR aging/credit paths do not. Current and older dispatch paths carry different invoice links. Dispatch and POD are distinct; a coarse DeliveredAt/Status can mean POD recorded even where some goods were short or excepted. No source inspection establishes legal transfer of control or revenue recognition policy. Q02 adds proposed scenarios R05-O17–O28; all remain unexecuted.
 
 See [Q02 source qualification](FIN-R05-Q02-dispatch-pod-revenue-boundary.md).
+
+
+## 5. Q03 — Customer receipts, payment application and bank settlement
+
+Q03 qualifies the customer-side use of the shared Payment model. It does not repeat FIN-R04's supplier bank-settlement research or Q01's discovery that CommercialTransaction invoices are not supported by the current CustomerInvoice payable.
+
+The inspected Payment model stores amount, currency, PaymentDate, method, free-text reference, recorder, payable type/ID and approval state. It has no bank account, bank statement line, external bank transaction, settlement date or receipt-parent/allocation identity. The balance query subtracts approved Payment rows from one payable. Thus approval is the operational event that reduces the current balance; it is not proof of bank settlement or statement reconciliation.
+
+One Payment row applies to one payable. The unique reference index is scoped to PayableType + PayableId + Reference, not a unique external bank receipt across the customer. This permits the same reference on multiple invoice IDs but does not prove that such rows are valid portions of one bank receipt. The current payment register's receipt filter and AR/credit calculations still consume only legacy CustomerInvoice Payment rows.
+
+Q03 identifies a customer receipt identity/allocation/settlement gap. It adds proposed scenarios R05-O29–O40; all are unexecuted. See [Q03 source qualification](FIN-R05-Q03-customer-receipt-settlement.md). FIN-R04-Q21/Q25 and R02 historical-cutoff gates remain inherited, not reopened or closed.
