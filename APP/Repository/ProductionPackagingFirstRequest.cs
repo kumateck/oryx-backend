@@ -23,7 +23,8 @@ internal static class ProductionPackagingFirstRequest
             || !await db.ProductionActivitySteps.AnyAsync(s => s.Id == stepId && s.ProductionActivity.ProductionScheduleProductId == batchId && s.Status != DOMAIN.Entities.Base.ProductionStatus.Completed && s.Status != DOMAIN.Entities.Base.ProductionStatus.Cancelled))
             return Error.Forbidden("PackagingRequest.Permission", "Request packaging from an active step of a batch in your production department.");
         if (source.Blockers.Count != 0 || requested.Count != source.Requirements.Count || source.Requirements.Any(line =>
-            !requested.Any(item => item.MaterialId == line.MaterialId && item.UomId == line.UnitId && item.Quantity == line.Quantity)))
+            !requested.Any(item => item.MaterialId == line.MaterialId && item.UomId == line.UnitId
+                && ProductionMaterialRequisitionRules.SameInBrowser(item.Quantity, line.Quantity))))
             return Error.Conflict("PackagingRequest.Configuration", "Reload the batch and request its newly saved packaging materials and quantities.");
         if (await db.MaterialBatchReservedQuantities.IgnoreQueryFilters().AnyAsync(r => r.ProductionScheduleProductId == batchId && r.MaterialBatch.Material.Kind == MaterialKind.Package && r.ReleasedAt == null))
             return Error.Conflict("PackagingRequest.Reservations", "Existing packaging allocations need reconciliation before the first request.");
@@ -32,6 +33,8 @@ internal static class ProductionPackagingFirstRequest
             return Error.Conflict("PackagingRequest.Stock", "There is not enough unreserved, usable stock for the packaging request. Cover its shortages and retry.");
         if (!(await CurrentPermissionSet.Load(db, actorId)).Contains(PermissionKeys.CanUpdateProductionStep))
             return Error.Forbidden("PackagingRequest.Permission", "Your current permissions do not allow this stock request.");
+        // Request exactly what is reserved, not the browser's rounding of it.
+        foreach (var item in requested) item.Quantity = source.Requirements.First(line => line.MaterialId == item.MaterialId).Quantity;
         ProductionMaterialAllocator.Apply(db, source, [], allocation.Allocations);
         db.ProductionMaterialConfigurations.Add(new ProductionMaterialConfiguration {
             Id = Guid.NewGuid(), ProductionScheduleProductId = batchId, Kind = MaterialKind.Package, Revision = 1,
