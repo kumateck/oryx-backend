@@ -186,3 +186,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O130 | Shipment invoice total changed after partial/approved Payment | Controlled amendment; expose over/underpayment explicitly |
 | R04-O131 | Shipment invoice soft-deleted with Payment rows | Prevent AP line disappearance; preserve allocation/reversal trace |
 | R04-O132 | BillingSheet changed/deleted or top-up added after Paid/partial Payment | Preserve allocations; separately control new top-up obligation |
+
+
+## Q17 supplier beneficiary control cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O133 | Supplier bank detail created/changed | Independent verification and maker-checker approval before use |
+| R04-O134 | Bank account changed/deleted after Payment recorded/approved | Preserve historical beneficiary snapshot/version |
+| R04-O135 | Bank-transfer Payment has no verified active beneficiary | Block or approved exception with evidence |
+| R04-O136 | Read-only user accesses bank details | Mask account and deny write/full-detail access |
+| R04-O137 | Beneficiary changes during payment preparation | Bind approval to verified version; reapprove on change |

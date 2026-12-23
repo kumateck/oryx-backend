@@ -237,3 +237,8 @@ Q15 corrects the bounded Q14 writer inventory by qualifying the generic Shipment
 ## FIN-R04-Q16 — mutation and deletion of paid payables
 
 Q16 qualifies PurchaseOrderInvoice, ShipmentInvoice and BillingSheet update/delete paths. The inspected methods do not check pending/approved Payment rows before changing payable source amounts or soft-deleting the source. Source query filters hide soft-deleted payables from normal AP report lines while separate Payment records remain. Payment balances recalculate against current source totals, so post-payment mutations can change apparent outstanding without a linked amendment/reversal. BillingSheet top-ups can be added after Paid and need explicit allocation semantics. Five proposed cases O128–O132 are added. See [Q16](FIN-R04-Q16-paid-payable-mutation.md).
+
+
+## FIN-R04-Q17 — supplier beneficiary and payment identity
+
+Q17 qualifies SupplierBankDetail CRUD and the Payment entity. Bank details are mutable master records with basic duplicate account/currency checks, no approval/verification/version fields in the inspected schema, and a shared CanManageSupplierContracts permission for read and write; GET returns full account number. Payment has no bank-detail identity or beneficiary snapshot, so payment history cannot prove the beneficiary version used. Five proposed cases O133–O137 are added. External bank/treasury controls remain unqualified. See [Q17](FIN-R04-Q17-supplier-beneficiary-controls.md).
