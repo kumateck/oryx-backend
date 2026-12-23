@@ -88,3 +88,17 @@ The detailed conditional scenario register is maintained in [FIN-R04-Q04-oracles
 | R04-O197 | Status/Approved disagreement | Inconsistent state is detected; register and balance cannot silently present contradictory financial states. |
 
 Q27 brings the catalogue to 197 proposed scenarios (R04-O01–O197). Tests remain unexecuted; policy and independent Finance/QA gates remain open.
+
+
+## FIN-R04-Q28 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O198 | Duplicate PurchaseOrderInvoice Code | Apply the signed code scope and reject duplicate active document identity deterministically. |
+| R04-O199 | Concurrent ShipmentInvoice Code | Enforce uniqueness at the persistence boundary, not only a pre-insert check. |
+| R04-O200 | Concurrent BillingSheet per ShipmentInvoice | Enforce one-per-invoice if confirmed; no duplicate payable exposure. |
+| R04-O201 | Update-time code collision | Apply the same identity rule to updates as creates; preserve audit history. |
+| R04-O202 | Same supplier legal invoice represented across payable types | Resolve canonical legal invoice identity and recognize only approved distinct obligations. |
+| R04-O203 | Reuse after soft delete | Preserve historical identity and prevent deleted-but-paid source from being silently replaced or hidden. |
+
+Q28 brings the catalogue to 203 proposed scenarios (R04-O01–O203). Tests remain unexecuted; external and policy gates remain open.
