@@ -242,3 +242,8 @@ Q16 qualifies PurchaseOrderInvoice, ShipmentInvoice and BillingSheet update/dele
 ## FIN-R04-Q17 — supplier beneficiary and payment identity
 
 Q17 qualifies SupplierBankDetail CRUD and the Payment entity. Bank details are mutable master records with basic duplicate account/currency checks, no approval/verification/version fields in the inspected schema, and a shared CanManageSupplierContracts permission for read and write; GET returns full account number. Payment has no bank-detail identity or beneficiary snapshot, so payment history cannot prove the beneficiary version used. Five proposed cases O133–O137 are added. External bank/treasury controls remain unqualified. See [Q17](FIN-R04-Q17-supplier-beneficiary-controls.md).
+
+
+## FIN-R04-Q18 — supplier-return and internal-return boundary
+
+Q18 positively distinguishes the inspected return mechanisms: MaterialReturnNote/ProductionFullReturn returns production-issued material to departmental stores; RecoverableItemReport returns issued store items against an internal requisition; ItemGrn records item/supplier/invoice number/quantity metadata. None is a supplier-return document or supplier AP credit. ItemGrn update/soft-delete methods do not reconcile linked invoice/payment/stock records in the inspected paths. Five proposed cases O138–O142 are added. Supplier acceptance, tax-credit, refund and external process evidence remain open. See [Q18](FIN-R04-Q18-supplier-return-boundary.md).
