@@ -168,3 +168,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q17-G03:** define immutable beneficiary revision and Payment snapshot/link contract, including pending payments when beneficiary changes.
 - **Q17-G04:** obtain sanitized supplier bank confirmation and change-history evidence; no live bank details accessed.
 - **Q17-G05:** confirm external bank portal/manual treasury control or supplier payment export and authoritative settlement proof.
+
+
+## FIN-R04-Q18 supplier-return boundary gates
+- **Q18-G01:** define supplier-return initiation, supplier acceptance, goods disposition, valuation and AP credit-note ownership.
+- **Q18-G02:** define supplier credit-note tax evidence, VAT/WHT adjustment and effective-date rules for local/imported goods.
+- **Q18-G03:** map ItemGrn, ItemShipmentInvoice, ItemBillingSheet, stock movements and Payment into one economic-purchase/receipt lineage; define safe GRN correction/deletion.
+- **Q18-G04:** obtain sanitized supplier-return, credit-note, refund and Tally/bank examples; none supplied/accessed.
+- **Q18-G05:** establish external/manual/offline supplier-return workflow; targeted code search is not exhaustive.

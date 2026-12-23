@@ -197,3 +197,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O135 | Bank-transfer Payment has no verified active beneficiary | Block or approved exception with evidence |
 | R04-O136 | Read-only user accesses bank details | Mask account and deny write/full-detail access |
 | R04-O137 | Beneficiary changes during payment preparation | Bind approval to verified version; reapprove on change |
+
+
+## Q18 supplier-return boundary cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O138 | Production material returned to departmental store | Update inventory only; no supplier AP credit absent approved supplier-return document |
+| R04-O139 | Recoverable store item returned against requisition | Enforce issued-minus-prior-return quantity; no supplier AP change |
+| R04-O140 | ItemGrn updated/deleted after linked invoice, stock movement or Payment | Controlled correction/reversal; preserve source history |
+| R04-O141 | Genuine supplier return against invoice, PO/GRN and lot | Supplier acceptance, valuation, tax decision, AP credit note and explicit allocation |
+| R04-O142 | Supplier refunds cash after credit/overpayment | Separate refund receipt and bank evidence; reconcile credit/advance; do not infer settlement |

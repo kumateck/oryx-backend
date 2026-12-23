@@ -65,6 +65,10 @@ Keep these events separate:
 
 No accounting entry is prescribed here. Debit/credit treatment, tax impact, landed-cost adjustment, inventory valuation and advance classification require finance-owner approval under the applicable accounting framework.
 
+## Q18 return-boundary clarification
+
+Q18 adds positive source qualification of internal return mechanisms that must not be confused with supplier returns: production MaterialReturnNote/ProductionFullReturn returns issued materials to departmental storage; RecoverableItemReport returns store items against an internal requisition; ItemGrn is supplier-linked receiving metadata but contains no invoice value, currency, tax or credit fields. These do not establish supplier acceptance, AP credit or cash refund. See [Q18](FIN-R04-Q18-supplier-return-boundary.md) for exact pins and proposed cases O138–O142. This strengthens, but does not exhaustively prove, the Q05 bounded negative finding.
+
 ## 6. Closure status
 
 This source qualification establishes the boundary of existing customer-credit and supplier-payment capabilities. It does not close supplier credits, supplier advances, refund processing, bank settlement, AP control reconciliation or statutory tax applicability. These remain explicit FIN-R04 gates. FIN-D001 remains unchanged.
