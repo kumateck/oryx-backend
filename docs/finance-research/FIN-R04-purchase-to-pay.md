@@ -282,3 +282,8 @@ Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirem
 ## FIN-R04-Q25 — Payment auto-approval and maker-checker suitability
 
 Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; existing test definitions cover recorder self-review rejection. The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
+
+
+## FIN-R04-Q26 — FX rate provenance and report completeness
+
+Q26 qualifies rate records, base-currency maintenance and three report conversion paths. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates cause aging to value lines at zero, cashflow to omit lines and supplier spend to sum null base amounts as zero, each with warnings. Rate records lack source/purpose/approval/correction metadata in the inspected contract; base currency is a mutable flag and rate maintenance uses CanRecordPayment. Six proposed cases O186–O191 are added. R04-G15 is expanded but remains open. See [Q26](FIN-R04-Q26-fx-valuation.md).

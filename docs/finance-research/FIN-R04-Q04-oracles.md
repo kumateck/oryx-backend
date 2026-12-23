@@ -293,3 +293,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O183 | Incoming CustomerInvoice receipt has no workflow | Decide whether incoming and outgoing payments may share automatic approval |
 | R04-O184 | Configured workflow assigns recorder as approver | Reject self-review and keep payment pending |
 | R04-O185 | Payable balance changes before final approval | Recheck balance and reject overpayment |
+
+
+## Q26 FX valuation and report completeness cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O186 | AP/AR aging line has no FX rate | Preserve original outstanding and mark report incomplete; no silent zero liability |
+| R04-O187 | Supplier spend payment has no PaymentDate rate | Preserve original amount and mark base total incomplete |
+| R04-O188 | Aging/cashflow asOf rate versus spend PaymentDate rate | Label valuation basis; do not imply transaction-date journal |
+| R04-O189 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage |
+| R04-O190 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility |
+| R04-O191 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval |

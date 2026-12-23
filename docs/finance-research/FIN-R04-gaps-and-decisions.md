@@ -237,3 +237,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q25-G04:** verify role assignments, separation of duties, delegation, self-review and privileged override for CanRecordPayment/CanApprovePayment.
 - **Q25-G05:** obtain sanitized tenant workflow configuration and Payment approval/action-log samples, including system-auto-approved outgoing payments.
 - **Q25-G06:** approve method-specific controls for bank transfer, cheque, cash, card and other; keep approval distinct from settlement.
+
+
+## FIN-R04-Q26 FX valuation and completeness gates
+- **Q26-G01:** approve functional currency, quote convention, rate types and distinct transaction/payment/closing/average-rate purposes.
+- **Q26-G02:** define authoritative rate sources, evidence retention, timing, precision, rounding, stale-rate limits and correction/supersession.
+- **Q26-G03:** define missing-rate report behavior; preserve original amounts and mark base totals incomplete or blocked from signoff.
+- **Q26-G04:** reconcile AP/AR/cashflow as-of valuation and supplier spend payment-date valuation; define realized/unrealized FX separately.
+- **Q26-G05:** define effective-dated base-currency change control and historical report reproducibility.
+- **Q26-G06:** define separate rate/base-currency permissions, maker-checker and role grants; obtain sanitized Tally/bank/rate-source samples.
