@@ -256,3 +256,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q27-G04 — polymorphic payable integrity:** define canonical source identity, orphan detection, soft-delete/amendment handling and anti-join reconciliation for PayableType/PayableId.
 - **Q27-G05 — status consistency:** define invariant between PaymentStatus, Approved, approval stages and balance/report inclusion; detect inconsistent rows.
 - **Q27-G06 — independent acceptance evidence:** obtain sanitized bank, supplier and Tally examples and independent Finance/QA approval; none accessed in Q27.
+
+
+## FIN-R04-Q28 supplier invoice identity and duplicate payable gates
+
+- **Q28-G01 — document meaning:** Procurement/Finance classify each PO invoice, ShipmentInvoice and BillingSheet as internal document, supplier legal invoice, shipment evidence, charge statement or separate payable.
+- **Q28-G02 — code uniqueness scope:** define global/type/supplier/fiscal-year uniqueness, normalization, update-time collision behavior and historical duplicates.
+- **Q28-G03 — BillingSheet cardinality:** confirm one BillingSheet per ShipmentInvoice and enforce it safely under concurrency; reconcile existing duplicates if any.
+- **Q28-G04 — canonical legal invoice identity:** resolve Q19-G04 and cross-document parent/child lineage; prevent duplicate AP when one supplier invoice appears in multiple payable types.
+- **Q28-G05 — identity immutability:** define code changes and soft-delete/reuse after Payment, receipt, stock, tax or statement evidence; Q16 remains controlling.
+- **Q28-G06 — external acceptance evidence:** obtain sanitized supplier invoices, PO invoices, shipment invoices, billing sheets and Tally AP vouchers; independent Procurement/Finance review required.
