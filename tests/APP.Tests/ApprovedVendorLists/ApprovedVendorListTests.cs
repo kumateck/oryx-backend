@@ -20,6 +20,7 @@ using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SHARED;
 using SHARED.Services.Identity;
@@ -583,5 +584,78 @@ public partial class ApprovedVendorListTests
         }, Guid.NewGuid());
         Assert.Equal("ApprovedVendorList.ManufacturerNotApproved", invoice.Errors[0].Code);
         Assert.True((await ApprovedVendorRules.CheckOrderManufacturers(db, purchaseOrder.Id, [f.Manufacturer], Today)).IsSuccess);
+    }
+
+    /// <summary>
+    /// The purchasing steps for a supplier linked by the approved vendor list alone: its link has no unit and no default mark.
+    /// Its price could not be compared (the page failed) or made a standing price, and it showed no default manufacturer.
+    /// </summary>
+    [Fact]
+    public async Task A_supplier_linked_by_the_list_is_quoted_compared_and_given_a_standing_price()
+    {
+        var f = await Masters();
+        await ApprovedList(f, Valid);
+        var link = await db.SupplierManufacturers.SingleAsync();
+        Assert.False(link.Default); Assert.Null(link.UoMId);
+        var unit = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Milligram", Symbol = "mg" };
+        var currency = new DOMAIN.Entities.Currencies.Currency { Id = Guid.NewGuid(), Name = "US Dollar", Symbol = "$" };
+        var source = new DOMAIN.Entities.Requisitions.SourceRequisition { Id = Guid.NewGuid(), SupplierId = f.Supplier, CreatedAt = DateTime.UtcNow };
+        // A second supplier of an unlisted material, with no default manufacturer at all.
+        var other = new DOMAIN.Entities.Requisitions.SourceRequisition { Id = Guid.NewGuid(), SupplierId = f.OtherSupplier, CreatedAt = DateTime.UtcNow };
+        DOMAIN.Entities.Requisitions.SupplierQuotation Quote(DOMAIN.Entities.Requisitions.SourceRequisition from, Guid material) => new()
+        {
+            Id = Guid.NewGuid(), SupplierId = from.SupplierId, SourceRequisitionId = from.Id, CreatedAt = DateTime.UtcNow, ReceivedQuotation = true,
+            Items = [new() { Id = Guid.NewGuid(), MaterialId = material, UoMId = unit.Id, Quantity = 5_000_000, QuotedPrice = 2m, PriceUoM = "kg" }],
+        };
+        db.AddRange(unit, currency, source, other, Quote(source, f.Material), Quote(other, f.OtherMaterial));
+        await db.SaveChangesAsync();
+        var type = (await db.Suppliers.SingleAsync(item => item.Id == f.Supplier)).Type;
+        db.ChangeTracker.Clear();
+
+        var services = new ServiceCollection();
+        services.AddLogging(); services.AddHttpContextAccessor(); services.AddSingleton(db);
+        services.AddAutoMapper(_ => { }, typeof(APP.Mapper.OryxMapper));
+        var mapper = services.BuildServiceProvider().GetRequiredService<AutoMapper.IMapper>();
+        var requisitions = new RequisitionRepository(db, mapper, null!, null!, null!, null!, null!, null!, null!, new APP.Tests.Repository.NoOpProductionActivityStepEventPublisher());
+
+        var compared = (await requisitions.GetPriceComparisonOfMaterial(type)).Value;
+        Assert.Equal(f.Manufacturer, compared.Single(row => row.Material.Id == f.Material).SupplierQuotation.Single().DefaultManufacturer.Id);
+        Assert.Null(compared.Single(row => row.Material.Id == f.OtherMaterial).SupplierQuotation.Single().DefaultManufacturer);
+        var quotations = (await requisitions.GetSupplierQuotations(1, 10, type, true)).Value.Data.ToList();
+        Assert.Equal(f.Manufacturer, quotations.Single(row => row.Supplier.Id == f.Supplier).Items.Single().DefaultManufacturer.Id);
+
+        var agreement = await APP.Tests.Repository.SupplierRelationshipTestContext.CreateRepository(db).CreatePricingAgreement(f.Supplier,
+            new SupplierPricingAgreementRequest { MaterialId = f.Material, UoMId = unit.Id, CurrencyId = currency.Id, AgreedPrice = 2m, PriceUoM = "kg", EffectiveFrom = DateTime.UtcNow.Date }, Guid.NewGuid());
+        Assert.True(agreement.IsSuccess, agreement.IsFailure ? agreement.Error.Description : null);
+    }
+
+    [Fact]
+    public async Task The_default_manufacturer_is_an_approved_one_and_the_marked_one_when_several_are_approved()
+    {
+        var f = await Masters();
+        var second = new Manufacturer { Id = Guid.NewGuid(), Name = "Second Labs" };
+        var unlisted = new Manufacturer { Id = Guid.NewGuid(), Name = "Unlisted Labs" };
+        db.Manufacturers.AddRange(second, unlisted);
+        db.ManufacturerMaterials.Add(new ManufacturerMaterial { Id = Guid.NewGuid(), ManufacturerId = second.Id, MaterialId = f.Material,
+            QuantityPerPackOption = new QuantityPerPackOption { Type = QuantityType.Single, Values = [25m] } });
+        var mark = new SupplierManufacturer { Id = Guid.NewGuid(), SupplierId = f.Supplier, ManufacturerId = second.Id, MaterialId = f.Material };
+        var stale = new SupplierManufacturer { Id = Guid.NewGuid(), SupplierId = f.Supplier, ManufacturerId = unlisted.Id, MaterialId = f.Material, Default = true };
+        db.SupplierManufacturers.AddRange(mark, stale);
+        await db.SaveChangesAsync();
+        var request = First(f, Valid.AddMonths(1));
+        request.Lines.Add(new SaveApprovedVendorListLineRequest { MaterialId = f.Material, ManufacturerId = second.Id, SupplierId = f.Supplier,
+            QuantityPerPack = 25m, ApprovalDate = new DateTime(2024, 6, 1), ValidityDate = Valid });
+        var checker = await Person("Deputy", PermissionKeys.CanReviewApprovedVendorList);
+        var id = await Submitted(request);
+        actor.Current = checker.User;
+        Assert.True((await Reviews().Confirm(ReviewDocumentTypes.ApprovedVendorList, id, new(), checker.User)).IsSuccess);
+        db.ChangeTracker.Clear();
+
+        // The mark on a manufacturer the list does not approve is ignored; the line valid longest is used.
+        Assert.Equal(f.Manufacturer, (await ApprovedDefaultManufacturers.Load(db, [f.Material])).For(f.Supplier, f.Material).Id);
+        Assert.Null((await ApprovedDefaultManufacturers.Load(db, [f.OtherMaterial])).For(f.Supplier, f.OtherMaterial));
+        (await db.SupplierManufacturers.SingleAsync(item => item.Id == mark.Id)).Default = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(second.Id, (await ApprovedDefaultManufacturers.Load(db, [f.Material])).For(f.Supplier, f.Material).Id);
     }
 }

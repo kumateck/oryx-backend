@@ -31,7 +31,7 @@ public interface IInventoryProcurementRepository
     Task<Result> ProcessTrustedVendorMemo(List<CreateMemoItem> memos, Guid userId);
 
     // Trusted Vendor Specific
-    Task<Result> SendQuotationToVendor(Guid vendorId);
+    Task<Result> SendQuotationToVendor(Guid vendorId, bool sendEmail = true);
     Task<Result<Paginateable<IEnumerable<VendorQuotationDto>>>> GetVendorQuotations(int page, int pageSize, bool received);
     Task<Result> ReceiveQuotationFromVendor(List<VendorQuotationResponseDto> vendorQuotationResponse, Guid vendorQuotationId, Guid userId);
     Task<Result<VendorQuotationDto>> GetVendorQuotation(Guid vendorQuotationId);

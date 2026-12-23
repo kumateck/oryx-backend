@@ -1031,7 +1031,8 @@ public class ProcurementRepository(
 
     public async Task<Result> SendPurchaseOrderToSupplier(
         SendPurchaseOrderRequest request,
-        Guid purchaseOrderId
+        Guid purchaseOrderId,
+        bool sendEmail = true
     )
     {
         var purchaseOrder = await context
@@ -1060,13 +1061,14 @@ public class ProcurementRepository(
 
         try
         {
-            emailService.SendMail(
-                purchaseOrder.Supplier.Name,
-                purchaseOrder.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    purchaseOrder.Supplier.Name,
+                    purchaseOrder.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {
@@ -1074,8 +1076,8 @@ public class ProcurementRepository(
             return Error.Validation("Supplier.Quotation", e.Message);
         }
 
-        // Marked sent only once the supplier has been emailed. Until then the order stays on
-        // the Approved purchase orders page.
+        // Marked sent only once the supplier has been emailed, or when the user chose to save without
+        // emailing. Until then the order stays on the Approved purchase orders page.
         purchaseOrder.Status = PurchaseOrderStatus.Completed;
         context.PurchaseOrders.Update(purchaseOrder);
         await context.SaveChangesAsync();
@@ -1083,7 +1085,7 @@ public class ProcurementRepository(
         return Result.Success();
     }
 
-    public async Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId)
+    public async Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId, bool sendEmail = true)
     {
         var purchaseOrder = await context
             .PurchaseOrders.AsSplitQuery()
@@ -1105,13 +1107,14 @@ public class ProcurementRepository(
 
         try
         {
-            emailService.SendMail(
-                purchaseOrder.Supplier.Name,
-                purchaseOrder.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    purchaseOrder.Supplier.Name,
+                    purchaseOrder.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {

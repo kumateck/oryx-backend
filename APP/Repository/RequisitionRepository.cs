@@ -1974,12 +1974,16 @@ public class RequisitionRepository(
             ? query.Where(s => s.SentQuotationRequestAt != null)
             : query.Where(s => s.SentQuotationRequestAt == null);
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        var requests = await PaginationHelper.GetPaginatedResultAsync(
             query,
             page,
             pageSize,
             mapper.Map<SupplierQuotationRequest>
         );
+        var rows = requests.Data.ToList();
+        await ApprovedDefaultManufacturers.Apply(context, mapper, rows);
+        requests.Data = rows;
+        return requests;
     }
 
     public async Task<Result<SupplierQuotationRequest>> GetSuppliersWithSourceRequisitionItems(
@@ -2009,10 +2013,12 @@ public class RequisitionRepository(
             );
         }
 
-        return mapper.Map<SupplierQuotationRequest>(query);
+        var request = mapper.Map<SupplierQuotationRequest>(query);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [request]);
+        return request;
     }
 
-    public async Task<Result> SendQuotationToSupplier(Guid supplierId)
+    public async Task<Result> SendQuotationToSupplier(Guid supplierId, bool sendEmail = true)
     {
         var sourceRequisition = await context
             .SourceRequisitions.AsSplitQuery()
@@ -2046,6 +2052,7 @@ public class RequisitionRepository(
         }
 
         var supplierQuotationDto = mapper.Map<SupplierQuotationRequest>(sourceRequisition);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [supplierQuotationDto]);
 
         var sourceRequisitionDto = mapper.Map<SourceRequisitionDto>(sourceRequisition);
 
@@ -2062,13 +2069,14 @@ public class RequisitionRepository(
 
         try
         {
-            emailService.SendMail(
-                supplierQuotationDto.Supplier.Name,
-                supplierQuotationDto.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    supplierQuotationDto.Supplier.Name,
+                    supplierQuotationDto.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {
@@ -2117,6 +2125,8 @@ public class RequisitionRepository(
             .Include(s => s.Items)
                 .ThenInclude(s => s.UoM)
             .Include(s => s.Supplier)
+                .ThenInclude(s => s.AssociatedManufacturers)
+                    .ThenInclude(m => m.Manufacturer)
             .Where(s => s.Supplier.Type == supplierType)
             .AsQueryable();
 
@@ -2124,12 +2134,16 @@ public class RequisitionRepository(
             ? query.Where(s => s.ReceivedQuotation)
             : query.Where(s => !s.ReceivedQuotation);
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        var quotations = await PaginationHelper.GetPaginatedResultAsync(
             supplierQuotations,
             page,
             pageSize,
             mapper.Map<SupplierQuotationDto>
         );
+        var rows = quotations.Data.ToList();
+        await ApprovedDefaultManufacturers.Apply(context, mapper, rows);
+        quotations.Data = rows;
+        return quotations;
     }
 
     public async Task<Result<SupplierQuotationDto>> GetSupplierQuotation(Guid supplierQuotationId)
@@ -2153,7 +2167,9 @@ public class RequisitionRepository(
             );
         }
 
-        return mapper.Map<SupplierQuotationDto>(supplierQuotation);
+        var quotation = mapper.Map<SupplierQuotationDto>(supplierQuotation);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [quotation]);
+        return quotation;
     }
 
     public Task<Result> ReceiveQuotationFromSupplier(
@@ -2183,6 +2199,7 @@ public class RequisitionRepository(
                 && s.SupplierQuotation.Supplier.Type == supplierType
             )
             .ToListAsync();
+        var defaults = await ApprovedDefaultManufacturers.Load(context, sourceRequisitionItemSuppliers.Select(s => (Guid?)s.MaterialId));
 
         return sourceRequisitionItemSuppliers
             .GroupBy(s => new { s.Material, s.UoM })
@@ -2199,10 +2216,12 @@ public class RequisitionRepository(
                         SourceRequisition = mapper.Map<CollectionItemDto>(
                             s.SupplierQuotation.SourceRequisition
                         ),
+                        // A supplier may have no default manufacturer for the material; its price is still compared.
                         DefaultManufacturer = mapper.Map<ManufacturerListDto>(
-                            s.SupplierQuotation.Supplier.AssociatedManufacturers.First(m =>
-                                m.MaterialId == item.Key.Material.Id && m.Default
-                            ).Manufacturer
+                            defaults.For(s.SupplierQuotation.SupplierId, s.MaterialId)
+                            ?? s.SupplierQuotation.Supplier.AssociatedManufacturers.FirstOrDefault(m =>
+                                m.MaterialId == s.MaterialId && m.Default
+                            )?.Manufacturer
                         ),
                         Status = s.Status,
                         Price = s.QuotedPrice,

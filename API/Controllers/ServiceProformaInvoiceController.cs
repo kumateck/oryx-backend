@@ -78,6 +78,25 @@ public class ServiceProformaInvoiceController(IServiceProformaInvoiceRepository 
     }
 
     /// <summary>
+    /// Records a proforma invoice request without emailing the service provider.
+    /// </summary>
+    /// <param name="request">Proforma invoice request details</param>
+    /// <returns>Returns the ID of the created proforma invoice request</returns>
+    [HttpPost("request/without-email")]
+    [Authorize(ServiceKeys.ViewProformaRequests)]
+    [Authorize(ServiceKeys.SendProformaRequest)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> SaveServiceProformaRequestWithoutEmail([FromBody] RequestServiceProformaInvoiceRequest request)
+    {
+        var userId = (string)HttpContext.Items["Sub"];
+        if (userId == null) return TypedResults.Unauthorized();
+
+        var result = await repository.RequestServiceProformaInvoice(request, Guid.Parse(userId), sendEmail: false);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Contractor responds with proforma invoice
     /// </summary>
     /// <remarks>
