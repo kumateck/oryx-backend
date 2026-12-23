@@ -173,3 +173,23 @@ These are proposed specifications only. They do not approve recognition dates, s
 | R05-O100 | Customer PO exactly matches PFI after document approval | Require PO number/date/attachment and one-to-one line match; transition to Approved with actor/time evidence and preserve PFI/PO link |
 
 These are proposed specifications only. They do not approve customer acceptance, pre-PO production exposure, price-lock date or revenue recognition.
+
+
+## Q09 — customer agreement and Price List Master governance scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O101 | Exactly one active agreement exists for customer/product/packing at pricing date | Agreement price and currency win over the consolidated master; agreement ID and effective date are retained |
+| R05-O102 | No active agreement exists at pricing date | Resolve the exact packing style from the approved/effective Price List Master; missing style remains unpriced and cannot borrow |
+| R05-O103 | Two overlapping agreements are created concurrently for the same customer/product/packing | One write is rejected by a database-safe overlap invariant; no ambiguous active state is committed |
+| R05-O104 | Agreement request pairs a product with another product's packing style | Refuse create/update; no invalid agreement row is persisted |
+| R05-O105 | Agreement price/effective dates are amended after a historical quotation or commercial transaction | Create a new immutable revision; prior as-of lookup and original source identity remain reproducible |
+| R05-O106 | Agreement is retired after it priced a historical transaction | Preserve the retired agreement/revision for historical reconstruction; new pricing follows the approved expiry/fallback rule |
+| R05-O107 | Agreement EffectiveFrom/EffectiveTo boundaries are queried | Apply the approved inclusive/exclusive boundary consistently in CRUD validation, resolver and reports |
+| R05-O108 | Price List Master is approved after its EffectiveFrom date | It becomes usable no earlier than ApprovedAt; no retroactive price change before approval |
+| R05-O109 | An approved master revision receives a correction | Original revision remains immutable; correction is a separate approved snapshot and historical selection uses approval/effective cutoff |
+| R05-O110 | First consolidated master is prepared from Beta and Non-Beta history | Seed each exact product/packing style once, retain prior division history and keep missing styles unpriced |
+| R05-O111 | Commercial transaction is created from priced packing lists | Store price, currency, discount, source type, agreement ID or master revision ID and pricing date; PFI and invoice use the same snapshot |
+| R05-O112 | Customer agreement changes between quotation, order and packing-list consolidation | Apply the approved price-lock contract; explain any difference with source agreement/master revision and effective date |
+
+These are proposed specifications only. They do not approve agreement governance, pricing exceptions, customer contract interpretation or accounting policy.
