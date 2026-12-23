@@ -176,3 +176,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q18-G03:** map ItemGrn, ItemShipmentInvoice, ItemBillingSheet, stock movements and Payment into one economic-purchase/receipt lineage; define safe GRN correction/deletion.
 - **Q18-G04:** obtain sanitized supplier-return, credit-note, refund and Tally/bank examples; none supplied/accessed.
 - **Q18-G05:** establish external/manual/offline supplier-return workflow; targeted code search is not exhaustive.
+
+
+## FIN-R04-Q19 receipt-to-invoice matching gates
+- **Q19-G01:** define authoritative physical receipt evidence by procurement class and whether ShipmentInvoice creation requires receipt or approved exception.
+- **Q19-G02:** define expected/received quantity semantics, tolerance, partial delivery, UOM conversion, discrepancy and rejected-quantity treatment.
+- **Q19-G03:** map ShipmentInvoiceItem, PO QuantityInvoiced, ShipmentDocument, ShipmentDiscrepancy, StockEntry/StoreReceipt and ItemGrn to canonical receipt/lot events.
+- **Q19-G04:** confirm whether PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct obligations, parent/child records or legacy alternatives; define unique supplier invoice identity and no-double-count policy.
+- **Q19-G05:** obtain sanitized PO, supplier invoice, delivery note, GRN, discrepancy, billing-sheet and Tally samples for complete and partial-delivery cases.

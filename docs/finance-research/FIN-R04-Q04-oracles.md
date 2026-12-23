@@ -208,3 +208,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O140 | ItemGrn updated/deleted after linked invoice, stock movement or Payment | Controlled correction/reversal; preserve source history |
 | R04-O141 | Genuine supplier return against invoice, PO/GRN and lot | Supplier acceptance, valuation, tax decision, AP credit note and explicit allocation |
 | R04-O142 | Supplier refunds cash after credit/overpayment | Separate refund receipt and bank evidence; reconcile credit/advance; do not infer settlement |
+
+
+## Q19 receipt-to-invoice matching cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O143 | ShipmentInvoice created with PO quantity but no independent receipt evidence | Reject or approved receipt exception; caller quantity is not proof |
+| R04-O144 | Received quantity zero/negative/greater than expected or partial | Enforce approved tolerance, partial receipt and evidence rules |
+| R04-O145 | ShipmentInvoice created after physical receipt/discrepancy | Reconcile PO, supplier invoice, delivery, receipt, lot/UOM and frozen price |
+| R04-O146 | PurchaseOrderInvoice and ShipmentInvoice/BillingSheet for same supplier invoice identity | Determine distinct versus duplicate obligations; prevent double AP/payment |
+| R04-O147 | Partial deliveries and invoice revisions across shipment documents | Reconcile cumulative received, invoiced, accepted and payable quantities |
