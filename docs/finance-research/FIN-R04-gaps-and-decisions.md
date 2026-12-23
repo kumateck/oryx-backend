@@ -336,3 +336,13 @@ Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 ar
 - **Q34-G04:** Approve invoice date, receipt/acceptance date and contractual due-date basis for live creation and historical migration; reconcile Q33's differing backfill.
 - **Q34-G05:** Define deterministic charge allocation and prevent duplicate capitalization; preserve FIN-D001 protected FG costing.
 - **Q34-G06:** Obtain sanitized supplier invoice, approved PO, distribution/GRN and Tally examples; independently approve expected quantity/value/currency outcomes.
+
+
+## FIN-R04-Q35 BillingSheet charge payee/AP integrity gates
+
+- **Q35-G01:** Classify which BillingSheet charge types may be owed to a party other than the shipment supplier; require authoritative payee evidence.
+- **Q35-G02:** Define charge-level legal payee identity, master-data relationship and effective-dated change history; never infer payee from Charge.Name.
+- **Q35-G03:** AP reporting groups charges by actual payee, currency, due date and source document; reconcile supplier and non-supplier statements.
+- **Q35-G04:** Define payment-time beneficiary snapshot, maker-checker and bank matching; preserve Q22's shared-reference behavior.
+- **Q35-G05:** Separate payee attribution from landed-cost allocation, tax recoverability and capitalization; preserve FIN-D001.
+- **Q35-G06:** Obtain sanitized multi-payee billing sheets, carrier/clearing invoices, statutory receipts, supplier statements, bank evidence and Tally AP vouchers; independent acceptance remains open.
