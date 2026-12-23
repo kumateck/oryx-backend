@@ -163,3 +163,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-33: Does CRM Submit authorize production before customer PO receipt, and who approves that exposure?
 - D05-34: Which submitted-order edits require immutable revision, reason, approval and renewed customer acceptance?
 - D05-35: Is a matched customer PO the definitive customer acceptance control before loading, or is another signed acceptance required?
+
+
+## Q09 additions — customer pricing agreement and master price governance
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G49 | Critical, V: customer agreements are created/updated/deleted under ManageCosting with no approval stage or immutable revision; the Price List Master has a separate human approval workflow | Decide agreement maker/checker/approver authority and require independently approved, effective-dated changes where contractually required | Finance + Management / R05 |
+| R05-G50 | Critical, V: agreement updates mutate the same row and deletes soft-delete it; resolver reads live rows and excludes deleted agreements | Preserve immutable agreement revisions and historical lookup so past quotes/transactions can be reconstructed after amendment/retirement | Finance + Audit / R05,R11 |
+| R05-G51 | High, V: overlap check is application-level; DB index is non-unique and no exclusion constraint is present in inspected schema | Enforce non-overlap under concurrent create/update at database or serializable transaction boundary; retain explicit ambiguity rejection | Engineering + Finance / R05 |
+| R05-G52 | Medium, V: agreement validation checks product and packing style existence independently but not that the style belongs to the selected product | Validate composite product/packing ownership and cleanse existing invalid agreements | Costing + Engineering / R05 |
+| R05-G53 | High, V: commercial transaction lines retain agreement ID and price source, while earlier quote/order models do not retain agreement revision identity | Preserve source agreement revision and price snapshot across quotation, production order, PFI and invoice lineage | Finance + Sales / R05 |
+| R05-G54 | High, V: customer agreement overrides the consolidated master, but approval, expiry/fallback and exception authority are not fully governed by one signed contract | Approve precedence, expiry, missing/ambiguous price and exception policy for customer agreement versus Price List Master | Finance + Sales / R05 |
+
+## Additional decisions requiring Finance/Management evidence
+
+- D05-36: Which customer pricing agreements require independent approval, and who may prepare, check, approve, amend and retire them?
+- D05-37: Must an agreement update create a new immutable revision with predecessor, reason and effective date rather than mutate the current row?
+- D05-38: Does an active customer agreement always override the consolidated Price List Master, and what happens at expiry or when an agreement is ambiguous?
+- D05-39: What is the required database/concurrency guarantee for non-overlapping agreement effective periods?
+- D05-40: Which agreement/list revision and pricing date must be retained on quotation, order, commercial transaction, PFI and invoice?
+- D05-41: How are invalid product/packing pairs and historic agreements with incomplete currency/effective-date evidence remediated?

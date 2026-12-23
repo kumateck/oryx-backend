@@ -159,3 +159,14 @@ Commercial price is established later when Costing consolidates actual packing l
 The repository also retains the earlier priced CustomerController quotation route and amendment workflow on the same CustomerQuotation entity. It has different price, approval, conversion and revision semantics. The CRM migration resets pre-existing root quotations to Draft and detaches old ProductionOrder source links, but does not remove the earlier route from the inspected API. The canonical Entrance route and binding price/acceptance point remain explicit decisions.
 
 Q08 adds R05-G43–G48 and R05-O89–O100; all scenarios are proposed and unexecuted. See [Q08 source qualification](FIN-R05-Q08-crm-quotation-order-price-lineage.md).
+
+
+## 11. Q09 — Customer pricing agreements and Price List Master governance
+
+Q09 compares the two live pricing authorities. The customer agreement for the exact customer/product/packing style wins first; otherwise the effective consolidated Price List Master applies. Agreement CRUD is available under ManageCosting and has no approval workflow. Create/update validates effective-date overlap in application code, update mutates the existing row and delete soft-deletes it. The database index is non-unique, and the resolver reads live agreements through a query filter that excludes deleted rows.
+
+By contrast, the Price List Master is a controlled revision: draft → review → required human approval, immutable approved/rejected revisions, separate approved corrections, and activation only when both EffectiveFrom and ApprovedAt are reached. Late approval does not retroactively affect earlier pricing. The first master seeds historical Beta/Non-Beta price history and thereafter remains the single consolidated authority.
+
+CommercialTransactionLine retains the actual price, currency, source and agreement/list revision identity. Earlier quotation/order records retain amounts and some list revision IDs but not a customer agreement revision identity. Historical agreement reconstruction is therefore weaker than the transaction's own price snapshot.
+
+Q09 adds R05-G49–G54 and R05-O101–O112; all scenarios are proposed and unexecuted. See [Q09 source qualification](FIN-R05-Q09-pricing-agreement-governance.md).
