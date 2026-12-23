@@ -272,3 +272,8 @@ Q22 qualifies the dedicated charge payment writer against the generic Payment ro
 ## FIN-R04-Q23 — StoreReceipt auto-approval and batch posting
 
 Q23 qualifies the StoreReceipt DirectApproval type and its two inspected callers. Without a configured workflow, the system records an automatic approval and posts stock; bulk UploadStockItems persists the batch then processes receipts one by one, silently skipping ledger-blocked entries while returning Success without itemized outcomes. MarkMemoItemAsPaid persists PurchasedAt and StockEntry before automatic posting, so its success does not necessarily mean stock is posted. Explicit approve/reject tests exist, but the automatic batch path was not covered by inspected tests. Five proposed cases O169–O173 are added. See [Q23](FIN-R04-Q23-store-receipt-auto-approval.md).
+
+
+## FIN-R04-Q24 — supplier tax identity and withholding settlement
+
+Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirements in Q03. The inspected contracts expose supplier identity/country/currency and gross charge/payment amounts, but no visible effective-dated TIN/VAT/WHT profile, line-level VAT/levy components, gross/net settlement split, WHT liability, retention or certificate/remittance evidence. Net-only supplier payments can leave gross AP residuals; gross payment recording does not separately represent tax remittance. Production practice is unverified. Seven proposed cases O174–O180 are added. Tax appointment, rates, thresholds and external evidence remain open. See [Q24](FIN-R04-Q24-tax-withholding-settlement.md).

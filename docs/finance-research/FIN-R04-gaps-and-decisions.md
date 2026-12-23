@@ -219,3 +219,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q23-G03:** define reconciliation queue/escalation for pending StockEntry rows blocked by ledger validation.
 - **Q23-G04:** separate memo PurchasedAt, supplier payment approval, bank settlement and physical stock receipt in status and reconciliation.
 - **Q23-G05:** obtain live tenant workflow configuration and sanitized successful/rejected/ledger-blocked receipt examples; none accessed.
+
+
+## FIN-R04-Q24 supplier tax and withholding gates
+- **Q24-G01:** confirm Entrance VAT-withholding-agent appointment/effective dates and resolve Act 1151/GRA guidance conflicts with adviser.
+- **Q24-G02:** define effective-dated supplier tax identity, residency, legal form, TIN/VAT status, WHT category, thresholds, exemptions and treaty evidence.
+- **Q24-G03:** define VAT/NHIL/GETFund/import VAT components, tax point, recoverability and invoice evidence.
+- **Q24-G04:** define gross AP, net supplier remittance, VAT-WHT, income-tax WHT, retention and tax payable/certificate/remittance events.
+- **Q24-G05:** obtain sanitized supplier invoices, VAT/E-VAT evidence, WHT certificates, tax receipts, Tally postings and bank evidence.
+- **Q24-G06:** independent Ghana tax adviser/accountant approves rates, thresholds, exemptions, certificates, statutory calendars and regression cases.
