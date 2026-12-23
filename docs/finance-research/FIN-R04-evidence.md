@@ -150,3 +150,8 @@ Q09 identifies two active Procurement API endpoints (single and bulk) that set `
 ## FIN-R04-Q10 store-item vendor P2P
 
 Q10 identifies a separate ItemShipmentInvoice / ItemBillingSheet / ItemBillingSheetCharge path whose party is Vendor rather than Supplier. ItemShipmentInvoice.PaidAt and ItemBillingSheetCharge.Paid are written without Payment rows; the current Payment payable dispatcher, AP report and supplier spend report do not include these store-item vendor aggregates. The party mapping, actual cash/bank/Tally evidence and opening-item treatment remain unqualified. Do not merge Vendor and Supplier identities or backfill Payment from flags alone.
+
+
+## FIN-R04-Q11 store memo and ItemGRN evidence
+
+Q11 qualifies R02 E029–E030 store procurement evidence. `MarkMemoItemAsPaid` sets PurchasedAt, creates a StockEntry and routes StoreReceipt approval but does not create a Payment row or bank evidence. `Memo.Paid` is derived from all child PurchasedAt flags. ItemGRN contains supplier, invoice number and quantity received only; it is receipt evidence, not a valued AP document. Memo, GRN, shipment invoice and billing sheet may alias the same economic purchase and must not create duplicate AP/inventory/cash effects.

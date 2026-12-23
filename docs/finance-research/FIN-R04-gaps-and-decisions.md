@@ -109,3 +109,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q10-G03 — store source overlap:** map ItemGRN, ItemShipmentInvoice, ItemBillingSheet and memo records to one economic purchase without duplicate AP/inventory.
 - **Q10-G04 — enterprise AP coverage:** decide and document whether store-item vendor obligations join native AP or a controlled separate adapter; do not silently exclude them.
 - **Q10-G05 — store writer inventory:** complete import, receipt, repair, desktop/offline and background writer qualification for store procurement.
+
+
+## FIN-R04-Q11 memo and ItemGRN gates
+- **Q11-G01 — memo payment proof:** reconcile Memo.Paid and each MemoItem.PurchasedAt to cash/bank/vendor/Tally evidence; do not create Payment from flags.
+- **Q11-G02 — memo valuation/currency:** qualify vendor quotation, MarketRequisitionVendor, price/UOM and currency source before treating memo value as an AP amount.
+- **Q11-G03 — ItemGRN boundary:** ItemGRN records invoice number and quantity, not invoice value, tax or payment; require matched legal invoice and ownership evidence.
+- **Q11-G04 — alias deduplication:** link quotation, memo, StockEntry, StoreReceipt, ItemGRN, ItemShipmentInvoice and ItemBillingSheet to one economic purchase and receipt.
+- **Q11-G05 — source audit:** qualify ItemGRN/memo update, soft-delete, import, repair, offline and authorization pathways.

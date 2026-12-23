@@ -207,3 +207,8 @@ Q09 identifies single and bulk shipment-invoice paid-flag endpoints that set `Sh
 ## FIN-R04-Q10 — store-item vendor procurement
 
 Q10 qualifies the distinct Vendor / ItemShipmentInvoice / ItemBillingSheet path. Legacy invoice PaidAt and charge Paid flags do not create Payment records, and the current AP/supplier-spend report sources do not include this vendor aggregate. Five additional proposed scenarios R04-O95–O99 are added. Verified Vendor/Supplier identity mapping, Tally/bank reconciliation and unified AP disposition remain open. See [Q10](FIN-R04-Q10-store-vendor-p2p.md).
+
+
+## FIN-R04-Q11 — memo and ItemGRN source qualification
+
+Q11 qualifies R02 E029–E030. MemoItem.PurchasedAt and Memo.Paid are operational paid markers that create/aggregate StockEntry and StoreReceipt workflow, not Payment or bank evidence. ItemGRN captures supplier, invoice number and received quantity without value/currency/tax. Link memo, GRN, shipment invoice and billing sheet through a canonical economic purchase/receipt identity to avoid duplicate AP/inventory recognition. Five proposed cases R04-O100–O104 are added. See [Q11](FIN-R04-Q11-store-memo-grn.md).
