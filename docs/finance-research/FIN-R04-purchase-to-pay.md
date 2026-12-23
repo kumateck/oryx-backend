@@ -318,3 +318,8 @@ Q31 confirms that the existing CreditNote is a customer sales-return/rework docu
 ## FIN-R04-Q32 — GRN creation atomicity, replay and supplier-receipt boundary
 
 Q32 qualifies the raw/packaging GRN writer. WarehouseRepository.CreateGrn saves the header first, then validates MaterialBatchIds and saves batch.GrnId, quarantine and checklist state in a second SaveChanges without an explicit encompassing transaction. Missing/duplicate IDs or failure between saves can leave an orphan GRN; replay can reassign batches because already-linked batches are not rejected. The separate WhitePlacebo internal GRN is transactional, while StoreReceipt and ItemGRN remain distinct paths. The GRN header itself lacks supplier invoice amount/currency/settlement evidence and must not alone trigger AP. Six proposed cases R04-O222–O227 are added. Runtime failure injection and PostgreSQL concurrency remain unexecuted. See [Q32](FIN-R04-Q32-grn-atomicity.md).
+
+
+### Q32 correction — upstream raw/packaging receipt lineage
+
+FIN-REVIEW-01 RV01-C01 corrects the earlier raw/packaging receipt framing. The actual route is ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN. A distribution may span several invoice lines. Checklist's optional caller-supplied ShipmentInvoiceId is not compared with the distribution's invoice in the inspected create path. General ordinary checklist receipt does not reconcile batch total against distributed/invoice quantities; only make-up deliveries receive a specialized line/count check. Q32 adds R04-O228–O230 and gates Q32-G07–G09. See [Q32](FIN-R04-Q32-grn-atomicity.md) and [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md).
