@@ -283,3 +283,24 @@ Baseline: `33d42aa0d210247f469d31df99e2e89011a9fb3c`; Q26 partially linked PO li
 | `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated BillingSheet payment path; Q22 remains controlling |
 
 Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's payment mutation surface is record and review; rejected/pending non-BillingSheet references remain in the duplicate identity query and unique index; PaymentBalanceQuery sums Approved rows only; PayableType/PayableId is polymorphic and has no direct FK to each payable table. Q27 is bounded and does not establish deployed data impact, exhaustive internal writers or external settlement outcomes. No tests executed.
+
+
+## FIN-R04-Q28 — supplier invoice identity and duplicate payable prevention
+
+Baseline: `755b5e2c01067b04a8621c164a2204e4e9c9b315`; Q27 payment rejection/reversal is present on target. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/PurchaseOrders/PurchaseOrderInvoice.cs` | `aa39616db29f7ca0075d9235d8656abecd073bbc` | PO invoice code, PO link, batch and charges |
+| `DOMAIN/Entities/PurchaseOrders/Request/CreatePurchaseOrderInvoiceRequest.cs` | `8eb86384377e542b2f7c2a2311a517ee5d04e2d3` | Caller-supplied PO invoice code and lines |
+| `DOMAIN/Entities/PurchaseOrders/BillingSheet.cs` | `c37c1aec4435145c078c080568460f492a993300` | BillingSheet code and InvoiceId link |
+| `DOMAIN/Entities/Shipments/ShipmentDocument.cs` | `015b3254b73fda526b5a855ce0b20221bdf117ea` | ShipmentInvoice code/supplier/amount |
+| `APP/Repository/ProcurementRepository.cs` | `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7` | PO invoice create/update and BillingSheet create checks |
+| `APP/Services/Procurement/ShipmentInvoiceCreation.cs` | `98a85c704b787c98e65f560c9aaaf598222dd952` | ShipmentInvoice create-time Code check |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Three separate supplier payable resolvers |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Distinct PayableType identities |
+| `INFRASTRUCTURE/Migrations/ApplicationDbContextModelSnapshot.cs` | `ea72b561847efde8c6f49c5d1d97e4e85f31264f` | No unique PO invoice Code/ShipmentInvoice Code/BillingSheet InvoiceId index |
+| `API/Controllers/ProcurementController.cs` | `910816592ace96b63acc03f9b4362298a8` | PO invoice create/update/delete routes |
+| `tests/APP.Tests/Repository/BillingSheetPricingTests.cs` | `9e2c6e8ae3566e03b6fecb4c519e1c44f5e7868e` | Read/pricing tests, no duplicate InvoiceId case in inspected file |
+| `tests/APP.Tests/Repository/ShipmentInvoiceCreationTests.cs` | `73eeedb267a98841e43733e03e4b1f72b3728e98` | Creation tests, no duplicate Code case in inspected file |
+
+Observed: PO invoice create/update has no duplicate Code check and the model snapshot has no unique Code index; ShipmentInvoice create has an application-level duplicate Code check but no unique database index and update has no duplicate check; BillingSheet create checks InvoiceId in application code but snapshot index is non-unique. Payment resolves the three document types as separate payable classes. These findings establish bounded source behavior, not production duplicates or deployed index state. No tests executed.
