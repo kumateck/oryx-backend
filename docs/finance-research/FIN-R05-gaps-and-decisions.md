@@ -45,3 +45,22 @@ Tally remains the financial system of record. No implementation, journal posting
 | R05-G12 | Critical, V/S: dispatch and POD record separate batch quantities, but no accounting recognition policy is evidenced | Finance/legal approve contract-specific control-transfer event, acceptance/shortage/damage treatment, effective date and partial-delivery allocation | Finance + Legal / R05 |
 | R05-G13 | High, V: credit-note sold-batch lookup uses waybill/POD or dispatched packing-list quantity and resolves commercial/legacy invoice price | Reconcile sales-return quantities and value to original invoice/open item, including partial delivery, multiple loading records and multiple waybills | AR + FG / R05 |
 | R05-G14 | High, S: old and current dispatch workflows coexist with different invoice links and void/dispatch controls | Inventory active tenants, callers, migration history and deployed usage; obtain matched invoice, packing list, loading, waybill, POD, credit note and Tally examples | Engineering + Finance / R05 |
+
+
+## Q03 additions — customer receipt identity and settlement
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G15 | Critical, V: PaymentBalanceQuery treats Approved Payment as paid without bank settlement/statement evidence in the inspected model | Define customer receipt recognition, settlement, value date and reconciliation evidence; separate approval from cash settlement | Treasury + AR / R05,R08 |
+| R05-G16 | Critical, V: one Payment row has one PayableType/PayableId; no receipt parent or allocation table is present in inspected model | Define one external receipt identity with one-or-many open-item allocations, deterministic partial amounts and unapplied remainder | Treasury + AR / R05,R08 |
+| R05-G17 | High, V: reference uniqueness is scoped to payable type/id/reference, not a unique external bank receipt | Prevent one bank statement line from being recorded more than once across invoices; preserve split allocations without duplicating cash | Treasury + Engineering / R05,R08 |
+| R05-G18 | High, V: Payment records method and free-text reference but no bank account, statement line, external transaction ID or settlement date | Inventory integrations and define bank/cash/cheque evidence and matched-state contract | Treasury + Engineering / R08 |
+| R05-G19 | High, V/S: PaymentBalanceQuery clamps outstanding to zero; no customer advance/unapplied receipt identity is present in inspected model | Define overpayment, deposit, customer advance, unapplied credit, refund and allocation treatment without losing credit balances | AR + Treasury / R05 |
+| R05-G20 | High, S: tests cover generic payable balances and basic legacy invoice credit but not customer bank receipt allocation/reconciliation | Add customer-specific fixtures for split receipts, statement match, unapplied advance, cheque/cash, refunds, chargebacks and both invoice populations | QA + AR / R05 |
+
+## Additional decisions requiring Finance/Treasury evidence
+
+- D05-08: Which timestamp establishes receipt recognition: entered date, customer remittance date, bank value date, bank settlement date, approval date or allocation date?
+- D05-09: Can one external receipt settle multiple invoices, and can one invoice be settled by multiple external receipts? Define allocation order and stable identity.
+- D05-10: How are customer deposits/advances, unapplied balances, overpayments, refunds and chargebacks represented and reconciled?
+- D05-11: Which evidence is required for bank transfer, cheque, cash and card, including bank account, statement line, value date and cleared/returned status?

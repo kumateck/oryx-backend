@@ -53,3 +53,23 @@ Passing these scenarios would establish only the tested source identity and reco
 | R05-O28 | Credit note is prepared against a partially delivered commercial or legacy sale | Sold-batch quantity and original invoice price trace to the correct source; prevent credit beyond eligible delivered/sold quantity; keep AR credit allocation and refund separate |
 
 These are proposed specifications only; they do not assert revenue recognition or statutory journal outcomes.
+
+
+## Q03 — customer receipt and bank-settlement scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O29 | Partial and full customer receipt against one legacy Invoice | Payment portions reconcile by currency and invoice; pending approval does not reduce balance; final approved amount reconciles exactly |
+| R05-O30 | One external bank receipt is split across two or more customer invoices | One canonical bank receipt is linked to several allocations; total allocations cannot exceed cleared receipt amount |
+| R05-O31 | Same bank statement line/reference is submitted twice against the same invoice | Duplicate external evidence is rejected idempotently, including retries after timeout |
+| R05-O32 | Same bank statement line is submitted against two different invoices | Cross-invoice duplicate is detected; valid split requires explicit shared receipt identity and allocation rows |
+| R05-O33 | Payment is approved but not yet bank-settled or statement-matched | Operational approval, cash receipt, bank settlement and AR allocation remain distinct; no false bank-reconciled state |
+| R05-O34 | Cheque is recorded, later clears or is returned unpaid | Receipt/AR treatment follows approved clearance and reversal policy; returned cheque restores the correct open balance |
+| R05-O35 | Cash receipt is deposited and appears on a bank statement | Cash custody and deposit-to-bank transfer reconcile without creating a second customer receipt |
+| R05-O36 | Customer pays before an invoice exists | Record an unapplied advance/customer credit with customer, currency and receipt evidence; apply/refund later without creating a fictitious invoice |
+| R05-O37 | Receipt exceeds eligible open invoice balances | Preserve unapplied remainder or approved refund/advance; never silently clamp or discard customer credit |
+| R05-O38 | Approved customer receipt is later reversed or charged back | Append linked reversal/chargeback and restore the correct receivable; preserve original receipt and bank evidence |
+| R05-O39 | Receipt currency differs from customer preferred/reporting currency | Preserve source amount/currency and apply approved dated FX rules; reconcile rounding and realized differences |
+| R05-O40 | Customer receipt register, invoice open items, bank statement and Tally receipt vouchers are reconciled | Reconcile by stable receipt ID, allocation ID, invoice/open-item ID, currency, value date and status; unexplained difference blocks acceptance |
+
+These are proposed specifications only. They do not approve recognition date, bank settlement policy, journal mapping or Tally cutover.
