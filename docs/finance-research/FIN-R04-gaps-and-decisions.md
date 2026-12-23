@@ -228,3 +228,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q24-G04:** define gross AP, net supplier remittance, VAT-WHT, income-tax WHT, retention and tax payable/certificate/remittance events.
 - **Q24-G05:** obtain sanitized supplier invoices, VAT/E-VAT evidence, WHT certificates, tax receipts, Tally postings and bank evidence.
 - **Q24-G06:** independent Ghana tax adviser/accountant approves rates, thresholds, exemptions, certificates, statutory calendars and regression cases.
+
+
+## FIN-R04-Q25 payment rejection, retry, reversal and payable-integrity gates
+
+- **Q25-G01 — rejected-payment retry identity:** the non-BillingSheet duplicate query and filtered unique index include rejected/pending rows; define safe retry/reference reuse without deleting history.
+- **Q25-G02 — bank-return and failed-instruction lifecycle:** define evidence, returned/failed/recall/chargeback states and AP restoration point; Q21's approval-versus-settlement distinction remains controlling.
+- **Q25-G03 — immutable reversal:** define linked reversal/adjustment event and original-payment retention; no destructive edit/delete of approved payment evidence.
+- **Q25-G04 — polymorphic payable integrity:** define canonical source identity, orphan detection, soft-delete/amendment handling and anti-join reconciliation for PayableType/PayableId.
+- **Q25-G05 — status consistency:** define invariant between PaymentStatus, Approved, approval stages and balance/report inclusion; detect inconsistent rows.
+- **Q25-G06 — independent acceptance evidence:** obtain sanitized bank, supplier and Tally examples and independent Finance/QA approval; none accessed in Q25.
