@@ -72,6 +72,9 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 36 additional targeted cases across Q02–Q05, extending the 40 initial scenarios to 76 proposed cases.
 - [Q05 supplier credits, advances and payment-register boundary](FIN-R04-Q05-supplier-credits-advances.md) — distinguishes customer return credit notes from supplier AP credits, and documents advance/payment-register/spend-report gaps.
 
+## Corrections
+- [FIN-REVIEW-01 corrections](FIN-REVIEW-01-corrections.md) — read with FIN-R02 to FIN-R04. Corrects the raw-material receipt route (Q19) and payment self-approval (Q25), extends the receivables, payee, tax and report-history findings, and lists missing topics, owner decisions and a proposed order of work. It takes precedence where documents differ.
+
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
 

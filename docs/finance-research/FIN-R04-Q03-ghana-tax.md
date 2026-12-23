@@ -1,5 +1,7 @@
 # FIN-R04-Q03 — Ghana statutory procurement and supplier-tax evidence
 
+> **Correction (2026-12-23):** the 5.5% and 8% residuals in section 3 are probably the same 7-point withholding applied to an earlier and the current VAT rate. Adviser confirmation is still required. See [RV01-C07](FIN-REVIEW-01-corrections.md).
+
 Date checked: 2026-12-23. Jurisdictional evidence: Ghana. Status: primary-source research; accountant/tax-specialist applicability approval required. This document does not give a tax opinion and must not be used to hardcode a tax rate without effective-date and taxpayer qualification.
 
 ## 1. Source hierarchy and date control

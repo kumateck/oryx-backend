@@ -265,3 +265,6 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q28-G04:** reconcile AP/AR/cashflow as-of valuation and supplier spend payment-date valuation; define realized/unrealized FX separately.
 - **Q28-G05:** define effective-dated base-currency change control and historical report reproducibility.
 - **Q28-G06:** define separate rate/base-currency permissions, maker-checker and role grants; obtain sanitized Tally/bank/rate-source samples.
+
+## FIN-REVIEW-01 corrections
+Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 are in [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md) under the `RV01-` prefix. No earlier gap or gate is closed by them.
