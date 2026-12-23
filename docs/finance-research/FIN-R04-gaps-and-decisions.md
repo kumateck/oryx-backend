@@ -125,3 +125,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q12-G03 — provider party identity:** verify ServiceProvider legal identity and mapping to Supplier/Vendor without inferred merges or duplicate open items.
 - **Q12-G04 — service invoice and tax:** establish invoice, accepted amount, tax/withholding, retention and payment allocation evidence.
 - **Q12-G05 — AP integration:** decide whether service obligations join shared AP through a controlled adapter or remain separate; no Paid-flag backfill.
+
+
+## FIN-R04-Q13 service proforma and accepted-service value gates
+- **Q13-G01 — proforma-to-memo value:** decide whether memo agreed service/material values must equal approved proforma values or require a controlled variance/accepted-work adjustment with reason and approval.
+- **Q13-G02 — provider notification delivery:** qualify persisted request versus email delivery, retry/outbox and evidence; API success is not proof of provider receipt.
+- **Q13-G03 — automatic proforma approval:** product/Finance owner must approve the no-workflow auto-approval risk treatment; it must not be represented as treasury approval.
+- **Q13-G04 — accepted service liability:** define final value from execution, verified completion, requester acceptance and actual consumed-material quantities/UOM/valuation.
+- **Q13-G05 — provider invoice and AP evidence:** obtain sanitized provider invoice, accepted work, tax/withholding/retention and Tally/bank match evidence.
