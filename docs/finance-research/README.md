@@ -7,6 +7,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 - Native double-entry finance is the proposed direction, not approved implementation. Separate source evidence, design proposals, accountant-approved policies and executed acceptance.
 - Preserve legacy documents, permissions, revision history, batch traceability, UOMs, and workflow behavior. Research must not silently redefine a business transition.
 - The coding agent must read the applicable findings, event catalogue, gaps and decisions before implementation. Never implement an illustrative posting as an approved accounting rule.
+
 - **FIN-D001 is binding:** preserve the existing FG packing-list, commercial costing and customer-confirmed management cost outputs. Separate statutory accounting valuation; no silent workflow or calculation replacement. Read [protected FG and costing requirements](FIN-D001-protected-fg-costing.md) before all workstream designs.
 
 ## Programme register
@@ -33,9 +34,13 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Financial event catalogue](FIN-R02-events.md)
 - [Gap and decision register](FIN-R02-gaps.md)
 - [Pinned evidence index and remaining inspection scope](FIN-R02-evidence.md)
+
 - [Successor baseline qualification and closure assessment](FIN-R02-qualification-01.md)
+
 - [Alternate writers, schema and desktop contracts](FIN-R02-qualification-02.md)
+
 - [Financial obligations, operational writers and consolidated exit](FIN-R02-qualification-03.md)
+
 - [Consolidated discovery closure and R03 research inputs](FIN-R02-closure.md)
 - [Individual event disposition register (119 IDs)](FIN-R02-event-disposition.md)
 
@@ -47,48 +52,66 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Proposed decisions and release gates](FIN-R03-decision-gates.md)
 
 ## FIN-R04 qualification addenda
-- [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md)
-- [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md)
-- [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md)
-- [Q05 supplier credits, advances and payment-register boundary](FIN-R04-Q05-supplier-credits-advances.md)
-- [Q06 Purchase-to-Pay event and implementation crosswalk](FIN-R04-Q06-event-crosswalk.md)
-- [Q07 alternate writers, database constraints and settlement evidence](FIN-R04-Q07-writer-qualification.md)
-- [Q08 historical AP/AR cutoff and Payment writer inventory](FIN-R04-Q08-historical-cutoff.md)
-- [Q09 legacy ShipmentInvoice PaidAt writer mismatch](FIN-R04-Q09-legacy-paid-writer.md)
-- [Q10 store-item Vendor P2P boundary](FIN-R04-Q10-store-vendor-p2p.md)
-- [Q11 store memo and ItemGRN source qualification](FIN-R04-Q11-store-memo-grn.md)
-- [Q12 service-provider memo paid flag](FIN-R04-Q12-service-memo.md)
-- [Q13 service proforma-to-memo value lineage](FIN-R04-Q13-service-value-lineage.md)
-- [Q14 legacy payment writers](FIN-R04-Q14-legacy-payment-writers.md)
-- [Q15 ShipmentInvoice PaidAt divergence](FIN-R04-Q15-shipment-paid-divergence.md)
-- [Q16 payable mutation after payment](FIN-R04-Q16-paid-payable-mutation.md)
-- [Q17 supplier beneficiary controls](FIN-R04-Q17-supplier-beneficiary-controls.md)
-- [Q18 supplier-return boundary](FIN-R04-Q18-supplier-return-boundary.md)
-- [Q19 receipt-to-invoice matching](FIN-R04-Q19-receipt-invoice-match.md)
-- [Q20 supplier statement and AP control](FIN-R04-Q20-supplier-statement-reconciliation.md)
-- [Q21 bank settlement evidence](FIN-R04-Q21-bank-settlement-evidence.md)
-- [Q22 BillingSheet charge allocation](FIN-R04-Q22-charge-allocation.md)
-- [Q23 StoreReceipt approval and auto-posting](FIN-R04-Q23-store-receipt-auto-approval.md)
-- [Q24 supplier tax and withholding settlement](FIN-R04-Q24-tax-withholding-settlement.md)
-- [Q25 Payment auto-approval and maker-checker](FIN-R04-Q25-payment-auto-approval.md)
-- [Q26 partially linked PO lifecycle](FIN-R04-Q26-po-partial-link-lifecycle.md)
-- [Q27 payment rejection, retry, reversal and payable integrity](FIN-R04-Q27-payment-rejection-reversal.md)
-- [Q28 FX valuation and report completeness](FIN-R04-Q28-fx-valuation.md)
-- [Q29 supplier invoice identity and duplicate payable prevention](FIN-R04-Q29-supplier-invoice-identity.md)
-- [Q30 payment allocation integrity, concurrency and persistence failures](FIN-R04-Q30-payment-allocation-integrity.md)
-- [Q31 supplier credits, advances, returns and refunds](FIN-R04-Q31-supplier-credits-advances.md)
-- [Q32 GRN atomicity, invoice lineage and receipt quantity](FIN-R04-Q32-grn-atomicity.md)
-- [Q33 cashflow migration backfills, approval routing and direct mutation classification](FIN-R04-Q33-cashflow-migration-backfills.md)
-- [Q34 PO invoice valuation, line matching and due-date basis](FIN-R04-Q34-po-invoice-valuation.md)
-- [Q35 BillingSheet charge payee attribution and AP integrity](FIN-R04-Q35-billingsheet-charge-payee.md)
+
+- [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md) — repository-pinned requisition, sourcing, PO invoice, shipment invoice, billing-sheet, receipt, payment and AP aging paths.
+- [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md) — GRA VAT Act 1151 guidance, WHT, import VAT, ICUMS and Companies Act accounting-record implications; conflicting-source gate retained.
+- [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — detailed canonical scenarios R04-O041–O191.
+- [Q05 supplier credits, advances and payment-register boundary](FIN-R04-Q05-supplier-credits-advances.md) — distinguishes customer return credits from supplier AP credits and documents advances/payment-register gaps.
+- [Q06 Purchase-to-Pay event and implementation crosswalk](FIN-R04-Q06-event-crosswalk.md) — maps R02 E001–E017 and R03 route boundaries to FIN-R04 findings and inherited gates.
+- [Q07 alternate writers, database constraints and settlement evidence](FIN-R04-Q07-writer-qualification.md) — memo receipts, payment-reference identity, supplier bank CRUD and bank-settlement linkage.
+- [Q08 historical AP/AR cutoff and Payment writer inventory](FIN-R04-Q08-historical-cutoff.md) — revalidates FIN-R02 F01 and historical reporting cutoffs.
+- [Q09 legacy ShipmentInvoice PaidAt writer mismatch](FIN-R04-Q09-legacy-paid-writer.md) — separates direct paid flags from Payment subledger and bank evidence.
+- [Q10 store-item Vendor P2P boundary](FIN-R04-Q10-store-vendor-p2p.md) — separate Vendor/ItemShipmentInvoice/ItemBillingSheet workflow.
+- [Q11 store memo and ItemGRN source qualification](FIN-R04-Q11-store-memo-grn.md) — paid flags, receipt creation, invoice references and AP evidence.
+- [Q12 service-provider memo paid flag](FIN-R04-Q12-service-memo.md) — service memo Paid flag, settlement evidence and state contract.
+- [Q13 service proforma-to-memo value lineage](FIN-R04-Q13-service-value-lineage.md) — provider proforma approval, memo values and execution acceptance.
+- [Q14 legacy payment writers](FIN-R04-Q14-legacy-payment-writers.md) — shared Payment rows versus item-shipment, store-memo and service-memo paid markers.
+- [Q15 ShipmentInvoice PaidAt divergence](FIN-R04-Q15-shipment-paid-divergence.md) — direct-paid endpoints versus Payment balances and AP reports.
+- [Q16 payable mutation after payment](FIN-R04-Q16-paid-payable-mutation.md) — invoice/billing-sheet mutation and soft-delete after Payment exists.
+- [Q17 supplier beneficiary controls](FIN-R04-Q17-supplier-beneficiary-controls.md) — bank-detail master controls, change approval and Payment-to-beneficiary lineage.
+- [Q18 supplier-return boundary](FIN-R04-Q18-supplier-return-boundary.md) — supplier returns/credits versus internal production and store returns.
+- [Q19 receipt-to-invoice matching](FIN-R04-Q19-receipt-invoice-match.md) — distribution, checklist, batch and invoice matching.
+- [Q20 supplier statement and AP control](FIN-R04-Q20-supplier-statement-reconciliation.md) — supplier statement, AP balance and payment evidence reconciliation.
+- [Q21 bank settlement evidence](FIN-R04-Q21-bank-settlement-evidence.md) — approved payments versus cleared bank settlement and reconciliation.
+- [Q22 BillingSheet charge allocation](FIN-R04-Q22-charge-allocation.md) — per-charge payments, partial settlement and shared bank-reference behavior.
+- [Q23 StoreReceipt approval and auto-posting](FIN-R04-Q23-store-receipt-auto-approval.md) — receiving approval and stock-posting boundaries.
+- [Q24 supplier tax and withholding settlement](FIN-R04-Q24-tax-withholding-settlement.md) — supplier withholding, tax treatment and settlement evidence.
+- [Q25 Payment auto-approval and maker-checker](FIN-R04-Q25-payment-auto-approval.md) — missing workflow configuration, self-approval and authorization controls.
+- [Q26 partially linked PO lifecycle](FIN-R04-Q26-po-partial-link-lifecycle.md) — PO, invoice and shipment partial-link lifecycle.
+- [Q27 payment rejection, retry, reversal and payable integrity](FIN-R04-Q27-payment-rejection-reversal.md) — payment state transitions and reversal evidence.
+- [Q28 FX valuation and report completeness](FIN-R04-Q28-fx-valuation.md) — transaction/reporting rates and missing-rate exceptions.
+- [Q29 supplier invoice identity and duplicate payable prevention](FIN-R04-Q29-supplier-invoice-identity.md) — document-code uniqueness and cross-document payable identity.
+- [Q30 payment allocation integrity, concurrency and persistence failures](FIN-R04-Q30-payment-allocation-integrity.md) — overpayment checks, Serializable transactions and exception handling.
+- [Q31 supplier credits, advances, returns and refunds](FIN-R04-Q31-supplier-credits-advances.md) — customer credit notes versus supplier AP credit/advance/refund events.
+- [Q32 GRN atomicity, invoice lineage and receipt quantity](FIN-R04-Q32-grn-atomicity.md) — GRN atomicity, distribution lineage, batch replay and quantity reconciliation.
+- [Q33 cashflow migration backfills, approval routing and direct mutation classification](FIN-R04-Q33-cashflow-migration-backfills.md) — historical currency/due-date backfills and mutation boundaries.
+- [Q34 PO invoice valuation, line matching and due-date basis](FIN-R04-Q34-po-invoice-valuation.md) — PO item linkage, charge valuation, currency and due-date semantics.
+- [Q35 BillingSheet charge payee attribution and AP integrity](FIN-R04-Q35-billingsheet-charge-payee.md) — charge-level payee identity and AP reporting under the actual legal party.
+
+## Handoff rule
+Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
+
 
 ## FIN-R04 deliverables — Purchase-to-Pay
-- [Comprehensive P2P research](FIN-R04-purchase-to-pay.md)
-- [Pinned evidence register](FIN-R04-evidence.md)
-- [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md)
-- [Synthetic acceptance oracles](FIN-R04-oracles.md)
+- [Comprehensive P2P research](FIN-R04-purchase-to-pay.md) — bounded lifecycle research from demand and sourcing through receipt, invoice, AP, payment, settlement and reconciliation; proposed accounting treatment separated from approved policy.
+- [Pinned evidence register](FIN-R04-evidence.md) — FIN-R02/R03 baseline and selected ORYX source pins, observed behavior and remaining source qualification.
+- [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — recorded research gaps, decision subjects and tranche-specific gates; no silent closure of inherited gates.
+- [Synthetic acceptance oracles](FIN-R04-oracles.md) — 248 conditional scenarios and reconciliation equations; tests not executed.
 
-FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Its canonical proposed oracle register contains 248 unique scenarios, R04-O01–O248; tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
+FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02–Q05 add source qualification, statutory evidence and 36 further proposed oracles (76 total); Q07 adds eight proposed writer/settlement cases (84 total); Q08 adds five historical-cutoff cases (89 total); Q09 adds five legacy-paid-writer cases (94 total); Q10 adds five store-vendor P2P cases (99 total); Q11 adds five memo/ItemGRN cases (104 total); Q12 adds five service-provider memo cases (109 total); Q13 adds five service proforma/value-lineage cases (114 total); Q14 adds eight legacy payment-writer cases (122 total); Q15 adds five shipment PaidAt divergence cases (127 total); Q16 adds five paid-payable mutation cases (132 total); Q17 adds five supplier-beneficiary control cases (137 total); Q18 adds five supplier-return boundary cases (142 total); Q19 adds five receipt/invoice matching cases (147 total); Q20 adds seven supplier statement/AP control cases (154 total); Q21 adds seven payment settlement/evidence cases (161 total); Q22 adds seven billing-sheet allocation cases (168 total); Q23 adds five StoreReceipt auto-approval/batch-posting cases (173 total); Q24 adds seven supplier tax/withholding cases (180 total); Q25 adds five Payment auto-approval/control cases (185 total); Q26 adds six partially linked PO lifecycle cases (191 total); Q27 adds six payment rejection/retry/reversal and payable-integrity cases (197 total); Q28 adds six FX valuation/completeness cases (203 total); Q29 adds six supplier-invoice identity and duplicate-payable cases (209 total); Q30 adds six payment allocation/concurrency/persistence cases (215 total); Q31 adds six supplier credit/advance/refund isolation cases (221 total); Q32 adds nine GRN atomicity, invoice-lineage and receipt-quantity cases (230 total); Q33 adds six migration/approval/mutation classification cases (236 total); Q34 adds six PO invoice valuation/matching cases (242 total); Q35 adds six BillingSheet charge payee/AP integrity cases (248 total). Tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
+
+## Corrections
+- [FIN-REVIEW-01 corrections](FIN-REVIEW-01-corrections.md) — read with FIN-R02 to FIN-R04. Corrects the raw-material receipt route (Q19) and payment self-approval (Q25), extends receivables, payee, tax and report-history findings, and lists missing topics, owner decisions and proposed order of work. It takes precedence where documents differ.
+
+
+### FIN-R04 oracle register map
+
+The 248 proposed scenario IDs are held in two canonical registers:
+- `R04-O01–O040` and `R04-O192–O248`: [FIN-R04-oracles.md](FIN-R04-oracles.md).
+- `R04-O041–O191`: [FIN-R04-Q04-oracles.md](FIN-R04-Q04-oracles.md).
+
+Together they form one contiguous, unique range O01–O248. Local copies inside Q qualification documents are explanatory copies, not additional scenarios. All remain unexecuted and unaccepted pending the named gates.
+
 
 ## FIN-R05 — Order-to-Cash
 - [Q01 — Commercial transaction invoices, receivables and credit-note boundary](FIN-R05-Q01-commercial-invoice-receivables.md)
@@ -97,9 +120,3 @@ FIN-R04 remains a bounded research tranche, not accepted accounting policy or im
 - [Synthetic acceptance and reconciliation oracles](FIN-R05-oracles.md)
 
 Q01 is a source-qualified first tranche only. It identifies an apparent split between CommercialTransaction invoice codes and the legacy Invoice/Payment/AR population, and confirms that customer credit notes are not integrated into the current outstanding-balance calculation. This is a repository-path finding, not proof of deployed balances, legal revenue recognition, or customer-specific accounting policy. FIN-R05 remains in progress; no policy, implementation, release or Tally cutover is authorized.
-
-## Handoff rule
-Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
-
-## Corrections
-- [FIN-REVIEW-01 corrections](FIN-REVIEW-01-corrections.md) — read with FIN-R02 to FIN-R04. Where applicable, this takes precedence over earlier findings.
