@@ -20,9 +20,9 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R05 | Order-to-cash | **Research in progress:** Q01–Q12 qualify invoice/receivables, dispatch/POD, receipts, credit notes, credit terms, invoice correction/void, account reconciliation, CRM quotation/order lineage, pricing governance, discount/order-edit controls, customer advances/refunds and Tally/ledger handoff; independent acceptance and implementation remain held |
 | FIN-R06 | Inventory and landed cost | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R07 | Manufacturing and batch costing | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R08 | Treasury, bank, FX | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R08 | Treasury, bank, FX | Trade finance, loans and leases researched: [FIN-R08](FIN-R08-trade-finance-loans-leases.md). Bank and currency in Annex B. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R09 | Ghana tax/statutory localization | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
-| FIN-R10 | Payroll, assets, expenses, budgets | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
+| FIN-R10 | Payroll, assets, expenses, budgets | Expenses, assets and projects researched: [FIN-R10](FIN-R10-expenses-assets-projects.md). Payroll entries and budgets pending. Defaults in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R11 | Close, reporting, audit and controls | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 | FIN-R12 | Tally migration and retirement | Detailed research pending. Working defaults and existing-source map in [FIN-PLAN-01](FIN-PLAN-01-first-release.md) |
 
