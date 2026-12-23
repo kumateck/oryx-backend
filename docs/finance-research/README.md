@@ -16,7 +16,7 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 | FIN-R01 | Global benchmarking and target architecture | Initial directional research, summarized below; vendor claims require primary-source validation before selection |
 | FIN-R02 | Repository financial discovery | Consolidated discovery delivered for review; 119-ID disposition; formal closure and implementation held on X01–X06 |
 | FIN-R03 | Ledger and accounting architecture | Bounded design research prepared for review; 119-ID crosswalk, conditional oracles; acceptance and implementation held |
-| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q24 qualification documents; independent acceptance and release gates remain open |
+| FIN-R04 | Purchase-to-pay | Bounded source and statutory research with Q01–Q25 qualification documents; independent acceptance and release gates remain open |
 | FIN-R05 | Order-to-cash | Pending |
 | FIN-R06 | Inventory and landed cost | Pending |
 | FIN-R07 | Manufacturing and batch costing | Pending |
@@ -52,6 +52,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [Proposed decisions and release gates](FIN-R03-decision-gates.md)
 
 ## FIN-R04 qualification addenda
+- [Q25 payment rejection, retry, reversal and payable integrity](FIN-R04-Q25-payment-rejection-reversal.md) — qualifies the Payment state model, rejection effect, duplicate-reference retry constraints, reversal evidence and polymorphic payable identity.
 - [Q06 Purchase-to-Pay event and implementation crosswalk](FIN-R04-Q06-event-crosswalk.md) — maps R02 E001–E017 and R03 route boundaries to FIN-R04 source findings and inherited release gates.
 - [Q07 alternate writers, database constraints and settlement evidence](FIN-R04-Q07-writer-qualification.md) — qualifies memo receipts, payment-reference identity, supplier bank CRUD and the missing bank-settlement link.
 - [Q08 historical AP/AR cutoff and Payment writer inventory](FIN-R04-Q08-historical-cutoff.md) — revalidates FIN-R02 F01 against current source and adds temporal acceptance cases.
