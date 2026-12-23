@@ -1,0 +1,59 @@
+# FIN-R04 — Purchase-to-Pay gaps and proposed decisions
+
+Date: 2026-12-23. Status: open research register. Items below are not approved accounting policies or implementation authorization.
+
+## Carried decisions and protected boundaries
+
+- FIN-D001 remains binding and unchanged.
+- FIN-R03 F03-D01–D12 remain proposals pending their named gates.
+- FIN-R03 X01–X06 remain open; FIN-R02 is not exhaustively closed.
+- FIN-R03 E001–E017 remain the R04-owned event identities. This register does not replace or renumber them.
+- Tally remains authoritative for financial books until signed FIN-R12 cutover.
+
+## Gap register
+
+| ID | Gap / question | Evidence currently available | Required disposition / owner |
+|---|---|---|---|
+| R04-G01 | Complete committed writer inventory for requisitions, awards, POs and amendments | SCM-11/14 targeted repository evidence | Engineering: all API, desktop, SQL, jobs, import and repair writers |
+| R04-G02 | Exact PO revision and supplier acknowledgement effective semantics | SCM-14 selected source and Oracle/Microsoft/SAP benchmarks | Procurement + legal: binding/effective contract policy and immutable history |
+| R04-G03 | Supplier invoice identity, duplicate prevention and corrected invoice lifecycle | PO invoice model and shipment invoice source | Finance + engineering: legal invoice key, aliases, constraints and concurrency |
+| R04-G04 | Exact invoice-to-PO/receipt matching at line/schedule/lot slice | Selected model includes PO invoice batches/charges; matching coverage incomplete | Finance + QA + engineering: three-/four-way policy, tolerances and exception owners |
+| R04-G05 | Receipt automatic approval when no workflow configured | Receiving method explicitly supports automatic path | Owner: decide whether default automatic receipt is acceptable; map tenant configuration and authority |
+| R04-G06 | GRN split saves and receipt atomicity across all entry points | FIN-R02 identified split GRN saves; selected receiving method saves stock/log together | Engineering: all writers, transaction boundaries, crash/retry and reconciliation |
+| R04-G07 | Supplier advances, deposits and proforma payments | Payment model and R03 E004 route | Accountant: classification, open-item model, application and refund policy |
+| R04-G08 | Payment auto-approval when workflow missing/empty | RecordPayment explicitly auto-approves and logs reason | Finance/security: fail-closed or separately authorized policy; no automatic inference |
+| R04-G09 | BillingSheet duplicate payment-reference exception | Duplicate check excludes BillingSheet in selected method | Engineering: determine intended uniqueness and all alternate protections |
+| R04-G10 | Payment record vs payment instruction vs bank debit vs allocation | Payment schema stores operational method/reference/status | Treasury/engineering: bank evidence and independent settlement reconciliation |
+| R04-G11 | Supplier beneficiary change verification | R02 selected supplier banking methods; no independent verification shown there | Finance/security: change approval, independent callback/evidence, cooling and audit |
+| R04-G12 | Supplier credit, refunds, debit notes and rejected goods | R03 E013–E016; exact refund writer unresolved | Finance + engineering: source linkage, reversal and cash refund distinction |
+| R04-G13 | Freight, clearing, duty, tax and ancillary charge allocation | SCM-13/15 and FIN-D001 P01–P05 | Finance: payee, capitalization, recoverability, allocation, rounding and FX |
+| R04-G14 | Title, risk, Incoterm and recognition date | Contract/Incoterm evidence not complete | Legal + accountant: per contract and applicable law; no generic assumption |
+| R04-G15 | Foreign currency and rate source across PI, invoice, clearing, payment and close | FIN-R03 functional/document currency proposal | Accountant: functional currency, rate hierarchy, date, precision and realized/unrealized FX |
+| R04-G16 | Ghana tax and withholding treatment for supplier invoices/services/imports | Not qualified in this tranche | Ghana tax specialist: current primary source, registration, recoverability and effective dates |
+| R04-G17 | Supplier statement and AP control reconciliation | No complete end-to-end statement writer/source evidence | Finance: invoice/credit/payment/advance matching and aging |
+| R04-G18 | Budget commitment and PO encumbrance interaction | R03 proposal and existing approval structures | Controller: select memorandum/commitment policy and release on partial fulfillment/cancel |
+| R04-G19 | Service procurement lifecycle | Goods-focused operational evidence | Department owner: milestones, deliverables, service acceptance, retention and tax |
+| R04-G20 | Tally AP opening balances, advances and open receipts | FIN-R12 pending | Finance + migration owner: signed supplier-level open-item bridge and control-account reconciliation |
+| R04-G21 | Role and segregation-of-duties matrix for procurement, invoice, beneficiary and payment | Operational permissions/approvals partly inspected | Security + finance: maker/checker, delegated scope, no self-approval, revocation |
+| R04-G22 | Period cutoff, late invoices and closed-period receipt/credit corrections | FIN-R03 ledger controls proposed | Controller: accrual cutoff, current-period adjustment and authorized reopen policy |
+
+## Proposed decision subjects
+
+| ID | Proposed direction for review | Not approved |
+|---|---|---|
+| R04-D01 | Demand, sourcing, award, PO, receipt, invoice, AP and payment are distinct bounded states and records | State machine implementation |
+| R04-D02 | Exact supplier/manufacturer/site/AVL/source/pack and award lineage is mandatory at sourcing and issue | Qualification policy details |
+| R04-D03 | Immutable PO and supplier document revisions with exact acknowledgements | Legal effectiveness |
+| R04-D04 | Three-way match baseline for goods, milestone acceptance for services, risk-based additional evidence | Tolerance values and legal mandate |
+| R04-D05 | GRNI only from eligible receipt/title slice under approved policy | Recognition date/account mapping |
+| R04-D06 | Supplier advances are independent open items and are applied by immutable allocation | Statutory classification |
+| R04-D07 | Approved payment is not bank settlement; bank evidence and supplier allocation are independent | Payment execution authority/integration |
+| R04-D08 | Beneficiary changes require independent verification and separate authorization | Exact cooling period and reviewer |
+| R04-D09 | One source charge is allocated once across eligible cost objects; no duplicate capitalization | Costing formula and tax recovery |
+| R04-D10 | Rejected goods, returns, supplier credits and cash refunds are separate linked effects | Exact liability/inventory/claim policy |
+| R04-D11 | All matching and payment caps are concurrency-safe and constraint-backed | Schema or code changes |
+| R04-D12 | AP close reconciles source completeness, supplier statements, open items, advances, GRNI and bank settlement | Close calendar and materiality thresholds |
+
+## Required evidence before decision acceptance
+
+Each decision needs: source code and caller evidence, applicable supplier/customer contract, current primary legal/accounting source where relevant, exact policy owner, synthetic expected outcome, failure/exception behavior, independent reviewer, effective date and explicit acceptance record. No silence, existing code behavior or vendor benchmark constitutes approval.
