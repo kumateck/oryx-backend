@@ -130,3 +130,8 @@ Disposition:
 ## FIN-R04-Q06 event crosswalk baseline
 
 Q06 maps inherited R02 events E001–E017 to R03 route classes and Q02–Q05 source observations. It explicitly preserves the distinction between operational events, supplier legal invoices, AP obligations, payment approvals, bank settlement, supplier credits and advances. It does not close FIN-R03 X01–X06/A01–A04 or authorize posting.
+
+
+## FIN-R04-Q07 alternate writer and settlement evidence
+
+Q07 adds exact pins for ProcurementRepository, PaymentRepository, payment and supplier-bank models/controllers, cashflow and shared-reference migrations, memo and StoreReceipt writers, supplier spend and existing tests. It qualifies the memo `PurchasedAt` path as an operational receipt flag that does not create a Payment row, confirms the filtered non-BillingSheet payment-reference index, and separates Payment approval from bank settlement. Q07 also records the bounded supplier-bank CRUD control limitations and the still-open raw SQL/import/desktop qualification. No production schema or live database was inspected.

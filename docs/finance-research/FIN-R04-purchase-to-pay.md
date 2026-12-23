@@ -188,3 +188,8 @@ The customer Costing credit note is not a supplier AP credit. The payment payabl
 ## FIN-R04-Q06 event and implementation crosswalk
 
 Q06 maps the 17 P2P event IDs E001–E017 in the inherited R02 register to R03 route classes, current source findings and unresolved recognition/settlement boundaries. The crosswalk is intended as a coding-agent navigation aid; it is not a posting policy or release authorization. FIN-R02/R03 gates remain open and Tally remains authoritative until signed FIN-R12 cutover.
+
+
+## FIN-R04-Q07 — alternate writers, schema and settlement
+
+Q07 qualifies the Payment reference index, BillingSheet charge-specific identity, PO invoice mutability, memo PurchasedAt alternate writer, StoreReceipt automatic posting, supplier bank-detail CRUD, and the distinction between Payment approval and bank settlement. Eight additional proposed cases R04-O77–O84 are added. These observations remain bounded to the inspected source pins; live PostgreSQL schema, complete writer inventory, desktop/offline contracts, bank reconciliation and production behavior are not qualified. See [Q07](FIN-R04-Q07-writer-qualification.md).

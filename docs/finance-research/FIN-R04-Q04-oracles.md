@@ -70,3 +70,17 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O74 | Supplier advance is paid and later allocated to a supplier invoice | Prevent double reduction of bank cash and AP; retain advance movement and invoice allocation trace |
 | R04-O75 | Supplier issues a refund against a prior advance or overpayment | Reconcile receipt to original supplier, currency, advance/overpayment and bank evidence; preserve audit trail |
 | R04-O76 | Supplier credit note changes taxable invoice amount | Preserve original invoice, credit-note tax components, effective tax rules, input-tax adjustment and supplier statement linkage |
+
+
+## Q07 additional writer and settlement cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O77 | Memo item marked purchased and stock received without Payment row | Reconcile operational memo source separately; never infer bank settlement from PurchasedAt |
+| R04-O78 | Approved Payment has no bank statement match | Show approved but unreconciled; exclude from bank-cleared cash |
+| R04-O79 | One reference covers distinct BillingSheetChargeIds | Permit distinct unpaid charges; reject repeated charge identity |
+| R04-O80 | Rejected non-BillingSheet payment reuses same payable/reference | Apply explicit reference lifecycle; preserve database uniqueness unless approved correction policy says otherwise |
+| R04-O81 | Payment workflow is missing or empty | Regression-test current auto-approval behavior and separately require finance-policy decision for supplier disbursement |
+| R04-O82 | Supplier bank details are changed | Require independent verification, maker/checker, effective-dated history and before/after audit |
+| R04-O83 | PO invoice is edited/deleted after recognition | Require immutable source evidence and controlled financial correction/reversal |
+| R04-O84 | StoreReceipt auto-posts without workflow | Prove single stock/ledger effect under retry and crash recovery; no automatic AP recognition |
