@@ -94,6 +94,41 @@ public class SendPurchaseOrderToSupplierTests
         Assert.Equal(PurchaseOrderStatus.Completed, stored.Status);
     }
 
+    [Fact]
+    public async Task SaveOnly_MarksOrderSentWithoutEmailing()
+    {
+        await using var context = CreateContext();
+        var order = await SeedApprovedOrderAsync(context);
+        var expected = DateTime.UtcNow.AddDays(10);
+
+        // An email service that would fail shows nothing is attempted.
+        var result = await CreateProcurement(context, new StubEmail(fail: true))
+            .SendPurchaseOrderToSupplier(new SendPurchaseOrderRequest { ExpectedDeliveryDate = expected }, order.Id, sendEmail: false);
+
+        Assert.True(result.IsSuccess);
+        context.ChangeTracker.Clear();
+        var stored = await context.PurchaseOrders.SingleAsync(po => po.Id == order.Id);
+        Assert.Equal(PurchaseOrderStatus.Completed, stored.Status);
+        Assert.Equal(expected, stored.ExpectedDeliveryDate);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProformaRequest_IsRecordedAndEmailedOnlyWhenAsked(bool sendEmail)
+    {
+        await using var context = CreateContext();
+        var order = await SeedApprovedOrderAsync(context);
+        var email = new StubEmail(fail: false);
+
+        var result = await CreateProcurement(context, email).SendProformaInvoiceToSupplier(order.Id, sendEmail);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(sendEmail ? 1 : 0, email.Sent);
+        context.ChangeTracker.Clear();
+        Assert.Equal(PurchaseOrderStatus.Delivered, (await context.PurchaseOrders.SingleAsync(po => po.Id == order.Id)).Status);
+    }
+
     private static async Task<PurchaseOrder> SeedApprovedOrderAsync(ApplicationDbContext context)
     {
         // PurchaseOrder.Supplier is auto-included and required, so the InMemory

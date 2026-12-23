@@ -136,7 +136,7 @@ public partial class InventoryProcurementRepository(
 
     // --- Trusted Vendor Specific ---
 
-    public async Task<Result> SendQuotationToVendor(Guid vendorId)
+    public async Task<Result> SendQuotationToVendor(Guid vendorId, bool sendEmail = true)
     {
         var sourceRequisition = await context.SourceInventoryRequisitions
             .AsSplitQuery()
@@ -159,7 +159,7 @@ public partial class InventoryProcurementRepository(
 
         try
         {
-            emailService.SendMail(sourceRequisition.Vendor.Name, sourceRequisition.Vendor.Email,
+            if (sendEmail) emailService.SendMail(sourceRequisition.Vendor.Name, sourceRequisition.Vendor.Email,
                 email.Subject, email.RenderBody(), email.Attachments(pdfService));
         }
         catch (Exception e)

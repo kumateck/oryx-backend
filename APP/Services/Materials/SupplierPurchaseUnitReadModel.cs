@@ -1,3 +1,4 @@
+using APP.Services.ApprovedVendorLists;
 using DOMAIN.Entities.Procurement.Suppliers;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ public static class SupplierPurchaseUnitReadModel
             row.PendingPurchaseUnit = pending.Count == 1 && !string.Equals(pending[0], row.PurchaseUnit,
                 StringComparison.OrdinalIgnoreCase) ? pending[0] : null;
         }
+        await ApprovedDefaultManufacturers.Apply(context, supplierId, rows);
         return rows;
     }
 }

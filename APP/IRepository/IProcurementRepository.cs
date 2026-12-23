@@ -53,8 +53,8 @@ public interface IProcurementRepository
     Task<Result<PurchaseOrderInvoiceDto>> GetPurchaseOrderInvoice(Guid invoiceId);
     Task<Result<Paginateable<IEnumerable<PurchaseOrderInvoiceDto>>>> GetPurchaseOrderInvoices(int page,
         int pageSize, string searchQuery, SupplierType? type);
-    Task<Result> SendPurchaseOrderToSupplier(SendPurchaseOrderRequest request, Guid purchaseOrderId);
-    Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId);
+    Task<Result> SendPurchaseOrderToSupplier(SendPurchaseOrderRequest request, Guid purchaseOrderId, bool sendEmail = true);
+    Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId, bool sendEmail = true);
     Task<Result> UpdatePurchaseOrderInvoice(CreatePurchaseOrderInvoiceRequest request, Guid invoiceId, Guid userId);
     Task<Result> DeletePurchaseOrderInvoice(Guid invoiceId, Guid userId);
 
