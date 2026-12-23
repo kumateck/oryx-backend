@@ -312,3 +312,8 @@ Q30 confirms positive safeguards: RecordPayment validates positive amount, payab
 ## FIN-R04-Q31 — supplier credits, advances, returns and refunds
 
 Q31 confirms that the existing CreditNote is a customer sales-return/rework document linked to customer batches and original selling prices, while MaterialReturnNote is an internal production return. The inspected Payment.PayableType and payable dispatcher contain BillingSheet, ShipmentInvoice, PurchaseOrderInvoice and CustomerInvoice, but no supplier advance/credit/refund class. The supplier/payment entity inventories and bounded code searches did not identify supplier-specific credit/advance/refund/debit-note entities or writers. This is bounded negative evidence, not exhaustive proof of absence. Six proposed cases R04-O216–O221 are added. Supplier legal/tax documents and Tally/bank evidence remain external gates. See [Q31](FIN-R04-Q31-supplier-credits-advances.md).
+
+
+### Q32 correction — upstream raw/packaging receipt lineage
+
+FIN-REVIEW-01 RV01-C01 corrects Q19's earlier use of store receipt evidence for raw/packaging materials. The actual route is ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN. A distribution may span several invoice lines. Checklist's optional caller-supplied ShipmentInvoiceId is not compared with the distribution's invoice in the inspected create path. General ordinary checklist receipt does not reconcile batch total against distributed/invoice quantities; only make-up deliveries receive a specialized line/count check. Q32 adds R04-O228–O230 and gates Q32-G07–G09. See [Q32](FIN-R04-Q32-grn-atomicity.md) and [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md).
