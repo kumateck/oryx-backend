@@ -201,3 +201,8 @@ The existing AR/AP aging and cashflow summary are calculated from operational in
 FIN-R02 F07 records no demonstrated general ledger and G20 requires signed Tally export/reconciliation. FIN-R03 proposes a native accounting architecture, but its decision and release gates remain open; its routes and journal oracles are conditional research artifacts. FIN-D001 remains binding and protects the existing finished-goods management costing and documents.
 
 Q12 adds R05-G67–G72 and R05-O137–O148; all scenarios are proposed and unexecuted. See [Q12 source qualification](FIN-R05-Q12-tally-ledger-handoff.md). Tally remains the financial system of record until independent reconciliation and cutover are signed.
+
+
+## 15. FIN-R05 bounded research exit assessment
+
+The current Q01–Q12 source-qualified tranche sequence is documented and merged. The consolidated assessment records 72 gaps, 148 proposed/unexecuted scenarios, all twelve PRs, external evidence dependencies and inherited FIN-R02/R03/R04 gates. This is not formal workstream closure or implementation release. See [FIN-R05 bounded research exit assessment](FIN-R05-exit-assessment.md). Tally remains the financial system of record and FIN-D001 remains binding.
