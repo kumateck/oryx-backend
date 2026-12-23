@@ -22,7 +22,7 @@ public class ServiceProformaInvoiceRepository(
     IEmailService emailService,
     IPdfService pdfService) : IServiceProformaInvoiceRepository
 {
-    public async Task<Result<Guid>> RequestServiceProformaInvoice(RequestServiceProformaInvoiceRequest request, Guid requestedById)
+    public async Task<Result<Guid>> RequestServiceProformaInvoice(RequestServiceProformaInvoiceRequest request, Guid requestedById, bool sendEmail = true)
     {
         var jobOrder = await context.JobOrders
             .AsSplitQuery()
@@ -93,6 +93,7 @@ public class ServiceProformaInvoiceRepository(
         context.JobOrders.Update(jobOrder);
 
         await context.SaveChangesAsync();
+        if (!sendEmail) return proformaInvoice.Id;
 
         // Send email to service provider requesting proforma invoice
         try

@@ -10,6 +10,7 @@ using DOMAIN.Entities.VendorQuotations;
 using DOMAIN.Entities.Vendors;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SHARED.Services.Identity;
 using Xunit;
 
@@ -96,6 +97,30 @@ public class StoreProcurementIntegrityTests
         var stored = await c.Memos.Include(m => m.Items).SingleAsync();
         Assert.Equal(Actor, stored.CreatedById); Assert.Single(stored.Items); Assert.Equal(5m, stored.Items[0].PricePerUnit);
         Assert.Equal("Vendor.Quotation.Used", (await repository.ReceiveQuotationFromVendor([new VendorQuotationResponseDto { Id = chosen.Id, Price = 1 }], chosen.VendorQuotationId, Actor)).Error.Code);
+    }
+
+    [Fact]
+    public async Task AVendorRequestIsSavedOnceWithoutAnEmailService()
+    {
+        await using var c = Context(); var s = await Seed(c); var repository = new InventoryProcurementRepository(c, MapperFor(c), null!, null!);
+        var id = (await repository.CreateInventoryPurchaseRequisition(Requisition(s), Actor)).Value;
+        await repository.CreateSourceRequisition(Source(id, s, s.paper, 10, s.first), Actor);
+        var currency = new DOMAIN.Entities.Currencies.Currency { Id = Guid.NewGuid(), Name = "Cedi", Symbol = "GHS" };
+        c.Add(currency); s.first.CurrencyId = currency.Id; await c.SaveChangesAsync();
+        c.ChangeTracker.Clear();
+        var saved = await repository.SendQuotationToVendor(s.first.Id, sendEmail: false);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Description : null);
+        Assert.NotNull((await c.SourceInventoryRequisitions.SingleAsync()).SentQuotationRequestAt);
+        Assert.Single(await c.VendorQuotations.ToListAsync());
+        Assert.False((await repository.SendQuotationToVendor(s.first.Id, sendEmail: false)).IsSuccess);
+    }
+
+    private static AutoMapper.IMapper MapperFor(ApplicationDbContext c)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(); services.AddHttpContextAccessor(); services.AddSingleton(c);
+        services.AddAutoMapper(_ => { }, typeof(APP.Mapper.OryxMapper));
+        return services.BuildServiceProvider().GetRequiredService<AutoMapper.IMapper>();
     }
 
     [Fact]

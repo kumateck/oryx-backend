@@ -38,7 +38,7 @@ public interface IRequisitionRepository
 
     Task<Result<SupplierQuotationRequest>> GetSuppliersWithSourceRequisitionItems(Guid supplierId);
 
-    Task<Result> SendQuotationToSupplier(Guid supplierId);
+    Task<Result> SendQuotationToSupplier(Guid supplierId, bool sendEmail = true);
 
     Task<Result<Paginateable<IEnumerable<SupplierQuotationDto>>>> GetSupplierQuotations(int page, int pageSize,
         SupplierType supplierType, bool received);

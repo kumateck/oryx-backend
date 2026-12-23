@@ -439,6 +439,22 @@ public class RequisitionController(IRequisitionRepository repository) : Controll
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
+    /// <summary>
+    /// Records a quotation request as sent without emailing the supplier.
+    /// </summary>
+    /// <param name="supplierId">The ID of the supplier.</param>
+    /// <returns>Returns a success or failure result.</returns>
+    [HttpPost("source/supplier/{supplierId}/send-quotation/without-email")]
+    [SupplierTypePermission(PermissionKeys.CanSendForeignQuotationRequest, PermissionKeys.CanSendLocalQuotationRequest)]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> SaveQuotationRequestWithoutEmail(Guid supplierId)
+    {
+        var result = await repository.SendQuotationToSupplier(supplierId, sendEmail: false);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     #endregion
 
     #region Supplier Quotation Management

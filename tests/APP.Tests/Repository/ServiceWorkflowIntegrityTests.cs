@@ -94,6 +94,54 @@ public class ServiceWorkflowIntegrityTests
     }
 
     [Fact]
+    public async Task AProformaRequestCanBeSavedWithoutEmailingTheProvider()
+    {
+        await using var c = Context();
+        var request = await Seed(c);
+        var provider = new DOMAIN.Entities.ServiceProviders.ServiceProvider { Id = Guid.NewGuid(), Name = "Cool Air" };
+        var currency = new DOMAIN.Entities.Currencies.Currency { Id = Guid.NewGuid(), Name = "Cedi", Symbol = "GHS" };
+        var service = new DOMAIN.Entities.Services.Service { Id = Guid.NewGuid(), Name = "HVAC", Code = "S1", Description = "" };
+        var order = new JobOrder { Id = Guid.NewGuid(), Code = "JO-4", Description = "Repair", IssuedBySignature = "", IssuedById = Actor, JobRequestId = request.Id, ServiceId = service.Id, Status = JobOrderStatus.QuotationSelected };
+        var quotation = new ServiceQuotation { Id = Guid.NewGuid(), JobOrderId = order.Id, ServiceProviderId = provider.Id, QuotationNumber = "Q", Notes = "", NegotiationNotes = "", IsSelected = true,
+            Status = QuotationStatus.Selected, CurrencyId = currency.Id };
+        order.SelectedQuotationId = quotation.Id;
+        var email = new CountingEmail();
+        using var users = new Microsoft.AspNetCore.Identity.UserManager<DOMAIN.Entities.Users.User>(
+            new OneUser(), null!, null!, null!, null!, null!, null!, null!, null!);
+        c.AddRange(currency, provider, service, order, quotation); await c.SaveChangesAsync();
+        var repository = new ServiceProformaInvoiceRepository(c, null!, users, email, null!);
+        var saved = await repository.RequestServiceProformaInvoice(new() { JobOrderId = order.Id, ServiceQuotationId = quotation.Id, Notes = "n" }, Actor, sendEmail: false);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Description : null);
+        Assert.Equal(ServiceProformaInvoiceStatus.Requested, (await c.ServiceProformaInvoices.SingleAsync()).Status);
+        // An email that fails is only logged here, so count the attempts.
+        Assert.Equal(0, email.Attempts);
+    }
+
+    private sealed class CountingEmail : APP.Services.Email.IEmailService
+    {
+        public bool IsConfigured => true;
+        public int Attempts { get; private set; }
+        public void SendMail(string name, string to, string subject, string body, List<(byte[] fileContent, string fileName, string fileType)> attachments) => Attempts++;
+        public void ProcessNotificationData(DOMAIN.Entities.Notifications.NotificationDto data) { }
+    }
+
+    /// <summary>Finds any user asked for; nothing else is used.</summary>
+    private sealed class OneUser : Microsoft.AspNetCore.Identity.IUserStore<DOMAIN.Entities.Users.User>
+    {
+        public Task<DOMAIN.Entities.Users.User> FindByIdAsync(string userId, CancellationToken token) => Task.FromResult(new DOMAIN.Entities.Users.User { Id = Guid.Parse(userId) });
+        public Task<DOMAIN.Entities.Users.User> FindByNameAsync(string name, CancellationToken token) => throw new NotSupportedException();
+        public Task<string> GetUserIdAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public Task<string> GetUserNameAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public Task SetUserNameAsync(DOMAIN.Entities.Users.User user, string name, CancellationToken token) => throw new NotSupportedException();
+        public Task<string> GetNormalizedUserNameAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public Task SetNormalizedUserNameAsync(DOMAIN.Entities.Users.User user, string name, CancellationToken token) => throw new NotSupportedException();
+        public Task<Microsoft.AspNetCore.Identity.IdentityResult> CreateAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public Task<Microsoft.AspNetCore.Identity.IdentityResult> UpdateAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public Task<Microsoft.AspNetCore.Identity.IdentityResult> DeleteAsync(DOMAIN.Entities.Users.User user, CancellationToken token) => throw new NotSupportedException();
+        public void Dispose() { }
+    }
+
+    [Fact]
     public async Task AProformaResponseOnlyChangesItsOwnLinesToSensibleValues()
     {
         await using var c = Context();

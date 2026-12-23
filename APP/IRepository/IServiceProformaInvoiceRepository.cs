@@ -6,7 +6,7 @@ namespace APP.IRepository;
 
 public interface IServiceProformaInvoiceRepository
 {
-    Task<Result<Guid>> RequestServiceProformaInvoice(RequestServiceProformaInvoiceRequest request, Guid requestedById);
+    Task<Result<Guid>> RequestServiceProformaInvoice(RequestServiceProformaInvoiceRequest request, Guid requestedById, bool sendEmail = true);
     Task<Result> RespondServiceProformaInvoice(RespondServiceProformaInvoiceRequest request);
     Task<Result> ApproveServiceProformaInvoice(ApproveServiceProformaInvoiceRequest request);
     Task<Result<Paginateable<IEnumerable<ServiceProformaInvoiceDto>>>> GetServiceProformaInvoices(int page, int pageSize,
