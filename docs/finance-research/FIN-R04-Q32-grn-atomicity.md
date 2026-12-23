@@ -1,6 +1,6 @@
-# FIN-R04-Q32 — GRN creation atomicity, replay and supplier-receipt boundary
+# FIN-R04-Q32 — GRN atomicity, invoice lineage and receipt quantity
 
-Date: 2026-12-23. Baseline: `be0144153b78426003352a8150d81a0eb956ec11` (Q31 supplier credits/advances qualification merged). Status: bounded source qualification; no runtime failure injection or production GRN reconciliation performed.
+Date: 2026-12-23. Baseline: `ac4a63fadd67e8681c3db33817e0b0db9d18ff74` (Q31 supplier credits/advances qualification merged). Status: bounded source qualification; no runtime failure injection or production GRN reconciliation performed.
 
 ## Scope and method
 
@@ -72,4 +72,41 @@ The inspected WarehousePermissionTests qualify the raw/packaging permission attr
 
 ## Disposition
 
-Q32 identifies a source-confirmed two-save GRN creation boundary and missing-batch/replay/reassignment qualification gaps, while preserving the separate transactional internal-production GRN and StoreReceipt paths. It advances R04-G06/Q14-G06 but does not close them: alternate writer, offline/import/raw SQL, deployed DB, production reconciliation and external supplier/title evidence remain unresolved. Q23/Q10/Q11 remain authoritative for store receiving; Q19 remains authoritative for receipt-to-invoice matching. FIN-D001, FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04 and FIN-R04 X01–X06 remain open. Tally remains the financial system of record pending signed FIN-R12 cutover. No code/schema/migration/production data/posting changes; no tests executed.
+Q32 identifies a source-confirmed two-save GRN creation boundary, missing-batch/replay/reassignment risks, invoice-linked distribution lineage, caller-supplied invoice mismatch and the absence of general ordinary receipt quantity matching. It preserves the separate transactional internal-production GRN and StoreReceipt paths. It advances R04-G06/Q14-G06 but does not close them: alternate writer, offline/import/raw SQL, deployed DB, production reconciliation, ordinary receipt quantity policy, invoice-line allocation and external supplier/title evidence remain unresolved. Q23/Q10/Q11 remain authoritative for store receiving; Q19 remains authoritative for receipt-to-invoice matching. FIN-D001, FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04 and FIN-R04 X01–X06 remain open. Tally remains the financial system of record pending signed FIN-R12 cutover. No code/schema/migration/production data/posting changes; no tests executed.
+
+
+## Correction RV01-C01 — upstream receipt lineage and quantity qualification
+
+The raw/packaging receipt chain is now explicitly qualified from its upstream distribution source. ProcurementRepository.ConfirmDistribution creates DistributedRequisitionMaterial with ShipmentInvoiceId and MaterialItemDistribution rows carrying ShipmentInvoiceItemId and allocated quantity. The chain is:
+
+`ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN`.
+
+A distribution can contain several invoice-line allocations. MaterialBatch has a ChecklistId/GrnId path rather than a direct ShipmentInvoiceItemId, so line-level receipt attribution must be derived through the distribution allocation and cannot be guessed from a batch alone.
+
+WarehouseRepository.CreateChecklist starts a relational transaction, creates the checklist, creates the material batches, marks the distribution Checked and saves; MaterialRepository.CreateMaterialBatchWithoutBatchMovement saves within that ambient context transaction. However, CreateChecklist accepts a caller-supplied optional Checklist.ShipmentInvoiceId and the inspected method does not compare it with the authoritative DistributedRequisitionMaterial.ShipmentInvoiceId. The distribution's invoice link should be authoritative.
+
+ShortageReceiptPreparation compares counted batch quantity to the allocated invoice-line quantity only for a make-up delivery, requiring a single discrepancy-linked invoice line and preventing over-count. Ordinary checklist creation does not perform a general sum-of-batches versus distributed/invoice quantity match. ShipmentInvoiceItem.ReceivedQuantity is a separately maintained field and is not proof that physical quantity was received. This corrects the earlier Q19 framing; see [FIN-REVIEW-01 RV01-C01](FIN-REVIEW-01-corrections.md).
+
+### Additional source pins
+
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `APP/Repository/ProcurementRepository.cs` | `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7` | ConfirmDistribution; creates invoice-linked distributions and line allocations |
+| `APP/Repository/WarehouseRepository.cs` | `7802801553b5b2705ce95738e7dfcbf233cce27c` | CreateChecklist transaction, caller invoice field and batch creation |
+| `APP/Repository/MaterialRepository.cs` | `eea81b4a5437753fd84b1c5697be099b4825e5b4` | Batch creation and batch-number validation |
+| `APP/Services/Procurement/ShortageReceiptPreparation.cs` | `1599f6d82e560560a4bca0ef4bdbe33d0e4bce9e` | Make-up-only physical quantity reconciliation |
+| `DOMAIN/Entities/Warehouses/Warehouse.cs` | `0b0ea38d12d4bd0defdd784c24d13cf61b1d5948` | ShipmentInvoiceId and per-invoice-line distribution quantity |
+| `DOMAIN/Entities/Checklists/Checklist.cs` | `00c31ef751a3ed7b5317ca69d38da1229115ae6f` | Optional caller-supplied ShipmentInvoiceId and distribution link |
+| `DOMAIN/Entities/Shipments/ShipmentDocument.cs` | `015b3254b73fda526b5a855ce0b20221bdf117ea` | ShipmentInvoiceItem.ReceivedQuantity field |
+
+### Additional proposed acceptance scenarios — not executed
+
+- **R04-O228 — Ordinary receipt quantity mismatch:** sum the physical batch quantities against the distributed quantity and invoice-line allocations; under/over receipt follows explicit tolerance and shortage/overage routing rather than silently marking the whole allocation received.
+- **R04-O229 — Checklist invoice-link mismatch:** if request.Checklist.ShipmentInvoiceId differs from DistributedRequisitionMaterial.ShipmentInvoiceId, reject it or derive the value from the authoritative distribution; do not create contradictory lineage.
+- **R04-O230 — Multi-line distribution attribution:** one distribution covering several ShipmentInvoiceItems retains exact per-line allocation of accepted physical batch quantities; no invoice line is double-counted or left without a disposition.
+
+### Additional gates
+
+- **Q32-G07:** Define ordinary raw/packaging physical count versus distributed/invoice quantity, partial receipt, overage/shortage, tolerance, rejected quantity and make-up delivery behavior.
+- **Q32-G08:** Make the distribution's ShipmentInvoiceId authoritative for Checklist and validate any optional caller-supplied invoice reference.
+- **Q32-G09:** Define exact per-invoice-line allocation of batches when a distribution spans multiple ShipmentInvoiceItems; reconcile ShipmentInvoiceItem.ReceivedQuantity as derived evidence rather than proof of physical receipt.
