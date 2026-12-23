@@ -33,8 +33,9 @@ internal static class ProductionMaterialRequisitionRules
             var symbol = unitId.HasValue ? units.GetValueOrDefault(unitId.Value)?.Symbol : null;
             var quantity = UomConverter.Convert(item.Quantity, units.GetValueOrDefault(item.UomId.GetValueOrDefault())?.Symbol, symbol);
             var additional = approvedExtras.Select(extra => UomConverter.Convert(extra.Quantity, units.GetValueOrDefault(extra.UoMId)?.Symbol, symbol)).ToList();
+            var allowed = (requirement?.Quantity ?? 0) + additional.Sum(value => value.GetValueOrDefault());
             if (quantity is null or <= 0 || additional.Any(value => !value.HasValue)
-                || quantity > (requirement?.Quantity ?? 0) + additional.Sum(value => value.GetValueOrDefault()))
+                || quantity > allowed && !SameInBrowser(quantity.Value, allowed))
                 return Error.Conflict("Procurement.StaleConfiguration", "The material, quantity or unit no longer matches this batch's applied requirements and approved extra material. Reload the batch before requesting supply.");
         }
         return Result.Success();
@@ -64,9 +65,7 @@ internal static class ProductionMaterialRequisitionRules
                 var item = selected.FirstOrDefault(line => line.MaterialId == requirement.MaterialId && line.UomId == requirement.UnitId);
                 if (item is null) return stale;
                 if (item.Quantity == requirement.Quantity) continue;
-                if (!requirement.UseDensityConversion || item.Quantity <= 0 ||
-                    BrowserNumber(item.Quantity) != BrowserNumber(requirement.Quantity))
-                    return stale;
+                if (item.Quantity <= 0 || !SameInBrowser(item.Quantity, requirement.Quantity)) return stale;
                 roundTrippedQuantities.Add((item, requirement.Quantity));
             }
         }
@@ -76,6 +75,12 @@ internal static class ProductionMaterialRequisitionRules
         foreach (var (item, quantity) in roundTrippedQuantities) item.Quantity = quantity;
         return Result.Success();
     }
+
+    /// <summary>
+    /// Whether two quantities are the same number once read by a browser, which keeps about 17 digits. Any converted or divided
+    /// quantity can have more, so an exact comparison would refuse the very quantity the server sent.
+    /// </summary>
+    internal static bool SameInBrowser(decimal left, decimal right) => left == right || BrowserNumber(left) == BrowserNumber(right);
 
     private static double BrowserNumber(decimal quantity) =>
         double.Parse(quantity.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
