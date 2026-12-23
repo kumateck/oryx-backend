@@ -1,6 +1,6 @@
 # FIN-R04-Q32 — GRN atomicity, invoice lineage and receipt quantity
 
-Date: 2026-12-23. Baseline: `be0144153b78426003352a8150d81a0eb956ec11` (Q31 supplier credits/advances qualification merged). Status: bounded source qualification; no runtime failure injection or production GRN reconciliation performed.
+Date: 2026-12-23. Baseline: `ac4a63fadd67e8681c3db33817e0b0db9d18ff74` (Q31 supplier credits/advances qualification merged). Status: bounded source qualification; no runtime failure injection or production GRN reconciliation performed.
 
 ## Scope and method
 
