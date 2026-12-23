@@ -135,3 +135,8 @@ Q06 maps inherited R02 events E001–E017 to R03 route classes and Q02–Q05 sou
 ## FIN-R04-Q07 alternate writer and settlement evidence
 
 Q07 adds exact pins for ProcurementRepository, PaymentRepository, payment and supplier-bank models/controllers, cashflow and shared-reference migrations, memo and StoreReceipt writers, supplier spend and existing tests. It qualifies the memo `PurchasedAt` path as an operational receipt flag that does not create a Payment row, confirms the filtered non-BillingSheet payment-reference index, and separates Payment approval from bank settlement. Q07 also records the bounded supplier-bank CRUD control limitations and the still-open raw SQL/import/desktop qualification. No production schema or live database was inspected.
+
+
+## FIN-R04-Q08 historical cutoff reverification
+
+Q08 reverified FIN-R02 F01 against current `desmond-latest` source. `GetApLines` / `GetArLines` do not apply their `asOf` argument to source-document selection; `LoadPaymentSums` sums currently approved payments without a PaymentDate or historical approval cutoff. Current invoice void state is also used rather than historical state. The inspected AP aging test covers FX conversion only, not temporal cutoff. Treat historical AP/AR aging and cashflow as not audit-grade until temporal policy, event history and regression tests are approved and completed. See Q08 for exact pins.
