@@ -8,7 +8,11 @@ using DOMAIN.Entities.Shipping;
 
 namespace DOMAIN.Entities.FinishedGoods;
 
-public enum FinishedGoodsRepackagingSource { Receipt = 0, Loading = 1 }
+/// <summary>
+/// CustomerReturn holds a customer's packs, which go straight back to that customer once finished. Warehouse holds the store's own
+/// packs set aside through an exception, which come back to stock on a transfer note like Receipt and Loading.
+/// </summary>
+public enum FinishedGoodsRepackagingSource { Receipt = 0, Loading = 1, CustomerReturn = 2, Warehouse = 3 }
 
 /// <summary>
 /// Shippers the finished goods store sent back to the department that made them (RPK-yyMMdd-nnn): damaged or without a label
@@ -40,6 +44,16 @@ public class FinishedGoodsRepackaging : BaseEntity
     public AllocateProductionOrder AllocateProductionOrder { get; set; }
     /// <summary>Loading only: how many of the packs the customer has since been given from stock. The rest is still owed to the packing list.</summary>
     public decimal ReplacedPacks { get; set; }
+    /// <summary>The exception the packs came from: a customer's return, or stock set aside.</summary>
+    public Guid? FinishedGoodsExceptionId { get; set; }
+    public FinishedGoodsException FinishedGoodsException { get; set; }
+    /// <summary>The product itself is reworked, not only its packaging.</summary>
+    public bool Rework { get; set; }
+    /// <summary>Customer returns only: what the department finished, and when. These are not sent on a transfer note.</summary>
+    public decimal RepackedQuantity { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public Guid? CompletedById { get; set; }
+    [StringLength(500)] public string CompletionNotes { get; set; }
     /// <summary>The transfers that sent the repackaged packs back to the store.</summary>
     public List<FinishedGoodsTransferNote> ResentNotes { get; set; } = [];
     public decimal Quantity => DamagedQuantity + NoLabelQuantity;
@@ -53,6 +67,13 @@ public class FinishedGoodsRepackagingDto
     public Guid FinishedGoodsTransferNoteId { get; set; }
     public string TransferNoteNumber { get; set; }
     public string LoadingRecordCode { get; set; }
+    public string ExceptionCode { get; set; }
+    /// <summary>The customer the packs go straight back to. Empty when they return to stock.</summary>
+    public string CustomerName { get; set; }
+    public bool Rework { get; set; }
+    public decimal RepackedQuantity { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public string CompletionNotes { get; set; }
     public string PackingListCode { get; set; }
     public Guid BatchManufacturingRecordId { get; set; }
     /// <summary>The production batch, to request extra material against.</summary>

@@ -244,6 +244,8 @@ historical document references and surface unresolved records for review.
    `repackagingId`, and sends the packs again as an ordinary transfer carrying
    `repackagingId`: same batch, whole packs, at most what is left on the record. A resend
    does not count as new output of the batch.
+   Packs a customer returned are repackaged here too but go straight back to that customer:
+   see [returns and customer transfers](returns-and-customer-transfers.md).
 
 3. **QA release and stock eligibility:** stock becomes available only after receipt,
    transfer approval, released BMR status (Approved/Available), a future expiry,
