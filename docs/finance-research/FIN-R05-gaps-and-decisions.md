@@ -184,3 +184,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-39: What is the required database/concurrency guarantee for non-overlapping agreement effective periods?
 - D05-40: Which agreement/list revision and pricing date must be retained on quotation, order, commercial transaction, PFI and invoice?
 - D05-41: How are invalid product/packing pairs and historic agreements with incomplete currency/effective-date evidence remediated?
+
+
+## Q10 additions — manual price overrides, discounts and order-edit integrity
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G55 | High, V: earlier quotation accepts manual UnitPrice and DiscountPercent but does not retain a manual source/reason or agreement identity on the line | Define manual override authority, reason, customer evidence, approval and immutable source classification | Sales + Finance / R05 |
+| R05-G56 | Critical, V: generic ProductionOrder PUT replaces order lines under CanEditOrder without checking quotation linkage or using controlled amendment workflow | Route quotation-linked order edits through approved amendment service; protect CPO/packing/fulfilment links | CRM + Production + Engineering / R05 |
+| R05-G57 | Critical, V: generic update DTO omits UnitPrice, DiscountPercent and fulfilled quantities; repository re-resolves prices and replaces lines | Preserve negotiated price/discount and fulfilment history; refuse unsafe updates rather than silently resetting commercial terms | Engineering + Finance / R05 |
+| R05-G58 | Critical, V: legacy PFI snapshot uses saved ProductionOrder UnitPrice/discount, while CommercialTransaction resolves current agreement/master price and then applies order discount | Select one approved price-lock/source contract and make both billing paths produce the same authorized net price | Finance + Costing / R05 |
+| R05-G59 | High, V: discount is a 0–100 percentage with no threshold/approval policy in the inspected pricing request; current CRM quote does not set it | Define discount authority, limits, dual control, reason and effective validity; prohibit unauthorized zeroing or changes | Management + Finance / R05 |
+| R05-G60 | High, S: focused tests do not qualify generic PUT against quotation-linked packed orders or compare PFI/CommercialTransaction price and discount outcomes | Add end-to-end protected scenarios for order edits, CPO sync, fulfilled quantity, discount and invoice parity | QA + Finance / R05,R12 |
+
+## Additional decisions requiring Management/Finance evidence
+
+- D05-42: Who may enter a manual unit-price override, what reason/customer evidence is mandatory, and who approves it?
+- D05-43: What discount limits and approval thresholds apply by customer/product/department, and can any role approve its own override?
+- D05-44: Which price source/date binds the customer: quotation, agreement revision, PFI approval, packing-list consolidation or invoice?
+- D05-45: May generic ProductionOrder PUT edit a quotation-linked order, or must all such changes use the quotation amendment route?
+- D05-46: How must existing negotiated discounts and fulfilled quantities be preserved through any authorized order correction?
+- D05-47: Which one net-price and rounding contract must be shared by legacy PFI and CommercialTransaction billing?
