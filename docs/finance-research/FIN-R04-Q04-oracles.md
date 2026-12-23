@@ -317,3 +317,15 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O201 | Rate entered, corrected or superseded | Require source, quote direction, purpose, evidence, approval and immutable lineage |
 | R04-O202 | Reporting base currency changes | Preserve effective-dated history and historical report reproducibility |
 | R04-O203 | Payment recorder attempts rate/base-currency maintenance | Enforce separate least-privilege authority and independent approval |
+
+
+## Q29 supplier invoice identity and duplicate-control cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O204 | Duplicate ItemGrn supplier invoice number including normalized variants | Reject or explicit duplicate/line-split exception |
+| R04-O205 | Duplicate PurchaseOrderInvoice Code | Defined identity rule and concurrency-safe uniqueness |
+| R04-O206 | Concurrent ShipmentInvoice create with same Code | Database/idempotency control prevents duplicates |
+| R04-O207 | Concurrent BillingSheet create for same ShipmentInvoice | One authoritative BillingSheet relationship under race/retry |
+| R04-O208 | Same supplier legal invoice appears across ItemGrn/PO invoice/ShipmentInvoice/BillingSheet | Canonical cross-document identity detects duplicate AP |
+| R04-O209 | Corrected/replacement invoice or credit note uses same legal number | Preserve original, supersession, correction and tax/AP history |

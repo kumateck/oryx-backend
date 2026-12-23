@@ -265,3 +265,22 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q28-G04:** reconcile AP/AR/cashflow as-of valuation and supplier spend payment-date valuation; define realized/unrealized FX separately.
 - **Q28-G05:** define effective-dated base-currency change control and historical report reproducibility.
 - **Q28-G06:** define separate rate/base-currency permissions, maker-checker and role grants; obtain sanitized Tally/bank/rate-source samples.
+
+
+## FIN-R04-Q29 supplier invoice identity and duplicate payable gates
+
+- **Q29-G01 — document meaning:** Procurement/Finance classify each PO invoice, ShipmentInvoice and BillingSheet as internal document, supplier legal invoice, shipment evidence, charge statement or separate payable.
+- **Q29-G02 — code uniqueness scope:** define global/type/supplier/fiscal-year uniqueness, normalization, update-time collision behavior and historical duplicates.
+- **Q29-G03 — BillingSheet cardinality:** confirm one BillingSheet per ShipmentInvoice and enforce it safely under concurrency; reconcile existing duplicates if any.
+- **Q29-G04 — canonical legal invoice identity:** resolve Q19-G04 and cross-document parent/child lineage; prevent duplicate AP when one supplier invoice appears in multiple payable types.
+- **Q29-G05 — identity immutability:** define code changes and soft-delete/reuse after Payment, receipt, stock, tax or statement evidence; Q16 remains controlling.
+- **Q29-G06 — external acceptance evidence:** obtain sanitized supplier invoices, PO invoices, shipment invoices, billing sheets and Tally AP vouchers; independent Procurement/Finance review required.
+
+
+## FIN-R04-Q29 supplier invoice identity and duplicate-control gates
+- **Q29-G01:** define legal supplier invoice identity by supplier legal entity, normalized number/series, date, jurisdiction and document type; distinguish internal Code.
+- **Q29-G02:** define canonical invoice/receipt identity across ItemGrn, ShipmentInvoice, PurchaseOrderInvoice, BillingSheet and store-vendor legacy documents.
+- **Q29-G03:** define database-backed uniqueness and concurrency/idempotency, including soft-deleted, rejected, corrected and reissued documents.
+- **Q29-G04:** define correction, credit-note, replacement and duplicate exception workflow with immutable history.
+- **Q29-G05:** obtain sanitized supplier invoice, GRN, duplicate, correction and Tally examples; none accessed.
+- **Q29-G06:** inspect deployed PostgreSQL constraints/triggers and all desktop/import/offline/job writers before closing duplicate-prevention qualification.

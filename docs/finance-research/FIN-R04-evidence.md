@@ -290,3 +290,31 @@ Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's pay
 Q28 exact pins: PaymentRepository.Reports `0e596230c07bfae3629c4b40ceea8acb8d813c14`; PaymentRepository.ReportData `b0457f582cedc97df38ee84be7c4080296240318`; SupplierRelationshipRepository.Spend `3107ce7710dc43d156fa06ca91d97248ff296bda`; PaymentRepository.Configuration `e8b4ba71439c1225479780c3b965467b60fd6c5b`; PaymentRepository.Register `bb798de2b042cd8ac007852537a3bc982a2fe985`; Currency `60f7c3e16be132bed3399f68a86a5a2f50057590`; ExchangeRate `43c773c84c0ec00c3e7aabf184a5be83385563ab`; PaymentController `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b`; PaymentRepositoryTests `d9d8f2b8015336a5b8950805645beea26b694333`; PaymentRegisterTests `19db193033c8bf422ae9066505d80502803de2f0`; migration `346fdceb361bdfcb31c12a290ef4ceb911f75429`.
 
 ExchangeRate records only currency, RateToBase and EffectiveDate plus inherited creation audit; no source, rate purpose, approval or correction lineage. Base currency is a mutable current flag. Rate creation and base-currency change use CanRecordPayment. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates are handled inconsistently: aging uses rate zero, cashflow skips the line, spend sums null base amounts as zero while warning. Six proposed cases O198–O203; no tests executed.
+
+
+## FIN-R04-Q29 — supplier invoice identity and duplicate payable prevention
+
+Baseline: `884def319f365b4740b95ec33089e7496e7f1108`; Q28 FX valuation/completeness is present on target. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/PurchaseOrders/PurchaseOrderInvoice.cs` | `aa39616db29f7ca0075d9235d8656abecd073bbc` | PO invoice code, PO link, batch and charges |
+| `DOMAIN/Entities/PurchaseOrders/Request/CreatePurchaseOrderInvoiceRequest.cs` | `8eb86384377e542b2f7c2a2311a517ee5d04e2d3` | Caller-supplied PO invoice code and lines |
+| `DOMAIN/Entities/PurchaseOrders/BillingSheet.cs` | `c37c1aec4435145c078c080568460f492a993300` | BillingSheet code and InvoiceId link |
+| `DOMAIN/Entities/Shipments/ShipmentDocument.cs` | `015b3254b73fda526b5a855ce0b20221bdf117ea` | ShipmentInvoice code/supplier/amount |
+| `APP/Repository/ProcurementRepository.cs` | `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7` | PO invoice create/update and BillingSheet create checks |
+| `APP/Services/Procurement/ShipmentInvoiceCreation.cs` | `98a85c704b787c98e65f560c9aaaf598222dd952` | ShipmentInvoice create-time Code check |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Three separate supplier payable resolvers |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Distinct PayableType identities |
+| `INFRASTRUCTURE/Migrations/ApplicationDbContextModelSnapshot.cs` | `ea72b561847efde8c6f49c5d1d97e4e85f31264f` | No unique PO invoice Code/ShipmentInvoice Code/BillingSheet InvoiceId index |
+| `API/Controllers/ProcurementController.cs` | `910816592ace96b63acc03f9b4362298a8` | PO invoice create/update/delete routes |
+| `tests/APP.Tests/Repository/BillingSheetPricingTests.cs` | `9e2c6e8ae3566e03b6fecb4c519e1c44f5e7868e` | Read/pricing tests, no duplicate InvoiceId case in inspected file |
+| `tests/APP.Tests/Repository/ShipmentInvoiceCreationTests.cs` | `73eeedb267a98841e43733e03e4b1f72b3728e98` | Creation tests, no duplicate Code case in inspected file |
+
+Observed: PO invoice create/update has no duplicate Code check and the model snapshot has no unique Code index; ShipmentInvoice create has an application-level duplicate Code check but no unique database index and update has no duplicate check; BillingSheet create checks InvoiceId in application code but snapshot index is non-unique. Payment resolves the three document types as separate payable classes. These findings establish bounded source behavior, not production duplicates or deployed index state. No tests executed.
+
+
+## FIN-R04-Q29 — supplier invoice identity and duplicate prevention
+
+Q29 exact pins: ItemGrn model `a840dc3fc5474c9d8e37f96e64ee75c44b6f3855`, request `089cc079b5b2d70a352dfc49c74d5218ab533711`, repository `8847cec6d1e621c2fab2ccc7934939c39c402c0f`, migration `4a273e118bb283a5eeefddf7e9d4f308a965d135`; PurchaseOrderInvoice model/request `aa39616db29f7ca0075d9235d8656abecd073bbc`/`8eb86384377e542b2f7c2a2311a517ee5d04e2d3`; ShipmentInvoice model/request `015b3254b73fda526b5a855ce0b20221bdf117ea`/`64c926f753a29c03481f60a94d475b586372f123`; BillingSheet model/request `c37c1aec4435145c078c080568460f492a993300`/`6db7f1089592e8572009b32b537bb9cb5d2afd04`; ProcurementRepository `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; ShipmentInvoiceCreation `98a85c704b787c98e65f560c9aaaf598222dd952`; ApplicationDbContext `4bf05f3bb46b370f916518ac3cf889ab5a704fa9`; ShipmentInvoiceCreationTests `73eeedb267a98841e43733e03e4b1f72b3728e98`.
+
+ItemGrn explicitly stores SupplierId + InvoiceNumber but its create/update path has no duplicate check and migration has no unique supplier/invoice-number key. PurchaseOrderInvoice has Code but no duplicate check in create. ShipmentInvoice checks Code at application level but no Code unique index was found in the inspected EF model; BillingSheet checks InvoiceId at application level but no InvoiceId unique index was found. ItemGrn is not linked to valued AP invoice records by a common legal invoice identity. Six proposed cases O204–O209; no tests executed.
