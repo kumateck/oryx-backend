@@ -1467,6 +1467,24 @@ public static class PermissionKeys
     public const string CanReturnFgtn = "CanReturnFgtn";
     /// <summary>View the damaged and unlabelled shippers sent back for repackaging. Production sees its own department's.</summary>
     public const string CanViewFinishedGoodsRepackaging = "CanViewFinishedGoodsRepackaging";
+    /// <summary>View returns, recalls, rework and other finished goods exceptions, and the history of a batch.</summary>
+    public const string CanViewFinishedGoodsExceptions = "CanViewFinishedGoodsExceptions";
+    /// <summary>Record a return, recall, rework or other exception. The packs go into restricted stock.</summary>
+    public const string CanLogFinishedGoodsException = "CanLogFinishedGoodsException";
+    /// <summary>Cancel an exception recorded by mistake, before anything is decided about its packs.</summary>
+    public const string CanCancelFinishedGoodsException = "CanCancelFinishedGoodsException";
+    /// <summary>Send restricted packs to the department that made them for repackaging.</summary>
+    public const string CanSendExceptionForRepackaging = "CanSendExceptionForRepackaging";
+    /// <summary>Authorise rework of restricted packs by the department that made them.</summary>
+    public const string CanAuthorizeExceptionRework = "CanAuthorizeExceptionRework";
+    /// <summary>Record the destruction of restricted packs.</summary>
+    public const string CanDestroyExceptionGoods = "CanDestroyExceptionGoods";
+    /// <summary>Finish repackaging or rework of a customer's returned packs, so they can be loaded for that customer.</summary>
+    public const string CanCompleteReturnRepackaging = "CanCompleteReturnRepackaging";
+    /// <summary>View packs customers passed to one another.</summary>
+    public const string CanViewCustomerStockTransfers = "CanViewCustomerStockTransfers";
+    /// <summary>Record packs one customer passed to another.</summary>
+    public const string CanLogCustomerStockTransfer = "CanLogCustomerStockTransfer";
     public const string CanViewApprovedProducts = "CanViewApprovedProducts";
     public const string CanEditApprovedProductPackingStyle = "CanEditApprovedProductPackingStyle";
 
@@ -4107,6 +4125,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanAdjustFgtnReceipt);
         addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanReturnFgtn);
         addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanViewFinishedGoodsRepackaging);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanViewFinishedGoodsExceptions);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanLogFinishedGoodsException);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanCancelFinishedGoodsException);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanSendExceptionForRepackaging);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanAuthorizeExceptionRework);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanDestroyExceptionGoods);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.FinishedGoodsTransferNote, PermissionKeys.CanCompleteReturnRepackaging);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanViewCustomerStockTransfers);
+        addPermission(PermissionModules.FinishedGoodsWarehouse, PermissionSubmodules.Allocations, PermissionKeys.CanLogCustomerStockTransfer);
         addPermission(
             PermissionModules.FinishedGoodsWarehouse,
             PermissionSubmodules.ApprovedProducts,
