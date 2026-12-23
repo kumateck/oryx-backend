@@ -130,3 +130,17 @@ Q29 brings the catalogue to 209 proposed scenarios (R04-O01–O209). Tests remai
 | R04-O215 | Serialization/deadlock failure | Bounded retry or explicit conflict; no lost, duplicate or contradictory payment. |
 
 Q30 brings the catalogue to 215 proposed scenarios (R04-O01–O215). Tests remain unexecuted; relational concurrency qualification is outstanding.
+
+
+## FIN-R04-Q31 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O216 | Supplier return to credit entitlement | Link original supplier invoice/receipt/lot and accepted quantity; do not reuse customer CreditNote. |
+| R04-O217 | Supplier credit note application | Reduce correct AP/tax open item once with original invoice and tax lineage. |
+| R04-O218 | Supplier advance lifecycle | Record prepayment asset and allocate once to later invoice; retain unused balance. |
+| R04-O219 | Inbound supplier refund | Match incoming bank credit to supplier credit/advance; not an outgoing Payment or duplicate AP credit. |
+| R04-O220 | Internal material return isolation | Internal production return changes inventory only; no supplier AP credit without supplier evidence. |
+| R04-O221 | Duplicate supplier credit/return route | Detect and settle one economic return/credit once across alternate sources. |
+
+Q31 brings the catalogue to 221 proposed scenarios (R04-O01–O221). Tests remain unexecuted; external evidence and policy gates remain open.
