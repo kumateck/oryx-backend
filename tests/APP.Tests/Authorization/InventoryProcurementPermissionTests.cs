@@ -15,6 +15,7 @@ public sealed class InventoryProcurementPermissionTests
     [InlineData("CreateSourceRequisition", "CanSourcePurchaseRequisitionSourcing,CanViewPurchaseRequisitionsSourcing")]
     [InlineData("CreateMarketRequisition", "CanSourcePurchaseRequisitionSourcing,CanViewPurchaseRequisitionsSourcing")]
     [InlineData("SendQuotationToVendor", "CanCreateQuotationRequestForTrustedVendor,CanViewQuotationRequestsForTrustedVendors")]
+    [InlineData("SaveVendorQuotationRequestWithoutEmail", "CanCreateQuotationRequestForTrustedVendor,CanViewQuotationRequestsForTrustedVendors")]
     [InlineData("ReceiveQuotationFromVendor", "CanSendQuotationResponseForTrustedVendor,CanViewQuotationResponsesForTrustedVendors")]
     [InlineData("ProcessTrustedVendorQuotationAndCreateMemo", "CanCreateMemoForTrustedVendor,CanViewTrustedVendorPricingSelection")]
     [InlineData("ProcessOpenMarketMemo", "CanCreateOpenMarketMemo,CanViewOpenMarketPricingSelection")]

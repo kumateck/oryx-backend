@@ -272,6 +272,22 @@ public partial class InventoryProcurementController(IInventoryProcurementReposit
     }
 
     /// <summary>
+    /// Records a quotation request as sent without emailing the trusted vendor.
+    /// </summary>
+    /// <param name="vendorId">The ID of the vendor.</param>
+    /// <returns>Returns a success or failure result.</returns>
+    [HttpPost("vendor/{vendorId}/send-quotation/without-email")]
+    [Authorize(Trusted.ViewRequests)]
+    [Authorize(Trusted.CreateRequest)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> SaveVendorQuotationRequestWithoutEmail(Guid vendorId)
+    {
+        var result = await repository.SendQuotationToVendor(vendorId, sendEmail: false);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Retrieves a paginated list of vendor quotations.
     /// </summary>
     /// <param name="page">The current page number.</param>

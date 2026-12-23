@@ -418,6 +418,22 @@ public class ProcurementController(IProcurementRepository repository) : Controll
     }
 
     /// <summary>
+    /// Records an approved purchase order as sent without emailing the supplier.
+    /// </summary>
+    /// <param name="request">The expected delivery date.</param>
+    /// <param name="purchaseOrderId">The ID of the purchase order.</param>
+    /// <returns>Returns a 204 no content response</returns>
+    [HttpPost("purchase-order/{purchaseOrderId}/without-email")]
+    [PurchaseOrderPermission(PermissionKeys.CanSendApprovedForeignPurchaseOrder, PermissionKeys.CanSendApprovedLocalPurchaseOrder)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> SavePurchaseOrderWithoutEmail([FromBody] SendPurchaseOrderRequest request, Guid purchaseOrderId)
+    {
+        var result = await repository.SendPurchaseOrderToSupplier(request, purchaseOrderId, sendEmail: false);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Sends a proforma-invoice to a supplier
     /// </summary>
     /// <param name="purchaseOrderId">The ID of the purchase order you want to send to a supplier as an email.</param>
@@ -429,6 +445,21 @@ public class ProcurementController(IProcurementRepository repository) : Controll
     public async Task<IResult> SendProformaInvoiceToSupplier(Guid purchaseOrderId)
     {
         var result = await repository.SendProformaInvoiceToSupplier(purchaseOrderId);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Records a proforma invoice request without emailing the supplier.
+    /// </summary>
+    /// <param name="purchaseOrderId">The ID of the purchase order.</param>
+    /// <returns>Returns a 204 no content response</returns>
+    [HttpPost("purchase-order/proforma-invoice/{purchaseOrderId}/without-email")]
+    [PurchaseOrderPermission(PermissionKeys.CanSendForeignProformaRequest, PermissionKeys.CanSendLocalProformaRequest)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> SaveProformaRequestWithoutEmail(Guid purchaseOrderId)
+    {
+        var result = await repository.SendProformaInvoiceToSupplier(purchaseOrderId, sendEmail: false);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 

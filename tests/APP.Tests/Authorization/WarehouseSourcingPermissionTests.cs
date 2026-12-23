@@ -48,6 +48,7 @@ public sealed class WarehouseSourcingPermissionTests
 
     [Theory]
     [InlineData("MarkQuotationAsSent", PermissionKeys.CanSendForeignQuotationRequest, PermissionKeys.CanSendLocalQuotationRequest)]
+    [InlineData("SaveQuotationRequestWithoutEmail", PermissionKeys.CanSendForeignQuotationRequest, PermissionKeys.CanSendLocalQuotationRequest)]
     [InlineData("ReceiveQuotationFromSupplier", PermissionKeys.CanSendForeignQuotationResponse, PermissionKeys.CanSendLocalQuotationResponse)]
     [InlineData("ProcessQuotationAndCreatePurchaseOrder", PermissionKeys.CanApplyChangesForForeignVendorPricingSelection, PermissionKeys.CanApplyChangesForLocalVendorPricingSelection)]
     public void A_sourcing_step_uses_the_key_for_the_supplier_type(string action, string foreign, string local)

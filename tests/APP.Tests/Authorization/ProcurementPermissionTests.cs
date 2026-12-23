@@ -105,6 +105,8 @@ public sealed class ProcurementPermissionTests
             [nameof(ProcurementController.DeletePurchaseOrder)] = (PermissionKeys.CanDeleteForeignPurchaseOrder, PermissionKeys.CanDeleteLocalPurchaseOrder),
             [nameof(ProcurementController.CheckPurchaseOrder)] = (PermissionKeys.CanCheckForeignPurchaseOrder, PermissionKeys.CanCheckLocalPurchaseOrder),
             [nameof(ProcurementController.SendPurchaseOrderToSupplier)] = (PermissionKeys.CanSendApprovedForeignPurchaseOrder, PermissionKeys.CanSendApprovedLocalPurchaseOrder),
+            [nameof(ProcurementController.SavePurchaseOrderWithoutEmail)] = (PermissionKeys.CanSendApprovedForeignPurchaseOrder, PermissionKeys.CanSendApprovedLocalPurchaseOrder),
+            [nameof(ProcurementController.SaveProformaRequestWithoutEmail)] = (PermissionKeys.CanSendForeignProformaRequest, PermissionKeys.CanSendLocalProformaRequest),
         };
         foreach (var (name, keys) in orders)
         {

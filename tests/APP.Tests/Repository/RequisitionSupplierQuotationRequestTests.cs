@@ -154,4 +154,33 @@ public class RequisitionSupplierQuotationRequestTests
         Assert.Equal("Supplier.Quotation.NotFound", error.Code);
         Assert.Equal(ErrorType.NotFound, error.Type);
     }
+
+    [Fact]
+    public async Task SaveOnly_records_the_request_without_an_email_address_or_an_email()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var context = new ApplicationDbContext(options, new NoCurrentUserService());
+        var supplier = new Supplier { Id = Guid.NewGuid(), Name = "Supplier" };
+        var material = new DOMAIN.Entities.Materials.Material { Id = Guid.NewGuid(), Name = "Starch", Code = "ST" };
+        var unit = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Milligram", Symbol = "mg" };
+        context.AddRange(supplier, material, unit, new SourceRequisition
+        {
+            Id = Guid.NewGuid(), SupplierId = supplier.Id, CreatedAt = DateTime.UtcNow,
+            Items = [new SourceRequisitionItem { Id = Guid.NewGuid(), MaterialId = material.Id, UoMId = unit.Id, Quantity = 25 }],
+        });
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        // The repository is built without an email service, so any attempt to send would fail.
+        var repository = CreateRepository(context);
+        Assert.True((await repository.SendQuotationToSupplier(supplier.Id)).IsFailure);
+        Assert.Empty(await context.SupplierQuotations.ToListAsync());
+        var result = await repository.SendQuotationToSupplier(supplier.Id, sendEmail: false);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull((await context.SourceRequisitions.SingleAsync()).SentQuotationRequestAt);
+        Assert.Equal(25, (await context.SupplierQuotations.Include(quotation => quotation.Items).SingleAsync()).Items.Single().Quantity);
+        // Already recorded, so there is nothing left to save again.
+        Assert.True((await repository.SendQuotationToSupplier(supplier.Id, sendEmail: false)).IsFailure);
+    }
 }
