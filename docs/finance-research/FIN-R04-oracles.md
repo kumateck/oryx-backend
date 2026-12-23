@@ -144,3 +144,14 @@ Q30 brings the catalogue to 215 proposed scenarios (R04-O01–O215). Tests remai
 | R04-O221 | Duplicate supplier credit/return route | Detect and settle one economic return/credit once across alternate sources. |
 
 Q31 brings the catalogue to 221 proposed scenarios (R04-O01–O221). Tests remain unexecuted; external evidence and policy gates remain open.
+
+
+## FIN-R04-Q32 additional acceptance oracles — RV01-C01 correction (proposed, not executed)
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O228 | Ordinary receipt quantity mismatch | Reconcile batch physical count against distribution/invoice allocation; route shortage/overage explicitly. |
+| R04-O229 | Checklist invoice-link mismatch | Derive/validate invoice identity from the authoritative distribution. |
+| R04-O230 | Multi-line distribution attribution | Allocate accepted batch quantity to each invoice line once with complete lineage. |
+
+Q32 now contributes nine cases R04-O222–O230 and the programme catalogue totals 230 proposed scenarios. Tests remain unexecuted.
