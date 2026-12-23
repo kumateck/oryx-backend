@@ -292,3 +292,13 @@ Q26 identifies that ShipmentInvoiceCreation transitions POs through PartiallyLin
 ## FIN-R04-Q27 — payment rejection, retry, reversal and payable integrity
 
 Q27 qualifies the Payment state model, API mutation surface, duplicate-reference behavior, payable-balance predicate, payment schema migrations and existing payment tests. The entity has Pending/Approved/Rejected states only. The inspected controller exposes record and review but no dedicated cancel/void/reversal/returned-settlement route. Rejection updates status and approval evidence; the balance query includes only Approved rows. Non-BillingSheet duplicate identity is checked across existing statuses and enforced by the filtered unique index; rejected/pending references therefore remain occupied. The polymorphic PayableType/PayableId pair has no direct FK to its source tables. Six proposed cases R04-O192–O197 are added. These findings do not prove production impact or exhaustive writer coverage. See [Q27](FIN-R04-Q27-payment-rejection-reversal.md).
+
+
+## FIN-R04-Q28 — FX rate provenance and report completeness
+
+Q28 qualifies rate records, base-currency maintenance and three report conversion paths. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates cause aging to value lines at zero, cashflow to omit lines and supplier spend to sum null base amounts as zero, each with warnings. Rate records lack source/purpose/approval/correction metadata in the inspected contract; base currency is a mutable flag and rate maintenance uses CanRecordPayment. Six proposed cases O198–O203 are added. R04-G15 is expanded but remains open. See [Q28](FIN-R04-Q28-fx-valuation.md).
+
+
+## FIN-R04-Q28 — supplier invoice identity and duplicate prevention
+
+Q28 qualifies supplier invoice identity across ItemGrn, PurchaseOrderInvoice, ShipmentInvoice and BillingSheet. ItemGrn captures SupplierId/InvoiceNumber but no duplicate check or unique supplier/invoice-number index was found in inspected paths. PurchaseOrderInvoice creation has no Code duplicate check; ShipmentInvoice Code and BillingSheet InvoiceId rely on application prechecks without matching unique indexes in the inspected EF model. No common legal supplier invoice identity links these records. Six proposed cases O198–O203 are added. Deployed constraints and production duplicates remain unverified. See [Q28](FIN-R04-Q28-supplier-invoice-identity.md).
