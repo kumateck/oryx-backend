@@ -212,3 +212,8 @@ Q10 qualifies the distinct Vendor / ItemShipmentInvoice / ItemBillingSheet path.
 ## FIN-R04-Q11 — memo and ItemGRN source qualification
 
 Q11 qualifies R02 E029–E030. MemoItem.PurchasedAt and Memo.Paid are operational paid markers that create/aggregate StockEntry and StoreReceipt workflow, not Payment or bank evidence. ItemGRN captures supplier, invoice number and received quantity without value/currency/tax. Link memo, GRN, shipment invoice and billing sheet through a canonical economic purchase/receipt identity to avoid duplicate AP/inventory recognition. Five proposed cases R04-O100–O104 are added. See [Q11](FIN-R04-Q11-store-memo-grn.md).
+
+
+## FIN-R04-Q12 — service-provider memo paid flag
+
+Q12 qualifies R02 E073–E074. The current service memo paid endpoint sets a Boolean for Issued or Completed status without creating Payment, provider invoice, tax/withholding or bank-settlement evidence. An older repair note specifies Issued-only, creating a product-policy discrepancy with current source. Five proposed cases R04-O105–O109 are added. Reconcile proforma, memo, accepted work, provider invoice and cash evidence to one economic obligation. See [Q12](FIN-R04-Q12-service-memo.md).

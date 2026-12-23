@@ -155,3 +155,8 @@ Q10 identifies a separate ItemShipmentInvoice / ItemBillingSheet / ItemBillingSh
 ## FIN-R04-Q11 store memo and ItemGRN evidence
 
 Q11 qualifies R02 E029–E030 store procurement evidence. `MarkMemoItemAsPaid` sets PurchasedAt, creates a StockEntry and routes StoreReceipt approval but does not create a Payment row or bank evidence. `Memo.Paid` is derived from all child PurchasedAt flags. ItemGRN contains supplier, invoice number and quantity received only; it is receipt evidence, not a valued AP document. Memo, GRN, shipment invoice and billing sheet may alias the same economic purchase and must not create duplicate AP/inventory/cash effects.
+
+
+## FIN-R04-Q12 service-provider memo paid flag
+
+Q12 revalidates R02 E073–E074. `ServiceMemoRepository.MarkServiceMemoAsPaid` sets only Boolean Paid for Issued or Completed memos; it does not create Payment rows or bank/withholding evidence. The controller permission pair is ViewMemo + CreatePurchaseOrder, not a treasury settlement record. The older Oct 22 repair note says Issued-only, while current code permits Issued or Completed. See Q12 exact pins; no production memo rows were inspected.

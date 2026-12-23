@@ -117,3 +117,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q11-G03 — ItemGRN boundary:** ItemGRN records invoice number and quantity, not invoice value, tax or payment; require matched legal invoice and ownership evidence.
 - **Q11-G04 — alias deduplication:** link quotation, memo, StockEntry, StoreReceipt, ItemGRN, ItemShipmentInvoice and ItemBillingSheet to one economic purchase and receipt.
 - **Q11-G05 — source audit:** qualify ItemGRN/memo update, soft-delete, import, repair, offline and authorization pathways.
+
+
+## FIN-R04-Q12 service-provider P2P gates
+- **Q12-G01 — paid-flag reconciliation:** reconcile ServiceMemo.Paid to provider invoices, accepted work, cash/bank evidence and Tally.
+- **Q12-G02 — state policy discrepancy:** product owner must confirm Issued-only versus current Issued-or-Completed paid transition.
+- **Q12-G03 — provider party identity:** verify ServiceProvider legal identity and mapping to Supplier/Vendor without inferred merges or duplicate open items.
+- **Q12-G04 — service invoice and tax:** establish invoice, accepted amount, tax/withholding, retention and payment allocation evidence.
+- **Q12-G05 — AP integration:** decide whether service obligations join shared AP through a controlled adapter or remain separate; no Paid-flag backfill.
