@@ -237,3 +237,13 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q25-G04:** verify role assignments, separation of duties, delegation, self-review and privileged override for CanRecordPayment/CanApprovePayment.
 - **Q25-G05:** obtain sanitized tenant workflow configuration and Payment approval/action-log samples, including system-auto-approved outgoing payments.
 - **Q25-G06:** approve method-specific controls for bank transfer, cheque, cash, card and other; keep approval distinct from settlement.
+
+
+## FIN-R04-Q26 payment rejection, retry, reversal and payable-integrity gates
+
+- **Q26-G01 — rejected-payment retry identity:** the non-BillingSheet duplicate query and filtered unique index include rejected/pending rows; define safe retry/reference reuse without deleting history.
+- **Q26-G02 — bank-return and failed-instruction lifecycle:** define evidence, returned/failed/recall/chargeback states and AP restoration point; Q21's approval-versus-settlement distinction remains controlling.
+- **Q26-G03 — immutable reversal:** define linked reversal/adjustment event and original-payment retention; no destructive edit/delete of approved payment evidence.
+- **Q26-G04 — polymorphic payable integrity:** define canonical source identity, orphan detection, soft-delete/amendment handling and anti-join reconciliation for PayableType/PayableId.
+- **Q26-G05 — status consistency:** define invariant between PaymentStatus, Approved, approval stages and balance/report inclusion; detect inconsistent rows.
+- **Q26-G06 — independent acceptance evidence:** obtain sanitized bank, supplier and Tally examples and independent Finance/QA approval; none accessed in Q26.
