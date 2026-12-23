@@ -53,3 +53,7 @@ G39–G44 and D23–D28 are registered in [FIN-R02-Q03](FIN-R02-qualification-03
 
 ## Consolidated discovery additions
 G45–G49 and D29–D33 are registered in [FIN-R02 consolidated closure](FIN-R02-closure.md#additional-residual-gaps-and-decisions). R02-X01–X06 named remaining obligations; no gate deemed passed beyond source-pin and initial scope inventory. No implementation release.
+
+
+## FIN-REVIEW-01 corrections
+Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 are registered in [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md) under the `RV01-` prefix. Earlier R02 gaps and gates remain open.

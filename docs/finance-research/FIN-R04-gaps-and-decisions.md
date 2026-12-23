@@ -275,3 +275,27 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q29-G04 — canonical legal invoice identity:** resolve Q19-G04 and cross-document parent/child lineage; prevent duplicate AP when one supplier invoice appears in multiple payable types.
 - **Q29-G05 — identity immutability:** define code changes and soft-delete/reuse after Payment, receipt, stock, tax or statement evidence; Q16 remains controlling.
 - **Q29-G06 — external acceptance evidence:** obtain sanitized supplier invoices, PO invoices, shipment invoices, billing sheets and Tally AP vouchers; independent Procurement/Finance review required.
+
+
+## FIN-R04-Q30 payment allocation/concurrency gates
+
+- **Q30-G01:** Define whether pending payments reserve payable balance immediately or only on approval; use one consistent model across record, approval, reports and settlement.
+- **Q30-G02:** Validate Serializable behavior on the supported PostgreSQL version with concurrent recording and approval integration tests.
+- **Q30-G03:** Define overpayment, unapplied cash, supplier credit balance, refund and offset handling; retain original Payment amounts.
+- **Q30-G04:** Classify persistence exceptions by provider/constraint; distinguish duplicate from other persistence failures and define retryable errors.
+- **Q30-G05:** Define multi-currency payable allocation, precision and rounding for split-currency source documents.
+- **Q30-G06:** Obtain independent Finance/QA approval and sanitized bank/AP evidence; not accessed in Q30.
+
+
+## FIN-R04-Q31 supplier credit, advance, return and refund gates
+
+- **Q31-G01:** Classify supplier returns, rejected receipts, claims, credit/debit notes, rebates and refunds as distinct financial events.
+- **Q31-G02:** Define supplier advance asset recognition, authorization, bank settlement, invoice allocation, refund and unused balance.
+- **Q31-G03:** Define supplier credit note tax/VAT/withholding treatment, currency, original invoice linkage and allocation across open items.
+- **Q31-G04:** Define inbound refund evidence, bank reconciliation, supplier statement matching and balance recognition point.
+- **Q31-G05:** Obtain sanitized supplier return, credit/debit note, advance, refund bank advice and Tally vouchers; none accessed in Q31.
+- **Q31-G06:** Independent Finance/QA acceptance; Q05/Q18 research is supplemented, not policy-approved.
+
+
+## FIN-REVIEW-01 correction register
+RV01-C01–C07, T01–T06 and D01–D05 are documented in [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). They correct or extend earlier research; they do not close FIN-R02 X01–X06, FIN-R03 X01–X06/A01–A04 or FIN-R04 X01–X06. Payment self-review and raw/packaging receipt lineage require owner disposition and independent acceptance.

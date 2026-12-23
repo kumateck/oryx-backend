@@ -1,5 +1,7 @@
 # FIN-R04-Q25 — Payment auto-approval when no approval stages are configured
 
+> **Correction (2026-12-23):** the existing recorder self-review test does not prove self-approval is refused: its BillingSheet is missing. A valid payable lets the recorder approve their own payment under current source. See [RV01-C03](FIN-REVIEW-01-corrections.md).
+
 Date: 2026-12-23. Baseline: `3f7352061b89f456cf2e1e2143f4d32f9952fb57` (Q24 merged). Status: bounded source qualification; policy suitability and owner acceptance remain open.
 
 ## Exact source pins
@@ -22,7 +24,7 @@ Date: 2026-12-23. Baseline: `3f7352061b89f456cf2e1e2143f4d32f9952fb57` (Q24 merg
 
 The repository loads the Approval record whose ItemType is Payment and its stages. If the Approval record is absent **or the configured stage collection is empty**, `isAutoApproved` is true. The new Payment is persisted immediately with `Approved=true`, `Status=Approved`, and no PaymentApproval stages. An ApprovalActionLog is written with a system reason explaining whether the workflow is absent or has no stages. The system log has no human approver identity. Because only approved Payment rows reduce balances, this path makes the payment financially effective for AP/AR balance helpers immediately after save.
 
-When one or more stages are configured, the record is instead Pending and receives stages from `ApprovalSteps.Start`. The review endpoint requires `CanApprovePayment`; `ReviewPayment` requires a pending record and active assigned stage, checks current user/role assignment, and on final approval re-resolves payable totals and outstanding balance to reject a payment that would now overpay. The inspected test file defines recorder self-review rejection, final approval, no-workflow auto-approval and configured-stage pending behavior. Tests were not executed in this research tranche.
+When one or more stages are configured, the record is instead Pending and receives stages from `ApprovalSteps.Start`. The review endpoint requires `CanApprovePayment`; `ReviewPayment` requires a pending record and active assigned stage, checks current user/role assignment, and on final approval re-resolves payable totals and outstanding balance to reject a payment that would now overpay. The inspected recorder self-review test fails because its BillingSheet is missing; the correction review reports that a valid payable permits recorder self-approval (RV01-C03). Tests were not executed in this research tranche.
 
 ### Scope and interpretation
 
@@ -41,7 +43,7 @@ The unresolved Finance/Security decision is whether supplier disbursement may be
 - R04-O181: record an outgoing supplier AP Payment when no Payment workflow exists; default behavior currently marks it Approved immediately. Finance/Security must explicitly accept this risk or require a mandatory independent approval control before it can reduce AP.
 - R04-O182: an Approval record exists but has zero stages; treat it as an absent workflow for current behavior, detect configuration drift and apply the approved fail-safe policy rather than silently bypassing maker-checker.
 - R04-O183: record an incoming CustomerInvoice receipt with no workflow; explicitly decide whether receipt and supplier-disbursement approval policies may share the same automatic default.
-- R04-O184: a configured workflow assigns the recorder as approver; reject self-review and preserve pending status until a different authorized person/role decides. Existing test definition covers this behavior; execution not claimed.
+- R04-O184: a configured workflow assigns the recorder as approver; apply owner decision RV01-D01. Current source allows this approval, and the inspected test does not prove otherwise (RV01-C03).
 - R04-O185: payable balance changes after Payment recording but before final approval; re-resolve current payable balance and reject an approval that would overpay. Existing source path performs this recheck; execution not claimed.
 
 ## Gates

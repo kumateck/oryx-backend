@@ -281,7 +281,7 @@ Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirem
 
 ## FIN-R04-Q25 — Payment auto-approval and maker-checker suitability
 
-Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; existing test definitions cover recorder self-review rejection. The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
+Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; a recorder named on the open stage can approve their own payment under current source (see [RV01-C03](FIN-REVIEW-01-corrections.md)). The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
 
 
 ## FIN-R04-Q26 — partially linked PO mutation and cancellation
@@ -302,3 +302,13 @@ Q28 qualifies rate records, base-currency maintenance and three report conversio
 ## FIN-R04-Q29 — supplier invoice identity and duplicate payable prevention
 
 Q29 advances Q19-G04 by qualifying the three procurement document identities. PurchaseOrderInvoice create/update does not check duplicate Code and the model snapshot has no unique Code index. ShipmentInvoice creation checks Code in application code, but the snapshot has no unique Code index and the inspected update path does not recheck it. BillingSheet creation checks for an existing InvoiceId, but the snapshot's InvoiceId index is non-unique. PaymentRepository.Payables resolves BillingSheet, ShipmentInvoice and PurchaseOrderInvoice as separate payable types. These source findings expose concurrency and cross-document identity questions, not proof of production duplicates. Six proposed cases R04-O204–O209 are added; legal invoice meaning and no-double-count policy remain unresolved. See [Q29](FIN-R04-Q29-supplier-invoice-identity.md).
+
+
+## FIN-R04-Q30 — payment allocation integrity, concurrency and persistence failures
+
+Q30 confirms positive safeguards: RecordPayment validates positive amount, payable/currency identity and outstanding balance inside a Serializable relational transaction; ReviewPayment repeats the balance check before approval in its own Serializable transaction. PaymentBalanceQuery aggregates by currency and clamps outstanding to zero. However, RecordPayment maps every DbUpdateException to Payment.Duplicate, and the inspected PaymentRepositoryTests use EF InMemory without exercising RecordPayment, relational concurrency, serialization failures or concurrent approvals. There is no explicit overpayment/unapplied-credit disposition in the inspected balance contract. Six proposed cases R04-O210–O215 are added. Existing safeguards are not runtime-qualified until PostgreSQL concurrency tests execute. See [Q30](FIN-R04-Q30-payment-allocation-integrity.md).
+
+
+## FIN-R04-Q31 — supplier credits, advances, returns and refunds
+
+Q31 confirms that the existing CreditNote is a customer sales-return/rework document linked to customer batches and original selling prices, while MaterialReturnNote is an internal production return. The inspected Payment.PayableType and payable dispatcher contain BillingSheet, ShipmentInvoice, PurchaseOrderInvoice and CustomerInvoice, but no supplier advance/credit/refund class. The supplier/payment entity inventories and bounded code searches did not identify supplier-specific credit/advance/refund/debit-note entities or writers. This is bounded negative evidence, not exhaustive proof of absence. Six proposed cases R04-O216–O221 are added. Supplier legal/tax documents and Tally/bank evidence remain external gates. See [Q31](FIN-R04-Q31-supplier-credits-advances.md).

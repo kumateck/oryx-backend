@@ -311,3 +311,45 @@ Baseline: `884def319f365b4740b95ec33089e7496e7f1108`; Q28 FX valuation/completen
 | `tests/APP.Tests/Repository/ShipmentInvoiceCreationTests.cs` | `73eeedb267a98841e43733e03e4b1f72b3728e98` | Creation tests, no duplicate Code case in inspected file |
 
 Observed: PO invoice create/update has no duplicate Code check and the model snapshot has no unique Code index; ShipmentInvoice create has an application-level duplicate Code check but no unique database index and update has no duplicate check; BillingSheet create checks InvoiceId in application code but snapshot index is non-unique. Payment resolves the three document types as separate payable classes. These findings establish bounded source behavior, not production duplicates or deployed index state. No tests executed.
+
+
+## FIN-R04-Q30 — payment allocation integrity, concurrency and persistence failures
+
+Baseline: `9be8ccf7b67331e4248f8a7fc0a73cf8b1ab755d`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `APP/Repository/PaymentRepository.cs` | `220ea3efa8b63ffae8ab70ed39b916adbc95907e` | Serializable record/review and overpayment checks; broad DbUpdateException mapping |
+| `APP/Repository/PaymentBalanceQuery.cs` | `bb2812445b7090918ff1f5ce78ac0951405d4b16` | Approved payment aggregation by currency; OutstandingBalance clamp |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Source payable totals/currency components |
+| `APP/Repository/PaymentRepository.ReportData.cs` | `b0457f582cedc97df38ee84be7c4080296240318` | AP payment sums by payable identity/currency |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | Payment amount/currency/approval identity |
+| `API/Controllers/PaymentController.cs` | `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b` | Payment recording/review API |
+| `tests/APP.Tests/Repository/PaymentRepositoryTests.cs` | `d9d8f2b8015336a5b8950805645beea26b694333` | In-memory balance/AP aging tests, no record/concurrency tests |
+| `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Approval workflow tests, no concurrent approval test in inspected file |
+| `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated charge payment tests; Q22 controls |
+
+RecordPayment and ReviewPayment both use Serializable transactions for relational providers and recheck outstanding balances; PaymentBalanceQuery aggregates by currency and clamps outstanding at zero. RecordPayment maps any DbUpdateException from SaveChanges to Payment.Duplicate, which is broader than a duplicate-key error. Existing PaymentRepositoryTests use EF InMemory and do not exercise relational isolation/concurrency. No tests executed.
+
+
+## FIN-R04-Q31 — supplier credits, advances, returns and refunds
+
+Baseline: `6bd36bda516a4e566e82d6418a1479c29331f070`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `DOMAIN/Entities/Costing/CreditNote.cs` | `f48ba03b7007e2aeee52fffbb181903fd7d5a41d` | CustomerId, customer invoice and sales-return/rework lines |
+| `APP/Services/Costing/CreditNoteService.cs` | `08233a7aacb3a176c73dd50c3044f5ff73183688` | Customer sold-batch and original-price credit rules |
+| `APP/Services/Costing/CreditNoteService.Queries.cs` | `6e0fb0ca41c85be9ebc5962761b7804f76ad0b10` | Customer shipment/invoice/batch linkage |
+| `API/Controllers/CreditNoteController.cs` | `350285816b894706efaf7588ec00fd4bc101b6a2` | Customer credit-note API and permissions |
+| `DOMAIN/Entities/Materials/MaterialReturnNote.cs` | `c5e1c714307de7bf09c511ebb1f103d2fcf23a2a` | Internal production-linked return |
+| `APP/Repository/MaterialRepository.FullReturnReceipt.cs` | `d1044a9a8718697dacfb7bb9e8a92f6098cb93de` | Internal return receipt/stock ledger |
+| `DOMAIN/Entities/Payments/Payment.cs` | `f0627a7079b809dea0d3b945b9f6653f5d38d60f` | PayableType enum |
+| `APP/Repository/PaymentRepository.Payables.cs` | `ab9ddef8a14cbef4ba6d6c2414c6188438e7db3a` | Supported payable source dispatcher |
+| `APP/Repository/CustomerRepository.Credit.cs` | `9ce158dab8961798d947dd6166b819fe59cf5241` | Customer credit limit and invoice payments |
+| `DOMAIN/Entities/Procurement/Suppliers/Supplier.cs` | `d14e61e4ed8a2a8d3dc6ff30812cfa50bff05274` | Supplier master |
+| `APP/Repository/VendorRepository.cs` | `693d6ecfec3fe1568a5d4977fecf37d7539356c1` | Separate store Vendor master |
+
+The CreditNote entity/service/controller is customer-only and links returned batches to customer invoices/original selling prices; MaterialReturnNote is an internal production return; Payment supports three supplier payable document classes and CustomerInvoice only. No supplier advance/credit/refund/debit-note entity appeared in the inspected supplier/payment directories; indexed code searches for SupplierAdvance, SupplierCreditNote, VendorCredit, SupplierRefund, SupplierDebitNote and SupplierReturn returned no code matches. This is bounded negative evidence, not exhaustive proof of absence. No tests executed.
+
+
+## FIN-REVIEW-01 cross-workstream correction register
+FIN-REVIEW-01 adds source corrections to Q19's raw/packaging receipt route and Q25's payment self-review finding, plus receivables, charge payee, sales tax, report-history and VAT-withholding clarifications. See [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). No inherited gate is closed by these corrections.
