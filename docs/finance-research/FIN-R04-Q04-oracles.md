@@ -175,3 +175,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O125 | Payment approved while PaidAt null, or PaidAt set while Payment absent/pending/rejected | Separate and reconcile statuses; prevent duplicate payment |
 | R04-O126 | Linked BillingSheet.Status set Paid while charge Payments are partial/pending | Reconcile charge-level approval and partial allocation |
 | R04-O127 | No-charge make-up invoice included in mark-paid | Reject without changing related paid markers |
+
+
+## Q16 paid-payable mutation cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O128 | PO invoice charge/currency/batch lines updated after pending/approved Payment | Preserve original payable snapshot; require controlled amendment/reconciliation |
+| R04-O129 | PO invoice soft-deleted with Payment history | Block or linked reversal/retirement; retain AP and Payment history |
+| R04-O130 | Shipment invoice total changed after partial/approved Payment | Controlled amendment; expose over/underpayment explicitly |
+| R04-O131 | Shipment invoice soft-deleted with Payment rows | Prevent AP line disappearance; preserve allocation/reversal trace |
+| R04-O132 | BillingSheet changed/deleted or top-up added after Paid/partial Payment | Preserve allocations; separately control new top-up obligation |

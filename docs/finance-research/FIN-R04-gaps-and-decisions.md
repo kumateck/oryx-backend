@@ -152,3 +152,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q15-G03:** define repair/migration for historical PaidAt rows without Payment reference; PaidAt alone is not settlement proof.
 - **Q15-G04:** define atomic bulk behavior for duplicate/missing/already-paid IDs and per-invoice audit evidence.
 - **Q15-G05:** reconcile parent BillingSheet.Status=Paid with charge-level Payment approvals and partial allocations.
+
+
+## FIN-R04-Q16 paid-payable mutation gates
+- **Q16-G01:** define immutability/amendment rules once a payable has pending or approved Payment.
+- **Q16-G02:** decide revision/debit-credit/reversal treatment for source changes after Payment; preserve approved original amounts.
+- **Q16-G03:** define deletion policy with Payment history; AP reports must not silently omit a paid/part-paid source.
+- **Q16-G04:** define BillingSheet top-up semantics, allocation priority and approval after prior partial/full payments.
+- **Q16-G05:** obtain sanitized mutation histories and supplier statement/Tally evidence.
