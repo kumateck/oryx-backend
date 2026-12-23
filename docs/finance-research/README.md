@@ -51,6 +51,11 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 - [30 conditional illustrative posting and failure oracles](FIN-R03-posting-oracles.md)
 - [Proposed decisions and release gates](FIN-R03-decision-gates.md)
 
+## FIN-R04 qualification addenda
+- [Q02 source-to-open-item and alternate-writer qualification](FIN-R04-Q02-source-qualification.md) — repository-pinned requisition, sourcing, PO invoice, shipment invoice, billing-sheet, receipt, payment and AP aging paths.
+- [Q03 Ghana statutory procurement and supplier-tax evidence](FIN-R04-Q03-ghana-tax.md) — GRA VAT Act 1151 guidance, WHT, import VAT, ICUMS and Companies Act accounting-record implications; includes an explicit conflicting-source gate.
+- [Q04 source-derived acceptance oracle expansion](FIN-R04-Q04-oracles.md) — 25 additional targeted cases, extending the 40 initial scenarios.
+
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
 
@@ -61,4 +66,4 @@ Each future requirement must reference a stable event ID and source evidence, re
 - [Gaps and proposed decisions](FIN-R04-gaps-and-decisions.md) — 22 open gaps and 12 decision subjects; no silent closure of inherited gates.
 - [Synthetic acceptance oracles](FIN-R04-oracles.md) — 40 conditional scenarios and reconciliation equations; tests not executed.
 
-FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
+FIN-R04 remains a bounded research tranche, not accepted accounting policy or implementation authorization. Q02/Q03/Q04 add source qualification, statutory evidence and 25 more proposed oracles; tests remain unexecuted. FIN-D001 is unchanged. X01–X06 and all relevant R02/R03 gates remain open. Tally remains authoritative pending signed FIN-R12 cutover.
