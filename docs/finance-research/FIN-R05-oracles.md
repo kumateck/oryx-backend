@@ -233,3 +233,23 @@ These are proposed specifications only. They do not approve discount thresholds,
 | R05-O136 | Customer receipt/refund/credit activity is reconciled to bank and Tally | Reconcile receipt, allocation, reversal, refund, AR and cash/bank vouchers by stable IDs; unexplained differences block acceptance |
 
 These are proposed specifications only. They do not approve advance recognition, refund authority, tax treatment or journal policy.
+
+
+## Q12 — Tally handoff and ledger-authority scenarios
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R05-O137 | Approved customer invoice is represented in ORYX and Tally | One legal invoice maps to one approved voucher/open item; amount, currency, customer, date and source identity reconcile |
+| R05-O138 | Customer receipt is approved/settled and recorded in both operational source and Tally | One cash effect and one allocation per receipt; approval, bank settlement and invoice application remain distinct |
+| R05-O139 | Sales-return credit note, AR credit and cash refund are processed | Separate linked credit entitlement, AR allocation and refund voucher; no duplicate cash or erased original invoice |
+| R05-O140 | Quotation, production order, PFI or dispatch event has no approved recognition policy | No GL journal is posted merely because an operational status changed; unresolved event remains visible |
+| R05-O141 | Legacy and current invoice aliases or alternate writers refer to the same economic sale | Canonical recognition slot prevents duplicate posting; all legal/operational source references remain drillable |
+| R05-O142 | AR report is requested for a historical accounting cutoff | Invoice, receipt, credit, reversal and FX events use approved effective/recorded cutoffs; later events do not rewrite the earlier balance |
+| R05-O143 | ORYX shadow events are compared with Tally vouchers | Every in-scope source event is matched, explicitly non-posting or listed as a blocker; no silent unmatched items |
+| R05-O144 | Source event has missing account, currency rate, tax rule or legal entity mapping | Block posting with an owned exception; no invented account, default rate or balancing plug |
+| R05-O145 | Tally opening balances are imported by customer/supplier/open item | Trial balance and subledgers reconcile exactly to signed exports; no duplicated aggregate opening balance |
+| R05-O146 | Customer AR subledger and Tally control account are compared by currency/entity/cutoff | Detail sums to control account; every difference is itemized, owned and approved or blocks acceptance |
+| R05-O147 | Finance ledger/reporting capability is introduced beside FIN-D001 management outputs | Existing FG packing-list, commercial costing and management outputs remain unchanged; statutory valuation bridge is separately reconciled |
+| R05-O148 | Tally authority switch is proposed | X01–X06/A01–A04, FIN-R02 G20 and independent Finance acceptance are signed; no dual posting; rollback and evidence retention are tested |
+
+These are proposed specifications only. They do not approve journal rules, Tally export, opening balances, ledger platform or cutover.
