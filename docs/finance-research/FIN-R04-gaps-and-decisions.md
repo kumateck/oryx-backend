@@ -316,3 +316,13 @@ Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 ar
 - **Q32-G07:** Define ordinary raw/packaging physical count versus distributed/invoice quantity, partial receipt, overage/shortage, tolerance, rejected quantity and make-up delivery behavior.
 - **Q32-G08:** Make DistributedRequisitionMaterial.ShipmentInvoiceId authoritative for Checklist; reject or derive conflicting caller-supplied Checklist.ShipmentInvoiceId.
 - **Q32-G09:** Define exact per-invoice-line allocation of accepted physical batch quantities for distributions spanning multiple ShipmentInvoiceItems; reconcile ReceivedQuantity as derived evidence, not proof of receipt.
+
+
+## FIN-R04-Q33 cashflow migration and approval routing gates
+
+- **Q33-G01:** Finance maps all legacy TermsOfPayment labels to DueDays; unknown labels remain unresolved.
+- **Q33-G02:** Only complete homogeneous ShipmentInvoice item currencies may backfill invoice currency; reconcile unresolved rows.
+- **Q33-G03:** Finance approves PO invoice, ShipmentInvoice and BillingSheet due-date source-date rules and historical aging effects.
+- **Q33-G04:** Extend read-only migration validation to all backfilled payable due dates and ShipmentInvoice.CurrencyId; reconcile with Tally.
+- **Q33-G05:** Verify workflow reassignment preserves signed PaymentApproval stages and does not alter Payment.Status/Approved.
+- **Q33-G06:** Reconcile legacy ItemBillingSheetCharge.Paid flags with payment/bank evidence; Q14 gate remains open.
