@@ -47,3 +47,6 @@ G29–G33 and D16–D19 are registered in [FIN-R02-Q01](FIN-R02-qualification-01
 
 ## Alternate writer additions
 G34–G38 and D20–D22 are registered in [FIN-R02-Q02](FIN-R02-qualification-02.md#added-gaps). Q01/Q02 materially advanced but not passed. All other gates remain open.
+
+## Financial obligation additions
+G39–G44 and D23–D28 are registered in [FIN-R02-Q03](FIN-R02-qualification-03.md#3-added-critical-gap-dispositions). Q01/Q02 remain partially qualified; Q03–Q06 open.

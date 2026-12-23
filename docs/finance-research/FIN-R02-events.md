@@ -137,5 +137,22 @@ See [qualification evidence and controls](FIN-R02-qualification-01.md). IDs are 
 
 See [Q02 exact source and schema evidence](FIN-R02-qualification-02.md). Non-posting paths are intentionally represented; do not implement as journal triggers.
 
+## Financial obligation and operational writer refinements (FIN-R02-Q03)
+
+| ID | Event refinement | Writer evidence | Proposed economic boundary | Control |
+|---|---|---|---|---|
+| E103 | Manual shipment invoice paid (single/bulk) | ProcurementRepository L2376–2444 | Operational status only; no new settlement inferred | PaidAt and billing status vs Payment rows and bank; bulk direct update has no explicit transaction in the method |
+| E104 | Item shipment invoice/clearing bill/charge payment flags | ItemRepository L389–426, L800–835; PaymentRepository.Payables L9–21 | Separate indirect AP obligations; flags not cash; not supported by current payable switch | Match invoice, charge, payee, currency, actual settlement; no duplicate from logistics and service |
+| E105 | Commercial transaction invoice code vs earlier Invoice entity | CommercialTransactionService.CustomerOrders L22–138; ReportRepository.CustomerInvoices L57–87; PaymentRepository.ReportData L70–104 | Unify receivable obligations across routes, not duplicate invoice; actual control transfer policy independent | Preserve approved commercial document, frozen currency/line values and earlier source IDs |
+| E106 | Item GRN document create/edit/delete | ItemGrnRepository L14–25, L47–68 | Document-only writer in this method; no quantity receipt inferred from GRN alone | Match to actual accepted StockEntry and ledger; avoid duplicate acquisition, linked correction if posted |
+| E107 | Separate material batch spreadsheet import | MaterialController L1003–1015; MaterialRepository L3555–3696 | Approved cutover/correction only for imported physical quantities; no new purchase from import alone | Live alternate route despite legacy material upload disabled; origin, duplicates, status/aggregate reconciliation |
+| E108 | Batch aggregate maintenance SQL | MaterialRepository L4462–4535; MaterialController L1301–1310 | No new consumption/receipt from recomputation of aggregate; investigate actual historical mismatches | Source events/shelves, before-after diff and controlled correction; exclude unlimited materials |
+| E109 | Job consumption log and completion embedded consumption | JobExecutionRepository L151–243 | Consumption attribution evidence; not a second stock decrement or expense automatically | Match actual issue, external item, custody and cost center; reconcile duplicate lines and partial job |
+| E110 | Payroll cancel approved but not processed | PayrollRepository.Runs L191–232 | If accrual previously posted, approved linked reversal/correction; no settlement from processed status | Retain prior decision and historical gross-to-net, period lock, bank reconciliation |
+| E111 | Customer delivery POD partial or exception | ShippingService.Waybills L41–129 | No repeated COGS merely on POD; revenue/control timing per signed policy; shortage separately assessed | Waybill/batch line dispatched and delivered packs; exception / return / credit dedupe |
+| E112 | Item shipment invoice or billing sheet soft delete and edit; shipment invoice update/delete | ItemRepository L353–427, L748–835; ProcurementRepository L2343–2373, L2459–2480 | No destructive rewriting of posted liability; correct via approved linked reversal when already recognized | Freeze financial source amounts and prior versions, cutoff effects; operational controls preserved |
+
+See [Q03 evidence and consolidated disposition](FIN-R02-qualification-03.md). Do not treat separate operational representations as independent obligations.
+
 ## Required contract for next qualification
 For each row: identify action method and exact persisted source/change, alternate writer/repair/migration, before/after status, authoritative timestamp, owner, data completeness, effective valuation and tax rules, reversibility, mapping to canonical accounts, per-line dimensions, posting failure handling and exact expected journal(s). A V flag does not mean this work is finished. Cases with P or S must not be implemented as if observed. Reconcile every event once at document and economic-obligation level, not just event ID.

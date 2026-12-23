@@ -39,5 +39,7 @@ The prior comparison considered SAP S/4HANA (material ledger and actual costing)
 
 - [Alternate writers, schema and desktop contracts](FIN-R02-qualification-02.md)
 
+- [Financial obligations, operational writers and consolidated exit](FIN-R02-qualification-03.md)
+
 ## Handoff rule
 Each future requirement must reference a stable event ID and source evidence, recognition policy, accounting date, currency, dimensions, valuation layers, authorization, idempotency, reversals, reconciliation and independent expected journal tests. Research completion does not release implementation or retire Tally.
