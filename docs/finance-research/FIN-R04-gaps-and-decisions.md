@@ -326,3 +326,13 @@ Corrections C01–C07, missing topics T01–T06 and owner decisions D01–D05 ar
 - **Q33-G04:** Extend read-only migration validation to all backfilled payable due dates and ShipmentInvoice.CurrencyId; reconcile with Tally.
 - **Q33-G05:** Verify workflow reassignment preserves signed PaymentApproval stages and does not alter Payment.Status/Approved.
 - **Q33-G06:** Reconcile legacy ItemBillingSheetCharge.Paid flags with payment/bank evidence; Q14 gate remains open.
+
+
+## FIN-R04-Q34 PO invoice valuation and matching gates
+
+- **Q34-G01:** Define PO item → supplier invoice line → shipment/receipt batch → GRN crosswalk, including partial deliveries and multiple invoices.
+- **Q34-G02:** Approve quantity, UOM, price-UOM, currency, price variance tolerances and exception authorization.
+- **Q34-G03:** Define whether PurchaseOrderCharge contains full legal invoice value or ancillary charges only; classify tax, freight, insurance, duty and non-capitalizable amounts.
+- **Q34-G04:** Approve invoice date, receipt/acceptance date and contractual due-date basis for live creation and historical migration; reconcile Q33's differing backfill.
+- **Q34-G05:** Define deterministic charge allocation and prevent duplicate capitalization; preserve FIN-D001 protected FG costing.
+- **Q34-G06:** Obtain sanitized supplier invoice, approved PO, distribution/GRN and Tally examples; independently approve expected quantity/value/currency outcomes.
