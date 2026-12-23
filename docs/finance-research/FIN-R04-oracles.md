@@ -203,3 +203,17 @@ Q33 brings the catalogue to 236 proposed scenarios (R04-O01–O236). Tests and m
 | R04-O242 | Ancillary charge allocation | Allocate once; preserve protected FG costing |
 
 Q34 brings the catalogue to 242 proposed scenarios (R04-O01–O242). Tests remain unexecuted.
+
+
+## FIN-R04-Q35 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O243 | Multi-payee BillingSheet | Each charge appears under its actual legal payee in AP aging and supplier statements. |
+| R04-O244 | Missing/ambiguous charge payee | Expose an exception; do not default to BillingSheet.SupplierId as proof of liability. |
+| R04-O245 | Charge-level payment payee snapshot | Preserve the approved payee/beneficiary effective at authorization. |
+| R04-O246 | Shared bank reference preservation | Keep Q22's allowed shared reference while tracing each charge/payee/currency/settlement separately. |
+| R04-O247 | Statutory and ancillary payee classification | Distinguish supplier, carrier, agent and statutory authority with tax/account treatment. |
+| R04-O248 | Payee versus cost allocation | Allocate costs across materials/batches without duplicating AP or changing FIN-D001 outputs. |
+
+Q35 brings the catalogue to 248 proposed scenarios (R04-O01–O248). Tests remain unexecuted.
