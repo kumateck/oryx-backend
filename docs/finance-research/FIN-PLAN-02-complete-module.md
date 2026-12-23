@@ -206,6 +206,8 @@ These stay the lead ideas from [FIN-R01](FIN-R01-benchmark.md) and are part of t
 
 Structure that cannot be added cheaply later goes into M1 even when unused: entity on every row, dimensions, account roles, dated rules, three currencies, statement groups and stable event identity.
 
+The detailed plan for M1 is [FIN-PLAN-03](FIN-PLAN-03-foundation-build-plan.md).
+
 **Setup is tested from M1 with two companies:** the pharmaceutical example in USD and a made-up trading company in GHS with no production. If the second needs code, the design has failed.
 
 ## 9. Changes after feedback

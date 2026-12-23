@@ -168,6 +168,8 @@ Live E-VAT, direct bank connections, fixed assets, budgets, consolidation, rebat
 
 ## 6. Build order, if implementation is released
 
+> The detailed and current order is in [FIN-PLAN-03](FIN-PLAN-03-foundation-build-plan.md). The table below is the earlier outline.
+
 Each slice works on its own and can be shown. Backend first, then the desktop screen, with permissions and allow/deny tests in both.
 
 | Slice | Contents | Finished when |

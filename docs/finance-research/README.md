@@ -10,6 +10,8 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 
 - **FIN-D001 is binding:** preserve the existing FG packing-list, commercial costing and customer-confirmed management cost outputs. Separate statutory accounting valuation; no silent workflow or calculation replacement. Read [protected FG and costing requirements](FIN-D001-protected-fg-costing.md) before all workstream designs.
 
+- **Build plan for the first part:** [FIN-PLAN-03](FIN-PLAN-03-foundation-build-plan.md) (plan only; no code released).
+
 ## Programme register
 | ID | Scope | Disposition |
 |---|---|---|
