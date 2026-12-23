@@ -8,6 +8,8 @@ Date: 2026-12-23. Owner: ORYX finance research. Scope: Entrance Pharmaceuticals 
 - Preserve legacy documents, permissions, revision history, batch traceability, UOMs, and workflow behavior. Research must not silently redefine a business transition.
 - The coding agent must read the applicable findings, event catalogue, gaps and decisions before implementation. Never implement an illustrative posting as an approved accounting rule.
 
+- **FIN-D001 is binding:** preserve the existing FG packing-list, commercial costing and customer-confirmed management cost outputs. Separate statutory accounting valuation; no silent workflow or calculation replacement. Read [protected FG and costing requirements](FIN-D001-protected-fg-costing.md) before all workstream designs.
+
 ## Programme register
 | ID | Scope | Disposition |
 |---|---|---|
