@@ -256,3 +256,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q27-G04 — polymorphic payable integrity:** define canonical source identity, orphan detection, soft-delete/amendment handling and anti-join reconciliation for PayableType/PayableId.
 - **Q27-G05 — status consistency:** define invariant between PaymentStatus, Approved, approval stages and balance/report inclusion; detect inconsistent rows.
 - **Q27-G06 — independent acceptance evidence:** obtain sanitized bank, supplier and Tally examples and independent Finance/QA approval; none accessed in Q27.
+
+
+## FIN-R04-Q28 FX valuation and completeness gates
+- **Q28-G01:** approve functional currency, quote convention, rate types and distinct transaction/payment/closing/average-rate purposes.
+- **Q28-G02:** define authoritative rate sources, evidence retention, timing, precision, rounding, stale-rate limits and correction/supersession.
+- **Q28-G03:** define missing-rate report behavior; preserve original amounts and mark base totals incomplete or blocked from signoff.
+- **Q28-G04:** reconcile AP/AR/cashflow as-of valuation and supplier spend payment-date valuation; define realized/unrealized FX separately.
+- **Q28-G05:** define effective-dated base-currency change control and historical report reproducibility.
+- **Q28-G06:** define separate rate/base-currency permissions, maker-checker and role grants; obtain sanitized Tally/bank/rate-source samples.

@@ -283,3 +283,10 @@ Baseline: `33d42aa0d210247f469d31df99e2e89011a9fb3c`; Q26 partially linked PO li
 | `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Dedicated BillingSheet payment path; Q22 remains controlling |
 
 Observed: PaymentStatus has Pending/Approved/Rejected only; the controller's payment mutation surface is record and review; rejected/pending non-BillingSheet references remain in the duplicate identity query and unique index; PaymentBalanceQuery sums Approved rows only; PayableType/PayableId is polymorphic and has no direct FK to each payable table. Q27 is bounded and does not establish deployed data impact, exhaustive internal writers or external settlement outcomes. No tests executed.
+
+
+## FIN-R04-Q28 — FX rate provenance and report valuation completeness
+
+Q28 exact pins: PaymentRepository.Reports `0e596230c07bfae3629c4b40ceea8acb8d813c14`; PaymentRepository.ReportData `b0457f582cedc97df38ee84be7c4080296240318`; SupplierRelationshipRepository.Spend `3107ce7710dc43d156fa06ca91d97248ff296bda`; PaymentRepository.Configuration `e8b4ba71439c1225479780c3b965467b60fd6c5b`; PaymentRepository.Register `bb798de2b042cd8ac007852537a3bc982a2fe985`; Currency `60f7c3e16be132bed3399f68a86a5a2f50057590`; ExchangeRate `43c773c84c0ec00c3e7aabf184a5be83385563ab`; PaymentController `6aaa72d6a89b9abd6ee07eaa8cdac3172c88ed5b`; PaymentRepositoryTests `d9d8f2b8015336a5b8950805645beea26b694333`; PaymentRegisterTests `19db193033c8bf422ae9066505d80502803de2f0`; migration `346fdceb361bdfcb31c12a290ef4ceb911f75429`.
+
+ExchangeRate records only currency, RateToBase and EffectiveDate plus inherited creation audit; no source, rate purpose, approval or correction lineage. Base currency is a mutable current flag. Rate creation and base-currency change use CanRecordPayment. AP/AR aging and cashflow use the report asOf rate, while supplier spend uses PaymentDate. Missing rates are handled inconsistently: aging uses rate zero, cashflow skips the line, spend sums null base amounts as zero while warning. Six proposed cases O198–O203; no tests executed.
