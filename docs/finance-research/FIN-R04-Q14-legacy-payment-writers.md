@@ -23,6 +23,7 @@ Date: 2026-12-23. Baseline: `d006d89d504376801a6db90de245757fef0ecb33` (Q13 merg
 | `API/Controllers/ServiceMemoController.cs` | `ebb0c65803df8a890a90cb4520a589c894fe20d9` | Service memo paid endpoint |
 | `tests/APP.Tests/Repository/PaymentApprovalTests.cs` | `3fb506b9ba0840f026a73c7b033c2e92c807f8f7` | Shared Payment approval and auto-approval test definitions |
 | `tests/APP.Tests/Repository/BillingSheetChargePaymentTests.cs` | `e172d90031e7d293e7bb6b5b3faa76090d2c77a7` | Generic billing charge adapter test definitions |
+| `tests/APP.Tests/Repository/StoreProcurementIntegrityTests.cs` | `bdd11b0308e0e057cd4b3236047e4b7565545db9` | Store memo item idempotency, parent Paid state and StockEntry receipt test definitions |
 | `tests/APP.Tests/Authorization/StorePermissionTests.cs` | `d64350471975440fddda6380e9d9604c1058883b` | Item shipment mark-paid permission declaration |
 | `tests/APP.Tests/Authorization/ServicePermissionTests.cs` | `72ad723fa2f131e41315da3afa26fa0c0f5e4eef` | Service memo paid permission expectation |
 | `docs/payment-register.md` | `f66bd2ce5565e749ebcbb68e8b30ca8a39349267` | Shared payment register guidance |
