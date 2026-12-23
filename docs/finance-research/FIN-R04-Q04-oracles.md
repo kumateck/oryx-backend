@@ -258,3 +258,16 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O166 | Parent sheet has multiple currencies | Maintain separate currency allocations; no unapproved FX netting |
 | R04-O167 | Charge-specific pending Payment is rejected | Keep charge unpaid and permit corrected replacement |
 | R04-O168 | Charge amount amended after linked Payment | Preserve original allocation; require controlled adjustment/reversal |
+
+
+## Q23 supplier tax and withholding settlement cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O169 | Supplier tax identity/status varies | Effective-dated tax profile and evidence required |
+| R04-O170 | Supplier invoice VAT/NHIL/GETFund/exemption | Separate components, base, tax point, recoverability and invoice evidence |
+| R04-O171 | Appointed agent VAT withholding | Gross invoice, VAT withheld, net supplier transfer and certificate/remittance |
+| R04-O172 | Income-tax WHT on goods/works/services/non-resident contract | Effective category/threshold rule, tax liability and certificate |
+| R04-O173 | Payment recorded net of WHT | Reconcile gross AP, net transfer and WHT liability/certificate |
+| R04-O174 | Tax rate/threshold/appointment/exemption changes | Apply legally effective rule and preserve historical version |
+| R04-O175 | Supplier credit note/refund reverses taxed/withheld purchase | Linked tax adjustment and certificate correction |

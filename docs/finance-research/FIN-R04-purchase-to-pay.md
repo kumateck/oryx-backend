@@ -267,3 +267,8 @@ Q21 qualifies the distinction between internal approval and bank/cash/cheque/car
 ## FIN-R04-Q22 — billing-sheet charge allocation and parent payable
 
 Q22 qualifies the dedicated charge payment writer against the generic Payment route. The dedicated route creates one full-charge Payment per charge and stores BillingSheetChargeId; the generic route can record a parent BillingSheet Payment without a charge link. PaymentBalanceQuery aggregates approved payments by parent payable/currency, not charge. Therefore parent-level payments reduce aggregate outstanding without proving which charge they settle, and charge-level duplicate checks only find linked payments. Seven proposed cases O162–O168 are added. Allocation policy, historical unlinked payments and external bank/Tally evidence remain unresolved. See [Q22](FIN-R04-Q22-charge-allocation.md).
+
+
+## FIN-R04-Q23 — supplier tax identity and withholding settlement
+
+Q23 qualifies supplier, payable and Payment contracts against Ghana tax requirements in Q03. The inspected contracts expose supplier identity/country/currency and gross charge/payment amounts, but no visible effective-dated TIN/VAT/WHT profile, line-level VAT/levy components, gross/net settlement split, WHT liability, retention or certificate/remittance evidence. Net-only supplier payments can leave gross AP residuals; gross payment recording does not separately represent tax remittance. Production practice is unverified. Seven proposed cases O169–O175 are added. Tax appointment, rates, thresholds and external evidence remain open. See [Q23](FIN-R04-Q23-tax-withholding-settlement.md).

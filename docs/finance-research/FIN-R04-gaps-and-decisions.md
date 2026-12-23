@@ -211,3 +211,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q22-G04:** define multi-currency allocation, discounts, withholding, fees and unapplied amounts.
 - **Q22-G05:** reconcile historical parent-level Payments lacking BillingSheetChargeId against charge balances with sanitized billing-sheet and bank/Tally evidence.
 - **Q22-G06:** independent Finance review approves charge allocation equations and regression oracles before implementation.
+
+
+## FIN-R04-Q23 supplier tax and withholding gates
+- **Q23-G01:** confirm Entrance VAT-withholding-agent appointment/effective dates and resolve Act 1151/GRA guidance conflicts with adviser.
+- **Q23-G02:** define effective-dated supplier tax identity, residency, legal form, TIN/VAT status, WHT category, thresholds, exemptions and treaty evidence.
+- **Q23-G03:** define VAT/NHIL/GETFund/import VAT components, tax point, recoverability and invoice evidence.
+- **Q23-G04:** define gross AP, net supplier remittance, VAT-WHT, income-tax WHT, retention and tax payable/certificate/remittance events.
+- **Q23-G05:** obtain sanitized supplier invoices, VAT/E-VAT evidence, WHT certificates, tax receipts, Tally postings and bank evidence.
+- **Q23-G06:** independent Ghana tax adviser/accountant approves rates, thresholds, exemptions, certificates, statutory calendars and regression cases.
