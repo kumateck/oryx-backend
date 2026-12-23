@@ -193,3 +193,12 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q20-G04:** obtain sanitized supplier statements matched to ORYX invoices/payments, bank statements and Tally for local and foreign suppliers.
 - **Q20-G05:** reconcile AP aging source coverage and supplier spend scope, including legacy item/store/service writers and soft-delete/correction lineage.
 - **Q20-G06:** independent Finance review approves reconciliation equations and historical-as-of cases before implementation or execution.
+
+
+## FIN-R04-Q21 payment settlement and evidence gates
+- **Q21-G01:** define approval, payment instruction, value date and settlement states and which state reduces AP.
+- **Q21-G02:** define evidence requirements by BankTransfer, Cheque, Cash, CreditCard and Other.
+- **Q21-G03:** define bank statement import/matching, duplicates, unmatched transactions, fees, FX, value dates and cutoff.
+- **Q21-G04:** define returned/reversed payment treatment, linked reversal events, supplier notification and AP restoration.
+- **Q21-G05:** obtain sanitized bank statement, transfer advice, cheque, cash voucher, card settlement and Tally examples; none accessed.
+- **Q21-G06:** independent Finance/Treasury review approves settlement-state model and method-specific acceptance cases.

@@ -257,3 +257,8 @@ Q19 finds that ShipmentInvoiceCreation validates cumulative PO quantity and snap
 ## FIN-R04-Q20 — supplier statement reconciliation and AP control
 
 Q20 qualifies AP aging and supplier spend as distinct views, not a complete supplier statement reconciliation. AP aging uses BillingSheet charges, ShipmentInvoices and PurchaseOrderInvoice charges, offset by approved Payment sums. The inspected historical asOf date is not applied to source documents or PaymentDate in the AP line/payment-sum builder, so later approved payments may affect historical balances. Supplier spend summary reports approved payment outflows for three payable classes and does not include invoice/credit/opening-balance reconciliation. Missing FX rate warnings coexist with zero base conversion, and payable balances clamp overpayment to zero. Seven proposed cases O148–O154 are added. External statements, bank and Tally matching remain unresolved. See [Q20](FIN-R04-Q20-supplier-statement-reconciliation.md).
+
+
+## FIN-R04-Q21 — payment approval versus external settlement
+
+Q21 qualifies the distinction between internal approval and bank/cash/cheque/card settlement. Final approval marks Payment.Approved and approved Payments immediately reduce payable balances, but the inspected Payment model/request/schema do not carry bank transaction/statement-line identity, bank value/clearing date, settlement state or method-specific evidence. Seven proposed cases O155–O161 are added. Bank statements, transfer advice, cheque/cash/card evidence and external treasury controls remain unqualified. See [Q21](FIN-R04-Q21-bank-settlement-evidence.md).
