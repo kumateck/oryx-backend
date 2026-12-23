@@ -232,3 +232,8 @@ Q14 qualifies the four shared Payment payable types and bounded direct-write pat
 ## FIN-R04-Q15 — ShipmentInvoice PaidAt versus shared Payment
 
 Q15 corrects the bounded Q14 writer inventory by qualifying the generic ShipmentInvoice single/bulk mark-paid routes. Unlike ItemShipmentInvoice, this is the same entity referenced by PayableType.ShipmentInvoice. The legacy writer sets PaidAt and linked BillingSheet.Status=Paid without Payment creation; shared balance/AP reports derive paid amounts only from approved Payment rows. This creates a source-confirmed status divergence and a potential duplicate-payment control risk. Five proposed cases R04-O123–O127 are added. See [Q15](FIN-R04-Q15-shipment-paid-divergence.md).
+
+
+## FIN-R04-Q16 — mutation and deletion of paid payables
+
+Q16 qualifies PurchaseOrderInvoice, ShipmentInvoice and BillingSheet update/delete paths. The inspected methods do not check pending/approved Payment rows before changing payable source amounts or soft-deleting the source. Source query filters hide soft-deleted payables from normal AP report lines while separate Payment records remain. Payment balances recalculate against current source totals, so post-payment mutations can change apparent outstanding without a linked amendment/reversal. BillingSheet top-ups can be added after Paid and need explicit allocation semantics. Five proposed cases O128–O132 are added. See [Q16](FIN-R04-Q16-paid-payable-mutation.md).
