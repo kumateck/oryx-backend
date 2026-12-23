@@ -183,3 +183,8 @@ Next bounded tranche: FIN-R04-Q02 alternate writer and source-to-open-item trace
 ## FIN-R04-Q05 supplier credit and advance boundary
 
 The customer Costing credit note is not a supplier AP credit. The payment payable dispatcher supports BillingSheet, ShipmentInvoice, PurchaseOrderInvoice and CustomerInvoice only; no supplier advance class is established in the inspected source. The payment register's outgoing filter means non-CustomerInvoice, not supplier-only. Supplier spend reports approved paid outflows, not accrued AP or bank-cleared cash; missing FX conversions can be zeroed with warnings. See Q05 and oracles R04-O69–O76. These are bounded source findings and open finance design gates, not implementation authorization.
+
+
+## FIN-R04-Q06 event and implementation crosswalk
+
+Q06 maps the 17 P2P event IDs E001–E017 in the inherited R02 register to R03 route classes, current source findings and unresolved recognition/settlement boundaries. The crosswalk is intended as a coding-agent navigation aid; it is not a posting policy or release authorization. FIN-R02/R03 gates remain open and Tally remains authoritative until signed FIN-R12 cutover.
