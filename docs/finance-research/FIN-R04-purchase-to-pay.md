@@ -252,3 +252,8 @@ Q18 positively distinguishes the inspected return mechanisms: MaterialReturnNote
 ## FIN-R04-Q19 — receipt-to-invoice matching and parallel payable identities
 
 Q19 finds that ShipmentInvoiceCreation validates cumulative PO quantity and snapshots PO pricing, but uses request-supplied ReceivedQuantity without querying independent StoreReceipt/StockEntry/GRN evidence. ShipmentDocument and ShipmentDiscrepancy provide separate shipment evidence paths. PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct shared payable types, but their economic relationship and potential overlap remain unconfirmed. Five proposed cases O143–O147 are added. See [Q19](FIN-R04-Q19-receipt-invoice-match.md).
+
+
+## FIN-R04-Q20 — StoreReceipt auto-approval and batch posting
+
+Q20 qualifies the StoreReceipt DirectApproval type and its two inspected callers. Without a configured workflow, the system records an automatic approval and posts stock; bulk UploadStockItems persists the batch then processes receipts one by one, silently skipping ledger-blocked entries while returning Success without itemized outcomes. MarkMemoItemAsPaid persists PurchasedAt and StockEntry before automatic posting, so its success does not necessarily mean stock is posted. Explicit approve/reject tests exist, but the automatic batch path was not covered by inspected tests. Five proposed cases O148–O152 are added. See [Q20](FIN-R04-Q20-store-receipt-auto-approval.md).

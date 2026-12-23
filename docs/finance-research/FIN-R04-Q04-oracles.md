@@ -219,3 +219,14 @@ No tests were executed in this tranche. These cases require relational PostgreSQ
 | R04-O145 | ShipmentInvoice created after physical receipt/discrepancy | Reconcile PO, supplier invoice, delivery, receipt, lot/UOM and frozen price |
 | R04-O146 | PurchaseOrderInvoice and ShipmentInvoice/BillingSheet for same supplier invoice identity | Determine distinct versus duplicate obligations; prevent double AP/payment |
 | R04-O147 | Partial deliveries and invoice revisions across shipment documents | Reconcile cumulative received, invoiced, accepted and payable quantities |
+
+
+## Q20 StoreReceipt auto-approval and batch-posting cases
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O148 | Bulk upload includes a ledger-blocked receipt | Explicit per-row outcomes; no undifferentiated success |
+| R04-O149 | No StoreReceipt workflow configured | Record system auto-approval provenance; distinguish from supplier payment approval/settlement |
+| R04-O150 | Memo PurchasedAt/StockEntry saved but automatic receipt is ledger-blocked | Expose pending receipt; do not imply stock is available |
+| R04-O151 | Per-entry conflict after earlier batch receipts posted | Deterministic partial-commit report and idempotent retry |
+| R04-O152 | StoreReceipt workflow configured | Keep entries pending until authorized approval; rejected entries do not affect stock |

@@ -184,3 +184,11 @@ Each decision needs: source code and caller evidence, applicable supplier/custom
 - **Q19-G03:** map ShipmentInvoiceItem, PO QuantityInvoiced, ShipmentDocument, ShipmentDiscrepancy, StockEntry/StoreReceipt and ItemGrn to canonical receipt/lot events.
 - **Q19-G04:** confirm whether PurchaseOrderInvoice, ShipmentInvoice and BillingSheet are distinct obligations, parent/child records or legacy alternatives; define unique supplier invoice identity and no-double-count policy.
 - **Q19-G05:** obtain sanitized PO, supplier invoice, delivery note, GRN, discrepancy, billing-sheet and Tally samples for complete and partial-delivery cases.
+
+
+## FIN-R04-Q20 StoreReceipt auto-approval and batch-posting gates
+- **Q20-G01:** decide whether no-workflow StoreReceipt auto-approval is acceptable by store/procurement class; define mandatory workflow where needed.
+- **Q20-G02:** define bulk upload atomicity or partial-success contract, per-entry status/result reporting and retry/idempotency.
+- **Q20-G03:** define reconciliation queue/escalation for pending StockEntry rows blocked by ledger validation.
+- **Q20-G04:** separate memo PurchasedAt, supplier payment approval, bank settlement and physical stock receipt in status and reconciliation.
+- **Q20-G05:** obtain live tenant workflow configuration and sanitized successful/rejected/ledger-blocked receipt examples; none accessed.
