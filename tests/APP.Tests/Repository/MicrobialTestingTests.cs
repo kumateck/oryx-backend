@@ -238,4 +238,40 @@ public sealed class MicrobialTestingTests
         await f.Db.SaveChangesAsync();
         Assert.Equal("MicrobialLimit.Unresolved", Assert.Single((await MicrobialLimitRuntime.Apply(f.Db, response)).Errors).Code);
     }
+
+    [Fact]
+    public async Task Editing_a_pending_certificate_cannot_overrule_a_microbial_limit()
+    {
+        var f = new Fixture(PermissionKeys.CanEditRawMaterialMicrobialLimits, PermissionKeys.CanEditRawMaterialCertificateOfAnalysis);
+        await new SpecificationMicrobialLimitService(f.Db).Save(SpecificationMicrobialLimitService.Subject.Material, f.Spec.Id, f.Limits(), f.User);
+        var response = new Response
+        {
+            Id = Guid.NewGuid(), FormId = f.MicroForm, MaterialBatchId = f.Batch, CheckedById = f.User, CheckedAt = DateTime.UtcNow,
+            FormResponses =
+            [
+                new FormResponse { FormFieldId = f.CountField, Value = "{\"plates\":[120,150]}" },
+                new FormResponse { FormFieldId = f.DilutionField, Value = "{\"factor\":10}" },
+                new FormResponse { FormFieldId = f.GrowthField, Value = "Absent" },
+            ],
+            Approvals = [new() { Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), ApprovalRound = 1, UserId = Guid.NewGuid(), Required = true, ActivatedAt = DateTime.UtcNow }],
+        };
+        f.Db.Responses.Add(response);
+        await MicrobialCalculation.Apply(f.Db, response, f.CfuSection, null);
+        await f.Db.SaveChangesAsync();
+        var service = new APP.Services.Forms.PendingCertificateService(f.Db, null!);
+
+        var saved = await service.Save(response.Id, f.User, APP.Services.Forms.TemplateRepairTestKind.RawMaterial, new(0, "Correct the notes", "",
+            [new() { FormSectionId = f.CfuSection, Complies = true }, new() { FormSectionId = f.GrowthSection, Complies = false }]));
+
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Errors[0].Description : null);
+        // 1350 cfu/g is over NMT 1000 cfu/g and E. coli was absent, whatever the preparer chose.
+        Assert.False(response.FormResponses.Single(answer => answer.FormFieldId == f.CfuField).Complies);
+        Assert.True(response.FormResponses.Single(answer => answer.FormFieldId == f.GrowthField).Complies);
+        Assert.Contains("\"Complies\":false", (await f.Db.Set<PendingCertificateChange>().SingleAsync()).NewStateJson);
+
+        response.FormResponses.Single(answer => answer.FormFieldId == f.GrowthField).Value = null;
+        await f.Db.SaveChangesAsync();
+        var missing = await service.Save(response.Id, f.User, APP.Services.Forms.TemplateRepairTestKind.RawMaterial, new(1, "Correct the notes", "", []));
+        Assert.Equal("MicrobialLimit.Unresolved", missing.Errors[0].Code);
+    }
 }

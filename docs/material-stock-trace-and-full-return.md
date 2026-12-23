@@ -27,6 +27,12 @@ The warehouse receives each returned lot through the existing supply/shelf-alloc
 
 The desktop exposes Full return on the batch board before consumption. The quantity-correction repair remains separate: if issued and current-master quantities agree, its adjustment is zero and Apply stock repair stays disabled with that explanation.
 
+## Leftovers after production
+
+Starting `Product Preparation` or `Final Packing` counts everything issued as used, so a leftover returned after the batch is still in the lot's used quantity. When the store shelves it, `ReceiveLeftover` takes it off the used quantity, posts a negative consumption on the production floor, and moves it from that floor to the store with a bin-card receipt, in one transaction. The negative consumption keeps the stock trace and the inconsistency correction in agreement with the lot. The product costing schedule ignores it because it already deducts the leftover from the return note, in the month production returned it.
+
+The whole returned quantity must be shelved once, in the return note's unit; it is converted to the lot's own unit. A second receipt, a different quantity, and a leftover larger than the lot's used quantity are refused. The shelf-assignment key for the material's kind applies. Notes raised before this change can be received the same way.
+
 ## L014K029 evidence
 
 Read-only customer check on 25 November 2026: Metronidazole 125mg, NL-014; packaging issue PM/N/26/041 was issued on 24 November at 15:43 UTC. Raw requisition RM/N/26/097 remained pending. The 14 raw allocations are holds, not stock to receive as returns.
@@ -58,7 +64,7 @@ The shared result renderers show only the final average value and unit when an a
 
 The effective reported verdict is shared by reads, certificate generation, resubmission and approval. A failed or unresolved conversion cannot be overridden as complying. Worksheet remarks now use those decisions rather than searching only for the words “does not comply”.
 
-Edit COA appears directly on the results page and approval detail for a pending certificate's original preparer with the matching edit key. Other preparers receive an ownership explanation; assigned approvers can request correction. Approved certificates remain immutable.
+Edit COA appears directly on the results page and approval detail for a pending certificate's original preparer with the matching edit key. Other preparers receive an ownership explanation; assigned approvers can request correction. Approved certificates remain immutable. Saving an edit applies the specification's microbial limits again, so a preparer cannot mark a failed limit as complying.
 
 ## Permissions and deployment
 
