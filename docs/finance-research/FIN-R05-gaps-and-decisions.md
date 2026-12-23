@@ -142,3 +142,24 @@ Tally remains the financial system of record. No implementation, journal posting
 - D05-27: How are opening balances, advances, overpayments, credit notes, refunds, disputes and write-offs shown and allocated?
 - D05-28: Which report is authoritative for customer-facing balance, internal credit control, AR subledger and Tally reconciliation, and what tolerances/approval govern differences?
 - D05-29: What invoice number/reference must appear on customer statements and aging when legacy Invoice.Code and ProformaInvoice.Code differ?
+
+
+## Q08 additions — CRM quotation, department CPO and commercial price lineage
+
+| ID | Severity / evidence | Required disposition | Owner / destination |
+|---|---|---|---|
+| R05-G43 | Critical, V: CRM and earlier CustomerController quotation APIs remain exposed and write the same CustomerQuotation entity with different pricing, approval, conversion and amendment semantics | Declare one canonical Entrance route; explicitly deprecate/restrict or isolate the other and prevent cross-route mutation/duplicate orders | CRM + Sales + Engineering / R05 |
+| R05-G44 | High, V: current CRM Submit creates an Approved ProductionOrder and CPOs without customer PO attachment or separate customer acceptance check | Define what Submit authorizes, who may authorize pre-PO production exposure and what external acceptance evidence is required before loading/dispatch | Management + Sales / R05 |
+| R05-G45 | Critical, V: current CRM quotation DTO/Fill does not snapshot UnitPrice, DiscountPercent or PriceListRevisionId; CurrencyId is set to base currency | Confirm whether CRM quote is quantity-only or must carry binding customer price; if priced, snapshot price/currency/source/validity and approval | Sales + Finance / R05 |
+| R05-G46 | High, V: current CRM Update changes a submitted quotation/order in place without creating a revision record, reason or separate approval; older amendment route has those controls | Approve edit/revision/customer re-acceptance policy and preserve immutable before/after quotation and CPO lineage | Sales + Finance + Audit / R05 |
+| R05-G47 | High, V: CommercialTransaction pricing resolves customer agreement/Price List Master at consolidation date rather than reading a CRM quotation price snapshot | Approve price-lock date/source and prove PFI/invoice price agrees with customer contract, including price-list/agreement changes between quote and packing | Finance + Sales / R05 |
+| R05-G48 | High, V/S: one CPO per department is enforced, but no end-to-end oracle reconciles quote → customer order → CPO demand → packing list → commercial PFI | Reconcile department demand, actual packed quantities, customer PO and final priced document without omission or duplicate fulfilment | Production + FG + Finance / R05 |
+
+## Additional decisions requiring Management/Finance evidence
+
+- D05-30: Is the current CRM quotation a quantity/delivery request or a binding priced customer offer?
+- D05-31: At what event does the selling price become binding, and which customer agreement/list revision/date controls later packing-list consolidation?
+- D05-32: Which quotation API is canonical for Entrance, and what disposition applies to the earlier priced CustomerController route?
+- D05-33: Does CRM Submit authorize production before customer PO receipt, and who approves that exposure?
+- D05-34: Which submitted-order edits require immutable revision, reason, approval and renewed customer acceptance?
+- D05-35: Is a matched customer PO the definitive customer acceptance control before loading, or is another signed acceptance required?
