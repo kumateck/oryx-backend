@@ -91,3 +91,12 @@ FIN-R04 remains a bounded research tranche, not accepted accounting policy or im
 
 ## Corrections
 - [FIN-REVIEW-01 corrections](FIN-REVIEW-01-corrections.md) — read with FIN-R02 to FIN-R04. Corrects the raw-material receipt route (Q19) and payment self-approval (Q25), extends receivables, payee, tax and report-history findings, and lists missing topics, owner decisions and proposed order of work. It takes precedence where documents differ.
+
+
+### FIN-R04 oracle register map
+
+The 236 proposed scenario IDs are held in two canonical registers:
+- `R04-O01–O040` and `R04-O192–O236`: [FIN-R04-oracles.md](FIN-R04-oracles.md).
+- `R04-O041–O191`: [FIN-R04-Q04-oracles.md](FIN-R04-Q04-oracles.md).
+
+Together they form one contiguous, unique range O01–O236. Local copies inside Q qualification documents are explanatory copies, not additional scenarios. All remain unexecuted and unaccepted pending the named gates.
