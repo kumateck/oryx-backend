@@ -108,7 +108,7 @@ internal static class MaterialStockTraceQuery
                 result.Rows.Add(new() { Id = item.Id, MaterialBatchId = item.BatchId, MaterialBatchNumber = item.BatchNumber,
                     State = MaterialStockTraceState.Consumed, Quantity = Convert(item.Quantity, item.Unit), Unit = unit,
                     Warehouse = item.Warehouse, OccurredAt = item.At, Actor = item.Actor, Reference = item.Schedule ?? item.ProductBatch ?? "Unnumbered consumption",
-                    Product = item.Product, ProductBatchNumber = item.ProductBatch, Evidence = "Recorded consumption event" });
+                    Product = item.Product, ProductBatchNumber = item.ProductBatch, Evidence = item.Quantity < 0 ? "Returned to the store after use was recorded" : "Recorded consumption event" });
             result.ConsumedStock = consumed.Sum(row => Convert(row.Quantity, row.Unit));
             var movements = await db.MassMaterialBatchMovements.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking()
                 .Where(row => row.DeletedAt == null && row.Batch.MaterialId == material.Id

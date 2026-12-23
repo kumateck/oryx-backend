@@ -68,6 +68,8 @@ public partial class LandedCostTests
         await Use(raw, 10, one, before);
         await Use(pack, 8, one, now);
         await Leftover(one, second, pack, 3_000, now);
+        // Shelving that leftover reverses its use in stock; it must not come off the cost a second time.
+        await Use(pack, -3, one, now);
         // A trial or placebo takes material from the store, not from the production floor.
         await Use(raw, 5, null, now, store);
 
