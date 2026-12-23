@@ -359,3 +359,25 @@ RV01-C03 corrects the recorder self-review interpretation in Q25: the existing t
 Additional source pins: `APP/Repository/ProcurementRepository.cs` `643610e6f9ee1c0bc08dd7c2bbc0d1c79335f0a7`; `APP/Repository/WarehouseRepository.cs` `7802801553b5b2705ce95738e7dfcbf233cce27c`; `APP/Repository/MaterialRepository.cs` `eea81b4a5437753fd84b1c5697be099b4825e5b4`; `APP/Services/Procurement/ShortageReceiptPreparation.cs` `1599f6d82e560560a4bca0ef4bdbe33d0e4bce9e`; `DOMAIN/Entities/Warehouses/Warehouse.cs` `0b0ea38d12d4bd0defdd784c24d13cf61b1d5948`; `DOMAIN/Entities/Checklists/Checklist.cs` `00c31ef751a3ed7b5317ca69d38da1229115ae6f`; `DOMAIN/Entities/Shipments/ShipmentDocument.cs` `015b3254b73fda526b5a855ce0b20221bdf117ea`.
 
 The verified chain is ShipmentInvoiceItem → MaterialItemDistribution → DistributedRequisitionMaterial → Checklist → MaterialBatch → GRN. Distributions may cover multiple invoice lines. Checklist accepts an optional ShipmentInvoiceId that the inspected create path does not compare with the distribution's invoice. General ordinary receipt creation does not reconcile the sum of physical batches to the distribution/invoice quantity; ShortageReceiptPreparation performs a specific make-up-delivery check only. See Q32 and FIN-REVIEW-01 RV01-C01. No tests executed.
+
+
+## FIN-R04-Q32 — GRN atomicity and supplier-receipt evidence
+
+Baseline: `ac4a63fadd67e8681c3db33817e0b0db9d18ff74`. Exact source pins:
+| Source | Blob SHA | Qualified boundary |
+|---|---|---|
+| `APP/Repository/WarehouseRepository.cs` | `7802801553b5b2705ce95738e7dfcbf233cce27c` | CreateGrn two-save header/batch linkage; CreateChecklist transaction |
+| `API/Controllers/WarehouseController.cs` | `f91a315bd96c4c3bbe8faccdf11d6584d48bafd9` | POST /warehouse/grn route |
+| `DOMAIN/Entities/Grns/Grn.cs` | `9ebba994c18b91ae00275a02d1071c31edc3b59a` | GRN header and batch collection |
+| `DOMAIN/Entities/Materials/Batch/MaterialBatch.cs` | `dff60e8e90a2beb2bef069acae4c23b3c70389d7` | Batch-to-checklist and GRN linkage |
+| `APP/Services/Materials/WhitePlaceboService.Posting.cs` | `bf5622a9ac5cb160cac764ece5fcb1276c7ddae8` | Internal production GRN transaction |
+| `APP/Repository/InventoryProcurementRepository.Receiving.cs` | `76f424a63f57d8bfe0121d2a8eb5ef7827174eaf` | StoreReceipt posting |
+| `APP/Repository/InventoryProcurementRepository.Memos.cs` | `386a1067e82a3b667681e4c5124c024dd3e8e1da` | Memo payment/receipt path |
+| `APP/Repository/ItemGrnRepository.cs` | `8847cec6d1e621c2fab2ccc7934939c39c402c0f` | Separate ItemGRN record |
+| `API/Controllers/InventoryProcurementController.Receiving.cs` | `1d84531164cf3f8143802de925bbc9c056907419` | Store receipt API |
+| `API/Controllers/ItemGrnController.cs` | `87f67bc4257b92c5fff97994c1b0262a92b7f840` | ItemGRN API |
+| `tests/APP.Tests/Authorization/WarehousePermissionTests.cs` | `67860eea0fdf48f1326885b01284cf004ee8b12c` | Permission test only |
+| `tests/APP.Tests/Repository/GrnListQueryTests.cs` | `02912a433abdcab67dbe7d48a2d59c563aa8a063` | Read query |
+| `tests/APP.Tests/Repository/GrnListReadTests.cs` | `9b8edae75743268ca7efa0b02b6cbe6bd3c08a67` | Read projection |
+
+CreateGrn saves its header before validating requested batches, then separately saves batch links/quarantine/checklist state without an encompassing transaction. It does not reject batches already linked to a GRN. The upstream raw/packaging chain and its quantity/invoice-line limitations are recorded in the Q32 correction section and FIN-REVIEW-01 RV01-C01. No tests executed.
