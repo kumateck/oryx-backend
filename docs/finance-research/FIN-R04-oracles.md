@@ -170,3 +170,17 @@ Q32 brings the catalogue to 227 proposed scenarios (R04-O01–O227). Tests remai
 | R04-O230 | Multi-line distribution attribution | Allocate accepted batch quantity to each invoice line once with complete lineage. |
 
 Q32 now contributes nine cases R04-O222–O230 and the programme catalogue totals 230 proposed scenarios. Tests remain unexecuted.
+
+
+## FIN-R04-Q33 additional acceptance oracles — proposed, not executed
+
+| ID | Scenario | Required result |
+|---|---|---|
+| R04-O231 | Unknown payment terms | Map only recognized patterns; report unknown labels for Finance disposition. |
+| R04-O232 | Shipment invoice currency inference | Fill only complete homogeneous line currency; retain unresolved mixed/missing rows. |
+| R04-O233 | Payable due-date backfill | Preserve existing dates; apply source-date/all-lines agreement rules only to nulls. |
+| R04-O234 | Migration exception reconciliation | Report unresolved DueDays, PO/Shipment/BillingSheet due dates and ShipmentInvoice.CurrencyId. |
+| R04-O235 | Payment workflow reassignment | Change only pending PaymentApproval assignees; preserve signed stages and Payment state. |
+| R04-O236 | Legacy item charge paid flag | Do not treat ItemBillingSheetCharge.Paid as Payment or bank settlement. |
+
+Q33 brings the catalogue to 236 proposed scenarios (R04-O01–O236). Tests and migration execution remain outstanding.
