@@ -1299,6 +1299,7 @@ public partial class ApplicationDbContext(
         ConfigureCostingPriceLists(modelBuilder);
         ConfigureLandedCosts(modelBuilder);
         ConfigureCreditNotes(modelBuilder);
+        ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);

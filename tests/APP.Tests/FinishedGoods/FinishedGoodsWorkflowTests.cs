@@ -271,7 +271,9 @@ public sealed class FinishedGoodsWorkflowTests
     }
     [Theory]
     [InlineData(typeof(ProductionScheduleController), "ReturnTransferNote", PermissionKeys.CanReturnFgtn)]
-    [InlineData(typeof(FinishedGoodsRepackagingController), null, PermissionKeys.CanViewFinishedGoodsRepackaging)]
+    [InlineData(typeof(FinishedGoodsRepackagingController), "GetFinishedGoodsRepackagings", PermissionKeys.CanViewFinishedGoodsRepackaging)]
+    [InlineData(typeof(FinishedGoodsRepackagingController), "GetFinishedGoodsRepackaging", PermissionKeys.CanViewFinishedGoodsRepackaging)]
+    [InlineData(typeof(FinishedGoodsRepackagingController), "CompleteReturnRepackaging", PermissionKeys.CanCompleteReturnRepackaging)]
     public void Return_and_repackaging_endpoints_name_their_keys(Type controller, string? action, string key)
     {
         var methods = controller.GetMethods().Where(method => method.DeclaringType == controller && (action is null || method.Name == action)).ToList();

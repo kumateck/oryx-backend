@@ -35,7 +35,9 @@ public partial class ReportRepository
         return report;
     }
 
-    private static readonly string[] ReceiptEntries = ["FgReceipt", "FgReceiptAdjustment", "FgReceiptQuarantine"];
+    private static readonly string[] ReceiptEntries = ["FgReceipt", "FgReceiptAdjustment", "FgReceiptQuarantine",
+        // Restricted stock is never part of what the store can sell.
+        APP.Services.FinishedGoods.FinishedGoodsExceptions.Held, APP.Services.FinishedGoods.FinishedGoodsExceptions.Released];
 
     /// <summary>
     /// What the store received in the month, and earlier stock it still held or loaded in the month, with where it went. Loading, not
@@ -175,7 +177,7 @@ public partial class ReportRepository
         DateTime? end = filter.EndDate is { } last ? DateTime.SpecifyKind(last.Date, DateTimeKind.Utc).AddDays(1) : null;
 
         var waiting = await TransfersInPacks.Where(note => !note.IsApproved).ToListAsync(cancellationToken);
-        var repackaging = await context.FinishedGoodsRepackagings.IgnoreAutoIncludes().AsNoTracking()
+        var repackaging = await context.FinishedGoodsRepackagings.IgnoreAutoIncludes().AsNoTracking().Where(item => item.CompletedAt == null)
             .Select(item => new { item.UnitsPerPack, Left = item.DamagedQuantity + item.NoLabelQuantity
                 - item.ResentNotes.Where(note => note.ReturnedAt == null).Sum(note => note.TotalQuantity) })
             .Where(item => item.Left > 0).ToListAsync(cancellationToken);

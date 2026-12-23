@@ -93,7 +93,11 @@ public sealed partial class FinishedGoodsWorkflow
         var ids = allocations.Select(a => a.Id).ToList();
         var waybills = await db.ProductionOrderWaybills.IgnoreQueryFilters().AsNoTracking().Where(w => ids.Contains(w.AllocateProductionOrderId)).OrderBy(w => w.Voided).ThenByDescending(w => w.CreatedAt).ToListAsync();
         var notes = await db.FinishedGoodsTransferNotes.IgnoreAutoIncludes().AsNoTracking().Where(n => n.BatchManufacturingRecordId == batchId).ToListAsync();
+        // Packs customers returned before the recall are on site or destroyed, not with a customer, unless they were sent back.
+        var returnedYield = await db.FinishedGoodsExceptions.Where(e => e.BatchManufacturingRecordId == batchId && e.CustomerId != null && e.CancelledAt == null && e.RecallRecoveryId == null)
+            .SumAsync(e => (e.Packs - e.SentBackPacks) * e.UnitsPerPack);
         return new FinishedGoodsRecallDetailDto {
+            CustomerTransfers = await CustomerStockTransfers.Describe(db, db.CustomerStockTransfers.Where(t => t.BatchManufacturingRecordId == batchId).OrderBy(t => t.TransferredAt)),
             Signers = await DocumentSigners.Of(db, recall),
             TransferVariance = notes.Where(n => n.IsApproved).Sum(n => Math.Max(0, n.TotalQuantity - n.QuantityReceived - n.DamagedAtReceipt - n.NoLabelAtReceipt)),
             History = await db.InventoryLedgers.AsNoTracking().Where(l => l.ReferenceId == id.ToString() && (l.TransactionType == "FgRecallClose" || l.TransactionType == "FgRecallReopen" || l.TransactionType == "FgRecallDecision"))
@@ -110,7 +114,7 @@ public sealed partial class FinishedGoodsWorkflow
             Stocks = notes.Select(n => new FinishedGoodsRecallStockDto { TransferNoteId = n.Id, TransferNoteNumber = n.TransferNoteNumber,
                 PackingStyle = n.PackingStyleSnapshot, UnitsPerPack = n.QuantityPerPack, Physical = n.PhysicalQuantity,
                 Reserved = n.ReservedQuantity, QuarantinedReturns = n.QuarantinedReturnQuantity }).ToList(),
-            OnSiteYield = notes.Sum(n => n.PhysicalQuantity), DispatchedYield = notes.Sum(n => n.DispatchedQuantity),
+            OnSiteYield = notes.Sum(n => n.PhysicalQuantity), DispatchedYield = notes.Sum(n => n.DispatchedQuantity) - returnedYield,
             RecoveredYield = recall.Recoveries.Sum(r => r.Quantity),
             Consignments = allocations.SelectMany(a => a.Products.SelectMany(p => p.FulfilledQuantities)
                 .Where(q => q.FinishedGoodsTransferNote.BatchManufacturingRecordId == batchId).Select(q => {
@@ -180,6 +184,10 @@ public sealed partial class FinishedGoodsWorkflow
         if (string.IsNullOrWhiteSpace(request.Evidence)) return Error.Validation("Recall.DispositionEvidence", "Record QA-authorised destruction and its disposal evidence.");
         var note = await db.FinishedGoodsTransferNotes.SingleAsync(n => n.Id == recovery.FinishedGoodsTransferNoteId);
         note.QuarantinedReturnQuantity -= recovery.Quantity;
+        // Recorded through an exception: that record's packs are destroyed with it.
+        if (await db.FinishedGoodsExceptions.FirstOrDefaultAsync(e => e.RecallRecoveryId == recoveryId) is { } exception)
+            (exception.DestroyedPacks, exception.DestructionEvidence, exception.DestroyedAt, exception.DestroyedById) =
+                (exception.Packs, request.Evidence.Trim() is { Length: > 700 } text ? text[..700] : request.Evidence.Trim(), DateTime.UtcNow, db.CurrentActorId);
         recovery.Disposed = true; recovery.DisposedAt = DateTime.UtcNow; recovery.DisposedById = db.CurrentActorId; recovery.DispositionEvidence = request.Evidence.Trim();
         await FinishedGoodsStock.Post(db, note, -recovery.Quantity, "FgRecallDisposal", recovery.Id.ToString(), db.CurrentActorId.Value, request.Evidence.Trim());
         return await Save(PermissionKeys.CanDisposeProductRecallRecovery);
@@ -192,7 +200,7 @@ public sealed partial class FinishedGoodsWorkflow
         if (await db.FinishedGoodsTransferNotes.AnyAsync(n => n.BatchManufacturingRecordId == recall.BatchManufacturingRecordId && !n.IsApproved && n.ReturnedAt == null))
             return Error.Validation("Recall.TransferReceipts", "Account for every generated transfer, including goods still awaiting store acceptance, before closure.");
         if (await db.FinishedGoodsRepackagings.AnyAsync(r => r.BatchManufacturingRecordId == recall.BatchManufacturingRecordId
-                && r.DamagedQuantity + r.NoLabelQuantity > r.ResentNotes.Where(n => n.ReturnedAt == null).Sum(n => n.TotalQuantity)))
+                && r.CompletedAt == null && r.DamagedQuantity + r.NoLabelQuantity > r.ResentNotes.Where(n => n.ReturnedAt == null).Sum(n => n.TotalQuantity)))
             return Error.Validation("Recall.Repackaging", "Shippers of this batch are still with production for repackaging. Account for them before closure.");
         if (request.Evidence?.Length > 700)
             return Error.Validation("Recall.Report", "Use a final report reference and summary within 700 characters; retain the detailed signed report under that reference.");

@@ -4502,6 +4502,69 @@
   },
   {
     "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanViewFinishedGoodsExceptions",
+    "name": "Can View Finished Goods Exceptions",
+    "description": "Allows the user to  view finished goods exceptions."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanLogFinishedGoodsException",
+    "name": "Can Log Finished Goods Exception",
+    "description": "Allows the user to  log finished goods exception."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanCancelFinishedGoodsException",
+    "name": "Can Cancel Finished Goods Exception",
+    "description": "Allows the user to  cancel finished goods exception."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanSendExceptionForRepackaging",
+    "name": "Can Send Exception For Repackaging",
+    "description": "Allows the user to  send exception for repackaging."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanAuthorizeExceptionRework",
+    "name": "Can Authorize Exception Rework",
+    "description": "Allows the user to  authorize exception rework."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanDestroyExceptionGoods",
+    "name": "Can Destroy Exception Goods",
+    "description": "Allows the user to  destroy exception goods."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Finished Goods Transfer Note",
+    "key": "CanCompleteReturnRepackaging",
+    "name": "Can Complete Return Repackaging",
+    "description": "Allows the user to  complete return repackaging."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanViewCustomerStockTransfers",
+    "name": "Can View Customer Stock Transfers",
+    "description": "Allows the user to  view customer stock transfers."
+  },
+  {
+    "module": "Finished Goods Warehouse",
+    "submodule": "Allocations",
+    "key": "CanLogCustomerStockTransfer",
+    "name": "Can Log Customer Stock Transfer",
+    "description": "Allows the user to  log customer stock transfer."
+  },
+  {
+    "module": "Finished Goods Warehouse",
     "submodule": "Approved Products",
     "key": "CanViewApprovedProducts",
     "name": "Can View Approved Products",

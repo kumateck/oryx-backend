@@ -115,6 +115,8 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinishedGoods.PackingListRequests>();
         services.AddScoped<APP.Services.Shipping.ShippingService>();
         services.AddScoped<APP.Services.FinishedGoods.FinishedGoodsRepackagings>();
+        services.AddScoped<APP.Services.FinishedGoods.FinishedGoodsExceptions>();
+        services.AddScoped<APP.Services.FinishedGoods.CustomerStockTransfers>();
         services.AddScoped<APP.Services.Production.IssuedMaterialRepairService>();
         services.AddScoped<APP.Services.Production.StockRequisitionMaterialChoiceService>();
         services.AddScoped<APP.Services.Production.ProductionUnstartService>();
