@@ -282,3 +282,8 @@ Q24 qualifies supplier, payable and Payment contracts against Ghana tax requirem
 ## FIN-R04-Q25 — Payment auto-approval and maker-checker suitability
 
 Q25 qualifies the Payment no-workflow path. Missing or zero-stage workflow sets Payment Approved immediately and records a system log without a human approver; approved rows reduce AP/AR balances. Configured stages create Pending rows, and final review rechecks payable balance; existing test definitions cover recorder self-review rejection. The same workflow applies to customer receipts and supplier disbursements. This is intentional generic behavior, but its suitability for outgoing supplier payments remains an open Finance/Security decision. Five proposed cases O181–O185 are added; Q07-G08 and Q14-G07 remain open. See [Q25](FIN-R04-Q25-payment-auto-approval.md).
+
+
+## FIN-R04-Q26 — payment rejection, retry, reversal and payable integrity
+
+Q26 qualifies the Payment state model, API mutation surface, duplicate-reference behavior, payable-balance predicate, payment schema migrations and existing payment tests. The entity has Pending/Approved/Rejected states only. The inspected controller exposes record and review but no dedicated cancel/void/reversal/returned-settlement route. Rejection updates status and approval evidence; the balance query includes only Approved rows. Non-BillingSheet duplicate identity is checked across existing statuses and enforced by the filtered unique index; rejected/pending references therefore remain occupied. The polymorphic PayableType/PayableId pair has no direct FK to its source tables. Six proposed cases R04-O186–O191 are added. These findings do not prove production impact or exhaustive writer coverage. See [Q26](FIN-R04-Q26-payment-rejection-reversal.md).
