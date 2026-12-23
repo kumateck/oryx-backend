@@ -185,6 +185,34 @@ public class ScheduleMaterialValidityTests
         Assert.Equal(666.67m, line.Quantity);
     }
 
+    [Theory]
+    [InlineData(MaterialKind.Raw)]
+    [InlineData(MaterialKind.Package)]
+    public async Task A_quantity_with_more_decimals_than_the_browser_keeps_still_matches_without_a_density(MaterialKind kind)
+    {
+        using var fixture = new ScheduleStockFixture();
+        await fixture.Seed();
+        var db = fixture.Harness.Db;
+        fixture.Lot.Material.Kind = kind;
+        var requirement = fixture.Requirement() with { Quantity = 88536.000000000008854m, UseDensityConversion = false };
+        var configuration = fixture.Configuration();
+        configuration.Kind = kind;
+        configuration.RequirementsJson = ProductionMaterialSources.Json(new[] { requirement });
+        db.ProductionMaterialConfigurations.Add(configuration);
+        await db.SaveChangesAsync();
+        DOMAIN.Entities.Requisitions.Request.CreateRequisitionItemRequest Line(decimal quantity) =>
+            new() { MaterialId = requirement.MaterialId, UomId = requirement.UnitId, Quantity = quantity };
+
+        var line = Line(88536.00000000001m);
+        var accepted = await ProductionMaterialRequisitionRules.Validate(db, fixture.Batch.Id, [line]);
+        Assert.True(accepted.IsSuccess, accepted.Error.Description);
+        Assert.Equal(requirement.Quantity, line.Quantity);
+        Assert.True((await ProductionMaterialRequisitionRules.ValidateProcurement(db, fixture.Batch.Id, [Line(88536.00000000001m)])).IsSuccess);
+
+        Assert.Equal("Requisition.StaleConfiguration", (await ProductionMaterialRequisitionRules.Validate(db, fixture.Batch.Id, [Line(88536.001m)])).Error.Code);
+        Assert.Equal("Procurement.StaleConfiguration", (await ProductionMaterialRequisitionRules.ValidateProcurement(db, fixture.Batch.Id, [Line(88536.001m)])).Error.Code);
+    }
+
     [Fact]
     public async Task Stock_level_updates_preserve_the_tagged_density()
     {
