@@ -349,3 +349,6 @@ Baseline: `6bd36bda516a4e566e82d6418a1479c29331f070`. Exact source pins:
 | `APP/Repository/VendorRepository.cs` | `693d6ecfec3fe1568a5d4977fecf37d7539356c1` | Separate store Vendor master |
 
 The CreditNote entity/service/controller is customer-only and links returned batches to customer invoices/original selling prices; MaterialReturnNote is an internal production return; Payment supports three supplier payable document classes and CustomerInvoice only. No supplier advance/credit/refund/debit-note entity appeared in the inspected supplier/payment directories; indexed code searches for SupplierAdvance, SupplierCreditNote, VendorCredit, SupplierRefund, SupplierDebitNote and SupplierReturn returned no code matches. This is bounded negative evidence, not exhaustive proof of absence. No tests executed.
+
+## FIN-REVIEW-01 correction cross-reference
+RV01-C03 corrects the recorder self-review interpretation in Q25: the existing test's refusal is caused by a missing BillingSheet, not a self-review prohibition. A temporary local test with a valid BillingSheet succeeded in approving the recorder's own payment. See [FIN-REVIEW-01](FIN-REVIEW-01-corrections.md). This is a source-review correction, not a committed regression test or independent acceptance.
