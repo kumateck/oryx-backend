@@ -21,7 +21,8 @@ public sealed class FinanceOpenItems(ApplicationDbContext db, FinanceEvents even
     {
         FinanceItemArea.Customers => [FinanceAccountRole.Customers],
         FinanceItemArea.Claims => [FinanceAccountRole.SupplierClaims],
-        _ => [FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors],
+        FinanceItemArea.StaffAdvances => [FinanceAccountRole.StaffAdvances],
+        _ => [FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors, FinanceAccountRole.StaffClaims],
     };
 
     public async Task<Result<FinanceAgeingDto>> Ageing(Guid companyId, FinanceItemArea area, DateOnly asOf, Guid actor)
@@ -120,7 +121,7 @@ public sealed class FinanceOpenItems(ApplicationDbContext db, FinanceEvents even
     public async Task<Result<List<FinanceItemMatchDto>>> Matches(Guid companyId, Guid id, bool receivable, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
-        var uses = receivable ? Uses(FinanceItemArea.Customers) : [.. Uses(FinanceItemArea.Suppliers), .. Uses(FinanceItemArea.Claims)];
+        var uses = receivable ? Uses(FinanceItemArea.Customers) : [.. Uses(FinanceItemArea.Suppliers), .. Uses(FinanceItemArea.Claims), .. Uses(FinanceItemArea.StaffAdvances)];
         if (!await Lines(companyId, uses, DateOnly.MaxValue).AnyAsync(line => line.Id == id)) return NoItem;
         var made = await db.FinanceMatchLines.AsNoTracking().Where(part => part.EntryLineId == id).OrderBy(part => part.Match.Date).ThenBy(part => part.Match.CreatedAt).ThenBy(part => part.Id)
             .Select(part => new FinanceItemMatchDto

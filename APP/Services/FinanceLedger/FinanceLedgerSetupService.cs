@@ -173,7 +173,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     public Task<Result<Guid>> SetAccountRole(Guid companyId, Guid id, SetFinanceAccountRoleRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanEditFinanceAccountRoles, companyId, id, request.Version, actor, async account =>
         {
-            if (request.Role is { } role && !Enum.IsDefined(role)) return Error.Validation("FinanceLedger.Role", "Choose what the account is used for.");
+            if (request.Role is { } role && !Enum.IsDefined(role) || request.Role == FinanceAccountRole.NamedAccount) return Error.Validation("FinanceLedger.Role", "Choose what the account is used for.");
             var holder = await db.FinanceAccounts.Where(item => item.CompanyId == companyId && item.Id != id && item.Role != null && item.Role == request.Role)
                 .Select(item => item.Number + " " + item.Name).FirstOrDefaultAsync();
             if (holder is not null) return Error.Conflict("FinanceLedger.Role", $"{holder} already has this use. Clear it there first.");
@@ -184,7 +184,10 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var stock = FinanceStockCosting.Holds(request.Role) ? request.Role : used ? account.Stock : null;
             if (used && account.Stock is { } kept && stock != kept)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(kept)}. Choose or create another account for this use.");
-            (account.Role, account.Control, account.Stock) = (request.Role, control, stock);
+            var register = FinanceExpensePosting.Holds(request.Role) ? request.Role : used ? account.Register : null;
+            if (used && account.Register is { } listed && register != listed)
+                return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(listed)}. Choose or create another account for this use.");
+            (account.Role, account.Control, account.Stock, account.Register) = (request.Role, control, stock, register);
             return null;
         });
 

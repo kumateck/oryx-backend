@@ -95,6 +95,8 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>Which register keeps the details of the account: petty cash or prepaid costs. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Register { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -118,6 +120,9 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    StaffClaims = 75, StaffAdvances = 76, PettyCash = 77, PrepaidCosts = 78,
+    /// <summary>No account has this use. In a posting rule it means the account the document names, such as that of an expense type or a project.</summary>
+    NamedAccount = 79,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

@@ -186,7 +186,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             var current = versions.Where(item => item.FromDate <= today).OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefault();
             return versions.Where(item => item == current || item.FromDate > today);
         });
-        var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Order().ToList();
+        var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Except([FinanceAccountRole.NamedAccount]).Order().ToList();
         return missing.Count == 0 ? Check(FinanceCheckCode.PostingRules, FinanceCheckState.Ready, "Every posting rule finds its accounts.")
             : Check(FinanceCheckCode.PostingRules, FinanceCheckState.Missing, $"Posting rules find no account for: {string.Join(", ", missing.Select(role => FinanceEventTypes.Words(role)))}.");
     }

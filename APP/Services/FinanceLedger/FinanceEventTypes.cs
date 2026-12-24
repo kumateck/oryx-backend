@@ -16,10 +16,13 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.StaffClaimApproved] = ["cost", "owed", "advance"], [FinanceEventType.StaffAdvancePaid] = ["bank", "cash"], [FinanceEventType.StaffAdvanceReturned] = ["bank", "cash", "settled"],
+        [FinanceEventType.StaffClaimPaid] = ["settled", "paid"], [FinanceEventType.PettyCashSpent] = ["cost", "cash"], [FinanceEventType.PettyCashMoved] = ["added", "banked", "taken"],
+        [FinanceEventType.PettyCashCounted] = ["short", "over"], [FinanceEventType.ServiceBilled] = ["cost", "prepaid", "billed"], [FinanceEventType.PrepaidCostUsed] = ["value"], [FinanceEventType.ProjectFinished] = ["placed", "taken"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
-    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
+    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances"];
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";
@@ -28,7 +31,7 @@ public static partial class FinanceEventTypes
     public const string Settled = "settled";
     public static string Money(FinanceEventType type) => type switch
     {
-        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid => "paid", FinanceEventType.CustomerPaid => "received", _ => null,
+        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid or FinanceEventType.StaffClaimPaid => "paid", FinanceEventType.CustomerPaid => "received", _ => null,
     };
 
     /// <summary>"RawStock" becomes "raw stock", for messages.</summary>

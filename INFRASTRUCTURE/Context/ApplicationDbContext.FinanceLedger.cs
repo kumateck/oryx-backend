@@ -159,6 +159,7 @@ public partial class ApplicationDbContext
             rate.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             rate.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureFinanceExpenses(builder);
         builder.Entity<FinanceParty>(party =>
         {
             party.Property(item => item.Version).IsConcurrencyToken();
