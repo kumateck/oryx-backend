@@ -78,6 +78,8 @@ public class FinancePackDto
     public string ReviewedBy { get; set; }
     public List<FinancePackAccountDto> Accounts { get; set; } = [];
     public List<FinancePackRuleDto> Rules { get; set; } = [];
+    /// <summary>Tax codes with their rates, the returns and the income tax calendar. Only a country pack has them.</summary>
+    public FinancePackTaxDto Tax { get; set; }
 }
 
 public class FinancePackAccountDto
@@ -102,6 +104,10 @@ public class FinancePackChangeDto
     public List<FinanceEventType> RulesUpdated { get; set; } = [];
     /// <summary>Accounts the company has under the same number and type, without a place in the statements, that get the one of the pack.</summary>
     public List<FinancePackAccountDto> Grouped { get; set; } = [];
+    /// <summary>Accounts the company has under the same number and type, without a use, that get the one of the pack.</summary>
+    public List<FinancePackAccountDto> UsesGiven { get; set; } = [];
+    /// <summary>Tax codes that are new or have a newer version. Each waits until another person approves it.</summary>
+    public List<string> TaxCodes { get; set; } = [];
 }
 
 public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
@@ -122,7 +128,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates, TaxCodes = 26, TaxReturns = 27, BankAccounts = 28, BankReconciliation = 29, ExpenseSetup = 36, StaffAdvances = 37, AssetMonths = 32, LeaseMonths = 33, PayrollSetup = 38, PayrollDebts = 39 }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 
@@ -164,6 +170,8 @@ public class CloseFinanceAccountRequest { public int Version { get; set; } }
 
 public class FinanceRateDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public FinanceOptionDto BaseCurrency { get; set; }
     public FinanceOptionDto QuoteCurrency { get; set; }
@@ -203,6 +211,8 @@ public class FinanceEntrySummaryDto
 
 public class FinanceEntryDto : FinanceEntrySummaryDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public string DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string DecisionReason { get; set; }

@@ -1300,6 +1300,7 @@ public partial class ApplicationDbContext(
         ConfigureLandedCosts(modelBuilder);
         ConfigureCreditNotes(modelBuilder);
         ConfigureFinanceLedger(modelBuilder);
+        ConfigureFinanceTax(modelBuilder);
         ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);

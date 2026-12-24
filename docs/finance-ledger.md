@@ -1,7 +1,8 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, and 8): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself, and the month and year close. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The finance module so far ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, 8, 9 and 11): companies and their setup and settings, accounts, exchange rates, entries, reversals,
+the trial balance, the profit and loss, the balance sheet, open items, the value of stock and the cost of each batch, tax, payments, receipts and the bank, staff expenses, petty cash, service bills and projects,
+assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -23,14 +24,17 @@ A pack is a data file in `APP/Services/FinanceLedger/Packs`. A new company can s
 and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer and Trading company.
 
 - A pack holds accounts, what each is used for, notes, sources and the adviser who reviewed it. **Nobody has reviewed version 1**, and the readiness
-  check says so. The Ghana pack holds tax accounts only: no tax rates, and it calculates no tax.
+  check says so. From version 3 the Ghana pack also holds tax codes, returns and the income tax calendar (see Tax).
 - Applying a pack to an existing company **adds** accounts. An account number or use the company already has is skipped, with the reason. The
   person sees the list first; if the settings or the pack changed since, nothing is applied.
 - It also gives a place in the statements to an account with the same number and type that has none. A place someone chose stays. The newest
-  packs (Ghana 2, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
+  packs (Ghana 3, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
+- An account of the company with the number and type of a tax account and no use gets that tax use. No other use is ever given to an existing account.
 - It also gives the **next version of a rule** that came from an earlier version of the same pack and that the pack changed since. A rule the company
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
-- A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
+- An account the company has without a use gets the use the pack gives it, when the number and type are the same and the use holds no open items or stock.
+- Version 7 of both industry packs brings the accounts, uses and rules for payments and the bank, staff expenses, assets and leases, and payroll. Some give an account of the company its first use; the readiness check names the uses that still have no account.
+- A released pack file never changes. To correct one, add the next version (`ghana-v4.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
 
@@ -52,6 +56,8 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 - An automatic entry has no approver: the approved rule stands in for the second person. The entry names the fact and the rule version.
 - A decided rule never changes. A correction is the next version, prepared by one person, approved by another, and used for facts dated from its first
   day. What is already posted stays. A rule must balance by its shape, or name the use that takes the difference, such as exchange differences.
+- An asset, a lease and a month of depreciation or interest are facts too, but their approval posts them in the same step. If the ledger refuses, the
+  approval fails with the reason and nothing is saved.
 - The industry packs carry rules from version 2. A company that started from version 1 gets them by applying
   the newer version; a kind of fact it already has a rule for is left alone. In a practice company these rules need no approver. **No accountant has
   checked them.**
@@ -82,6 +88,11 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
 | Production rates | | The company makes goods, but no labour or overhead rate is approved |
+| Expenses (36) | | There are no types of expense, one has an account that is closed or has a use of its own, or petty cash has no account for differences |
+| Advances to staff (37) | | An advance is past the day the person should have accounted for it |
+| Months of depreciation and of lease interest | | A month that is over has something to charge and is not posted |
+| Payroll setup | A pay item or department goes to a use without an account, or to a closed account | No pay items or departments yet |
+| Payroll debts | | A debt is past its day, or a posted ORYX run was cancelled |
 
 ## Entries
 
@@ -211,14 +222,297 @@ year needs the next year to be open. An area whose accounts hold money, such as 
 loss leaves the entry out. The first month of the new year cannot close before it. If the old year is opened and changed, prepare it again: only the
 difference moves. It cannot be reversed. Pack version 6 sets that use on 3100; a company from an older pack sets it on the accounts page.
 
+## Settings of a company
+`settings` returns what a company decides for itself, described by the server: group, name, explanation, the values it takes, the value in use and the usual one. The page draws itself from that.
+
+- **Second person** (`approval.<document>`), on by default: ledger entries, exchange rates, posting rules, labour and overhead rates, closing a month and opening one again. Off means the person who prepared the
+  document may approve it. Approving stays its own step with its own key, and the record shows both names. The value that counted **when the document was made** decides, so a waiting document keeps its rule.
+- **Bank payments, bank accounts of the company and bank details of suppliers have no switch.** They always need two people.
+- **Month close** (`close.<check>`): the month cannot close, a person may sign it with a reason, or not checked. A check that returns `AlwaysRight` is not offered: the month is over, earlier months, the moved profit and entries that wait.
+- **Own close tasks** come after the checks. Each may name the person who signs it. Stopping one leaves closed months as they were.
+- **Changing** one asks for a reason and another person. That rule has no switch. The person who asked may only withdraw. One change of a setting waits at a time.
+
+`FinanceSettingChanges` only grows: old value, new value, who asked, who decided and when. The value in use is the last approved one, else the default in code.
+
+### Adding a setting
+Implement `IFinanceSettingSource` and register it with `services.AddScoped<IFinanceSettingSource, MySettings>()`. Read it with `FinanceSettings.Value(db, companyId, key, standard, moment)`. For the second person of a
+document, add its key to `FinanceSecondPerson`, ask `FinanceSecondPerson.Refused` in the service, use `finance_ledger_second_person(company, key, moment)` in the database rule, and send `OwnMayApprove` with the document. A key never changes.
+
+## Tax
+
+**Preview, not checked by a tax adviser.** ORYX sends nothing to a tax office and moves no money: a person files, pays, and records it here.
+
+### Codes and rates
+
+- A **tax code** says what a tax is for, how it is treated, which return it belongs to and the taxes and levies inside it, each with its rate. No rate is written in code: codes come from
+  the country pack or from a person, with the law and the day it was read. A new country needs a new pack file and no code.
+- Every code waits until another person approves it, also in a practice company. A decided code never changes; a new rate is the next version, from its day. A day always uses the version of that day.
+- A part can be worked out on top of earlier parts (VAT on value and duty), can be never claimable, and can have no rate when only an assessment says the amount (import duty).
+- VAT withholding is switched on by approving `WHT-VAT`. Leave it waiting for a company the tax office did not appoint.
+
+### How to ask for the tax on a line
+
+This is the only way. Other parts of ORYX never work out or post tax.
+
+1. To show it, call `FinanceTaxes.Quote(company, { Code, Base, CurrencyId, Date, PartyId, Assessed }, person)`, or `POST tax/quote`. It returns each tax, what can be claimed, what is a cost and the total. It saves nothing.
+2. To post it, put a `FinanceEventTax` in the fact's `Taxes`: code, value before tax, currency, and when known the invoice number (`Evidence`). Give the other amounts of the fact **without** the tax.
+   Posting adds the tax lines and puts the other side on the supplier, customer, creditor, claim, tax office or bank line of the rule, in that order. Document and tax become one open item.
+
+| Case | What to send |
+|---|---|
+| Bill or sale with tax | The code on the bill or sale. `Reason` says why a sale is exempt or zero-rated |
+| Credit note or return | The same code with `Credit = true` |
+| Payment with tax kept back | The money that left the bank as `paid`, the bills in `Settles`, and the `WHT-…` code on the value before VAT. The bill is settled with both. Do not send a `settled` amount: that one is taken as the whole already |
+| Cost that already includes tax that cannot be claimed | `CostInValue = true`: the tax is noted and not posted again |
+| Import | A `TaxCharged` fact, or the import code with the assessed amounts in `Assessed` |
+
+A code that is missing, waiting or ended makes the fact wait with the reason, like a missing exchange rate.
+
+### Reports, proofs and certificates
+
+- Each tax is one row on one posted entry line (`FinanceTaxLine`), so a report and the account are the same figures. The report shows each tax account beside the ledger on any day, and separates lines entered by hand without a code.
+- Amounts are kept in the document, ledger and tax currency. An amount already in the tax currency goes on the return as it is.
+- Purchase tax counts in a return only with an invoice number, and a customer's withholding only with its certificate. The number can be added once, later. Tax kept back from a supplier gets a certificate number from ORYX.
+- Withholding starts when what was paid to a name in the calendar year passes the yearly amount of the code; only the payment that passes it and later ones are withheld from. A certificate of exemption frees a name until its last day.
+
+### Returns
+
+- A return takes every posted tax line up to the last day of its month that no return took yet. Shared purchase tax is claimed by taxable sales ÷ all sales, with the limits of the country. A claim whose time ended becomes a cost.
+- One person prepares it, another approves it. Approval posts the entry that empties the tax accounts at the ledger amounts they were posted at, puts what is due on one account in the tax currency, and sends the rest to exchange differences.
+- An approved return **locks its month**: no tax of that return can be posted, approved or reversed in it. Late tax is dated in an open month. A return never changes; the next one corrects it, and carries a credit forward.
+- Payments are recorded for a return, for import taxes, for an income tax instalment and for income tax. They cannot be more than what is due.
+
+### Income tax
+
+- The calculation starts from the profit in the books. Accounts labelled "left out" are taken off, and a person adds adjustments, losses, income at another rate with its proof, and differences between book and tax values.
+- It gives income tax, levies on profit, deferred tax, what was paid in advance, certificates with and without proof, and why the charge is not the general rate. Deferred tax uses the newest approved rate. A deferred tax asset needs a written reason.
+- An estimate posts nothing and feeds the instalments of the calendar. A final one posts on approval; a later one posts only the difference. An account without a label stops the approval, and an entry posted afterwards marks the calculation out of date.
+
+### Defaults to confirm with an adviser
+
+Tax that cannot be claimed is an expense unless the fact says it is inside the value. The claim limit counts from the day of the document. Income tax is worked out in the ledger currency and turned into the tax currency at the rate of the last day.
+
+## Payments and the bank
+
+ORYX **prepares payment files and keeps records. It never connects to a bank.** A person takes the file to the bank, and tells ORYX what the bank did.
+
+- **Bank accounts** (`bank-accounts`): one ledger account each, a currency, and two limits: the most in one payment and the most in one day. Another person approves an
+  account and every later change of its limits. Its name, number and currency never change; close it and add another one instead.
+- **Bank details of a supplier** (`bank-details`): one person enters them with the evidence, another approves them after calling somebody the company already knows, and writes
+  down whom and when. The page warns when the number differs from the one used until now or belongs to somebody else. Approved details can be paid after some days
+  (3 by default, a payment setting of the company). New details replace the old ones only when they are approved.
+- Account numbers are masked everywhere. Seeing a whole number needs a permission of its own. The activity log and the error log store **no request or response body** for addresses with a part
+  that starts with `bank-`. Every address that carries a whole number has such a part.
+- **Payment run** (`payment-runs`): one person picks bills, or parts of bills, and another approves. ORYX makes one payment for each supplier, currency and account. What a payment takes
+  is reserved until the bank paid or refused it: no other payment and no match by hand can take it too. Limits, holds and bank details are looked at when the run is prepared, approved and sent.
+- **Hold** (`payment-holds`): stops payment of one bill or of everything to a supplier, with a reason, until somebody releases it.
+- **Bank file** (`payment-runs/{id}/bank-file`): CSV or ISO 20022, as the bank account is set up (see below). A run has one file. Taking it again gives the same bytes, and ORYX keeps its SHA-256. `check` compares
+  a file with it, so a changed account number is found before the upload. Cheques go out without a file and each needs its number.
+- **Nothing is in the ledger until the bank paid.** Confirming posts the fact `SupplierPaid`, `CreditorPaid` or `CustomerPaid` on the day the bank took it, and matches the bills. A payment in another currency
+  needs the amount that really left the bank. It is refused when that is far from the approved rate (20% by default, a payment setting), because a slip would become a large exchange difference.
+- **Failed:** the bank never paid. Nothing is posted and the bills can be paid again. **Returned:** the bank paid and the money came back. ORYX takes the matches back, posts the opposite and the
+  bills are open again. Only a whole payment can be returned. The entry of a payment or receipt cannot be reversed by hand, because the payment would still say "paid".
+- **Money received** (`receipts`) names the customer and, when known, the invoices. The same reference, day and amount is refused twice. **Money between own accounts** (`bank-transfers`) goes through the
+  account for money on its way, so both accounts are right on the days between.
+
+### What a company chooses
+
+Every change is a new version: one person asks, another approves, and the version in use counts until then. The newest approved version counts, older ones stay to read.
+
+- **Payment settings** (`payment-settings`), one set for each company:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Waiting days of new bank details | 3 (0 to 60) | Days between the approval of a supplier's details and the first payment to them. A change also counts for details approved before. |
+| Receipts need a second person | No | A receipt waits (`waiting-receipts`) and is posted when another person approves it. |
+| Transfers need a second person | No | The same for money between own accounts (`waiting-bank-transfers`). |
+| The approver of a run may confirm it | Yes | When off, the person who approved a payment run cannot record that the bank paid its payments. |
+| Days new bank details are pointed out | 30 (0 to 365) | A payment run shows for so long that the supplier's details are new. |
+| Difference from the approved rate | 20% (1 to 100) | What the bank moved for a payment or a transfer in another currency is refused when it is further from the approved rate. |
+| Days a match may be before and after | 120 (0 to 365) and 7 (0 to 60) | How far from a line of the bank an entry or a payment run is still suggested. A person decides. |
+| Weeks of the cash position | 13 (1 to 52) | How far the forecast looks ahead. What is due later stands in one sum. |
+| Days between agreements with the bank | 45 (1 to 366) | The setup page warns when a bank account was not agreed for longer. |
+
+- **Waiting receipts and transfers:** recording answers with `waits`. Nothing is in the ledger before the approval. Then everything is checked again, because an invoice may be paid or a month closed by then; what no longer fits stays waiting
+  until it is rejected with a reason. The entry names the person who recorded it. What already waits still needs its approval after the setting is turned off. Recording a return takes one person and its own key.
+- **Payment file set-up** (`bank-accounts/{id}/file-setups`), for each bank account:
+  - **CSV:** which columns, in what order and with what headings; the separator (comma, semicolon, tab or upright line); the form of dates (`yyyy-MM-dd`, `yyyyMMdd`, `dd/MM/yyyy`, `dd-MM-yyyy`, `dd.MM.yyyy`, `MM/dd/yyyy`); headings on the first line or not.
+    The account number and the amount must be there. Without a currency column, a run with another currency than the account's gets no file.
+  - **ISO 20022:** `pain.001.001.03` or `pain.001.001.09`.
+  - Without a set-up the person who makes the file chooses between the standard CSV file and `pain.001.001.03`. With one, the set-up decides. Amounts always have a point and two decimals, and text that starts like a formula always gets a quote mark in front.
+  - A run remembers the set-up its file was made with, so its file and its hash stay the same after the set-up changes.
+- **Always two people:** payment runs, bank accounts and their limits, bank details of suppliers, and every change of a setting or a payment file. The agreement with the bank takes two people as well.
+
+### Statements and agreeing with the bank
+
+- **Statements** (`bank-accounts/{id}/statements`): CSV, MT940 or CAMT.053. ORYX shows what it read before anything is saved. A file is refused as a whole when its balances do not add up, a date can be read in two ways,
+  an amount is unclear, it is for another account, or days are missing since the last one. Lines that an earlier file already had are left out. The first file starts with a line for its opening balance.
+- **Matching** (`lines`, `matches`): ORYX suggests ledger lines and payments with the same amount near the day, and says why. It is certain only with one candidate that also has the reference or the name. Nothing is matched
+  without a person. A matched line of the bank can confirm a payment. A charge or interest is posted from its line. A line can be explained without an entry, with a reason.
+- **Agreement on any day** (`report`): the ledger balance, less what the bank does not have yet, plus what the books do not have yet, equals the statement. It is worked out from the dated lines, so an earlier day keeps its answer.
+  One person prepares it and another approves. It then locks the statement lines and matches up to that day; only the newest can be opened again. A later entry in the agreed time shows as a change.
+- **Cash position** (`cash-position`): each account in the ledger and at the bank, payments under way, and the weeks ahead (13 by default, a payment setting) with what is due in and out by currency. Late items stand in the first week. Loans, wages and tax are not in it.
+
+## Staff expenses, petty cash, service bills, prepaid costs and projects
+
+One record, `FinanceExpenseDocuments`, serves every kind. One person prepares it, another approves it, and approval saves a fact. The approver may not be who made it, whose
+money it is, or who keeps the box. ORYX works out the amounts under the company's lock (`FinanceExpensePosting`), so a document never changes a balance twice.
+
+| Kind | Fact | What the entry does |
+| --- | --- | --- |
+| Claim | `StaffClaimApproved` | The cost, against what is owed to the person or the advance they used |
+| Advance, when it is paid | `StaffAdvancePaid` | From the bank or a box to an advance |
+| Money given back | `StaffAdvanceReturned` | The other way; the exchange difference is a gain or loss |
+| Petty cash voucher, top-up, banking, count | `PettyCashSpent`, `PettyCashMoved`, `PettyCashCounted` | Cash leaves a box at the average rate it came in at |
+| Service bill | `ServiceBilled` | The cost or a prepaid cost, against the supplier, as an open item |
+| Month or end of a prepaid cost | `PrepaidCostUsed` | From paid ahead to the cost |
+| End of a project | `ProjectFinished` | From the asset being built to its final account |
+
+- **Accounts:** a rule line on the use `NamedAccount` takes the account from the amount itself (`FinanceEventAmount.AccountId`). A document can name only an open account without open items,
+  stock, a register or a use of its own; the pools for labour and overhead are allowed. The account of each line is fixed at approval.
+- **Everything a company may decide differently is its own setting** (`expense-settings`), with a usual value until it sets its own: receipt needed from (0), oldest cost (90 days), longest trip (366 days),
+  most for one advance (no limit), days to account for an advance (30) and the longest anybody can be given (366), days between reminders (7), latest due day of a bill (730 days), longest spreading (120 months), the account for cash
+  differences, the exchange rate of costs paid from an advance (that of the advance, or that of the day of the claim, which books the difference as a gain or loss), the smallest asset a project may make (`AssetFrom`, no smallest amount),
+  and the limits of each type of expense and each cash box. An empty limit is no limit.
+- **Changing these rules** needs a second person. A change is a whole new row that counts from a day on and is never edited, so `expense-settings/history` shows who asked, who decided, when, and the values before and after. Only the first
+  rules of a company may start in the past; a later change that waited past its day counts from the day it is approved. One change waits at a time. A document is measured by the rules of the day it was sent, or of its own date for its longest times.
+- **Types of expense** carry the account and whether training-like costs are never part of an asset. The limits that count today are read with them.
+- **Warnings** for the approver: a receipt, receipt number, or day and amount used before by anybody; no receipt; limits; old costs; overlapping allowances; an open or late advance; the agreed
+  price of a service memo; the budget of a project. Approving in spite of one needs `CanApproveFinanceExpenseException` and a reason. The approver names the warnings they saw, so a new one
+  stops the approval. A warning never accuses anybody.
+- **Claims** are the only kind with a draft. The approver chooses the day in the books, from the last cost to today. What an advance covers is taken at the rate the company chose; the rest is owed.
+- **Paying a claim** is not done here. A payment records `StaffClaimPaid` (103) with the amount `paid`, the party `employee:{id}` and `Settles` = `expense:{claim id}`.
+- **Travel allowance:** one person enters an amount for a day in a place, for everybody or for one staff level, another approves it. The amount for the level of the traveller that counts on the first day is used, else the one for everybody, for whole or half days.
+- **Who may not approve** is decided in one place, `FinanceExpenseApproval`, by the name of the document: whoever prepared it, gets its money or keeps its cash.
+- **Petty cash:** a box has one keeper, one currency and a fixed amount. A top-up never brings it above that. On no day may the books show less than nothing in it. A count says what
+  the box should hold; when it agrees nobody needs to decide, otherwise a second person approves the difference with a reason. Only an empty box can close.
+- **Service bills:** a supplier's number is accepted once. A line can be spread over 2 to 120 months.
+- **Prepaid costs:** `FinanceExpenseWorker` looks every hour and saves one fact for each month that ended, dated on its last day, or on the bill when that came later. The parts add up
+  to the last cent. The rest can be made an expense at any time. Taking back a month stops the plan, because the cost is being corrected; what is left can still be ended. Taking back the
+  end starts the months again, unless one of them was taken back before.
+- **Projects** show what they cost from posted entries only. Costs are an expense until a second person approves that they are an asset from a day; what was an expense before stays one. A
+  type that is never part of an asset, such as training, stays an expense. A project finishes only when all its documents are in the books.
+- **Reversing** the entry marks the document as reversed, and it then counts nowhere. Whatever was built on it must be reversed first.
+- A project already running when the books start says what was spent before (`SpentBefore`). It counts against the budget and is not booked again. A usual type for validation and
+  qualification is an expense like the others, and becomes part of an asset only by the same approved decision.
+- **Travel allowances** say whether they are taxed as pay (`IsTaxed`). The claim shows it and warns nobody; payroll taxes them, not this part.
+- **Proof:** `expense-balances` shows claims, advances, petty cash and prepaid costs beside their accounts on any day. What was entered by hand is counted by itself. `FinanceExpenseMoves`
+  is the register behind petty cash, prepaid costs and projects; an account keeps its register (`FinanceAccount.Register`) when it loses its use.
+- **Receipts** are private. The first bytes decide the type (PDF, JPG, PNG, WebP or HEIC, up to 10 MB). Only `expense-receipts/{id}` opens them: for who added it, whose claim it is, or who may
+  see all documents of that kind. The general file addresses refuse their bucket, `financereceipts`. Only who added a file can put it on a document.
+- A late advance sends `StaffAdvanceDue` to the person, or without an account to those who look after advances, once in each reminder period.
+
+## Assets
+
+An asset (`FinanceAssets`) holds no amounts. Its cost, depreciation and revaluation reserve are the sum of its **moves** (`FinanceAssetMoves`), which are saved with
+the ledger entry they belong to. So the register equals the accounts on every day; `asset-proof` shows it account by account. Entries made by hand on those accounts
+are shown apart, as **outside the register**.
+
+- **Every change is asked for by one person and approved by another**, and the approval posts the entry in the same step. When it cannot be posted, such as in a closed month,
+  the approval is refused with the reason and nothing changes. The person who asked may take a request back by rejecting it.
+- **What can be asked:** buy, take on, add a cost, put in use, change the life, revalue, write down, take a write-down back, sell or scrap (all or a part), move. Each has its own key.
+- **Rules of a class** (`FinanceAssetRules`) are the company's own: method, life, yearly rate, what is left at the end, factory overhead or not, the class in the tax book, and whether depreciation
+  starts in the month an asset is ready or in the next one. A set of rules counts from a day on, once another person approved it. It is never edited, and the history shows the old and the new rules.
+  A class without approved rules cannot be used. What exists already keeps its own terms, and past months do not change.
+- **The smallest amount of an asset** is one setting of the company, read through `IFinanceAssetAmount`. The area that keeps it registers its answer; until then there is no limit. A cheaper
+  purchase is refused as an asset. A part, a later cost and an asset that is taken on are not checked.
+- **Cost** takes the price, delivery, installation, testing and professional fees. Training, opening a site and general overhead are an expense, on gains and losses on assets until the
+  accountant names another account.
+- **Parts** with a life of their own are assets under the main one. They share its cost, and leave with it.
+- **Take on** brings in an asset from before ORYX: cost and what is already depreciated, against owners' capital. The life entered is what is left. Taken on during a month, it is
+  charged from the next month.
+- **A cost that is already in the ledger**, such as the end of a project or an opening entry by hand, is taken over by naming that entry. The assets must take all of it, on its day.
+- **Being built:** without a day it was ready, an asset stays on the cost account and is not depreciated. It shows apart in the movement report.
+- **Depreciation** (`depreciation`) is one run a month for the company, dated on the last day, in order. The amount is what must be charged in total up to that month less what is
+  charged already, so nothing drifts by rounding and a missed month is caught up. Methods: equal parts, a yearly rate of what is left, units made, or none. An asset marked as
+  factory is charged to overhead, which batches take. The database refuses a second live run of a month.
+- **A change of value or life** needs all earlier months posted. New terms start with the first month not charged; the old ones stay on record.
+- **Revaluation:** a rise goes to the reserve after it made up for an earlier loss; a fall takes the reserve first. A write-down does the same, and taking it back stops at what the
+  asset would have been worth without it. The reserve goes to owners' capital when the asset leaves.
+- **Reversal** gives the asset back exactly what the entry changed, with its old life. It is refused while something happened to the asset since.
+- **Equipment** records of ORYX can be linked. Finance reads them and never changes them.
+- **Counts** (`asset-counts`): someone who did not count approves. An asset found elsewhere moves in the register. A missing one stays in the books until its removal is asked for.
+
+**Tax book** (`asset-tax-book`): the same assets by the classes of the tax law, in the tax currency. The rules are a file per country (`AssetTax/ghana-v1.json`) that no adviser has checked yet.
+It posts nothing. An approved year never changes; what arrives later goes into the next year.
+
+## Leases
+
+A lease (`FinanceLeases`) is entered with its payments and a yearly rate. Its debt is what the payments are worth on the first day, and the right to use the thing becomes an asset
+`ROU-…` in the register, depreciated in equal parts over the term. Its movements (`FinanceLeaseMoves`) explain the lease liability account.
+
+- **Exempt leases:** short ones without an option to buy, or things of low value. The company sets both limits (`lease-rules`), from a day on and with a second person: how many months are short
+  (twelve at the start, which is also the most the accounting rules allow; zero means none) and the most a thing costs when new (no limit at the start; with one, each such lease states that cost). Nothing is posted at the start; each payment is rent on the day it is paid.
+- **The debt is never rounded on the way.** Each month (`lease-interest`) ORYX works out what is owed at the end of the last day from the contract and from what was really paid, and posts
+  the difference. A payment that is late, early or partial therefore corrects itself in the next month. A payment on the last day of a month of the lease counts as made at its end.
+- **Another currency:** interest and debt go at the rate of the last day of the month, and the rest is an exchange difference. The asset keeps its first value.
+- **A changed contract** (`terms`) starts on the first day of a month, when everything before is posted: new payments, rate or last day. A part given back takes its share of the asset
+  and the debt, and the difference is a gain or a loss. The rest of the change goes to the asset.
+- **An early end** (`end`) takes out the asset and the debt, with what was paid for it.
+- **A lease from before ORYX** is entered from the day it is taken on, with the payments still to come.
+- **Disclosure** (`lease-disclosure`): depreciation, interest, rent of exempt leases, cash paid, the debt due within a year and later, and the payments to come by year. The later part is
+  the debt after twelve months. An older report never changes.
+
+## Payroll entries
+
+The books hold approved payrolls as **totals**. The ledger calculates no pay: HR payroll or an outside payroll does. No table, fact, answer or entry of
+the ledger holds a name, a staff number or the pay of one person.
+
+- **Two ways in.** An approved run of ORYX payroll (`payroll/oryx-runs`), which ORYX adds up itself, or an Excel sheet of totals (`payroll/sheets`) with the columns
+  Department, Pay item, People and Amount. Any other column or tab is refused, an error in any row saves nothing, and errors name the row without repeating
+  what it says. The file is read and forgotten. The net pay typed from the payroll report must equal that of the sheet.
+- **One person brings a payroll in, another approves it.** The approval saves one fact (`PayrollApproved`) in the same transaction, and the worker posts it, dated the last
+  day of the period. For an ORYX run the approval compares the run again by pay item; if it changed, it must be brought in anew. Someone who only moved
+  to another department since then changes nothing.
+- **Never twice.** One live payroll per run, reference and set of totals, and one regular payroll per staff group and period. ORYX has one payroll, so a run goes into the
+  books of one company only. An extra payroll is off-cycle; a correction names the approved payroll it corrects and holds only the differences, below zero too.
+  To take one back, reverse its entry; the right one can then be brought in.
+- **Small groups are joined.** A cost or a pay item that stands for fewer people than the *smallest group* (5 at first, from 3 to 100) is joined with another before anything is saved. A payroll for
+  fewer people than that is refused. Pay and employer costs of a department are one amount. What is owed to one body must stay exact, because it is paid exactly, so it is shown only as
+  a total without a number of people. Changing the number needs a reason and a second person, counts from the approval, and every change stays on record.
+- **Setup** (`payroll/setup`). A *pay item* is pay, a deduction or an employer cost; the last two name the debt they make, who is owed and the day it is due. *The usual items* add
+  the codes ORYX runs use. They and their due days are working defaults for the payroll adviser to check. A *department* shares its cost over accounts, up to 100 percent; a part that goes to the labour account can
+  name a work centre. A run with a department that is not set up is refused and names it.
+- **Debts.** Net pay, income tax of staff, social security, the second and third pension tier, other deductions and loans to staff are open items (`payroll/debts`), each body a name
+  of its own, equal to their accounts on every day. A payment (`PayrollDebtPaid`) names the payroll it settles and is matched when it is posted; one that comes to another amount than it says waits.
+  A loan repayment lowers what staff owe. If more was taken back than the books show as lent, the payroll says so.
+- **Leave and end of service** (`payroll/provisions`) are entered as the whole amount owed on a day. ORYX posts the change since the last one, in order of date. The same day again corrects it.
+- **Labour cost** (`payroll/labour-cost`) puts what payrolls cost in each work centre beside what batches took at the approved production rates. It changes no rate and no batch.
+  The labour account keeps the difference until it becomes an expense, so labour is recorded here **or** by a labour cost fact, never both for the same wages.
+
+## Trace, recall value and batch profit
+
+Three pages that read what is already posted. They save nothing and keep no figures of their own.
+
+**Trace** (`trace`, `trace/{id}`) starts from a customer invoice, a batch or any entry with goods. From an invoice it goes back to its batches, the materials in them, the
+supplier's documents and every entry between. From a batch it goes back in the same way, and forward to the batches it was used in and the customers.
+
+- The supplier's invoice is found because its fact **names the batches** (`Stock.Lots` on `SupplierInvoiced`: key, quantity and, when known, amount). This changes no
+  posting. An invoice without batches posts as before, but a trace cannot show it and says so.
+- An invoice for several batches gives each its own sales when its fact states an amount for each batch. Otherwise ORYX shares the amount, by quantity for one item and by cost for
+  different items, and marks it **shared**.
+- The cost of a sale is the actual cost, with bills that came later. A reversed sale counts no goods.
+
+**Recall value** (`recall-value`, `recall-value/{batchId}`, on a day) takes one batch and every batch it was used in, whole. *In stock* and *in production* are values in the
+books; *sold* is what customers were charged for these goods; *still owed* is the whole open amount of the invoices that have them. It starts no recall and changes no stock.
+
+**Batch profit** (`batch-profit`, `batch-profit/rows`, by batch or by product) is sales less the actual cost of the goods sold between two days. Goods rejected or lost stand
+beside it and are not taken off. A late bill lowers the profit in the days it is dated, not when the goods were sold. The page proves itself: for revenue, cost of
+sales, quality loss and unabsorbed overhead, what batches carry and what stands **without a batch** equals the ledger account.
+
+The [demonstration script](finance-demonstration.md) shows these pages on the sample story.
+
 ## What the database enforces
+
+- An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. `FinanceExpenseSchema` adds: a document waits for a second person, and after it was sent only the decision, the payment of an advance and a reversal change it; its lines, receipts, moves and approved allowances never change; moves belong to a posted entry and a record of the same company, and add up to its lines for petty cash and prepaid costs; a box never holds less than nothing on any day and no more of a prepaid cost is used than was paid; a reversal gives everything back. `FinanceAssetSchema` adds: moves and terms of assets and leases never change and add up to the lines of their entry on the six accounts behind the register; an entry about an asset or a lease needs them; no asset is worth less than nothing on any day; a request needs a second person and never changes once decided; a month has one live run; a reversal gives back exactly what was changed; those accounts keep their use. `FinancePayrollSchema` adds: a payroll, an amount for leave or end of service and a change of the smallest group need a second person, never change once decided and are never deleted; an approved one has its fact; a payroll run is live in one company at most. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
+`FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
 
 ## Permissions
 
@@ -234,9 +528,42 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
+| Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
+| Ledger Bank Accounts | `CanViewFinanceBankAccounts`, `CanCreateFinanceBankAccount`, `CanEditFinanceBankAccountLimits`, `CanApproveFinanceBankAccount`, `CanRejectFinanceBankAccount`, `CanCloseFinanceBankAccount`, `CanViewFinanceBankNumbers` |
+| Ledger Supplier Bank Details | `CanViewFinancePartyBankDetails`, `CanCreateFinancePartyBankDetail`, `CanApproveFinancePartyBankDetail`, `CanRejectFinancePartyBankDetail`, `CanEndFinancePartyBankDetail` |
+| Ledger Payments | `CanViewFinancePaymentRuns`, `CanCreateFinancePaymentRun`, `CanApproveFinancePaymentRun`, `CanRejectFinancePaymentRun`, `CanExportFinancePaymentFile`, `CanSendFinancePayment`, `CanConfirmFinancePaymentPaid`, `CanRecordFinancePaymentFailure`, `CanRecordFinancePaymentReturn`, `CanViewFinancePaymentHolds`, `CanHoldFinancePayment`, `CanReleaseFinancePaymentHold` |
+| Ledger Receipts | `CanViewFinanceReceipts`, `CanRecordFinanceReceipt`, `CanRecordFinanceReceiptReturn`, `CanViewWaitingFinanceReceipts`, `CanApproveFinanceReceipt`, `CanRejectFinanceReceipt` |
+| Ledger Bank Reconciliation | `CanViewFinanceBankReconciliation`, `CanImportFinanceBankStatement`, `CanMatchFinanceBankLine`, `CanUndoFinanceBankMatch`, `CanPostFinanceBankCharge`, `CanExplainFinanceBankLine`, `CanPrepareFinanceBankReconciliation`, `CanApproveFinanceBankReconciliation`, `CanRejectFinanceBankReconciliation`, `CanReopenFinanceBankReconciliation` |
+| Ledger Bank Transfers | `CanViewFinanceBankTransfers`, `CanRecordFinanceBankTransfer`, `CanViewWaitingFinanceBankTransfers`, `CanApproveFinanceBankTransfer`, `CanRejectFinanceBankTransfer` |
+| Ledger Payment Settings | `CanViewFinancePaymentSettings`, `CanEditFinancePaymentSettings`, `CanApproveFinancePaymentSettings`, `CanRejectFinancePaymentSettings` |
+| Ledger Payment Files | `CanViewFinancePaymentFileSetups`, `CanEditFinancePaymentFileSetup`, `CanApproveFinancePaymentFileSetup`, `CanRejectFinancePaymentFileSetup` |
+| Ledger Cash Position | `CanViewFinanceCashPosition` |
+| Ledger Expense Claims | `CanViewOwnFinanceExpenses`, `CanViewFinanceExpenseClaims`, `CanCreateFinanceExpenseClaim`, `CanEditFinanceExpenseClaim`, `CanSubmitFinanceExpenseClaim`, `CanEnterFinanceExpensesForOthers`, `CanWithdrawFinanceExpenseDocument`, `CanApproveFinanceExpenseClaim`, `CanRejectFinanceExpenseClaim`, `CanApproveFinanceExpenseException`, `CanUploadFinanceExpenseReceipt`, `CanViewFinanceExpenseReceipt` |
+| Ledger Staff Advances | `CanViewFinanceStaffAdvances`, `CanCreateFinanceStaffAdvance`, `CanApproveFinanceStaffAdvance`, `CanRejectFinanceStaffAdvance`, `CanPayFinanceStaffAdvance`, `CanCreateFinanceAdvanceReturn`, `CanApproveFinanceAdvanceReturn`, `CanRejectFinanceAdvanceReturn` |
+| Ledger Petty Cash | `CanViewFinancePettyCash`, `CanCreateFinancePettyCashBox`, `CanEditFinancePettyCashBox`, and create, approve and reject for `FinancePettyCashVoucher`, `FinancePettyCashTransfer` and `FinancePettyCashCount` |
+| Ledger Service Bills | `CanViewFinanceServiceBills`, `CanCreateFinanceServiceBill`, `CanApproveFinanceServiceBill`, `CanRejectFinanceServiceBill` |
+| Ledger Prepaid Costs | `CanViewFinancePrepaidCosts`, `CanCreateFinancePrepaidEnd`, `CanApproveFinancePrepaidEnd`, `CanRejectFinancePrepaidEnd` |
+| Ledger Projects | `CanViewFinanceProjects`, `CanCreateFinanceProject`, `CanEditFinanceProject`, `CanCreateFinanceProjectTreatment`, `CanApproveFinanceProjectTreatment`, `CanRejectFinanceProjectTreatment` |
+| Ledger Expense Setup | `CanViewFinanceExpenseSetup`, `CanCreateFinanceExpenseCategory`, `CanEditFinanceExpenseCategory`, `CanEditFinanceExpenseSettings`, `CanApproveFinanceExpenseSettings`, `CanRejectFinanceExpenseSettings`, `CanCreateFinanceTravelAllowance`, `CanApproveFinanceTravelAllowance`, `CanRejectFinanceTravelAllowance`, `CanViewFinanceExpenseBalances` |
+| Ledger Assets | `CanViewFinanceAssets`, `CanCreateFinanceAsset`, `CanTakeOnFinanceAsset`, `CanEditFinanceAssetDetails`, `CanAddFinanceAssetCost`, `CanPutFinanceAssetInUse`, `CanChangeFinanceAssetLife`, `CanRevalueFinanceAsset`, `CanImpairFinanceAsset`, `CanRestoreFinanceAssetValue`, `CanDisposeFinanceAsset`, `CanMoveFinanceAsset`, `CanApproveFinanceAssetChange`, `CanRejectFinanceAssetChange` |
+| Ledger Asset Classes | `CanViewFinanceAssetClasses`, `CanCreateFinanceAssetClass`, `CanEditFinanceAssetClass`, `CanChangeFinanceAssetClassRules`, `CanApproveFinanceAssetClassRules`, `CanRejectFinanceAssetClassRules` |
+| Ledger Asset Reports | `CanViewFinanceAssetReport` |
+| Ledger Depreciation | `CanViewFinanceDepreciation`, `CanPrepareFinanceDepreciation`, `CanApproveFinanceDepreciation`, `CanRejectFinanceDepreciation` |
+| Ledger Asset Tax Book | `CanViewFinanceAssetTaxBook`, `CanAddFinanceAssetTaxOpening`, `CanRemoveFinanceAssetTaxOpening`, `CanPrepareFinanceAssetTaxYear`, `CanApproveFinanceAssetTaxYear`, `CanRejectFinanceAssetTaxYear` |
+| Ledger Asset Counts | `CanViewFinanceAssetCounts`, `CanStartFinanceAssetCount`, `CanCountFinanceAssets`, `CanApproveFinanceAssetCount` |
+| Ledger Leases | `CanViewFinanceLeases`, `CanCreateFinanceLease`, `CanApproveFinanceLease`, `CanRejectFinanceLease`, `CanRecordFinanceLeasePayment`, `CanChangeFinanceLease`, `CanEndFinanceLease`, `CanViewFinanceLeaseRules`, `CanChangeFinanceLeaseRules`, `CanApproveFinanceLeaseRules`, `CanRejectFinanceLeaseRules`, `CanApproveFinanceLeaseChange`, `CanRejectFinanceLeaseChange` |
+| Ledger Lease Interest | `CanViewFinanceLeaseInterest`, `CanPrepareFinanceLeaseInterest`, `CanApproveFinanceLeaseInterest`, `CanRejectFinanceLeaseInterest` |
+| Ledger Lease Reports | `CanViewFinanceLeaseReport` |
+| Ledger Payroll | `CanViewFinancePayroll`, `CanImportFinancePayrollRun`, `CanUploadFinancePayrollSheet`, `CanApproveFinancePayroll`, `CanRejectFinancePayroll`, `CanViewFinancePayrollDebts`, `CanViewFinancePayrollMapping`, `CanEditFinancePayrollMapping`, `CanEditFinancePayrollPrivacy`, `CanApproveFinancePayrollPrivacy`, `CanRejectFinancePayrollPrivacy`, `CanViewFinanceStaffProvisions`, `CanCreateFinanceStaffProvision`, `CanApproveFinanceStaffProvision`, `CanRejectFinanceStaffProvision`, `CanViewFinanceLabourCost` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
+| Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
+| Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
+| Ledger Tax Parties | `CanViewFinanceTaxParties`, `CanEditFinanceTaxParty` |
+| Ledger Tax Returns | `CanViewFinanceTaxReturns`, `CanCreateFinanceTaxReturn`, `CanApproveFinanceTaxReturn`, `CanRejectFinanceTaxReturn`, `CanRecordFinanceTaxFiling`, `CanCreateFinanceTaxPayment` |
+| Ledger Income Tax | `CanViewFinanceIncomeTax`, `CanCreateFinanceIncomeTax`, `CanApproveFinanceIncomeTax`, `CanRejectFinanceIncomeTax`, `CanEditFinanceTaxAccountLabels` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
 ## Tests
@@ -244,9 +571,18 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 `tests/APP.Tests/FinanceLedger`. The two worked examples of the plan must give their exact closing balances. The PostgreSQL tests make and drop their own
 database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role that may create databases.
 
+`FinanceAssetTests` checks after each story that the register and every lease schedule equal the ledger, on each month end. The lease example and the tax
+allowance example give their exact amounts. On PostgreSQL ten people prepare, approve and sell at once, and direct SQL is refused.
+
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-payment runs, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, a thirteenth month for audit entries,
-reopening an account, and a history of account names (the activity log records each rename).
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
+cost centres and budgets, loans and trade credit, rebates, groups of companies,
+- tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
+- payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
+- expenses: reading receipts from a photo, a sample story;
+- payroll: the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff;
+- assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
+- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
+- reopening an account, and a history of account names (the activity log records each rename).

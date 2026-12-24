@@ -37,6 +37,8 @@ public interface IFinanceCloseCheck
     int Order { get; }
     /// <summary>The finance ledger page where it is put right, such as "waiting", or null.</summary>
     string Page { get; }
+    /// <summary>True when no setting of a company may soften it, because the books would be wrong without it.</summary>
+    bool AlwaysRight => false;
     /// <summary>
     /// Reads only, inside the transaction that closes the month and after the month is locked. It must look at everything dated
     /// up to the last day of the month, never write, and never start a transaction of its own.
@@ -49,12 +51,14 @@ public static class FinanceCloseChecks
 {
     public static void Add(IServiceCollection services)
     {
+        services.AddScoped<FinanceSettings>().AddScoped<IFinanceSettingSource, FinanceSecondPersonSettings>().AddScoped<IFinanceSettingSource, FinanceCloseCheckSettings>();
         services.AddScoped<FinanceClosing>().AddScoped<FinanceRevaluation>().AddScoped<FinanceYears>();
         services.AddScoped<IFinanceMoneyAccounts, FinanceBankAccount>();
         services.AddScoped<IFinanceCloseCheck, MonthOver>().AddScoped<IFinanceCloseCheck, EarlierMonths>().AddScoped<IFinanceCloseCheck, YearMoved>()
             .AddScoped<IFinanceCloseCheck, WaitingFacts>().AddScoped<IFinanceCloseCheck, FactsSetAside>().AddScoped<IFinanceCloseCheck, EntriesToApprove>()
             .AddScoped<IFinanceCloseCheck, ClosingRates>().AddScoped<IFinanceCloseCheck, Revalued>().AddScoped<IFinanceCloseCheck, OpenItemsAgree>()
             .AddScoped<IFinanceCloseCheck, StockAgrees>().AddScoped<IFinanceCloseCheck, CostsShared>().AddScoped<IFinanceCloseCheck, BankAgreed>()
+            .AddScoped<IFinanceCloseCheck, DepreciationPosted>().AddScoped<IFinanceCloseCheck, LeaseInterestPosted>()
             .AddScoped<IFinanceCloseCheck, CostsComplete>().AddScoped<IFinanceCloseCheck, StatementsReviewed>();
     }
 
@@ -73,7 +77,7 @@ public static class FinanceCloseChecks
 
 internal sealed class MonthOver : IFinanceCloseCheck
 {
-    public string Key => "month-over"; public string Name => "The month is over"; public int Order => 10; public string Page => null;
+    public string Key => "month-over"; public bool AlwaysRight => true; public string Name => "The month is over"; public int Order => 10; public string Page => null;
 
     public Task<FinanceCloseFinding> Look(FinanceCloseMonth month) => Task.FromResult(
         month.Today > month.Period.EndDate ? FinanceCloseFinding.Ready($"The month ended on {month.Period.EndDate:d MMMM yyyy}.")
@@ -84,7 +88,7 @@ internal sealed class MonthOver : IFinanceCloseCheck
 
 internal sealed class EarlierMonths(ApplicationDbContext db) : IFinanceCloseCheck
 {
-    public string Key => "earlier-months"; public string Name => "Earlier months are closed"; public int Order => 20; public string Page => null;
+    public string Key => "earlier-months"; public bool AlwaysRight => true; public string Name => "Earlier months are closed"; public int Order => 20; public string Page => null;
 
     public async Task<FinanceCloseFinding> Look(FinanceCloseMonth month)
     {
@@ -96,7 +100,7 @@ internal sealed class EarlierMonths(ApplicationDbContext db) : IFinanceCloseChec
 
 internal sealed class YearMoved(ApplicationDbContext db) : IFinanceCloseCheck
 {
-    public string Key => "year-moved"; public string Name => "Profit of last year moved"; public int Order => 30; public string Page => null;
+    public string Key => "year-moved"; public bool AlwaysRight => true; public string Name => "Profit of last year moved"; public int Order => 30; public string Page => null;
 
     public async Task<FinanceCloseFinding> Look(FinanceCloseMonth month)
     {
@@ -141,7 +145,7 @@ internal sealed class FactsSetAside(ApplicationDbContext db) : IFinanceCloseChec
 
 internal sealed class EntriesToApprove(ApplicationDbContext db) : IFinanceCloseCheck
 {
-    public string Key => "entries-to-approve"; public string Name => "No entry waits for approval"; public int Order => 60; public string Page => "entries";
+    public string Key => "entries-to-approve"; public bool AlwaysRight => true; public string Name => "No entry waits for approval"; public int Order => 60; public string Page => "entries";
 
     public async Task<FinanceCloseFinding> Look(FinanceCloseMonth month)
     {
@@ -234,10 +238,30 @@ internal sealed class BankAgreed(ApplicationDbContext db) : IFinanceCloseCheck
 
     public async Task<FinanceCloseFinding> Look(FinanceCloseMonth month)
     {
-        var bank = FinanceCloseChecks.Posted(db, month.Company.Id, month.Period.EndDate).Where(line => line.Account.Role == FinanceAccountRole.Bank);
+        var bank = FinanceCloseChecks.Posted(db, month.Company.Id, month.Period.EndDate)
+            .Where(line => line.Account.Role == FinanceAccountRole.Bank || db.FinanceBankAccounts.Any(item => item.CompanyId == month.Company.Id && item.LedgerAccountId == line.AccountId));
         return FinanceCloseFinding.ToSign($"The ledger shows {FinanceCloseChecks.Money(await bank.SumAsync(line => line.Debit - line.Credit))} in the bank on {month.Period.EndDate:d MMMM yyyy}. Compare every bank account with its statement.",
             $"bank:{await bank.CountAsync()}");
     }
+}
+
+internal sealed class DepreciationPosted(ApplicationDbContext db) : IFinanceCloseCheck
+{
+    public string Key => "depreciation-posted"; public string Name => "Depreciation is posted"; public int Order => 120; public string Page => null;
+
+    public Task<FinanceCloseFinding> Look(FinanceCloseMonth month) => Months(db, month, FinanceAssetRunKind.Depreciation, "depreciation");
+
+    /// <summary>Whether a month up to this one still has something of the asset register or the leases to post.</summary>
+    internal static async Task<FinanceCloseFinding> Months(ApplicationDbContext db, FinanceCloseMonth month, FinanceAssetRunKind kind, string what) =>
+        await FinanceAssetRuns.Behind(db, month.Company.Id, kind, month.Period.EndDate.AddDays(1)) is { } first
+            ? FinanceCloseFinding.Blocked($"The {what} of {first:MMMM yyyy} is not posted yet.") : FinanceCloseFinding.Ready($"No {what} is left to post.");
+}
+
+internal sealed class LeaseInterestPosted(ApplicationDbContext db) : IFinanceCloseCheck
+{
+    public string Key => "lease-interest-posted"; public string Name => "Lease interest is posted"; public int Order => 130; public string Page => null;
+
+    public Task<FinanceCloseFinding> Look(FinanceCloseMonth month) => DepreciationPosted.Months(db, month, FinanceAssetRunKind.LeaseInterest, "lease interest");
 }
 
 internal sealed class CostsComplete(ApplicationDbContext db) : IFinanceCloseCheck
@@ -245,7 +269,7 @@ internal sealed class CostsComplete(ApplicationDbContext db) : IFinanceCloseChec
     public string Key => "costs-complete"; public string Name => "Costs of the month are complete"; public int Order => 190; public string Page => "entries";
 
     public async Task<FinanceCloseFinding> Look(FinanceCloseMonth month) => FinanceCloseFinding.ToSign(
-        "Enter costs without a bill yet, the month's part of prepayments, wages and depreciation.", await FinanceCloseChecks.Books(db, month));
+        "Enter costs without a bill yet, the month's part of prepayments, and wages.", await FinanceCloseChecks.Books(db, month));
 }
 
 internal sealed class StatementsReviewed(ApplicationDbContext db) : IFinanceCloseCheck

@@ -62,6 +62,8 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
             Reopenings = await db.FinancePeriodReopenings.AsNoTracking().Where(item => item.PeriodId == periodId).OrderByDescending(item => item.CreatedAt).Select(item => new FinancePeriodReopeningDto
             {
                 Id = item.Id, Reason = item.Reason, Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
+                OwnMayApprove = db.FinanceSettingChanges.Where(change => change.CompanyId == companyId && change.Key == FinanceSecondPerson.Reopening && change.Status == FinanceDecision.Approved && change.DecidedAt <= item.CreatedAt)
+                    .OrderByDescending(change => change.DecidedAt).Select(change => change.Value).FirstOrDefault() == FinanceSetting.Off,
                 DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt, DecisionReason = item.DecisionReason,
             }).ToListAsync(),
         };
@@ -79,7 +81,8 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
         var round = await Round(periodId);
         month.Tasks = await Tasks(companyId, period, round, today);
         month.Ready = month.Tasks.All(item => item.State == FinanceCloseState.Ready);
-        month.SignedByMe = await db.FinanceCloseSignatures.AnyAsync(item => item.PeriodId == periodId && item.Round == round && item.CreatedById == actor);
+        month.SignedByMe = await FinanceSecondPerson.Needed(db, companyId, FinanceSecondPerson.Close, DateTime.UtcNow)
+            && await db.FinanceCloseSignatures.AnyAsync(item => item.PeriodId == periodId && item.Round == round && item.CreatedById == actor);
         return month;
     }
 
@@ -92,14 +95,15 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
             var period = await Lock(companyId, periodId);
             if (period is null) return NoMonth;
             if (period.Status != FinancePeriodStatus.Open) return NotOpen;
-            if (checks.FirstOrDefault(item => item.Key == request.Task) is not { } check) return Error.NotFound("FinanceLedger.CloseTask", "The task was not found.");
-            var finding = await check.Look(await For(companyId, period, today));
+            if ((await Lines(companyId)).FirstOrDefault(item => item.Key == request.Task) is not { } line) return Error.NotFound("FinanceLedger.CloseTask", "The task was not found.");
+            if (line.SignerId is { } signer && signer != actor) return Error.Forbidden("FinanceLedger.CloseSigner", "This task is signed by another person. The settings of the company say who.");
+            var finding = await line.Look(await For(companyId, period, today));
             if (finding.State != FinanceCloseState.ToSign)
                 return Error.Conflict("FinanceLedger.CloseTask", finding.State == FinanceCloseState.Ready ? "This needs no signature any more. Refresh the page." : $"This must be put right first; a signature cannot replace it. {finding.Detail}");
             if (request.Seen != Mark(finding)) return Error.Conflict("FinanceLedger.CloseSeen", "The figures changed while you were working. Look at them again, then sign.");
             var signature = new FinanceCloseSignature
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, PeriodId = periodId, Round = await Round(periodId), Task = check.Key, Result = request.Result, Evidence = evidence,
+                Id = Guid.NewGuid(), CompanyId = companyId, PeriodId = periodId, Round = await Round(periodId), Task = line.Key, Result = request.Result, Evidence = evidence,
                 Seen = Mark(finding), CreatedAt = DateTime.UtcNow, CreatedById = actor,
             };
             db.FinanceCloseSignatures.Add(signature);
@@ -115,7 +119,8 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
             if (period is null) return NoMonth;
             if (period.Status != FinancePeriodStatus.Open) return NotOpen;
             var round = await Round(periodId);
-            if (await db.FinanceCloseSignatures.AnyAsync(item => item.PeriodId == periodId && item.Round == round && item.CreatedById == actor))
+            if (await FinanceSecondPerson.Needed(db, companyId, FinanceSecondPerson.Close, DateTime.UtcNow)
+                && await db.FinanceCloseSignatures.AnyAsync(item => item.PeriodId == periodId && item.Round == round && item.CreatedById == actor))
                 return Error.Forbidden("FinanceLedger.OwnWork", "You signed a task of this month, so another person must close it.");
             var tasks = await Tasks(companyId, period, round, today);
             if (tasks.FirstOrDefault(item => item.State != FinanceCloseState.Ready) is { } left)
@@ -160,7 +165,7 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
             var asked = await db.FinancePeriodReopenings.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (asked is null) return Error.NotFound("FinanceLedger.Reopening", "The request was not found.");
             if (asked.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This request is already decided.");
-            if (decision == FinanceDecision.Approved && asked.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve opening a month you asked for.");
+            if (decision == FinanceDecision.Approved && await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Reopening, asked.CreatedById, actor, asked.CreatedAt, "Another person must approve opening a month you asked for.") is { } own) return own;
             var period = await Lock(companyId, asked.PeriodId);
             if (decision == FinanceDecision.Approved && await ReopeningRefused(period) is { } refusal) return refusal;
             (asked.Status, asked.DecidedAt, asked.DecidedById, asked.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
@@ -198,16 +203,36 @@ public sealed class FinanceClosing(ApplicationDbContext db, IEnumerable<IFinance
         return seen.Length <= 100 ? seen : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(seen)));
     }
 
+    /// <summary>One line of the close: a check as this company wants it, or a task of its own.</summary>
+    private sealed record Line(string Key, string Name, string Page, Guid? SignerId, Func<FinanceCloseMonth, Task<FinanceCloseFinding>> Look);
+
+    private async Task<List<Line>> Lines(Guid companyId)
+    {
+        var values = await FinanceSettings.Values(db, companyId);
+        return [
+            .. checks.OrderBy(item => item.Order).ThenBy(item => item.Key, StringComparer.Ordinal).Select(check => new Line(check.Key, check.Name, check.Page, null, month => Look(check, month, values))),
+            .. FinanceSettings.CloseTasks(values).Select(item => new Line(item.Key, item.Task.Name, null, item.Task.SignerId, _ => Task.FromResult(FinanceCloseFinding.ToSign(item.Task.Detail, $"{item.Task.Name}: {item.Task.Detail}")))),
+        ];
+    }
+
+    private static async Task<FinanceCloseFinding> Look(IFinanceCloseCheck check, FinanceCloseMonth month, Dictionary<string, string> values)
+    {
+        var how = check.AlwaysRight ? FinanceCloseCheckSettings.Right : values.GetValueOrDefault(FinanceCloseCheckSettings.KeyOf(check), FinanceCloseCheckSettings.Right);
+        if (how == FinanceCloseCheckSettings.LeftOut) return FinanceCloseFinding.Ready("Not checked. The settings of the company leave this out.");
+        var finding = await check.Look(month);
+        return how == FinanceCloseCheckSettings.Sign && finding.State == FinanceCloseState.Blocked ? FinanceCloseFinding.ToSign(finding.Detail) : finding;
+    }
+
     private async Task<List<FinanceCloseTaskDto>> Tasks(Guid companyId, FinancePeriod period, int round, DateOnly today)
     {
         var month = await For(companyId, period, today);
         var signatures = (await db.FinanceCloseSignatures.AsNoTracking().Include(item => item.CreatedBy).Where(item => item.PeriodId == period.Id && item.Round == round).ToListAsync())
             .GroupBy(item => item.Task).ToDictionary(group => group.Key, group => group.MaxBy(item => item.CreatedAt));
         var tasks = new List<FinanceCloseTaskDto>();
-        foreach (var check in checks.OrderBy(item => item.Order).ThenBy(item => item.Key, StringComparer.Ordinal))
+        foreach (var check in await Lines(companyId))
         {
             var finding = await check.Look(month);
-            var task = new FinanceCloseTaskDto { Key = check.Key, Name = check.Name, Page = check.Page, Detail = finding.Detail, State = finding.State };
+            var task = new FinanceCloseTaskDto { Key = check.Key, Name = check.Name, Page = check.Page, Detail = finding.Detail, State = finding.State, SignerId = check.SignerId };
             tasks.Add(task);
             if (finding.State != FinanceCloseState.ToSign) continue;
             (task.CanSign, task.Seen) = (true, Mark(finding));
