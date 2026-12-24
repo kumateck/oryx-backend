@@ -60,6 +60,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             var first = await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate);
             db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, first, actor));
             db.FinancePostingRules.AddRange(await FinancePostingRules.Newer(db, companyId, pack, first, actor));
+            db.FinanceTaxCodes.AddRange(await FinanceTaxCodes.FromPack(db, companyId, pack, actor));
+            var uses = change.UsesGiven.ToDictionary(item => item.Number, item => item.Role);
+            foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && uses.Keys.Contains(item.Number)).ToListAsync())
+                (account.Role, account.Version, account.UpdatedAt, account.UpdatedById) = (uses[account.Number], account.Version + 1, DateTime.UtcNow, actor);
             var places = change.Grouped.ToDictionary(item => item.Number, item => item.Group);
             var numbers = places.Keys.ToList();
             foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && numbers.Contains(item.Number)).ToListAsync())
@@ -82,13 +86,17 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
                 : sameNumber is null ? null
                 : sameNumber.ClosedAt is not null ? $"Account {sameNumber.Number} is closed."
                 : $"Number {sameNumber.Number} is already {sameNumber.Name}.";
+            // A tax account holds no open items or stock, so the company's own account of that number can get its use, also when it has entries.
+            var given = item.Role is >= FinanceAccountRole.ClaimableTax and <= FinanceAccountRole.TaxNotClaimable && sameUse is null && sameNumber is { Role: null, ClosedAt: null } && sameNumber.Type == item.Type;
+            if (given) change.UsesGiven.Add(new() { Number = sameNumber!.Number, Name = sameNumber.Name, Type = sameNumber.Type, Role = item.Role, Group = sameNumber.Group });
             if (reason is null) change.Added.Add(item);
-            else change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
+            else if (!given) change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
             if (item.Group is not null && sameNumber is { Group: null } own && own.Type == item.Type)
                 change.Grouped.Add(new() { Number = own.Number, Name = own.Name, Type = own.Type, Role = own.Role, Group = item.Group });
         }
         change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         change.RulesUpdated = (await FinancePostingRules.Newer(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
+        change.TaxCodes = (await FinanceTaxCodes.FromPack(db, companyId, pack, default)).Select(item => item.Code).ToList();
         return change;
     }
 
@@ -131,10 +139,20 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             checks.Add(await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)
                 ? Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Ready, "There is an approved rate for labour or overhead.")
                 : Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Attention, "No labour or overhead rate is approved, so batches can only take the cost of their material."));
+        checks.AddRange(await FinanceTaxReturns.Checks(db, companyId, today));
+        checks.AddRange(await Banks(companyId, today));
+        checks.AddRange(await FinanceExpenseSetup.Checks(db, companyId, today));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.Depreciation, FinanceCheckCode.AssetMonths, "depreciation", today));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.LeaseInterest, FinanceCheckCode.LeaseMonths, "lease interest", today));
+        checks.AddRange(await FinancePayrollSetup.Checks(db, companyId, today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 
-    private static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
+    private async Task<FinanceCheckDto> Months(Guid companyId, FinanceAssetRunKind kind, FinanceCheckCode code, string what, DateOnly today) =>
+        await FinanceAssetRuns.Behind(db, companyId, kind, today) is { } month
+            ? Check(code, FinanceCheckState.Attention, $"The {what} of {month:MMMM yyyy} is not posted yet.") : Check(code, FinanceCheckState.Ready, $"No month of {what} is left to post.");
+
+    internal static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
 
     private static FinanceCheckDto Details(FinanceCompany company)
     {
@@ -186,9 +204,24 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             var current = versions.Where(item => item.FromDate <= today).OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefault();
             return versions.Where(item => item == current || item.FromDate > today);
         });
-        var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Order().ToList();
+        var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Except([FinanceAccountRole.NamedAccount]).Order().ToList();
         return missing.Count == 0 ? Check(FinanceCheckCode.PostingRules, FinanceCheckState.Ready, "Every posting rule finds its accounts.")
             : Check(FinanceCheckCode.PostingRules, FinanceCheckState.Missing, $"Posting rules find no account for: {string.Join(", ", missing.Select(role => FinanceEventTypes.Words(role)))}.");
+    }
+
+    private async Task<List<FinanceCheckDto>> Banks(Guid companyId, DateOnly today)
+    {
+        var banks = await db.FinanceBankAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.ClosedAt == null).OrderBy(item => item.Name)
+            .Select(item => new { item.Name, Signed = db.FinanceBankReconciliations.Where(row => row.BankAccountId == item.Id && row.Status == FinanceReconciliationStatus.Approved).Max(row => (DateOnly?)row.AsOf) }).ToListAsync();
+        if (banks.Count == 0) return [Check(FinanceCheckCode.BankAccounts, FinanceCheckState.Attention, "No bank account is approved, so payments cannot be prepared and statements cannot be brought in.")];
+        var most = (await FinancePaymentSetup.Settings(db, companyId)).ReconciledWithinDays;
+        var late = banks.Where(item => item.Signed is null || item.Signed < today.AddDays(-most)).Select(item => item.Name).ToList();
+        return
+        [
+            Check(FinanceCheckCode.BankAccounts, FinanceCheckState.Ready, $"{banks.Count} bank {(banks.Count == 1 ? "account is" : "accounts are")} approved."),
+            late.Count == 0 ? Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Ready, $"Every bank account was agreed with its statement in the last {most} days.")
+                : Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Attention, $"Not agreed with a bank statement in the last {most} days: {string.Join(", ", late)}."),
+        ];
     }
 
     /// <summary>Closed accounts count too, because their history is still shown. Equity always has its place.</summary>

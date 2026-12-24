@@ -91,6 +91,8 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 FinancePacks.Record(company, pack);
                 db.FinanceAccounts.AddRange(pack.Accounts.Select(item => FinancePacks.Account(company.Id, item, actor)));
                 db.FinancePostingRules.AddRange(FinancePostingRules.FromPack(company.Id, pack, request.YearStart, actor));
+                // Tax codes wait for a second person, also in a practice company.
+                db.FinanceTaxCodes.AddRange((pack.Tax?.Codes ?? []).Select(item => FinanceTaxCodes.Made(company.Id, pack, item, actor)));
             }
             await db.SaveChangesAsync();
             return company.Id;
@@ -173,10 +175,11 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     public Task<Result<Guid>> SetAccountRole(Guid companyId, Guid id, SetFinanceAccountRoleRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanEditFinanceAccountRoles, companyId, id, request.Version, actor, async account =>
         {
-            if (request.Role is { } role && !Enum.IsDefined(role)) return Error.Validation("FinanceLedger.Role", "Choose what the account is used for.");
+            if (request.Role is { } role && !Enum.IsDefined(role) || request.Role == FinanceAccountRole.NamedAccount) return Error.Validation("FinanceLedger.Role", "Choose what the account is used for.");
             var holder = await db.FinanceAccounts.Where(item => item.CompanyId == companyId && item.Id != id && item.Role != null && item.Role == request.Role)
                 .Select(item => item.Number + " " + item.Name).FirstOrDefaultAsync();
             if (holder is not null) return Error.Conflict("FinanceLedger.Role", $"{holder} already has this use. Clear it there first.");
+            if (request.Role is not (null or FinanceAccountRole.Bank) && await FinanceBankAccounts.Linked(db, id) is { } linked) return linked;
             var used = await db.FinanceEntryLines.AnyAsync(item => item.AccountId == id && item.Entry.Status != FinanceEntryStatus.Rejected);
             var control = FinanceMatching.Holds(request.Role) ? request.Role : used ? account.Control : null;
             if (used && account.Control is { } held && control != held)
@@ -184,10 +187,14 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var stock = FinanceStockCosting.Holds(request.Role) ? request.Role : used ? account.Stock : null;
             if (used && account.Stock is { } kept && stock != kept)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(kept)}. Choose or create another account for this use.");
+            if (await FinanceAssetLedger.RoleRefused(db, account, request.Role) is { } behind) return behind;
+            var register = FinanceExpensePosting.Holds(request.Role) ? request.Role : used ? account.Register : null;
+            if (used && account.Register is { } listed && register != listed)
+                return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(listed)}. Choose or create another account for this use.");
             var between = FinanceGroupAccess.Holds(request.Role) ? request.Role : used ? account.Internal : null;
             if (used && account.Internal is { } shared && between != shared)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds balances for {FinanceEventTypes.Words(shared)}. Choose or create another account for this use.");
-            (account.Role, account.Control, account.Stock, account.Internal) = (request.Role, control, stock, between);
+            (account.Role, account.Control, account.Stock, account.Register, account.Internal) = (request.Role, control, stock, register, between);
             return null;
         });
 
@@ -195,11 +202,13 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     public Task<Result<Guid>> CloseAccount(Guid companyId, Guid id, CloseFinanceAccountRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanCloseFinanceAccount, companyId, id, request.Version, actor, async account =>
         {
+            if (await FinanceBankAccounts.Linked(db, id) is { } linked) return linked;
             var lines = db.FinanceEntryLines.Where(item => item.AccountId == id);
             if (await lines.AnyAsync(item => item.Entry.Status == FinanceEntryStatus.AwaitingApproval))
                 return Error.Conflict("FinanceLedger.AccountWaiting", "An entry waiting for approval uses this account. Decide it first.");
             if (await lines.Where(item => item.Entry.Status == FinanceEntryStatus.Posted).SumAsync(item => item.Debit - item.Credit) != 0)
                 return Error.Conflict("FinanceLedger.AccountBalance", "This account still has a balance. Move the balance first.");
+            if (await FinanceAssetLedger.RoleRefused(db, account, null) is { } behind) return behind;
             (account.ClosedAt, account.ClosedById, account.Role) = (DateTime.UtcNow, actor, null);
             return null;
         });
@@ -237,6 +246,8 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 Id = item.Id, Rate = item.Rate, Date = item.Date, Source = item.Source, Status = item.Status, CreatedById = item.CreatedById,
                 BaseCurrency = new FinanceOptionDto { Id = item.BaseCurrency.Id, Name = item.BaseCurrency.Name, Symbol = item.BaseCurrency.Symbol },
                 QuoteCurrency = new FinanceOptionDto { Id = item.QuoteCurrency.Id, Name = item.QuoteCurrency.Name, Symbol = item.QuoteCurrency.Symbol },
+                OwnMayApprove = db.FinanceSettingChanges.Where(change => change.CompanyId == companyId && change.Key == FinanceSecondPerson.Rate && change.Status == FinanceDecision.Approved && change.DecidedAt <= item.CreatedAt)
+                    .OrderByDescending(change => change.DecidedAt).Select(change => change.Value).FirstOrDefault() == FinanceSetting.Off,
                 CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, DecisionReason = item.DecisionReason,
                 DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName,
             });
@@ -280,8 +291,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 var rate = await db.FinanceRates.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
                 if (rate is null) return Error.NotFound("FinanceLedger.Rate", "The rate was not found.");
                 if (rate.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This rate is already decided.");
-                if (decision == FinanceDecision.Approved && rate.CreatedById == actor)
-                    return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve a rate you entered.");
+                if (decision == FinanceDecision.Approved && await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Rate, rate.CreatedById, actor, rate.CreatedAt, "Another person must approve a rate you entered.") is { } own) return own;
                 (rate.Status, rate.DecidedAt, rate.DecidedById, rate.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
                 await db.SaveChangesAsync();
                 if (decision == FinanceDecision.Approved) await FinanceEvents.TryWaitingNow(db, companyId);

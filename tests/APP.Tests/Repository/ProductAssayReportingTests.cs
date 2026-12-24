@@ -209,7 +209,7 @@ public sealed class ProductAssayReportingTests
         var stp = new DOMAIN.Entities.ProductStandardTestProcedures.ProductStandardTestProcedure { Id = Guid.NewGuid(), ProductId = f.Spec.ProductId };
         f.Db.ProductStandardTestProcedures.Add(stp);
         var ard = new DOMAIN.Entities.ProductAnalyticalRawData.ProductAnalyticalRawData { Id = Guid.NewGuid(), FormId = f.Form, StpId = stp.Id,
-            IsVerified = true, SpecNumber = f.Spec.SpecificationNumber, Stage = f.Spec.TestStage };
+            IsVerified = true, ProductSpecificationId = f.Spec.Id, Stage = f.Spec.TestStage };
         f.Db.ProductAnalyticalRawData.Add(ard);
         (await f.Db.AnalyticalTestRequests.SingleAsync()).ChemicalArdId = ard.Id;
         var worksheetFields = await f.Db.FormFields.Include(field => field.FormSection).Include(field => field.Question)
@@ -240,15 +240,15 @@ public sealed class ProductAssayReportingTests
         await f.Db.SaveChangesAsync();
         Assert.Null(Assert.Single(await ProductAssayReportingRuntime.Build(f.Db, f.Response, f.Calculation)).Error);
 
-        ard.SpecNumber = "OTHER SPECIFICATION";
+        ard.ProductSpecificationId = f.OtherSpec.Id;
         await f.Db.SaveChangesAsync();
         Assert.Empty(await ProductAssayReportingRuntime.Build(f.Db, f.Response, f.Calculation));
     }
 
     [Theory]
-    [InlineData(true, "OTHER SPECIFICATION")]
-    [InlineData(false, "SHARED")]
-    public async Task Reporting_requires_the_current_chemical_worksheet_to_match_when_one_exists(bool verified, string number)
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Reporting_requires_the_current_chemical_worksheet_to_match_when_one_exists(bool verified, bool linked)
     {
         await using var f = new Fixture();
         await f.Seed(PermissionKeys.CanViewProductAssayReporting, PermissionKeys.CanEditProductAssayReporting);
@@ -258,7 +258,7 @@ public sealed class ProductAssayReportingTests
         f.Db.ProductAnalyticalRawData.Add(new()
         {
             Id = Guid.NewGuid(), FormId = f.Form, StpId = stp.Id,
-            IsVerified = verified, SpecNumber = number, Stage = f.Spec.TestStage
+            IsVerified = verified, ProductSpecificationId = linked ? f.Spec.Id : f.OtherSpec.Id, Stage = f.Spec.TestStage
         });
         await f.Db.SaveChangesAsync();
 

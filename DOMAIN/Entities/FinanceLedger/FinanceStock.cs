@@ -95,7 +95,7 @@ public class FinanceEventStock
 {
     /// <summary>The production batch that is charged, gets material back or is completed.</summary>
     public FinanceEventLot Batch { get; set; }
-    /// <summary>The goods received, checked, used, returned, delivered or lost, or that a cost is for.</summary>
+    /// <summary>The goods received, checked, used, returned, delivered or lost, or that a cost or a supplier's bill is for.</summary>
     public List<FinanceEventLot> Lots { get; set; } = [];
     public List<FinanceEventHours> Hours { get; set; } = [];
     /// <summary>More output of the batch will follow. Its value is then an estimate until the last output.</summary>
@@ -113,7 +113,7 @@ public class FinanceEventLot
     public string ItemName { get; set; }
     public string Unit { get; set; }
     public decimal Quantity { get; set; }
-    /// <summary>Its part of the amount of the fact, in the same currency. Needed when a receipt has several batches.</summary>
+    /// <summary>Its part of the amount of the fact, in the same currency. Needed when a receipt has several batches; a sale or a bill of several batches is shared by ORYX without it.</summary>
     public decimal? Amount { get; set; }
     /// <summary>Quality control refused this quantity.</summary>
     public bool Rejected { get; set; }

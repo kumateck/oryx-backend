@@ -26,6 +26,7 @@ public class NotificationUtils
             NotificationType.RndDraftWaiting,
             NotificationType.RndWorkAnswered,
             NotificationType.ProductAtrNeeded,
+            NotificationType.StaffAdvanceDue,
             NotificationType.AuditLogEvent,
             NotificationType.BmrBprRequested,
             NotificationType.BmrBprApproved

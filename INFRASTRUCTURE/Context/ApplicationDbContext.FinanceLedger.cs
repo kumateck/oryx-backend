@@ -25,6 +25,16 @@ public partial class ApplicationDbContext
     public DbSet<FinanceLot> FinanceLots => Set<FinanceLot>();
     public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
     public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
+    public DbSet<FinancePayroll> FinancePayrolls => Set<FinancePayroll>();
+    public DbSet<FinancePayItem> FinancePayItems => Set<FinancePayItem>();
+    public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
+    public DbSet<FinancePayrollGroupChange> FinancePayrollGroupChanges => Set<FinancePayrollGroupChange>();
+    public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
+
+    public DbSet<FinanceCloseSignature> FinanceCloseSignatures => Set<FinanceCloseSignature>();
+    public DbSet<FinancePeriodClosing> FinancePeriodClosings => Set<FinancePeriodClosing>();
+    public DbSet<FinancePeriodReopening> FinancePeriodReopenings => Set<FinancePeriodReopening>();
+    public DbSet<FinanceSettingChange> FinanceSettingChanges => Set<FinanceSettingChange>();
 
     public DbSet<FinanceGroup> FinanceGroups => Set<FinanceGroup>();
     public DbSet<FinanceGroupMember> FinanceGroupMembers => Set<FinanceGroupMember>();
@@ -49,6 +59,8 @@ public partial class ApplicationDbContext
 
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
+        ConfigureFinanceAssets(builder);
+        ConfigureFinancePayroll(builder);
         ConfigureFinanceGroups(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
@@ -174,6 +186,39 @@ public partial class ApplicationDbContext
             rate.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             rate.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
+        builder.Entity<FinanceCloseSignature>(signature =>
+        {
+            signature.HasIndex(item => new { item.PeriodId, item.Round, item.Task });
+            signature.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            signature.HasOne(item => item.Period).WithMany().HasForeignKey(item => item.PeriodId).OnDelete(DeleteBehavior.Restrict);
+            signature.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinancePeriodClosing>(closing =>
+        {
+            KeepAsJson(closing, item => item.Tasks);
+            closing.HasIndex(item => new { item.PeriodId, item.Round }).IsUnique();
+            closing.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            closing.HasOne(item => item.Period).WithMany().HasForeignKey(item => item.PeriodId).OnDelete(DeleteBehavior.Restrict);
+            closing.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinancePeriodReopening>(reopening =>
+        {
+            reopening.HasIndex(item => item.PeriodId).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinancePeriodReopenings_OneWaiting");
+            reopening.HasIndex(item => new { item.PeriodId, item.Status });
+            reopening.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            reopening.HasOne(item => item.Period).WithMany().HasForeignKey(item => item.PeriodId).OnDelete(DeleteBehavior.Restrict);
+            reopening.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            reopening.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceSettingChange>(change =>
+        {
+            change.HasIndex(item => new { item.CompanyId, item.Key }).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceSettingChanges_OneWaiting");
+            change.HasIndex(item => new { item.CompanyId, item.Key, item.Status, item.DecidedAt });
+            change.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        ConfigureFinanceExpenses(builder);
         builder.Entity<FinanceParty>(party =>
         {
             party.Property(item => item.Version).IsConcurrencyToken();
@@ -199,5 +244,6 @@ public partial class ApplicationDbContext
             line.HasIndex(item => new { item.MatchId, item.EntryLineId }).IsUnique();
             line.HasOne(item => item.EntryLine).WithMany().HasForeignKey(item => item.EntryLineId).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureFinanceBank(builder);
     }
 }

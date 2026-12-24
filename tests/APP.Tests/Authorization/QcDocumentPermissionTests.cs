@@ -57,7 +57,7 @@ public sealed class QcDocumentPermissionTests
         var rawStp = new MaterialStandardTestProcedure { Id = Guid.NewGuid(), StpNumber = "STP-R", MaterialId = raw.Id };
         var packagingStp = new MaterialStandardTestProcedure { Id = Guid.NewGuid(), StpNumber = "STP-P", MaterialId = packaging.Id };
         var spec = new MaterialSpecification { Id = Guid.NewGuid(), SpecificationNumber = "SP-P", MaterialId = packaging.Id };
-        var ard = new MaterialAnalyticalRawData { Id = Guid.NewGuid(), SpecNumber = "SP-P", StpId = packagingStp.Id };
+        var ard = new MaterialAnalyticalRawData { Id = Guid.NewGuid(), MaterialSpecificationId = spec.Id, StpId = packagingStp.Id };
         db.Materials.AddRange(raw, packaging);
         db.MaterialStandardTestProcedures.AddRange(rawStp, packagingStp);
         db.MaterialSpecifications.Add(spec);

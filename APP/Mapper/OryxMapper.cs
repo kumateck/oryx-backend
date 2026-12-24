@@ -1330,6 +1330,8 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.CoaItems, opt => opt.Ignore());
 
         CreateMap<MaterialAnalyticalRawData, MaterialAnalyticalRawDataDto>()
+            .ForMember(dest => dest.SpecNumber, opt => opt.MapFrom(src => src.MaterialSpecificationId == null
+                ? src.LegacySpecNumber : src.MaterialSpecification.SpecificationNumber))
             .ForMember(dest => dest.Attachments, opt => opt.MapFrom<AttachmentsResolver>());
 
         #endregion
@@ -1342,6 +1344,8 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.CoaItems, opt => opt.Ignore());
 
         CreateMap<ProductAnalyticalRawData, ProductAnalyticalRawDataDto>()
+            .ForMember(dest => dest.SpecNumber, opt => opt.MapFrom(src => src.ProductSpecificationId == null
+                ? src.LegacySpecNumber : src.ProductSpecification.SpecificationNumber))
             .ForMember(dest => dest.Attachments, opt => opt.MapFrom<AttachmentsResolver>());
 
         #endregion

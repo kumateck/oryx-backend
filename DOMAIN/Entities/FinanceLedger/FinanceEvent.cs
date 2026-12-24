@@ -32,6 +32,10 @@ public class FinanceEvent
     public List<FinanceEventSettles> Settles { get; set; } = [];
     /// <summary>The goods it is about. Empty when it is not about goods, or when it gives the amounts itself.</summary>
     public FinanceEventStock Stock { get; set; }
+    /// <summary>The taxes on the document. ORYX works them out at posting, by the codes approved for the day.</summary>
+    public List<FinanceEventTax> Taxes { get; set; } = [];
+    /// <summary>The bank account the money moved on. Empty uses the account that has the use "bank".</summary>
+    public Guid? BankAccountId { get; set; }
     public FinanceEventStatus Status { get; set; }
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -53,6 +57,14 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The account the source chose for this amount. A rule line with the use <see cref="FinanceAccountRole.NamedAccount"/> takes it; without such a line it stands in for the account that has the use in the rule.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? AccountId { get; set; }
+    /// <summary>Who this amount is owed to, when one fact makes debts to several.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyKey { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateOnly? DueDate { get; set; }
+    /// <summary>Written on the entry line, such as the department.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; set; }
     /// <summary>The ledger amount and the rate it was first recorded at, when the fact takes back a balance between group companies.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? Recorded { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? RecordedRateId { get; set; }
@@ -62,6 +74,8 @@ public class FinanceEventSettles
 {
     /// <summary>The <see cref="FinanceEvent.SourceKey"/> of the fact that brought the document in.</summary>
     public string SourceKey { get; set; }
+    /// <summary>The open item itself, for a document that no fact brought in. It is used instead of the source key.</summary>
+    public Guid? EntryLineId { get; set; }
     /// <summary>How much of it, in the currency of the document. Empty takes as much as is open and paid.</summary>
     public decimal? Amount { get; set; }
 }
@@ -72,6 +86,15 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    BalancesRevalued = 30,
+    TaxCharged = 50,
+    // Payments and bank.
+    SupplierPaymentReturned = 60, CreditorPaymentReturned = 61, CustomerPaymentReturned = 62, BankTransferSent = 63, BankTransferReceived = 64,
+    BankCharged = 65, BankInterestReceived = 66, BankInterestPaid = 67,
+    StaffClaimApproved = 100, StaffAdvancePaid = 101, StaffAdvanceReturned = 102, StaffClaimPaid = 103, PettyCashSpent = 104, PettyCashMoved = 105,
+    PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
+    AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
+    PayrollApproved = 110, PayrollDebtPaid = 111, PayrollDebtDifference = 112, StaffProvisionSet = 113,
     // Between companies of a group.
     GroupGoodsSold = 120, GroupGoodsBought = 121, GroupClaimMade = 122, GroupDebtTaken = 123, GroupMoneyReceived = 124, GroupMoneyPaid = 125, GroupSetOff = 126,
     GroupCompanyBought = 127, GroupCompanySold = 128,
