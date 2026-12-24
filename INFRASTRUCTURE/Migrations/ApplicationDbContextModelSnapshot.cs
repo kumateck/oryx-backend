@@ -5379,6 +5379,99 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("FinanceMatchLines");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceMoneyRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ReceivedAmount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("StatementLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ToBankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("PartyId");
+
+                    b.HasIndex("StatementLineId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinanceMoneyRequests_OneOnLine")
+                        .HasFilter("\"Status\" = 0 AND \"StatementLineId\" IS NOT NULL");
+
+                    b.HasIndex("ToBankAccountId");
+
+                    b.HasIndex("CompanyId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "Kind", "Status");
+
+                    b.ToTable("FinanceMoneyRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinanceMoneyRequests_Kind", "\"Amount\" > 0 AND (\"Kind\" = 0 AND \"PartyId\" IS NOT NULL AND \"ToBankAccountId\" IS NULL OR \"Kind\" = 1 AND \"ToBankAccountId\" IS NOT NULL AND \"ReceivedAmount\" > 0)");
+                        });
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceParty", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5642,6 +5735,74 @@ namespace INFRASTRUCTURE.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentFileSetup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Columns")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DateFormat")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Format")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("HasHeadings")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("MessageVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Separator")
+                        .HasMaxLength(1)
+                        .HasColumnType("character varying(1)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinancePaymentFileSetups_OneWaiting")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("BankAccountId", "DecidedAt");
+
+                    b.ToTable("FinancePaymentFileSetups");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentHold", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5772,6 +5933,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("FileMadeById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("FileSetupId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Method")
                         .HasColumnType("integer");
 
@@ -5797,6 +5961,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("FileMadeById");
 
+                    b.HasIndex("FileSetupId");
+
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique();
 
@@ -5804,6 +5970,83 @@ namespace INFRASTRUCTURE.Migrations
                         .IsUnique();
 
                     b.ToTable("FinancePaymentRuns");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ApproverMayConfirm")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ForecastWeeks")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MatchDaysAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MatchDaysBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NewBankDetailDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NewBankDetailWarningDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RateDifferencePercent")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("ReceiptsNeedApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ReconciledWithinDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("TransfersNeedApproval")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinancePaymentSettings_OneWaiting")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("CompanyId", "DecidedAt");
+
+                    b.ToTable("FinancePaymentSettings", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinancePaymentSettings_Limits", "\"NewBankDetailDays\" BETWEEN 0 AND 60 AND \"NewBankDetailWarningDays\" BETWEEN 0 AND 365 AND \"RateDifferencePercent\" BETWEEN 1 AND 100 AND \"MatchDaysBefore\" BETWEEN 0 AND 365 AND \"MatchDaysAfter\" BETWEEN 0 AND 60 AND \"ForecastWeeks\" BETWEEN 1 AND 52 AND \"ReconciledWithinDays\" BETWEEN 1 AND 366");
+                        });
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePeriod", b =>
@@ -39558,6 +39801,61 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Match");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceMoneyRequest", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompanyBankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceParty", "Party")
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceBankStatementLine", "StatementLine")
+                        .WithMany()
+                        .HasForeignKey("StatementLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompanyBankAccount", "ToBankAccount")
+                        .WithMany()
+                        .HasForeignKey("ToBankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BankAccount");
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("Party");
+
+                    b.Navigation("StatementLine");
+
+                    b.Navigation("ToBankAccount");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceParty", b =>
                 {
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
@@ -39681,6 +39979,32 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Run");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentFileSetup", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompanyBankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BankAccount");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentHold", b =>
                 {
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
@@ -39771,6 +40095,11 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("FileMadeById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinancePaymentFileSetup", "FileSetup")
+                        .WithMany()
+                        .HasForeignKey("FileSetupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("BankAccount");
 
                     b.Navigation("Company");
@@ -39780,6 +40109,34 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("DecidedBy");
 
                     b.Navigation("FileMadeBy");
+
+                    b.Navigation("FileSetup");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePaymentSettings", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePeriod", b =>
