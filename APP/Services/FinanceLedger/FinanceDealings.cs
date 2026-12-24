@@ -128,7 +128,7 @@ public sealed class FinanceDealings(ApplicationDbContext db, FinanceEvents event
         await using var snapshot = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead) : null;
         if (!await FinanceGroupAccess.IsMember(db, groupId, actor)) return FinanceGroupAccess.NoGroup;
         var open = await FinanceGroupAccess.Companies(db, actor);
-        var names = await db.FinanceGroupCompanies.AsNoTracking().Where(item => item.GroupId == groupId).ToDictionaryAsync(item => item.CompanyId, item => item.Company.LegalName);
+        var names = await db.FinanceGroupCompanies.AsNoTracking().Where(item => item.GroupId == groupId).Select(item => new { item.CompanyId, item.Company.LegalName }).ToDictionaryAsync(item => item.CompanyId, item => item.LegalName);
         var currencies = await db.Currencies.AsNoTracking().ToDictionaryAsync(item => item.Id);
         var lines = await Lines(db, groupId, asOf);
         var waiting = (await db.FinanceDealings.AsNoTracking().Where(item => item.GroupId == groupId && item.Date <= asOf && (item.Status == FinanceDealingStatus.Sent || item.Status == FinanceDealingStatus.Disputed))

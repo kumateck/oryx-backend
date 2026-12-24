@@ -137,6 +137,21 @@ internal sealed class FinanceGroupCombining(ApplicationDbContext db, FinanceLedg
 
     // ---- Rates ----
 
+    private readonly Dictionary<(Guid Company, Guid Account, DateOnly Day), (decimal Reached, decimal Given)> shared = [];
+
+    /// <summary>
+    /// Rounds one part of an account that several pairs of companies take apart. All parts together are the rounded account, as it
+    /// stands in the column of the company, so no cent of it stays behind.
+    /// </summary>
+    private decimal Part(Guid company, Guid account, DateOnly day, decimal amount)
+    {
+        var (reached, given) = shared.GetValueOrDefault((company, account, day));
+        reached += amount;
+        var upTo = Round(reached);
+        shared[(company, account, day)] = (reached, upTo);
+        return upTo - given;
+    }
+
     private decimal Round(decimal amount) => Math.Round(amount, combined.Decimals, MidpointRounding.AwayFromZero);
 
     /// <summary>Units of a currency for one unit of the group's, or null when nobody approved that rate.</summary>
@@ -322,13 +337,13 @@ internal sealed class FinanceGroupCombining(ApplicationDbContext db, FinanceLedg
                           where posting.Dealing.GroupId == combined.Id && line.Entry.Date <= to && line.Entry.Status == FinanceEntryStatus.Posted && line.Account.Internal == null
                               && (posting.Dealing.Kind == FinanceDealingKind.Goods || posting.Dealing.Kind == FinanceDealingKind.Services || posting.Dealing.Kind == FinanceDealingKind.Interest || posting.Dealing.Kind == FinanceDealingKind.Dividend)
                           select new { posting.DealingId, posting.Dealing.Kind, posting.Dealing.ClaimCompanyId, posting.Dealing.DebtCompanyId, posting.CompanyId, line.Entry.Date, line.AccountId, line.Account.Type, Amount = line.Debit - line.Credit }).ToListAsync();
-        foreach (var pair in rows.GroupBy(item => (item.ClaimCompanyId, item.DebtCompanyId)))
+        foreach (var pair in rows.GroupBy(item => (item.ClaimCompanyId, item.DebtCompanyId)).OrderBy(item => item.Key))
         {
             if (!companies.TryGetValue(pair.Key.ClaimCompanyId, out var claim) || !companies.TryGetValue(pair.Key.DebtCompanyId, out var debt)) continue;
             var trade = new Adjustment(Kind.Dealings, "Sales, services and interest between two companies", claim.Company.Id, debt.Company.Id);
             var dividends = new Adjustment(Kind.Dividends, "Dividends inside the group", claim.Company.Id, debt.Company.Id);
             decimal sales = 0;
-            foreach (var item in pair)
+            foreach (var item in pair.OrderBy(item => item.Date).ThenBy(item => item.DealingId).ThenBy(item => item.AccountId))
             {
                 var books = item.CompanyId == claim.Company.Id ? claim : debt;
                 // A cancellation is dated after the company was sold only when both sides are outside the group.
@@ -336,16 +351,16 @@ internal sealed class FinanceGroupCombining(ApplicationDbContext db, FinanceLedg
                 var amount = Average(books, item.Date, item.Amount);
                 if (item.Kind == FinanceDealingKind.Dividend)
                 {
-                    if (books == claim) dividends.Add(When(item.Date, To(item.AccountId)), -Round(amount));
+                    if (books == claim) dividends.Add(When(item.Date, To(item.AccountId)), item.Date >= from ? -Part(books.Company.Id, item.AccountId, from, amount) : -Round(amount));
                     else dividends.Add(debt.In(to) ? To(item.AccountId) : EarlierResults, -Round(amount));
                 }
                 // Both sides of an earlier dealing are in the results of earlier periods, where they cancel by themselves.
                 else if (item.Date < from) continue;
                 else if (item.Kind == FinanceDealingKind.Goods)
                 {
-                    if (books == claim && item.Type == FinanceAccountType.Income) { trade.Add(To(item.AccountId), -Round(amount)); sales += Round(amount); }
+                    if (books == claim && item.Type == FinanceAccountType.Income) { var part = Part(books.Company.Id, item.AccountId, from, amount); trade.Add(To(item.AccountId), -part); sales += part; }
                 }
-                else if (IsResult(item.Type)) trade.Add(To(item.AccountId), -Round(amount));
+                else if (IsResult(item.Type)) trade.Add(To(item.AccountId), -Part(books.Company.Id, item.AccountId, from, amount));
             }
             if (sales != 0 && pair.FirstOrDefault(item => item.Kind == FinanceDealingKind.Goods && item.CompanyId == claim.Company.Id && item.Type == FinanceAccountType.Expense) is { } sold) trade.Add(To(sold.AccountId), sales);
             Adjustments.Add(trade.Rest(ExchangeBetweenCompanies));
@@ -378,12 +393,12 @@ internal sealed class FinanceGroupCombining(ApplicationDbContext db, FinanceLedg
             foreach (var pair in lines.GroupBy(line => line.IsClaim ? (line.Company, line.Other, line.Currency) : (line.Other, line.Company, line.Currency)))
                 if (pair.Sum(line => line.InCurrency) != 0)
                     Problem(FinanceGroupProblemCode.AgreementDiffers, FinanceGroupProblemEffect.StopsPublishing, pair.Key.Item1, pair.Key.Item2, $"What they owe each other in {currencies[pair.Key.Currency]} differs by {FinanceCloseChecks.Money(Math.Abs(pair.Sum(line => line.InCurrency)))} between their books.");
-        foreach (var line in lines)
+        foreach (var line in lines.OrderBy(line => line.Company).ThenBy(line => line.Account).ThenBy(line => line.Other).ThenBy(line => line.Currency))
         {
             if (!companies.TryGetValue(line.Company, out var books) || !companies.TryGetValue(line.Other, out var other) || !books.In(day) || !other.In(day)) continue;
             var pair = line.IsClaim ? (line.Company, line.Other) : (line.Other, line.Company);
             if (!result.TryGetValue(pair, out var item)) result[pair] = item = new(Kind.Balances, "What two companies owe each other", pair.Item1, pair.Item2);
-            item.Add(To(line.Account), -Round(OnDay(books, day, line.Ledger)));
+            item.Add(To(line.Account), -Part(line.Company, line.Account, day, OnDay(books, day, line.Ledger)));
             if (line.Currency == books.Company.LedgerCurrencyId || !await Revalued(books, day)) continue;
             // The month close brought the balance to the closing rate on an account beside it. That part goes too.
             var rate = await ledger.RateOn(books.Company, line.Currency, day);

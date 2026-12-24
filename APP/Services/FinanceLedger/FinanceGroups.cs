@@ -171,14 +171,17 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
                 var earlier = await Approved(change.CompanyId);
                 var (before, cost) = (FinanceGroupAccess.ShareOn(earlier, change.Date), earlier.Sum(item => item.Cost));
                 // A smaller share takes its part of the cost out of the parent's books; the last one takes all that is left.
-                change.Cost = change.Share >= before ? change.Price : change.Share == 0 ? -cost : -Math.Round(cost * (before - change.Share) / before, parent.LedgerDecimals, MidpointRounding.AwayFromZero);
-                if (change.PostInBooks && (change.Price != 0 || change.Cost != 0))
+                cost = change.Share >= before ? change.Price : change.Share == 0 ? -cost : -Math.Round(cost * (before - change.Share) / before, parent.LedgerDecimals, MidpointRounding.AwayFromZero);
+                Guid? entry = null;
+                if (change.PostInBooks && (change.Price != 0 || cost != 0))
                 {
                     await FinanceGroupAccess.Lock(db, parent.Id);
-                    var posted = await PostChange(change, parent, change.Share < before, change.CreatedById);
+                    var posted = await PostChange(change, cost, parent, change.Share < before, change.CreatedById);
                     if (posted.IsFailure) return posted.Error;
-                    change.EntryId = posted.Value;
+                    entry = posted.Value;
                 }
+                // Posting saves too, and the database takes the whole decision in one step only.
+                (change.Cost, change.EntryId) = (cost, entry);
             }
             (change.Status, change.DecidedAt, change.DecidedById, change.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
             await db.SaveChangesAsync();
@@ -217,7 +220,7 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
         return null;
     }
 
-    private async Task<Result<Guid>> PostChange(FinanceOwnershipChange change, FinanceCompany parent, bool sold, Guid maker)
+    private async Task<Result<Guid>> PostChange(FinanceOwnershipChange change, decimal cost, FinanceCompany parent, bool sold, Guid maker)
     {
         var name = await db.FinanceCompanies.Where(item => item.Id == change.CompanyId).Select(item => item.LegalName).SingleAsync();
         FinanceEventAmount Amount(string what, decimal value) => new() { Name = what, Amount = value, CurrencyId = parent.LedgerCurrencyId };
@@ -225,7 +228,7 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
         {
             Id = Guid.NewGuid(), CompanyId = parent.Id, Type = sold ? FinanceEventType.GroupCompanySold : FinanceEventType.GroupCompanyBought, SourceKey = $"ownership:{change.Id}", EffectKey = $"ownership:{change.Id}",
             Date = change.Date, Description = $"{(sold ? "Sold a share in" : "Bought or paid into")} {name}", CreatedById = maker,
-            Amounts = sold ? [Amount("received", change.Price), Amount("cost", -change.Cost)] : [Amount("value", change.Price)],
+            Amounts = sold ? [Amount("received", change.Price), Amount("cost", -cost)] : [Amount("value", change.Price)],
         };
         return await Post(db, events, fact, parent.LegalName);
     }

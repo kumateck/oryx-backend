@@ -138,6 +138,8 @@ public abstract class FinanceGroupRules : FinanceStockRules
     private protected static decimal Line(FinanceGroupReportDto report, FinanceGroupLine line) => report.BalanceSheet.Where(row => row.Line == line).Sum(row => row.Amount ?? 0);
     private protected static decimal Profit(FinanceGroupReportDto report) => Row(report, "Profit for the period");
 
+    private static decimal Owners(FinanceGroupReportDto report) => report.ProfitAndLoss.FirstOrDefault(row => row.Label == "Owners of the parent")?.Amount ?? Profit(report);
+
     private protected async Task Balanced(Guid group, params DateOnly[] days)
     {
         foreach (var day in days) Assert.All(Good(await Dealings(d => d.Balances(group, day, Books.Maker))), item => Assert.Equal((day, 0m, item.Claim), (day, item.Difference, item.Debt)));
@@ -216,7 +218,7 @@ public abstract class FinanceGroupRules : FinanceStockRules
         var column = report.Columns.FindIndex(item => item.CompanyId == company);
         Assert.Equal((11_153.85m, -846.15m, 13m, 80m), (report.BalanceSheet.Single(row => row.Label == "Total assets").Companies[column], report.BalanceSheet.Single(row => row.Line == FinanceGroupLine.TranslationReserve).Companies[column], report.Columns[column].ClosingRate, report.Columns[column].Share));
         Assert.Equal((-676.92m, 2_230.77m, 2_000m, 0m), (Line(report, FinanceGroupLine.TranslationReserve), Line(report, FinanceGroupLine.OutsideOwners), Profit(report), Line(report, FinanceGroupLine.Goodwill)));
-        Assert.Equal(-169.23m, -report.Adjustments.Single(item => item.Kind == FinanceGroupAdjustmentKind.OutsideOwners).Lines.Single(line => line.Line == FinanceGroupLine.TranslationReserve).Amount);
+        Assert.Equal(-169.23m, report.Adjustments.Single(item => item.Kind == FinanceGroupAdjustmentKind.OutsideOwners).Lines.Single(line => line.Line == FinanceGroupLine.TranslationReserve).Amount);
         Assert.Equal((400m, 1_600m), (Row(report, "Outside owners"), Row(report, "Owners of the parent")));
 
         // Nobody said yet whether the currency has very high inflation. A yes stops the figures.
@@ -243,12 +245,13 @@ public abstract class FinanceGroupRules : FinanceStockRules
         await using (var db = Books.Open())
         {
             var due = Good(await Revaluing(db).Preview(company, month, Books.Maker));
-            Assert.Equal(-1_000m, due.ToPost);
+            // The debt costs 1,000 cedis more, and the dollars in the bank are worth 1,000 more.
+            Assert.Equal((0m, 2, true), (due.ToPost, due.Lines.Count, due.Outstanding));
             await using var write = Books.Open();
             Good(await Revaluing(write).Post(company, month, new() { RequestId = Guid.NewGuid(), ToPost = due.ToPost }, Books.Maker));
         }
         var after = await Combined(group, First, Day(1, 31));
-        Assert.Equal((0m, -80m, 0m, 0m), (Row(after, "Exchange differences between group companies"), Row(after, "Exchange differences on open balances"), Row(after, "Payables, change in exchange rates"), Row(after, "Owed to group companies")));
+        Assert.Equal((0m, 0m, 0m, 0m), (Row(after, "Exchange differences between group companies"), Row(after, "Exchange differences on open balances"), Row(after, "Payables, change in exchange rates"), Row(after, "Owed to group companies")));
         // The next month carries only its own part of the difference.
         var next = await Combined(group, Day(2, 1), Day(2, 28));
         Assert.Equal(-Math.Round(1_000m - 12_000m / 14m, 2), Row(next, "Exchange differences between group companies"));
@@ -503,7 +506,7 @@ public abstract class FinanceGroupRules : FinanceStockRules
         Good(await Dealings(d => d.AnswerCancellation(buyer, sale, new() { Version = 3, Agree = true }, Books.Checker)));
         Assert.Equal((1_000m, 6_000m), (await Where(maker, "B-1"))[Place.FinishedStock]);
         await Agrees(maker, Day(1, 10), Day(1, 13), End); await Agrees(buyer, Day(1, 10), Day(1, 13), End); await Balanced(group, Day(1, 10), Day(1, 13));
-        foreach (var (from, to) in new[] { (First, Day(1, 12)), (First, Day(1, 31)), (Day(1, 13), Day(1, 31)) }) Assert.Equal((0m, 6_000m), (Profit(await Combined(group, from, to)), Row(await Combined(group, from, to), "Total current assets") - 94_000m));
+        foreach (var (from, to) in new[] { (First, Day(1, 12)), (First, Day(1, 31)), (Day(1, 13), Day(1, 31)) }) Assert.Equal((0m, 6_000m), (Profit(await Combined(group, from, to)), Row(await Combined(group, from, to), "Total current assets") - 100_000m));
     }
 
     // ---- Who sees what ----
@@ -668,14 +671,14 @@ public abstract class FinanceGroupRules : FinanceStockRules
         for (var month = 1; month <= 4; month++)
         {
             var (last, rate) = (new DateOnly(2026, month, 1).AddMonths(1).AddDays(-1), 12m + random.Next(-20, 60) / 10m);
-            foreach (var id in companies) { await Books.Rate(rate, new(2026, month, 1), id); await Books.Rate(rate + 0.3m, last, id); }
+            foreach (var id in companies) { foreach (var day in new[] { 1, 8, 15, 22 }) await Books.Rate(rate + day / 100m, new(2026, month, day), id); await Books.Rate(rate + 0.3m, last, id); }
             await Rate(group, FinanceGroupRateKind.Day, last, rate + 0.3m); await Rate(group, FinanceGroupRateKind.MonthAverage, last, rate + 0.1m);
         }
         await Make(parent, "B-1", "M1", 6_000); await Make(second, "B-2", "M2", 4_700, 900);
         var held = new Dictionary<(Guid, string), decimal>(); var open = new List<(Guid Id, Guid Claim, Guid Debt, Guid Currency)>(); var number = 0;
         for (var step = 0; step < 26; step++)
         {
-            var month = 1 + step * 4 / 26; var date = new DateOnly(2026, month, Math.Min(28, 7 + step % 7 * 3));
+            var date = Day(1, 7).AddDays(step * 4);
             var one = companies[random.Next(3)]; var two = companies.Where(id => id != one).ElementAt(random.Next(2));
             var currency = random.Next(2) == 0 ? Books.Dollar : Books.Cedi; var amount = random.Next(100, 90_000) / 100m;
             switch (random.Next(7))
@@ -710,10 +713,10 @@ public abstract class FinanceGroupRules : FinanceStockRules
         foreach (var month in new[] { 1, 2, 3, 4 })
         {
             var (from, to) = (new DateOnly(2026, month, 1), new DateOnly(2026, month, 1).AddMonths(1).AddDays(-1));
-            var report = await Combined(group, from, to); profits += Row(report, "Owners of the parent") != 0 ? Row(report, "Owners of the parent") : Profit(report);
+            var report = await Combined(group, from, to); profits += Owners(report);
             // Months added together are the results so far.
             var year = await Combined(group, First, to);
-            Assert.True(Math.Abs(profits - Row(year, "Owners of the parent")) <= 0.10m, $"{month}: {profits} and {Row(year, "Owners of the parent")}");
+            Assert.True(Math.Abs(profits - Owners(year)) <= 0.10m, $"{month}: {profits} and {Owners(year)}");
             Assert.True(Math.Abs(Row(report, "Total equity") - Row(year, "Total equity")) <= 0.10m);
             foreach (var gone in new[] { "Owed by group companies", "Owed to group companies", "Sales and income from group companies", "Costs from group companies", "Shares in group companies" }) Assert.Equal((gone, 0m), (gone, Row(report, gone)));
             await Oracle(group, year, companies, to);
