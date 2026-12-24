@@ -29,7 +29,7 @@ public static class FinancePacks
     public static FinanceAccount Account(Guid companyId, FinancePackAccountDto item, Guid actor) => new()
     {
         Id = Guid.NewGuid(), CompanyId = companyId, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, Group = item.Group,
-        Control = FinanceMatching.Holds(item.Role) ? item.Role : null, Stock = FinanceStockCosting.Holds(item.Role) ? item.Role : null,
+        Control = FinanceMatching.Holds(item.Role) ? item.Role : null, Stock = FinanceStockCosting.Holds(item.Role) ? item.Role : null, Funding = FinanceFundingLedger.Holds(item.Role) ? item.Role : null,
         CreatedAt = DateTime.UtcNow, CreatedById = actor,
     };
 

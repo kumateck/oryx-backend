@@ -201,6 +201,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
             if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
             if (await FinanceStockLedger.ReversalRefused(db, id, request.Date) is { } moved) return moved;
+            if (await FinanceFundingLedger.ReversalRefused(db, id, request.Date) is { } lent) return lent;
             var period = await OpenPeriod(companyId, request.Date);
             if (period.IsFailure) return period.Error;
             var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
@@ -226,12 +227,14 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (period.IsFailure) return period.Error;
             if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
             if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
+            if (entry.ReversesEntryId is { } taken && await FinanceFundingLedger.ReversalRefused(db, taken, entry.Date) is { } lent) return lent;
             var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
             // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
             (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
             await db.SaveChangesAsync();
             if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
             if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
+            if (entry.ReversesEntryId is not null) await FinanceFundingLedger.Reverse(db, entry, actor);
             return entry.Id;
         });
 

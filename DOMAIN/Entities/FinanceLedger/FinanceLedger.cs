@@ -95,6 +95,8 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>Which balance of loans and trade finance the account holds. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Funding { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -118,6 +120,9 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    // Loans and trade finance.
+    LoansAfterYear = 65, LoansWithinYear = 66, InterestPayable = 67, LoanCosts = 68, LoanFeesToSpread = 69, BankFees = 70, MarginDeposits = 71,
+    AcceptedBills = 72, ImportFinance = 73, GuaranteesCalled = 74,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>
