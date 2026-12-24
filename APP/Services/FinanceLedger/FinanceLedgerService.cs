@@ -66,6 +66,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 Id = line.Id, AccountId = line.AccountId, AccountNumber = line.Account.Number, AccountName = line.Account.Name, Debit = line.Debit,
                 Credit = line.Credit, CurrencyAmount = line.CurrencyAmount, Note = line.Note,
                 Party = line.Party == null ? null : line.Party.Name, Document = line.Document, DueDate = line.DueDate,
+                CostCentre = line.CostCentre == null ? null : line.CostCentre.Code + " " + line.CostCentre.Name,
                 Currency = new FinanceOptionDto { Id = line.Currency.Id, Name = line.Currency.Name, Symbol = line.Currency.Symbol },
                 Rate = line.Rate == null ? null : line.Rate.Rate, RateDate = line.Rate == null ? null : line.Rate.Date,
             }).ToList(),
@@ -107,6 +108,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
         var names = await NamedOn(companyId, lines, accounts, byHand);
         if (names.IsFailure) return names.Error;
+        if (await FinanceCostCentres.Refused(db, companyId, lines, accounts, byHand) is { } centre) return centre;
 
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         var rates = new Dictionary<Guid, FinanceRate>();
@@ -132,7 +134,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 PartyId = line.PartyId, Document = control is null || string.IsNullOrWhiteSpace(line.Document) ? null : line.Document.Trim(),
                 DueDate = document ? line.DueDate ?? date.AddDays(line.PartyId is { } party ? names.Value[party] : 0) : null,
                 RateId = settled?.RateId ?? rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
-                Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
+                Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(), CostCentreId = line.CostCentreId,
             });
         }
         var (debit, credit) = (entry.Lines.Sum(line => line.Debit), entry.Lines.Sum(line => line.Credit));
@@ -209,6 +211,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             {
                 Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
                 RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note, PartyId = line.PartyId, Document = line.Document,
+                CostCentreId = line.CostCentreId,
             }).ToList();
             db.FinanceEntries.Add(entry);
             await db.SaveChangesAsync();

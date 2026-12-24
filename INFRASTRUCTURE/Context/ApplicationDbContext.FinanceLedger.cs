@@ -19,6 +19,7 @@ public partial class ApplicationDbContext
 
     public DbSet<FinanceEvent> FinanceEvents => Set<FinanceEvent>();
     public DbSet<FinancePostingRule> FinancePostingRules => Set<FinancePostingRule>();
+    public DbSet<FinanceCostCentre> FinanceCostCentres => Set<FinanceCostCentre>();
     public DbSet<FinanceParty> FinanceParties => Set<FinanceParty>();
     public DbSet<FinanceMatch> FinanceMatches => Set<FinanceMatch>();
     public DbSet<FinanceMatchLine> FinanceMatchLines => Set<FinanceMatchLine>();
@@ -129,6 +130,16 @@ public partial class ApplicationDbContext
             line.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Rate).WithMany().HasForeignKey(item => item.RateId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Party).WithMany().HasForeignKey(item => item.PartyId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.CostCentre).WithMany().HasForeignKey(item => item.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceCostCentre>(centre =>
+        {
+            centre.Property(item => item.Version).IsConcurrencyToken();
+            centre.HasIndex(item => new { item.CompanyId, item.Code }).IsUnique();
+            centre.HasIndex(item => new { item.CompanyId, item.DepartmentId }).IsUnique().HasFilter("\"DepartmentId\" IS NOT NULL");
+            centre.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            centre.HasOne(item => item.Department).WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            centre.HasOne(item => item.Manager).WithMany().HasForeignKey(item => item.ManagerId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceLot>(lot =>
         {

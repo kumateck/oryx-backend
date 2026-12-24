@@ -1405,6 +1405,12 @@ public static class PermissionKeys
     public const string CanApproveFinanceProductionRate = "CanApproveFinanceProductionRate";
     /// <summary>Reject a labour or overhead rate.</summary>
     public const string CanRejectFinanceProductionRate = "CanRejectFinanceProductionRate";
+    /// <summary>See the cost centres of a company's books.</summary>
+    public const string CanViewFinanceCostCentres = "CanViewFinanceCostCentres";
+    /// <summary>Add a cost centre to a company's books.</summary>
+    public const string CanCreateFinanceCostCentre = "CanCreateFinanceCostCentre";
+    /// <summary>Change a cost centre: its name, department or manager, and whether it is closed.</summary>
+    public const string CanEditFinanceCostCentre = "CanEditFinanceCostCentre";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3018,6 +3024,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanRejectFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanViewFinanceCostCentres);
+        addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanCreateFinanceCostCentre);
+        addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanEditFinanceCostCentre);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

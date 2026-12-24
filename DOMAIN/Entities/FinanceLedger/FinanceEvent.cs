@@ -52,6 +52,8 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The part of the company the amount belongs to. It goes on every line made from this amount, except on accounts of customers and suppliers.</summary>
+    public Guid? CostCentreId { get; set; }
 }
 
 public class FinanceEventSettles

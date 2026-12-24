@@ -138,6 +138,8 @@ public class FinanceAccountDto
     public FinanceStatementGroup? Group { get; set; }
     /// <summary>Set when the account holds balances of customers or suppliers, so each line needs a name.</summary>
     public FinanceAccountRole? Control { get; set; }
+    /// <summary>An entry made by hand must name a cost centre on this account.</summary>
+    public bool NeedsCostCentre { get; set; }
     public bool IsClosed { get; set; }
     public int Version { get; set; }
 }
@@ -155,6 +157,8 @@ public class EditFinanceAccountRequest
     public string Name { get; set; }
     /// <summary>Where it appears in the statements. Empty leaves it as it is.</summary>
     public FinanceStatementGroup? Group { get; set; }
+    /// <summary>Whether an entry made by hand must name a cost centre here. Empty leaves it as it is.</summary>
+    public bool? NeedsCostCentre { get; set; }
     public int Version { get; set; }
 }
 
@@ -234,6 +238,7 @@ public class FinanceEntryLineDto
     public string Party { get; set; }
     public string Document { get; set; }
     public DateOnly? DueDate { get; set; }
+    public string CostCentre { get; set; }
 }
 
 public class CreateFinanceEntryRequest
@@ -256,6 +261,8 @@ public class CreateFinanceEntryLineRequest
     public string Document { get; set; }
     /// <summary>For a bill or an invoice. Empty takes the payment days of the customer or supplier.</summary>
     public DateOnly? DueDate { get; set; }
+    /// <summary>The part of the company it belongs to. Refused on an account of customers or suppliers.</summary>
+    public Guid? CostCentreId { get; set; }
 }
 
 public enum FinanceSide { Debit, Credit }

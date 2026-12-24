@@ -95,6 +95,8 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>An entry made by hand must name a cost centre on this account.</summary>
+    public bool NeedsCostCentre { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -210,4 +212,7 @@ public class FinanceEntryLine
     [StringLength(100)] public string Document { get; set; }
     /// <summary>When a bill or an invoice must be paid. Empty on money and credits.</summary>
     public DateOnly? DueDate { get; set; }
+    /// <summary>The part of the company the amount belongs to. Empty means nobody said.</summary>
+    public Guid? CostCentreId { get; set; }
+    public FinanceCostCentre CostCentre { get; set; }
 }

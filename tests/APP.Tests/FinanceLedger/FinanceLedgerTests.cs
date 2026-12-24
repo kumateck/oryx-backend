@@ -206,7 +206,7 @@ public class FinanceLedgerTests
     [Fact]
     public void Every_address_names_one_registered_key_and_sits_behind_the_switch()
     {
-        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController)];
+        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController), typeof(FinanceCostCentresController)];
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });

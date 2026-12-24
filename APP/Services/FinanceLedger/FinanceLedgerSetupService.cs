@@ -18,7 +18,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     /// <summary>An account as people see it. Equity has only one place in the statements, so an older account shows it too.</summary>
     internal static readonly Expression<Func<FinanceAccount, FinanceAccountDto>> AccountRow = item => new FinanceAccountDto
     {
-        Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, Control = item.Control, IsClosed = item.ClosedAt != null, Version = item.Version,
+        Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, Control = item.Control, NeedsCostCentre = item.NeedsCostCentre, IsClosed = item.ClosedAt != null, Version = item.Version,
         Group = item.Type == FinanceAccountType.Equity ? FinanceStatementGroup.Equity : item.Group,
     };
 
@@ -166,7 +166,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             if (!AccountName(request.Name, out var name)) return Task.FromResult(NameNeeded);
             if (account.ClosedAt is not null && name != account.Name) return Task.FromResult(AccountClosed);
             if (FinanceStatementGroups.Refused(account.Type, request.Group) is { } refused) return Task.FromResult(refused);
-            (account.Name, account.Group) = (name, request.Group ?? account.Group);
+            (account.Name, account.Group, account.NeedsCostCentre) = (name, request.Group ?? account.Group, request.NeedsCostCentre ?? account.NeedsCostCentre);
             return Task.FromResult<Error>(null);
         }, closedToo: true);
 
