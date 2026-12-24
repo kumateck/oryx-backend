@@ -2591,6 +2591,104 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Payment Settings",
+    "key": "CanViewFinancePaymentSettings",
+    "name": "Can View Finance Payment Settings",
+    "description": "Allows the user to  view finance payment settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Settings",
+    "key": "CanEditFinancePaymentSettings",
+    "name": "Can Edit Finance Payment Settings",
+    "description": "Allows the user to  edit finance payment settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Settings",
+    "key": "CanApproveFinancePaymentSettings",
+    "name": "Can Approve Finance Payment Settings",
+    "description": "Allows the user to  approve finance payment settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Settings",
+    "key": "CanRejectFinancePaymentSettings",
+    "name": "Can Reject Finance Payment Settings",
+    "description": "Allows the user to  reject finance payment settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Files",
+    "key": "CanViewFinancePaymentFileSetups",
+    "name": "Can View Finance Payment File Setups",
+    "description": "Allows the user to  view finance payment file setups."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Files",
+    "key": "CanEditFinancePaymentFileSetup",
+    "name": "Can Edit Finance Payment File Setup",
+    "description": "Allows the user to  edit finance payment file setup."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Files",
+    "key": "CanApproveFinancePaymentFileSetup",
+    "name": "Can Approve Finance Payment File Setup",
+    "description": "Allows the user to  approve finance payment file setup."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payment Files",
+    "key": "CanRejectFinancePaymentFileSetup",
+    "name": "Can Reject Finance Payment File Setup",
+    "description": "Allows the user to  reject finance payment file setup."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Receipts",
+    "key": "CanViewWaitingFinanceReceipts",
+    "name": "Can View Waiting Finance Receipts",
+    "description": "Allows the user to  view waiting finance receipts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Receipts",
+    "key": "CanApproveFinanceReceipt",
+    "name": "Can Approve Finance Receipt",
+    "description": "Allows the user to  approve finance receipt."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Receipts",
+    "key": "CanRejectFinanceReceipt",
+    "name": "Can Reject Finance Receipt",
+    "description": "Allows the user to  reject finance receipt."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Transfers",
+    "key": "CanViewWaitingFinanceBankTransfers",
+    "name": "Can View Waiting Finance Bank Transfers",
+    "description": "Allows the user to  view waiting finance bank transfers."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Transfers",
+    "key": "CanApproveFinanceBankTransfer",
+    "name": "Can Approve Finance Bank Transfer",
+    "description": "Allows the user to  approve finance bank transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Transfers",
+    "key": "CanRejectFinanceBankTransfer",
+    "name": "Can Reject Finance Bank Transfer",
+    "description": "Allows the user to  reject finance bank transfer."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Bank Reconciliation",
     "key": "CanPrepareFinanceBankReconciliation",
     "name": "Can Prepare Finance Bank Reconciliation",

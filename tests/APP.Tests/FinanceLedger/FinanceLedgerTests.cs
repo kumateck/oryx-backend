@@ -210,7 +210,7 @@ public class FinanceLedgerTests
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(81, Keys.Length);
+        Assert.Equal(95, Keys.Length);
         Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
         Assert.False(new FinanceLedgerOptions().Enabled);

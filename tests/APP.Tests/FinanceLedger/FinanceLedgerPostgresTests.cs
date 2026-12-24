@@ -41,7 +41,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         await OneAtATime.WaitAsync();
         try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
-            DROP TABLE "FinanceBankReconciliations", "FinanceBankMatchLines", "FinanceBankMatches", "FinanceBankStatementLines", "FinanceBankStatements", "FinanceReceipts", "FinancePaymentItems", "FinancePayments", "FinancePaymentRuns", "FinancePaymentHolds", "FinancePartyBankDetails", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceBankAccounts", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
+            DROP TABLE "FinanceMoneyRequests", "FinancePaymentFileSetups", "FinancePaymentSettings", "FinanceBankReconciliations", "FinanceBankMatchLines", "FinanceBankMatches", "FinanceBankStatementLines", "FinanceBankStatements", "FinanceReceipts", "FinancePaymentItems", "FinancePayments", "FinancePaymentRuns", "FinancePaymentHolds", "FinancePartyBankDetails", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceBankAccounts", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
             """);
         await Migrate(db, up: true);
@@ -51,7 +51,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     {
         var migrations = db.Database.GetMigrations().ToList();
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
-        var target = migrations.Single(id => id.EndsWith("_AddFinancePaymentsAndBank"));
+        var target = migrations.Single(id => id.EndsWith("_AddFinancePaymentSetup"));
         var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
         var migrator = db.GetService<IMigrator>();
         await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));
@@ -219,7 +219,7 @@ public class FinanceLedgerPostgresTests(FinanceLedgerDatabase database) : IClass
             await FinanceLedgerDatabase.Migrate(db, up: false);
             Assert.Equal(0, await db.Database.SqlQueryRaw<int>("""
                 SELECT ((SELECT count(*) FROM pg_proc WHERE proname LIKE 'finance_ledger_%') + (SELECT count(*) FROM pg_tables WHERE tablename LIKE 'Finance%'
-                    AND tablename IN ('FinanceBankReconciliations', 'FinanceBankMatchLines', 'FinanceBankMatches', 'FinanceBankStatementLines', 'FinanceBankStatements', 'FinanceReceipts', 'FinancePaymentItems', 'FinancePayments', 'FinancePaymentRuns', 'FinancePaymentHolds', 'FinancePartyBankDetails', 'FinanceBankAccounts', 'FinanceMatches', 'FinanceMatchLines', 'FinanceParties', 'FinanceEvents', 'FinancePostingRules', 'FinanceEntries', 'FinanceEntryLines', 'FinanceRates', 'FinanceAccounts', 'FinancePeriods', 'FinanceCompanies', 'FinanceCompanyMembers')))::int AS "Value"
+                    AND tablename IN ('FinanceMoneyRequests', 'FinancePaymentFileSetups', 'FinancePaymentSettings', 'FinanceBankReconciliations', 'FinanceBankMatchLines', 'FinanceBankMatches', 'FinanceBankStatementLines', 'FinanceBankStatements', 'FinanceReceipts', 'FinancePaymentItems', 'FinancePayments', 'FinancePaymentRuns', 'FinancePaymentHolds', 'FinancePartyBankDetails', 'FinanceBankAccounts', 'FinanceMatches', 'FinanceMatchLines', 'FinanceParties', 'FinanceEvents', 'FinancePostingRules', 'FinanceEntries', 'FinanceEntryLines', 'FinanceRates', 'FinanceAccounts', 'FinancePeriods', 'FinanceCompanies', 'FinanceCompanyMembers')))::int AS "Value"
                 """).SingleAsync());
             await FinanceLedgerDatabase.Migrate(db, up: true);
             Assert.Equal(0, await db.RoleClaims.CountAsync());
