@@ -21,7 +21,7 @@ public class FinancePostingRuleFileTests
     public void Every_kind_of_fact_is_known_and_every_pack_rule_can_balance()
     {
         Assert.Equal(Enum.GetValues<FinanceEventType>(), FinanceEventTypes.Amounts.Keys.Order());
-        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Select(rule => rule.Type).Order());
+        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Concat(FinancePacks.Latest("ghana").Rules).Select(rule => rule.Type).Order());
         foreach (var pack in FinancePacks.All)
         {
             Assert.Equal(pack.Rules.Count, pack.Rules.DistinctBy(rule => rule.Type).Count());
@@ -359,7 +359,7 @@ public class FinanceEventPostgresTests(FinanceLedgerDatabase database) : Finance
         Good(await Practice(p => p.Reset(id, Books.Maker)));
         Assert.Empty(await Books.Balances(id, End));
         Assert.Empty(Good(await Fact(f => f.List(id, null, 1, 20, Books.Maker))).Data);
-        Assert.Equal((accounts, 20), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
+        Assert.Equal((accounts, 21), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
         Assert.Equal(before, await Books.Balances(other, End));
         // The story can be told again from the first number.
         Good(await Practice(p => p.LoadSample(id, new() { OtherCurrencyId = Books.Cedi }, Books.Maker))); await PostAll();

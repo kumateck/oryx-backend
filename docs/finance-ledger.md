@@ -23,14 +23,16 @@ A pack is a data file in `APP/Services/FinanceLedger/Packs`. A new company can s
 and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer and Trading company.
 
 - A pack holds accounts, what each is used for, notes, sources and the adviser who reviewed it. **Nobody has reviewed version 1**, and the readiness
-  check says so. The Ghana pack holds tax accounts only: no tax rates, and it calculates no tax.
+  check says so. From version 3 the Ghana pack also holds tax codes, returns and the income tax calendar (see Tax).
 - Applying a pack to an existing company **adds** accounts. An account number or use the company already has is skipped, with the reason. The
   person sees the list first; if the settings or the pack changed since, nothing is applied.
 - It also gives a place in the statements to an account with the same number and type that has none. A place someone chose stays. The newest
-  packs (Ghana 2, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
+  packs (Ghana 3, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
+- An account of the company with the number and type of a tax account and no use gets that tax use. No other use is ever given to an existing account.
 - It also gives the **next version of a rule** that came from an earlier version of the same pack and that the pack changed since. A rule the company
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
-- A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
+- An account the company has without a use gets the use the pack gives it, when the number and type are the same and the use holds no open items or stock.
+- A released pack file never changes. To correct one, add the next version (`ghana-v4.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
 
@@ -177,7 +179,63 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Tax
+
+**Preview, not checked by a tax adviser.** ORYX sends nothing to a tax office and moves no money: a person files, pays, and records it here.
+
+### Codes and rates
+
+- A **tax code** says what a tax is for, how it is treated, which return it belongs to and the taxes and levies inside it, each with its rate. No rate is written in code: codes come from
+  the country pack or from a person, with the law and the day it was read. A new country needs a new pack file and no code.
+- Every code waits until another person approves it, also in a practice company. A decided code never changes; a new rate is the next version, from its day. A day always uses the version of that day.
+- A part can be worked out on top of earlier parts (VAT on value and duty), can be never claimable, and can have no rate when only an assessment says the amount (import duty).
+- VAT withholding is switched on by approving `WHT-VAT`. Leave it waiting for a company the tax office did not appoint.
+
+### How to ask for the tax on a line
+
+This is the only way. Other parts of ORYX never work out or post tax.
+
+1. To show it, call `FinanceTaxes.Quote(company, { Code, Base, CurrencyId, Date, PartyId, Assessed }, person)`, or `POST tax/quote`. It returns each tax, what can be claimed, what is a cost and the total. It saves nothing.
+2. To post it, put a `FinanceEventTax` in the fact's `Taxes`: code, value before tax, currency, and when known the invoice number (`Evidence`). Give the other amounts of the fact **without** the tax.
+   Posting adds the tax lines and puts the other side on the supplier, customer, creditor, claim, tax office or bank line of the rule, in that order. Document and tax become one open item.
+
+| Case | What to send |
+|---|---|
+| Bill or sale with tax | The code on the bill or sale. `Reason` says why a sale is exempt or zero-rated |
+| Credit note or return | The same code with `Credit = true` |
+| Payment with tax kept back | The money that left the bank as `paid`, the bills in `Settles`, and the `WHT-…` code on the value before VAT. The bill is settled with both. Do not send a `settled` amount: that one is taken as the whole already |
+| Cost that already includes tax that cannot be claimed | `CostInValue = true`: the tax is noted and not posted again |
+| Import | A `TaxCharged` fact, or the import code with the assessed amounts in `Assessed` |
+
+A code that is missing, waiting or ended makes the fact wait with the reason, like a missing exchange rate.
+
+### Reports, proofs and certificates
+
+- Each tax is one row on one posted entry line (`FinanceTaxLine`), so a report and the account are the same figures. The report shows each tax account beside the ledger on any day, and separates lines entered by hand without a code.
+- Amounts are kept in the document, ledger and tax currency. An amount already in the tax currency goes on the return as it is.
+- Purchase tax counts in a return only with an invoice number, and a customer's withholding only with its certificate. The number can be added once, later. Tax kept back from a supplier gets a certificate number from ORYX.
+- Withholding starts when what was paid to a name in the calendar year passes the yearly amount of the code; only the payment that passes it and later ones are withheld from. A certificate of exemption frees a name until its last day.
+
+### Returns
+
+- A return takes every posted tax line up to the last day of its month that no return took yet. Shared purchase tax is claimed by taxable sales ÷ all sales, with the limits of the country. A claim whose time ended becomes a cost.
+- One person prepares it, another approves it. Approval posts the entry that empties the tax accounts at the ledger amounts they were posted at, puts what is due on one account in the tax currency, and sends the rest to exchange differences.
+- An approved return **locks its month**: no tax of that return can be posted, approved or reversed in it. Late tax is dated in an open month. A return never changes; the next one corrects it, and carries a credit forward.
+- Payments are recorded for a return, for import taxes, for an income tax instalment and for income tax. They cannot be more than what is due.
+
+### Income tax
+
+- The calculation starts from the profit in the books. Accounts labelled "left out" are taken off, and a person adds adjustments, losses, income at another rate with its proof, and differences between book and tax values.
+- It gives income tax, levies on profit, deferred tax, what was paid in advance, certificates with and without proof, and why the charge is not the general rate. Deferred tax uses the newest approved rate. A deferred tax asset needs a written reason.
+- An estimate posts nothing and feeds the instalments of the calendar. A final one posts on approval; a later one posts only the difference. An account without a label stops the approval, and an entry posted afterwards marks the calculation out of date.
+
+### Defaults to confirm with an adviser
+
+Tax that cannot be claimed is an expense unless the fact says it is inside the value. The claim limit counts from the day of the document. Income tax is worked out in the ledger currency and turned into the tax currency at the rate of the last day.
+
 ## What the database enforces
+
+- An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
@@ -202,6 +260,11 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
+| Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
+| Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
+| Ledger Tax Parties | `CanViewFinanceTaxParties`, `CanEditFinanceTaxParty` |
+| Ledger Tax Returns | `CanViewFinanceTaxReturns`, `CanCreateFinanceTaxReturn`, `CanApproveFinanceTaxReturn`, `CanRejectFinanceTaxReturn`, `CanRecordFinanceTaxFiling`, `CanCreateFinanceTaxPayment` |
+| Ledger Income Tax | `CanViewFinanceIncomeTax`, `CanCreateFinanceIncomeTax`, `CanApproveFinanceIncomeTax`, `CanRejectFinanceIncomeTax`, `CanEditFinanceTaxAccountLabels` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
 ## Tests
@@ -211,7 +274,7 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax on services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
 payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

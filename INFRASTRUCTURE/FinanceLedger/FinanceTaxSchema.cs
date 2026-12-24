@@ -49,7 +49,7 @@ public static class FinanceTaxSchema
             IF NEW."EntryLineId" IS NOT NULL THEN
                 SELECT * INTO line FROM "FinanceEntryLines" WHERE "Id" = NEW."EntryLineId";
                 -- 0 sale and 3 withheld from a supplier are on the credit side.
-                IF line."EntryId" <> NEW."EntryId" OR NEW."LedgerAmount" <> CASE WHEN code."Kind" IN (0, 3) THEN line."Credit" - line."Debit" ELSE line."Debit" - line."Credit" END THEN
+                IF line."EntryId" <> NEW."EntryId" OR NEW."LedgerAmount" <> (CASE WHEN code."Kind" IN (0, 3) THEN line."Credit" - line."Debit" ELSE line."Debit" - line."Credit" END) THEN
                     RAISE EXCEPTION 'A tax line must be the same amount as its entry line.' USING ERRCODE = 'FL001';
                 END IF;
             END IF;

@@ -79,7 +79,7 @@ public sealed class FinanceTaxes(ApplicationDbContext db, FinanceLedgerService l
         if (assessed.DistinctBy(item => item.Part).Count() != assessed.Count || assessed.Any(item => item.Amount < 0 || item.Amount > Largest || decimal.Round(item.Amount, 2) != item.Amount))
             return Error.Validation("FinanceLedger.TaxPart", "Give each assessed amount once, not below zero and with at most 2 decimals.");
         if (code.Treatment != FinanceTaxTreatment.Taxable && assessed.Any(item => item.Amount != 0)) return Error.Validation("FinanceLedger.TaxPart", $"{code.Code} has no tax, so nothing can be assessed.");
-        var free = code.Kind == FinanceTaxKind.WithheldFromSupplier && party is { } name ? await Free(company, code, ask, date, name) : (Result<string>)(string)null;
+        var free = code.Kind == FinanceTaxKind.WithheldFromSupplier && party is { } name ? await Free(company, code, ask, date, name) : "";
         if (free.IsFailure) return free.Error;
         var parts = new List<FinanceTaxPartAmount>();
         foreach (var part in code.Parts)
@@ -87,18 +87,18 @@ public sealed class FinanceTaxes(ApplicationDbContext db, FinanceLedgerService l
             var value = ask.Base + parts.Where(item => (part.On ?? []).Contains(item.Part.Name)).Sum(item => item.Amount);
             var given = assessed.FirstOrDefault(item => item.Part == part.Name);
             if (given is null && part.Rate is null) return Error.Validation("FinanceLedger.TaxPart", $"{part.Name} depends on the assessment. Enter the amount on it.");
-            var amount = free.Value is not null ? 0 : given?.Amount ?? Math.Round(value * part.Rate!.Value / 100, 2, MidpointRounding.AwayFromZero);
+            var amount = free.Value != "" ? 0 : given?.Amount ?? Math.Round(value * part.Rate!.Value / 100, 2, MidpointRounding.AwayFromZero);
             parts.Add(new(part, value, amount, OnPurchase(code.Kind) && code.Recovery != FinanceTaxRecovery.None && !part.NeverClaimed));
         }
-        return new FinanceTaxWorked(ask, code, parts, free.Value);
+        return new FinanceTaxWorked(ask, code, parts, free.Value == "" ? null : free.Value);
     }
 
-    /// <summary>Why nothing is kept back from a supplier, or null.</summary>
+    /// <summary>Why nothing is kept back from a supplier, or an empty text. A result cannot hold null.</summary>
     private async Task<Result<string>> Free(FinanceCompany company, FinanceTaxCode code, FinanceEventTax ask, DateOnly date, Guid party)
     {
         var profile = await db.FinanceTaxParties.AsNoTracking().FirstOrDefaultAsync(item => item.CompanyId == company.Id && item.PartyId == party);
         if (profile?.ExemptionReference is { } reference && profile.ExemptUntil >= date) return $"Freed from withholding until {profile.ExemptUntil:d MMMM yyyy} by certificate {reference}.";
-        if (code.YearlyThreshold is not { } threshold) return (string)null;
+        if (code.YearlyThreshold is not { } threshold) return "";
         var rates = await Rates(company, ask.CurrencyId, date);
         if (rates.IsFailure) return rates.Error;
         DateOnly from = new(date.Year, 1, 1), to = new(date.Year, 12, 31);
@@ -106,7 +106,7 @@ public sealed class FinanceTaxes(ApplicationDbContext db, FinanceLedgerService l
             && item.Entry.Status == FinanceEntryStatus.Posted && item.Entry.Date >= from && item.Entry.Date <= to).Select(item => new { item.DocumentId, item.TaxBase }).ToListAsync())
             .DistinctBy(item => item.DocumentId).Sum(item => item.TaxBase);
         var year = before + rates.Value.InTax(ask.Base);
-        return year > threshold ? null : $"{year:#,##0.00} was paid to this supplier in {date.Year}. Tax is kept back above {threshold:#,##0.00}.";
+        return year > threshold ? "" : $"{year:#,##0.00} was paid to this supplier in {date.Year}. Tax is kept back above {threshold:#,##0.00}.";
     }
 
     /// <summary>The rates that turn an amount of a document into the ledger and the tax currency.</summary>
@@ -226,7 +226,7 @@ public sealed class FinanceTaxes(ApplicationDbContext db, FinanceLedgerService l
             if (!import && request.PartyId is null) return Error.Validation("FinanceLedger.Party", "Choose the customer or supplier.");
             if (import && tax.Posted == 0) return Error.Validation("FinanceLedger.TaxBase", "There is no tax to record.");
             var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Role != null).ToDictionaryAsync(item => item.Role!.Value);
-            if (Missing([tax], accounts) ?? (accounts.ContainsKey(other.Value) ? null : other) is { } missing) return Error.Conflict("FinanceLedger.Role", $"No open account is set for {FinanceEventTypes.Words(missing)}.");
+            if ((Missing([tax], accounts) ?? (accounts.ContainsKey(other.Value) ? null : other)) is { } missing) return Error.Conflict("FinanceLedger.Role", $"No open account is set for {FinanceEventTypes.Words(missing)}.");
             var lines = new List<CreateFinanceEntryLineRequest>();
             if (!import)
             {

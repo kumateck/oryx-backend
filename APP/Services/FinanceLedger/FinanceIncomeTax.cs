@@ -181,9 +181,9 @@ public sealed class FinanceIncomeTax(ApplicationDbContext db, FinanceLedgerServi
             var percent = law.Parts.Sum(item => item.Rate!.Value);
             result.Deferred = input.Differences.Select(item =>
             {
-                var tax = item.InTaxCurrency ? InLedger(company, taxCurrency, rate.Value.Rate, item.TaxValue) : item.TaxValue;
+                var tax = item.InTaxCurrency ? InLedger(taxCurrency, rate.Value.Rate, item.TaxValue) : item.TaxValue;
                 var difference = item.Liability ? tax - item.BookValue : item.BookValue - tax;
-                return new FinanceIncomeTaxLine { Name = item.Name, Base = difference, Rate = percent, Amount = Round(difference * percent / 100) };
+                return new FinanceIncomeTaxLine { Name = item.Name, Base = Round(difference), Rate = percent, Amount = Round(difference * percent / 100) };
             }).ToList();
             result.DeferredTax = result.Deferred.Sum(item => item.Amount);
             if (result.DeferredTax < 0 && string.IsNullOrWhiteSpace(input.DeferredAssetReason)) return Wrong("Deferred tax is an asset here. Write why enough profit is probable to use it, or leave it out.");
@@ -224,7 +224,8 @@ public sealed class FinanceIncomeTax(ApplicationDbContext db, FinanceLedgerServi
     private Task<decimal> Balance(Guid companyId, FinanceAccountRole role, DateOnly to) => db.FinanceEntryLines.AsNoTracking()
         .Where(line => line.Entry.CompanyId == companyId && line.Entry.Status == FinanceEntryStatus.Posted && line.Entry.Date <= to && line.Account.Role == role).SumAsync(line => line.Debit - line.Credit);
 
-    private static decimal InLedger(FinanceCompany company, Guid taxCurrency, FinanceRate rate, decimal amount) => amount == 0 ? 0 : Math.Sign(amount) * FinanceLedgerService.InLedger(Math.Abs(amount), taxCurrency, rate, company.LedgerDecimals);
+    /// <summary>Not rounded to the ledger decimals: only the tax worked out from it is.</summary>
+    private static decimal InLedger(Guid taxCurrency, FinanceRate rate, decimal amount) => amount == 0 ? 0 : Math.Sign(amount) * FinanceLedgerService.InLedger(Math.Abs(amount), taxCurrency, rate, 10);
 
     private static decimal InTax(FinanceCompany company, FinanceRate rate, decimal amount) =>
         new FinanceTaxRates(company, company.LedgerCurrencyId, company.TaxCurrencyId!.Value, null, rate).InTax(amount);

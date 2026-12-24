@@ -86,13 +86,13 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
                 : sameNumber is null ? null
                 : sameNumber.ClosedAt is not null ? $"Account {sameNumber.Number} is closed."
                 : $"Number {sameNumber.Number} is already {sameNumber.Name}.";
+            // A tax account holds no open items or stock, so the company's own account of that number can get its use, also when it has entries.
+            var given = item.Role is >= FinanceAccountRole.ClaimableTax and <= FinanceAccountRole.TaxNotClaimable && sameUse is null && sameNumber is { Role: null, ClosedAt: null } && sameNumber.Type == item.Type;
+            if (given) change.UsesGiven.Add(new() { Number = sameNumber!.Number, Name = sameNumber.Name, Type = sameNumber.Type, Role = item.Role, Group = sameNumber.Group });
             if (reason is null) change.Added.Add(item);
-            else change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
+            else if (!given) change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
             if (item.Group is not null && sameNumber is { Group: null } own && own.Type == item.Type)
                 change.Grouped.Add(new() { Number = own.Number, Name = own.Name, Type = own.Type, Role = own.Role, Group = item.Group });
-            // Tax accounts hold no open items or stock, so an account that has entries can get its use later.
-            if (item.Role is { } use && sameUse is null && sameNumber is { Role: null, ClosedAt: null } unused && unused.Type == item.Type && !FinanceMatching.Holds(use) && !FinanceStockCosting.Holds(use))
-                change.UsesGiven.Add(new() { Number = unused.Number, Name = unused.Name, Type = unused.Type, Role = use, Group = unused.Group });
         }
         change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         change.RulesUpdated = (await FinancePostingRules.Newer(db, companyId, pack, default, default)).Select(item => item.Type).ToList();

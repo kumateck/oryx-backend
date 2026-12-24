@@ -2346,6 +2346,153 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Tax Codes",
+    "key": "CanViewFinanceTaxCodes",
+    "name": "Can View Finance Tax Codes",
+    "description": "Allows the user to  view finance tax codes."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Codes",
+    "key": "CanCreateFinanceTaxCode",
+    "name": "Can Create Finance Tax Code",
+    "description": "Allows the user to  create finance tax code."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Codes",
+    "key": "CanApproveFinanceTaxCode",
+    "name": "Can Approve Finance Tax Code",
+    "description": "Allows the user to  approve finance tax code."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Codes",
+    "key": "CanRejectFinanceTaxCode",
+    "name": "Can Reject Finance Tax Code",
+    "description": "Allows the user to  reject finance tax code."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Reports",
+    "key": "CanViewFinanceTaxReports",
+    "name": "Can View Finance Tax Reports",
+    "description": "Allows the user to  view finance tax reports."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Reports",
+    "key": "CanCreateFinanceTaxDocument",
+    "name": "Can Create Finance Tax Document",
+    "description": "Allows the user to  create finance tax document."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Reports",
+    "key": "CanEditFinanceTaxEvidence",
+    "name": "Can Edit Finance Tax Evidence",
+    "description": "Allows the user to  edit finance tax evidence."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Reports",
+    "key": "CanIssueFinanceTaxCertificate",
+    "name": "Can Issue Finance Tax Certificate",
+    "description": "Allows the user to  issue finance tax certificate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Parties",
+    "key": "CanViewFinanceTaxParties",
+    "name": "Can View Finance Tax Parties",
+    "description": "Allows the user to  view finance tax parties."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Parties",
+    "key": "CanEditFinanceTaxParty",
+    "name": "Can Edit Finance Tax Party",
+    "description": "Allows the user to  edit finance tax party."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanViewFinanceTaxReturns",
+    "name": "Can View Finance Tax Returns",
+    "description": "Allows the user to  view finance tax returns."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanCreateFinanceTaxReturn",
+    "name": "Can Create Finance Tax Return",
+    "description": "Allows the user to  create finance tax return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanApproveFinanceTaxReturn",
+    "name": "Can Approve Finance Tax Return",
+    "description": "Allows the user to  approve finance tax return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanRejectFinanceTaxReturn",
+    "name": "Can Reject Finance Tax Return",
+    "description": "Allows the user to  reject finance tax return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanRecordFinanceTaxFiling",
+    "name": "Can Record Finance Tax Filing",
+    "description": "Allows the user to  record finance tax filing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Tax Returns",
+    "key": "CanCreateFinanceTaxPayment",
+    "name": "Can Create Finance Tax Payment",
+    "description": "Allows the user to  create finance tax payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Income Tax",
+    "key": "CanViewFinanceIncomeTax",
+    "name": "Can View Finance Income Tax",
+    "description": "Allows the user to  view finance income tax."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Income Tax",
+    "key": "CanCreateFinanceIncomeTax",
+    "name": "Can Create Finance Income Tax",
+    "description": "Allows the user to  create finance income tax."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Income Tax",
+    "key": "CanApproveFinanceIncomeTax",
+    "name": "Can Approve Finance Income Tax",
+    "description": "Allows the user to  approve finance income tax."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Income Tax",
+    "key": "CanRejectFinanceIncomeTax",
+    "name": "Can Reject Finance Income Tax",
+    "description": "Allows the user to  reject finance income tax."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Income Tax",
+    "key": "CanEditFinanceTaxAccountLabels",
+    "name": "Can Edit Finance Tax Account Labels",
+    "description": "Allows the user to  edit finance tax account labels."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",
