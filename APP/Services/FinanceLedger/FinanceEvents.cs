@@ -33,10 +33,11 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         }
         var amounts = System.Text.Json.JsonSerializer.Serialize(fact.Amounts, System.Text.Json.JsonSerializerOptions.Web);
         var stock = fact.Stock is null ? null : System.Text.Json.JsonSerializer.Serialize(fact.Stock, System.Text.Json.JsonSerializerOptions.Web);
+        var taxes = System.Text.Json.JsonSerializer.Serialize(fact.Taxes, System.Text.Json.JsonSerializerOptions.Web);
         var settles = System.Text.Json.JsonSerializer.Serialize(fact.Settles, System.Text.Json.JsonSerializerOptions.Web);
         return await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
-            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
+            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "Taxes", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
+            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, {taxes}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
             ON CONFLICT ("CompanyId", "SourceKey") DO NOTHING
             """) == 1;
     }
@@ -101,6 +102,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
 
+        var settledGiven = amounts.Any(item => item.Name == FinanceEventTypes.Settled);
         if (FinanceEventTypes.Money(fact.Type) is { } money && amounts.All(item => item.Name != FinanceEventTypes.Settled))
             amounts.AddRange(amounts.Where(item => item.Name == money).Select(item => new FinanceEventAmount { Name = FinanceEventTypes.Settled, Amount = item.Amount, CurrencyId = item.CurrencyId }).ToList());
         else if (fact.Settles.Count > 0 && FinanceEventTypes.Money(fact.Type) is not null)
@@ -111,6 +113,11 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         if (found.IsFailure) return found.Error;
         var named = found.Value;
         var who = await Party(companyId, fact, named.SelectMany(item => item.Items).FirstOrDefault()?.PartyId);
+        var asked = await Taxed(company, fact, rule, who, accounts);
+        if (asked.IsFailure) return asked.Error;
+        var (taxes, open) = (asked.Value.Select(item => item.Tax).ToList(), asked.Value.Where(item => item.Tax.Posted > 0).ToList());
+        // A payment that says what it settles counts the tax kept back in that amount already.
+        if (settledGiven) open.RemoveAll(item => item.Line.Amount == FinanceEventTypes.Settled);
         var lines = new List<CreateFinanceEntryLineRequest>();
         foreach (var line in rule.Lines)
             foreach (var amount in amounts.Where(item => item.Name == line.Amount))
@@ -120,7 +127,11 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                 var left = amount.Amount;
                 if (holds && named.Count > 0)
                 {
-                    var settled = Settle(named, account.Id, line.Side, amount, company.LedgerDecimals);
+                    // Tax on the document is part of what it takes from the documents it names.
+                    var joined = amount is FinanceCostedAmount ? [] : open.Where(item => item.Line == line).ToList();
+                    if (joined.Any(item => item.Tax.Ask.CurrencyId != amount.CurrencyId)) return Error.Conflict("FinanceLedger.TaxCurrency", "The tax must be in the same currency as the amount it goes with.");
+                    open.RemoveAll(joined.Contains);
+                    var settled = Settle(named, account.Id, line.Side, new() { Name = amount.Name, CurrencyId = amount.CurrencyId, Amount = amount.Amount + joined.Sum(item => item.Tax.Posted) }, company.LedgerDecimals);
                     if (settled.IsFailure) return settled.Error;
                     lines.AddRange(settled.Value.Lines);
                     left = settled.Value.Left;
@@ -135,6 +146,16 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                 else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left });
                 foreach (var item in lines.Where(item => holds && item.AccountId == account.Id)) (item.PartyId, item.Document, item.DueDate) = (who, fact.Reference, fact.DueDate);
             }
+        foreach (var (tax, line) in open)
+            foreach (var part in tax.Parts.Where(tax.Posts))
+            {
+                var account = accounts[line.Role];
+                var holds = account.Control is not null;
+                // The other side repeats each part, so both are rounded alike. They become one open item with the rest of the document.
+                lines.Add(new() { AccountId = account.Id, Side = tax.OtherSide, CurrencyId = tax.Ask.CurrencyId, Amount = part.Amount, PartyId = holds ? who : null, Document = holds ? fact.Reference : null, DueDate = holds ? fact.DueDate : null });
+            }
+        var taxLines = FinanceTaxes.Lines(taxes, accounts);
+        lines.AddRange(taxLines.Select(item => item.Line));
         if (named.SelectMany(item => item.Items).Any(item => item.PartyId != who))
             return Error.Conflict("FinanceLedger.Settles", "A document it names belongs to another customer or supplier.");
         Guid? difference = null;
@@ -148,9 +169,13 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         var entry = composed.Value;
         (entry.EventId, entry.RuleId) = (fact.Id, rule.Id);
         var settles = lines.Select((line, index) => (Line: line as FinanceSettledLine, Written: entry.Lines[index])).Where(item => item.Line?.Item is not null).ToList();
+        var details = await new FinanceTaxes(db, ledger).Details(company, entry, taxes, taxLines.Select(item => (entry.Lines[lines.IndexOf(item.Line)], item.Part)).ToList(), who, fact.Reference, fact.CreatedById);
+        if (details.IsFailure) return details.Error;
         OneItemEach(entry, settles.Select(item => item.Written).Concat(entry.Lines.Skip(lines.Count)).ToHashSet(), accounts.Values.Where(item => item.Control is not null).Select(item => item.Id).ToHashSet());
         if (moves.Count > 0 && await FinanceStockLedger.Refused(db, company, entry, moves) is { } misfit) return misfit;
+        if (await FinanceTaxes.Filed(db, entry, details.Value) is { } filed) return filed;
         db.FinanceEntries.Add(entry);
+        db.FinanceTaxLines.AddRange(details.Value);
         // The database accepts a new entry only as waiting, then checks everything when it becomes posted.
         await db.SaveChangesAsync();
         var counter = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
@@ -190,6 +215,28 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         }
         var costed = await new FinanceStockCosting(db, company).Cost(fact, rule, total);
         return costed.IsFailure ? costed.Error : (costed.Value.Amounts, costed.Value.Moves);
+    }
+
+    /// <summary>Who takes the other side of a tax, in the order they are looked for in the rule.</summary>
+    private static readonly FinanceAccountRole[] OtherSides =
+        [FinanceAccountRole.Suppliers, FinanceAccountRole.Customers, FinanceAccountRole.OtherCreditors, FinanceAccountRole.SupplierClaims, FinanceAccountRole.TaxDue, FinanceAccountRole.Bank];
+
+    /// <summary>Works out the taxes a fact asks for, and finds the line of the rule that takes their other side.</summary>
+    private async Task<Result<List<(FinanceTaxWorked Tax, FinancePostingRuleLine Line)>>> Taxed(FinanceCompany company, FinanceEvent fact, FinancePostingRule rule, Guid? who, Dictionary<FinanceAccountRole, FinanceAccount> accounts)
+    {
+        var taxed = new List<(FinanceTaxWorked, FinancePostingRuleLine)>();
+        foreach (var ask in fact.Taxes ?? [])
+        {
+            var work = await new FinanceTaxes(db, ledger).Work(company, ask, fact.Date, who);
+            if (work.IsFailure) return work.Error;
+            var tax = work.Value;
+            var line = rule.Lines.Where(item => item.Side == tax.OtherSide && OtherSides.Contains(item.Role)).MinBy(item => Array.IndexOf(OtherSides, item.Role));
+            if (tax.Posted > 0 && line is null) return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {FinanceEventTypes.Words(fact.Type)} has no line that can take the other side of {tax.Code.Code}.");
+            if (tax.Posted > 0 && !accounts.ContainsKey(line.Role)) return NoAccount(line.Role);
+            if (FinanceTaxes.Missing([tax], accounts) is { } missing) return NoAccount(missing);
+            taxed.Add((tax, line));
+        }
+        return taxed;
     }
 
     /// <summary>The open items a fact names, or why it must wait for one.</summary>
@@ -253,7 +300,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
     }
 
     /// <summary>One document is one open item, however many cost lines a rule splits it into. The ledger amounts are added, not converted again.</summary>
-    private static void OneItemEach(FinanceEntry entry, HashSet<FinanceEntryLine> keep, HashSet<Guid> holding)
+    internal static void OneItemEach(FinanceEntry entry, HashSet<FinanceEntryLine> keep, HashSet<Guid> holding)
     {
         foreach (var same in entry.Lines.Where(line => holding.Contains(line.AccountId) && !keep.Contains(line)).GroupBy(line => (line.AccountId, line.CurrencyId, line.Debit > 0)).Where(group => group.Count() > 1).ToList())
         {

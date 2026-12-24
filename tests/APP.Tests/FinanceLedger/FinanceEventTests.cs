@@ -21,7 +21,7 @@ public class FinancePostingRuleFileTests
     public void Every_kind_of_fact_is_known_and_every_pack_rule_can_balance()
     {
         Assert.Equal(Enum.GetValues<FinanceEventType>(), FinanceEventTypes.Amounts.Keys.Order());
-        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Select(rule => rule.Type).Order());
+        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Concat(FinancePacks.Latest("ghana").Rules).Select(rule => rule.Type).Order());
         foreach (var pack in FinancePacks.All)
         {
             Assert.Equal(pack.Rules.Count, pack.Rules.DistinctBy(rule => rule.Type).Count());

@@ -91,6 +91,8 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 FinancePacks.Record(company, pack);
                 db.FinanceAccounts.AddRange(pack.Accounts.Select(item => FinancePacks.Account(company.Id, item, actor)));
                 db.FinancePostingRules.AddRange(FinancePostingRules.FromPack(company.Id, pack, request.YearStart, actor));
+                // Tax codes wait for a second person, also in a practice company.
+                db.FinanceTaxCodes.AddRange((pack.Tax?.Codes ?? []).Select(item => FinanceTaxCodes.Made(company.Id, pack, item, actor)));
             }
             await db.SaveChangesAsync();
             return company.Id;

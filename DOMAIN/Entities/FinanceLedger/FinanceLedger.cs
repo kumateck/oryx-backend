@@ -120,6 +120,8 @@ public enum FinanceAccountRole
     UnabsorbedOverhead, ExchangeDifference,
     /// <summary>What open balances in other currencies gained or lost by the last day of a month, beside the accounts they belong to.</summary>
     ReceivablesRevaluation = 25, PayablesRevaluation = 26, MoneyRevaluation = 27, UnrealisedExchange = 28, RetainedEarnings = 29,
+    ClaimableTax = 35, TaxOnSales, TaxWithheldByCustomers, TaxWithheldFromSuppliers, TaxDue, IncomeTaxPayable, IncomeTaxPaidInAdvance, DeferredTax, IncomeTaxExpense,
+    TaxNotClaimable,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

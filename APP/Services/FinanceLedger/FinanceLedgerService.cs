@@ -203,6 +203,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (request.Date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
             if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
+            if (await FinanceTaxes.Owned(db, id, reversing: true) is { } owned) return owned;
             if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
             if (await FinanceStockLedger.ReversalRefused(db, id, request.Date) is { } moved) return moved;
             var period = await OpenPeriod(companyId, request.Date);
@@ -214,7 +215,10 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
                 RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note, PartyId = line.PartyId, Document = line.Document,
             }).ToList();
+            var taxes = await FinanceTaxes.Opposite(db, original, entry);
+            if (await FinanceTaxes.Filed(db, entry, taxes) is { } filed) return filed;
             db.FinanceEntries.Add(entry);
+            db.FinanceTaxLines.AddRange(taxes);
             await db.SaveChangesAsync();
             return entry.Id;
         });
@@ -225,19 +229,28 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var waiting = await Waiting(companyId, id);
             if (waiting.IsFailure) return waiting.Error;
             var entry = waiting.Value;
-            if (await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Entry, entry.CreatedById, actor, entry.CreatedAt, "Another person must approve an entry you prepared.") is { } own) return own;
-            var period = await OpenPeriod(companyId, entry.Date);
-            if (period.IsFailure) return period.Error;
-            if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
-            if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
-            var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
-            // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
-            (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
-            await db.SaveChangesAsync();
-            if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
-            if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
-            return entry.Id;
+            if (await FinanceTaxes.Owned(db, id, reversing: false) is { } owned) return owned;
+            return await PostWaiting(companyId, entry, actor);
         });
+
+    /// <summary>Posts an entry that waits. The caller holds the company's lock and checked that the person may decide it.</summary>
+    internal async Task<Result<Guid>> PostWaiting(Guid companyId, FinanceEntry entry, Guid actor)
+    {
+        if (await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Entry, entry.CreatedById, actor, entry.CreatedAt, "Another person must approve an entry you prepared.") is { } own) return own;
+        var period = await OpenPeriod(companyId, entry.Date);
+        if (period.IsFailure) return period.Error;
+        await db.Entry(entry).Collection(item => item.Lines).LoadAsync();
+        if (await FinanceTaxes.Filed(db, entry, await db.FinanceTaxLines.AsNoTracking().Where(item => item.EntryId == entry.Id).ToListAsync()) is { } filed) return filed;
+        if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
+        if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
+        var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
+        // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
+        (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
+        await db.SaveChangesAsync();
+        if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
+        if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
+        return entry.Id;
+    }
 
     /// <summary>Refuses an entry that waits for approval. The person who prepared it may withdraw it this way too.</summary>
     public Task<Result<Guid>> Reject(Guid companyId, Guid id, FinanceDecisionRequest request, Guid actor) =>
@@ -248,6 +261,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var waiting = await Waiting(companyId, id);
             if (waiting.IsFailure) return waiting.Error;
             var entry = waiting.Value;
+            if (await FinanceTaxes.Owned(db, id, reversing: false) is { } owned) return owned;
             (entry.Status, entry.DecidedAt, entry.DecidedById, entry.DecisionReason) = (FinanceEntryStatus.Rejected, DateTime.UtcNow, actor, reason);
             await db.SaveChangesAsync();
             return entry.Id;

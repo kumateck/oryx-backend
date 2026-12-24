@@ -95,6 +95,13 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinancePeriodClosings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceCloseSignatures.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            // Tax codes and the labels of accounts are setup and stay.
+            await db.FinanceTaxReturnLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxReturns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceIncomeTaxPapers.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxParties.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

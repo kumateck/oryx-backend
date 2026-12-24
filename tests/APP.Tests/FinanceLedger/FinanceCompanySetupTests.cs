@@ -20,6 +20,7 @@ public class FinancePackTests
         {
             ["ghana-v1"] = "80FFED658880C04D",
             ["ghana-v2"] = "14B80A648C5F842F",
+            ["ghana-v3"] = "9EC1ED87771BD27E",
             ["pharmaceutical-v1"] = "52858F90193C7D07",
             ["pharmaceutical-v2"] = "088ECEAE08E48A8E",
             ["pharmaceutical-v3"] = "071208EE0D103F43",
@@ -66,7 +67,7 @@ public class FinancePackTests
                 var uses = accounts.Where(item => item.Role is not null).Select(item => item.Role).ToList();
                 Assert.Equal(uses.Count, uses.Distinct().Count());
             }
-        Assert.Equal(Enum.GetValues<FinanceAccountRole>(), FinancePacks.Latest("pharmaceutical").Accounts.Select(item => item.Role).OfType<FinanceAccountRole>().Order());
+        Assert.Equal(Enum.GetValues<FinanceAccountRole>(), FinancePacks.Latest("pharmaceutical").Accounts.Concat(FinancePacks.Latest("ghana").Accounts).Select(item => item.Role).OfType<FinanceAccountRole>().Order());
     }
 }
 
@@ -185,7 +186,7 @@ public abstract class FinanceCompanySetupRules
         var after = Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(7), Books.Maker)));
         Assert.True(after.Ready);
         // Both people hold every key, so the overlap is shown but stops nothing; nobody has reviewed the packs.
-        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates],
+        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates, FinanceCheckCode.TaxCodes],
             after.Checks.Where(item => item.State == FinanceCheckState.Attention).Select(item => item.Code).Order());
         Assert.False(Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(8), Books.Maker))).Ready);
         Assert.Equal(FinanceCheckState.Attention, (await Checks(id, new(2027, 1, 1)))[FinanceCheckCode.OpenMonth]);
@@ -208,11 +209,11 @@ public abstract class FinanceCompanySetupRules
         var id = await Company("trading", Books.Dollar); var outsider = await Books.Person(Keys);
         Refused(await Books.Begin(s => s.Readiness(id, Day, outsider)), "FinanceLedger.Company");
         Refused(await Books.Begin(s => s.PackChange(id, "ghana", outsider)), "FinanceLedger.Company");
-        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 2 }, outsider)), "FinanceLedger.Company");
+        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 3 }, outsider)), "FinanceLedger.Company");
         Refused(await Books.Begin(s => s.EditSettings(id, Wanted(0), outsider)), "FinanceLedger.Company");
         var noKey = await Books.Person(Keys.Where(key => key != PermissionKeys.CanEditFinanceCompanySettings).ToArray());
         Good(await Books.Setup(s => s.SetMembers(id, new() { UserIds = [Books.Maker, noKey] }, Books.Maker)));
-        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 2 }, noKey)), "FinanceLedger.Permission");
+        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 3 }, noKey)), "FinanceLedger.Permission");
     }
 }
 

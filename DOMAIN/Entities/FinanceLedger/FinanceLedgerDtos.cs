@@ -78,6 +78,8 @@ public class FinancePackDto
     public string ReviewedBy { get; set; }
     public List<FinancePackAccountDto> Accounts { get; set; } = [];
     public List<FinancePackRuleDto> Rules { get; set; } = [];
+    /// <summary>Tax codes with their rates, the returns and the income tax calendar. Only a country pack has them.</summary>
+    public FinancePackTaxDto Tax { get; set; }
 }
 
 public class FinancePackAccountDto
@@ -102,6 +104,10 @@ public class FinancePackChangeDto
     public List<FinanceEventType> RulesUpdated { get; set; } = [];
     /// <summary>Accounts the company has under the same number and type, without a place in the statements, that get the one of the pack.</summary>
     public List<FinancePackAccountDto> Grouped { get; set; } = [];
+    /// <summary>Accounts the company has under the same number and type, without a use, that get the one of the pack.</summary>
+    public List<FinancePackAccountDto> UsesGiven { get; set; } = [];
+    /// <summary>Tax codes that are new or have a newer version. Each waits until another person approves it.</summary>
+    public List<string> TaxCodes { get; set; } = [];
 }
 
 public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
@@ -122,7 +128,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates, TaxCodes = 26, TaxReturns = 27 }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 

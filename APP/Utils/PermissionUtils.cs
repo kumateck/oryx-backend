@@ -1431,6 +1431,48 @@ public static class PermissionKeys
     public const string CanOpenFinanceYear = "CanOpenFinanceYear";
     /// <summary>Prepare the entry that moves the profit of a year to retained earnings.</summary>
     public const string CanPrepareFinanceYearTransfer = "CanPrepareFinanceYearTransfer";
+    /// <summary>See the tax codes and rates of a company's books, and what tax a line would have.</summary>
+    public const string CanViewFinanceTaxCodes = "CanViewFinanceTaxCodes";
+    /// <summary>Enter a tax code or its next version. Another person approves it.</summary>
+    public const string CanCreateFinanceTaxCode = "CanCreateFinanceTaxCode";
+    /// <summary>Approve a tax code another person entered or brought in with a country pack.</summary>
+    public const string CanApproveFinanceTaxCode = "CanApproveFinanceTaxCode";
+    /// <summary>Reject a tax code.</summary>
+    public const string CanRejectFinanceTaxCode = "CanRejectFinanceTaxCode";
+    /// <summary>See the tax charged, claimed and kept back, beside the ledger accounts.</summary>
+    public const string CanViewFinanceTaxReports = "CanViewFinanceTaxReports";
+    /// <summary>Enter a purchase, sale or import with tax by hand. Another person approves its entry.</summary>
+    public const string CanCreateFinanceTaxDocument = "CanCreateFinanceTaxDocument";
+    /// <summary>Add the number of a tax invoice, a proof of export or a customer's certificate.</summary>
+    public const string CanEditFinanceTaxEvidence = "CanEditFinanceTaxEvidence";
+    /// <summary>Give a supplier a certificate for tax kept back.</summary>
+    public const string CanIssueFinanceTaxCertificate = "CanIssueFinanceTaxCertificate";
+    /// <summary>See the tax numbers and exemptions of customers and suppliers.</summary>
+    public const string CanViewFinanceTaxParties = "CanViewFinanceTaxParties";
+    /// <summary>Change the tax number or exemption of a customer or supplier.</summary>
+    public const string CanEditFinanceTaxParty = "CanEditFinanceTaxParty";
+    /// <summary>See tax returns, payments and what is due.</summary>
+    public const string CanViewFinanceTaxReturns = "CanViewFinanceTaxReturns";
+    /// <summary>Prepare a tax return and the entry that settles it.</summary>
+    public const string CanCreateFinanceTaxReturn = "CanCreateFinanceTaxReturn";
+    /// <summary>Approve a tax return another person prepared, which locks its month.</summary>
+    public const string CanApproveFinanceTaxReturn = "CanApproveFinanceTaxReturn";
+    /// <summary>Reject a tax return.</summary>
+    public const string CanRejectFinanceTaxReturn = "CanRejectFinanceTaxReturn";
+    /// <summary>Note the receipt of the tax office for a return a person filed.</summary>
+    public const string CanRecordFinanceTaxFiling = "CanRecordFinanceTaxFiling";
+    /// <summary>Record money paid to the tax office. Another person approves its entry.</summary>
+    public const string CanCreateFinanceTaxPayment = "CanCreateFinanceTaxPayment";
+    /// <summary>See income tax calculations and how tax treats each account.</summary>
+    public const string CanViewFinanceIncomeTax = "CanViewFinanceIncomeTax";
+    /// <summary>Prepare an income tax estimate or calculation.</summary>
+    public const string CanCreateFinanceIncomeTax = "CanCreateFinanceIncomeTax";
+    /// <summary>Approve an income tax calculation another person prepared.</summary>
+    public const string CanApproveFinanceIncomeTax = "CanApproveFinanceIncomeTax";
+    /// <summary>Reject an income tax calculation.</summary>
+    public const string CanRejectFinanceIncomeTax = "CanRejectFinanceIncomeTax";
+    /// <summary>Decide how the income tax calculation treats an account.</summary>
+    public const string CanEditFinanceTaxAccountLabels = "CanEditFinanceTaxAccountLabels";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3057,6 +3099,27 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanRejectFinancePeriodReopening);
         addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanOpenFinanceYear);
         addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanPrepareFinanceYearTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Tax Codes", PermissionKeys.CanViewFinanceTaxCodes);
+        addPermission(PermissionModules.Finance, "Ledger Tax Codes", PermissionKeys.CanCreateFinanceTaxCode);
+        addPermission(PermissionModules.Finance, "Ledger Tax Codes", PermissionKeys.CanApproveFinanceTaxCode);
+        addPermission(PermissionModules.Finance, "Ledger Tax Codes", PermissionKeys.CanRejectFinanceTaxCode);
+        addPermission(PermissionModules.Finance, "Ledger Tax Reports", PermissionKeys.CanViewFinanceTaxReports);
+        addPermission(PermissionModules.Finance, "Ledger Tax Reports", PermissionKeys.CanCreateFinanceTaxDocument);
+        addPermission(PermissionModules.Finance, "Ledger Tax Reports", PermissionKeys.CanEditFinanceTaxEvidence);
+        addPermission(PermissionModules.Finance, "Ledger Tax Reports", PermissionKeys.CanIssueFinanceTaxCertificate);
+        addPermission(PermissionModules.Finance, "Ledger Tax Parties", PermissionKeys.CanViewFinanceTaxParties);
+        addPermission(PermissionModules.Finance, "Ledger Tax Parties", PermissionKeys.CanEditFinanceTaxParty);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanViewFinanceTaxReturns);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanCreateFinanceTaxReturn);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanApproveFinanceTaxReturn);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanRejectFinanceTaxReturn);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanRecordFinanceTaxFiling);
+        addPermission(PermissionModules.Finance, "Ledger Tax Returns", PermissionKeys.CanCreateFinanceTaxPayment);
+        addPermission(PermissionModules.Finance, "Ledger Income Tax", PermissionKeys.CanViewFinanceIncomeTax);
+        addPermission(PermissionModules.Finance, "Ledger Income Tax", PermissionKeys.CanCreateFinanceIncomeTax);
+        addPermission(PermissionModules.Finance, "Ledger Income Tax", PermissionKeys.CanApproveFinanceIncomeTax);
+        addPermission(PermissionModules.Finance, "Ledger Income Tax", PermissionKeys.CanRejectFinanceIncomeTax);
+        addPermission(PermissionModules.Finance, "Ledger Income Tax", PermissionKeys.CanEditFinanceTaxAccountLabels);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

@@ -1,0 +1,785 @@
+{
+  "key": "ghana",
+  "version": 3,
+  "kind": "Country",
+  "name": "Ghana",
+  "description": "Accounts, tax codes, returns and the income tax calendar for a company in Ghana.",
+  "notes": [
+    "Tax is worked out in Ghana cedi (GHS). Choose it as the tax currency, whatever currency the books are kept in.",
+    "Keeping records and accounts in a foreign currency for tax needs the written approval of the Ghana Revenue Authority.",
+    "Use the Bank of Ghana interbank rate as the source of an exchange rate, unless your adviser says otherwise.",
+    "Preview, not checked by a tax adviser. The rates were read on 24 December 2026. Every code waits until another person approves it.",
+    "Every account has a place in the statements.",
+    "VAT withholding (WHT-VAT) is only for a company the tax office appointed. Leave its code waiting when yours is not.",
+    "Import duty depends on the tariff heading, so its amount comes from the customs assessment. Sources disagree on the EXIM levy (0.5% or 0.75%); enter the assessed amount.",
+    "Not covered: tax on services from abroad, minimum tax after years of losses, public holidays in due dates, electronic invoicing and refunds."
+  ],
+  "sources": [
+    "Value Added Tax Act, 2025 (Act 1151)",
+    "Income Tax Act, 2015 (Act 896)",
+    "Revenue Administration Act, 2016 (Act 915), section 21",
+    "Social Security and National Insurance Trust, contribution guidance",
+    "IFRS 18, Presentation and Disclosure in Financial Statements, for the profit and loss groups, for the company's accountant to confirm",
+    "Ghana Revenue Authority, VAT, VAT withholding and withholding tax pages, read 24 December 2026",
+    "Income tax rates and instalments: PwC Worldwide Tax Summaries, Ghana, reviewed 27 October 2026"
+  ],
+  "accounts": [
+    {
+      "number": "1450",
+      "name": "VAT and levies recoverable",
+      "type": "Asset",
+      "role": "ClaimableTax",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1460",
+      "name": "Tax withheld by customers",
+      "type": "Asset",
+      "role": "TaxWithheldByCustomers",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1470",
+      "name": "Income tax paid in advance",
+      "type": "Asset",
+      "role": "IncomeTaxPaidInAdvance",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "2300",
+      "name": "VAT and levies payable",
+      "type": "Liability",
+      "role": "TaxOnSales",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2305",
+      "name": "Tax due to the tax office",
+      "type": "Liability",
+      "role": "TaxDue",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2310",
+      "name": "Tax withheld from suppliers",
+      "type": "Liability",
+      "role": "TaxWithheldFromSuppliers",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2320",
+      "name": "Tax withheld from staff (PAYE)",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2330",
+      "name": "Pension contributions payable",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2340",
+      "name": "Income tax payable",
+      "type": "Liability",
+      "role": "IncomeTaxPayable",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2350",
+      "name": "Deferred tax",
+      "type": "Liability",
+      "role": "DeferredTax",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "6890",
+      "name": "Tax that cannot be claimed",
+      "type": "Expense",
+      "role": "TaxNotClaimable",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6900",
+      "name": "Income tax expense",
+      "type": "Expense",
+      "role": "IncomeTaxExpense",
+      "group": "IncomeTax"
+    }
+  ],
+  "rules": [
+    {
+      "type": "TaxCharged",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "TaxNotClaimable",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "TaxDue",
+          "amount": "value"
+        }
+      ]
+    }
+  ],
+  "tax": {
+    "codes": [
+      {
+        "code": "SALE",
+        "name": "Sale with VAT and levies",
+        "kind": "Sale",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 15
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "SALE-EXPORT",
+        "name": "Export",
+        "kind": "Sale",
+        "treatment": "ZeroRated",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 0
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24",
+        "note": "Keep the proof of export."
+      },
+      {
+        "code": "SALE-EXEMPT",
+        "name": "Exempt sale",
+        "kind": "Sale",
+        "treatment": "Exempt",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 0
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24",
+        "note": "Some medicines are exempt by tariff heading. An adviser must confirm each product."
+      },
+      {
+        "code": "BUY",
+        "name": "Purchase for taxable sales",
+        "kind": "Purchase",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 15
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "BUY-SHARED",
+        "name": "Purchase for taxable and exempt sales",
+        "kind": "Purchase",
+        "treatment": "Taxable",
+        "recovery": "Shared",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 15
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "BUY-LOST",
+        "name": "Purchase whose tax cannot be claimed",
+        "kind": "Purchase",
+        "treatment": "Taxable",
+        "recovery": "None",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 15
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "BUY-EXEMPT",
+        "name": "Exempt purchase",
+        "kind": "Purchase",
+        "treatment": "Exempt",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT",
+            "rate": 0
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "IMPORT",
+        "name": "Import for taxable sales",
+        "kind": "Import",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Import duty",
+            "neverClaimed": true
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "VAT",
+            "rate": 15,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "ECOWAS levy",
+            "rate": 0.5,
+            "neverClaimed": true
+          },
+          {
+            "name": "African Union levy",
+            "rate": 0.2,
+            "neverClaimed": true
+          },
+          {
+            "name": "EXIM levy",
+            "neverClaimed": true
+          },
+          {
+            "name": "Special import levy",
+            "rate": 2,
+            "neverClaimed": true
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025; Ghana Revenue Authority, tariff page; Germany Trade and Invest, import levies, 16 June 2025",
+        "checked": "2026-12-24",
+        "note": "Enter duty and the EXIM levy from the customs assessment. The assessment always replaces the amounts worked out here. Whether other levies also raise the value for VAT must be confirmed."
+      },
+      {
+        "code": "IMPORT-SHARED",
+        "name": "Import for taxable and exempt sales",
+        "kind": "Import",
+        "treatment": "Taxable",
+        "recovery": "Shared",
+        "parts": [
+          {
+            "name": "Import duty",
+            "neverClaimed": true
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "VAT",
+            "rate": 15,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "ECOWAS levy",
+            "rate": 0.5,
+            "neverClaimed": true
+          },
+          {
+            "name": "African Union levy",
+            "rate": 0.2,
+            "neverClaimed": true
+          },
+          {
+            "name": "EXIM levy",
+            "neverClaimed": true
+          },
+          {
+            "name": "Special import levy",
+            "rate": 2,
+            "neverClaimed": true
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025; Ghana Revenue Authority, tariff page; Germany Trade and Invest, import levies, 16 June 2025",
+        "checked": "2026-12-24",
+        "note": "Enter duty and the EXIM levy from the customs assessment. The assessment always replaces the amounts worked out here. Whether other levies also raise the value for VAT must be confirmed."
+      },
+      {
+        "code": "IMPORT-LOST",
+        "name": "Import whose tax cannot be claimed",
+        "kind": "Import",
+        "treatment": "Taxable",
+        "recovery": "None",
+        "parts": [
+          {
+            "name": "Import duty",
+            "neverClaimed": true
+          },
+          {
+            "name": "NHIL",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "GETFund levy",
+            "rate": 2.5,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "VAT",
+            "rate": 15,
+            "on": [
+              "Import duty"
+            ]
+          },
+          {
+            "name": "ECOWAS levy",
+            "rate": 0.5,
+            "neverClaimed": true
+          },
+          {
+            "name": "African Union levy",
+            "rate": 0.2,
+            "neverClaimed": true
+          },
+          {
+            "name": "EXIM levy",
+            "neverClaimed": true
+          },
+          {
+            "name": "Special import levy",
+            "rate": 2,
+            "neverClaimed": true
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025; Ghana Revenue Authority, tariff page; Germany Trade and Invest, import levies, 16 June 2025",
+        "checked": "2026-12-24",
+        "note": "Enter duty and the EXIM levy from the customs assessment. The assessment always replaces the amounts worked out here. Whether other levies also raise the value for VAT must be confirmed."
+      },
+      {
+        "code": "WHT-GOODS",
+        "name": "Goods from a resident",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 3
+          }
+        ],
+        "return": "WHT",
+        "yearlyThreshold": 2000,
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-WORKS",
+        "name": "Works by a resident",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 5
+          }
+        ],
+        "return": "WHT",
+        "yearlyThreshold": 2000,
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-SERVICES",
+        "name": "Services from a resident company",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 7.5
+          }
+        ],
+        "return": "WHT",
+        "yearlyThreshold": 2000,
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-PERSON",
+        "name": "Services from a resident person",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 7.5
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-RENT-HOME",
+        "name": "Rent of a home",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 8
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-RENT",
+        "name": "Rent of other premises",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 15
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-DIVIDEND",
+        "name": "Dividend",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 8
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-INTEREST",
+        "name": "Interest",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 8
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24",
+        "note": "Interest paid to a resident person or bank can be treated differently."
+      },
+      {
+        "code": "WHT-ROYALTY",
+        "name": "Royalty",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 15
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-DIRECTOR",
+        "name": "Fee of a director",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 20
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "WHT-ABROAD",
+        "name": "Goods, works or services from abroad",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 20
+          }
+        ],
+        "return": "WHT",
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24",
+        "note": "A tax treaty can lower it."
+      },
+      {
+        "code": "WHT-VAT",
+        "name": "VAT withheld by an appointed agent",
+        "kind": "WithheldFromSupplier",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT withheld",
+            "rate": 7
+          }
+        ],
+        "return": "VWHT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT withholding page",
+        "checked": "2026-12-24",
+        "note": "Only for a company the tax office appointed. Leave it waiting otherwise."
+      },
+      {
+        "code": "OWN-WHT",
+        "name": "Income tax withheld by a customer",
+        "kind": "WithheldByCustomer",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Withholding tax",
+            "rate": 3
+          }
+        ],
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page",
+        "checked": "2026-12-24",
+        "note": "3% on goods. Enter the amount on the certificate when it is another rate."
+      },
+      {
+        "code": "OWN-WHT-VAT",
+        "name": "VAT withheld by a customer",
+        "kind": "WithheldByCustomer",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "VAT withheld",
+            "rate": 7
+          }
+        ],
+        "return": "VAT",
+        "from": "2026-01-01",
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT withholding page",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "CIT",
+        "name": "Company income tax",
+        "kind": "Profit",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Income tax",
+            "rate": 25
+          }
+        ],
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); PwC Worldwide Tax Summaries, Ghana, reviewed 27 October 2026",
+        "checked": "2026-12-24"
+      },
+      {
+        "code": "CIT-EXPORT",
+        "name": "Income tax on exports that are not traditional",
+        "kind": "Profit",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Income tax",
+            "rate": 8
+          }
+        ],
+        "from": "2026-01-01",
+        "source": "Income Tax Act, 2015 (Act 896); PwC Worldwide Tax Summaries, Ghana, reviewed 27 October 2026",
+        "checked": "2026-12-24",
+        "note": "An adviser must confirm that the products qualify."
+      },
+      {
+        "code": "GSL",
+        "name": "Growth and Sustainability Levy",
+        "kind": "Profit",
+        "treatment": "Taxable",
+        "recovery": "Full",
+        "parts": [
+          {
+            "name": "Growth and Sustainability Levy",
+            "rate": 2.5
+          }
+        ],
+        "from": "2026-01-01",
+        "to": "2028-12-31",
+        "source": "Growth and Sustainability Levy Act, 2023 (Act 1095) as amended; PwC Worldwide Tax Summaries, Ghana, reviewed 27 October 2026",
+        "checked": "2026-12-24",
+        "note": "Category C. The page of the tax office still says it ends in 2025; the 2025 budget extends it to 2028."
+      }
+    ],
+    "returns": [
+      {
+        "key": "VAT",
+        "name": "VAT and levies",
+        "claimMonths": 6,
+        "nothingBelow": 5,
+        "allAbove": 95,
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT page and notice GRA/AG/25/002 of 31 December 2025"
+      },
+      {
+        "key": "WHT",
+        "name": "Withholding tax",
+        "dueDay": 15,
+        "source": "Income Tax Act, 2015 (Act 896); Ghana Revenue Authority, withholding tax page"
+      },
+      {
+        "key": "VWHT",
+        "name": "VAT withheld",
+        "dueDay": 15,
+        "source": "Value Added Tax Act, 2025 (Act 1151); Ghana Revenue Authority, VAT withholding page"
+      }
+    ],
+    "incomeTax": {
+      "generalCode": "CIT",
+      "levyCodes": [
+        "GSL"
+      ],
+      "instalments": 4,
+      "returnMonths": 4,
+      "lossYears": 5,
+      "source": "Income Tax Act, 2015 (Act 896); PwC Worldwide Tax Summaries, Ghana, reviewed 27 October 2026"
+    }
+  }
+}
