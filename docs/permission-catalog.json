@@ -2318,6 +2318,27 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Trace",
+    "key": "CanViewFinanceTrace",
+    "name": "Can View Finance Trace",
+    "description": "Allows the user to  view finance trace."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trace",
+    "key": "CanViewFinanceRecallValue",
+    "name": "Can View Finance Recall Value",
+    "description": "Allows the user to  view finance recall value."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trace",
+    "key": "CanViewFinanceBatchProfit",
+    "name": "Can View Finance Batch Profit",
+    "description": "Allows the user to  view finance batch profit."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Production Rates",
     "key": "CanViewFinanceProductionRates",
     "name": "Can View Finance Production Rates",

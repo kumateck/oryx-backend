@@ -179,9 +179,9 @@ public abstract class FinanceTraceRules : FinanceStockRules
         var recall = await Recall(id, "B-1");
         Assert.Equal((106.67m, 200m), (recall.Sold, recall.Owed)); Assert.Equal([("Someone", 66.67m), ("Other", 40m)], recall.Customers.Select(item => (item.Name, item.Sales)));
         Assert.Equal((200m, 2), ((await Recall(id, "M")).Sold, (await Recall(id, "M")).Customers.Count));
-        // Freight after the sale reaches both invoices by quantity.
+        // Freight after the sale reaches both invoices by quantity: 110 for 30 packs, so 36.67 for the 10 on each.
         await Say(Late(id, "L-1", Day(2, 1), 30, "M"));
-        Assert.Equal([33.33m + 3.33m, 33.34m + 3.34m], new[] { (await Follow(id, await Entry(id, "S-1"))).Sales.Single(), (await Follow(id, await Entry(id, "S-2"))).Sales.Single() }.Select(item => item.Goods[0].Cost).Order());
+        Assert.Equal([36.67m, 36.67m], new[] { (await Follow(id, await Entry(id, "S-1"))).Sales.Single(), (await Follow(id, await Entry(id, "S-2"))).Sales.Single() }.Select(item => item.Goods[0].Cost));
         await Ties(id, Day(1, 10)); await Ties(id, End);
 
         // A reversed sale is no sale, from the day it was reversed.
