@@ -38,7 +38,19 @@
           "amount": 1000,
           "inOther": true
         }
-      ]
+      ],
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:LOT-1",
+            "number": "LOT-01",
+            "itemKey": "sample:goods",
+            "itemName": "Example goods",
+            "unit": "unit",
+            "quantity": 100
+          }
+        ]
+      }
     },
     {
       "type": "SupplierInvoiced",
@@ -66,14 +78,18 @@
         {
           "name": "sales",
           "amount": 12000
-        },
-        {
-          "name": "cost",
-          "amount": 7200
         }
       ],
       "party": "Example Pharmacy Group",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:LOT-1",
+            "quantity": 60
+          }
+        ]
+      }
     },
     {
       "type": "SupplierPaid",

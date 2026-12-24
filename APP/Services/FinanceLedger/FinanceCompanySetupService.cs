@@ -28,6 +28,13 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
                 return Error.Conflict("FinanceLedger.CompanyName", "A company with this name already exists.");
             var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
             if (company.Version != request.Version) return Changed;
+            if (request.StockCostMethod is { } method && method != company.StockCostMethod)
+            {
+                if (!Enum.IsDefined(method)) return Error.Validation("FinanceLedger.StockCostMethod", "Choose how stock is valued.");
+                if (await db.FinanceStockMoves.AnyAsync(item => item.CompanyId == companyId))
+                    return Error.Conflict("FinanceLedger.StockCostMethod", "The stock cost method cannot change once goods have moved. Reset the practice company first.");
+                company.StockCostMethod = method;
+            }
             (company.LegalName, company.Address, company.TaxNumber) = (name, address, taxNumber);
             (company.InvoiceCurrencyId, company.TaxCurrencyId, company.RateMaxAgeDays) = (request.InvoiceCurrencyId, request.TaxCurrencyId, request.RateMaxAgeDays);
             await Save(company, actor);
@@ -50,7 +57,9 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             if (company.Version != request.Version || pack.Version != request.PackVersion) return Changed;
             var change = await Change(companyId, pack);
             db.FinanceAccounts.AddRange(change.Added.Select(item => FinancePacks.Account(companyId, item, actor)));
-            db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate), actor));
+            var first = await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate);
+            db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, first, actor));
+            db.FinancePostingRules.AddRange(await FinancePostingRules.Newer(db, companyId, pack, first, actor));
             var places = change.Grouped.ToDictionary(item => item.Number, item => item.Group);
             var numbers = places.Keys.ToList();
             foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && numbers.Contains(item.Number)).ToListAsync())
@@ -79,6 +88,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
                 change.Grouped.Add(new() { Number = own.Number, Name = own.Name, Type = own.Type, Role = own.Role, Group = item.Group });
         }
         change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
+        change.RulesUpdated = (await FinancePostingRules.Newer(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         return change;
     }
 
@@ -117,6 +127,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.Add(waiting == 0 ? Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Ready, "No fact is waiting for something.")
             : Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Attention, $"{waiting} {(waiting == 1 ? "fact waits" : "facts wait")} and cannot be posted yet. Each one says why."));
         checks.Add(await Places(companyId));
+        if (await db.FinanceAccounts.AnyAsync(item => item.CompanyId == companyId && item.Role == FinanceAccountRole.WorkInProgress))
+            checks.Add(await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)
+                ? Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Ready, "There is an approved rate for labour or overhead.")
+                : Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Attention, "No labour or overhead rate is approved, so batches can only take the cost of their material."));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 

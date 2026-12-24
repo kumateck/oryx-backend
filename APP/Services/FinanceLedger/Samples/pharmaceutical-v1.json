@@ -17,6 +17,20 @@
       "otherForOneLedger": 12.5
     }
   ],
+  "productionRates": [
+    {
+      "kind": "Labour",
+      "workCentre": "Tablet line",
+      "monthlyCost": 800,
+      "normalHours": 160
+    },
+    {
+      "kind": "Overhead",
+      "workCentre": "Tablet line",
+      "monthlyCost": 600,
+      "normalHours": 120
+    }
+  ],
   "events": [
     {
       "type": "MoneyIntroduced",
@@ -42,7 +56,29 @@
           "name": "value",
           "amount": 10000
         }
-      ]
+      ],
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "number": "RM-2601-A",
+            "itemKey": "sample:active-ingredient",
+            "itemName": "Active ingredient",
+            "unit": "kg",
+            "quantity": 900,
+            "amount": 9000
+          },
+          {
+            "key": "sample:RM-B",
+            "number": "RM-2601-B",
+            "itemKey": "sample:active-ingredient",
+            "itemName": "Active ingredient",
+            "unit": "kg",
+            "quantity": 100,
+            "amount": 1000
+          }
+        ]
+      }
     },
     {
       "type": "SupplierInvoiced",
@@ -65,17 +101,20 @@
       "day": 9,
       "reference": "SAMPLE-04",
       "description": "Quality control accepts 900 kg and rejects 100 kg",
-      "amounts": [
-        {
-          "name": "accepted",
-          "amount": 9000
-        },
-        {
-          "name": "rejected",
-          "amount": 1000
-        }
-      ],
-      "party": "Example Chemicals Ltd"
+      "party": "Example Chemicals Ltd",
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "quantity": 900
+          },
+          {
+            "key": "sample:RM-B",
+            "quantity": 100,
+            "rejected": true
+          }
+        ]
+      }
     },
     {
       "type": "PurchaseCostAdded",
@@ -91,7 +130,14 @@
         }
       ],
       "party": "Example Clearing Agency",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A"
+          }
+        ]
+      }
     },
     {
       "type": "LabourCostIncurred",
@@ -127,34 +173,47 @@
       "month": 1,
       "day": 21,
       "reference": "SAMPLE-08",
-      "description": "Batch uses 450 kg of material, with its labour and overhead",
-      "amounts": [
-        {
-          "name": "material",
-          "amount": 4950
+      "description": "Batch uses 450 kg of material, 160 hours of labour and 110 machine hours",
+      "stock": {
+        "batch": {
+          "key": "sample:TB-1",
+          "number": "TB-2601",
+          "itemKey": "sample:tablets",
+          "itemName": "Example tablets, packs",
+          "unit": "pack"
         },
-        {
-          "name": "labour",
-          "amount": 800
-        },
-        {
-          "name": "overhead",
-          "amount": 550
-        }
-      ]
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "quantity": 450
+          }
+        ],
+        "hours": [
+          {
+            "kind": "Labour",
+            "workCentre": "Tablet line",
+            "hours": 160
+          },
+          {
+            "kind": "Overhead",
+            "workCentre": "Tablet line",
+            "hours": 110
+          }
+        ]
+      }
     },
     {
       "type": "BatchCompleted",
       "month": 1,
       "day": 23,
       "reference": "SAMPLE-09",
-      "description": "9,000 packs completed at 0.70",
-      "amounts": [
-        {
-          "name": "value",
-          "amount": 6300
+      "description": "9,000 packs completed",
+      "stock": {
+        "batch": {
+          "key": "sample:TB-1",
+          "quantity": 9000
         }
-      ]
+      }
     },
     {
       "type": "FinishedGoodsRejected",
@@ -162,12 +221,14 @@
       "day": 24,
       "reference": "SAMPLE-10",
       "description": "Quality control rejects 500 packs",
-      "amounts": [
-        {
-          "name": "value",
-          "amount": 350
-        }
-      ]
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:TB-1",
+            "quantity": 500
+          }
+        ]
+      }
     },
     {
       "type": "GoodsDelivered",
@@ -179,54 +240,48 @@
         {
           "name": "sales",
           "amount": 9000
-        },
-        {
-          "name": "cost",
-          "amount": 4200
         }
       ],
       "party": "Example Pharmacy Group",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:TB-1",
+            "quantity": 6000
+          }
+        ]
+      }
     },
     {
       "type": "OverheadNotShared",
       "month": 1,
       "day": 31,
       "reference": "SAMPLE-12",
-      "description": "Overhead that no batch used",
-      "amounts": [
-        {
-          "name": "value",
-          "amount": 50
-        }
-      ]
+      "description": "Month end: labour and overhead that no batch used",
+      "stock": {}
     },
     {
       "type": "LateCostAdded",
       "month": 2,
       "day": 5,
       "reference": "SAMPLE-13",
-      "description": "Late freight on the 900 kg, shared by where the goods are now",
+      "description": "Late freight bill for the 900 kg",
       "amounts": [
         {
-          "name": "rawStock",
-          "amount": 90
-        },
-        {
-          "name": "finishedStock",
-          "amount": 25
-        },
-        {
-          "name": "sold",
-          "amount": 60
-        },
-        {
-          "name": "lost",
-          "amount": 5
+          "name": "value",
+          "amount": 180
         }
       ],
       "party": "Example Clearing Agency",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A"
+          }
+        ]
+      }
     },
     {
       "type": "SupplierPaid",

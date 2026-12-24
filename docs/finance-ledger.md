@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 5): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -28,6 +28,8 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
   person sees the list first; if the settings or the pack changed since, nothing is applied.
 - It also gives a place in the statements to an account with the same number and type that has none. A place someone chose stays. The newest
   packs (Ghana 2, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
+- It also gives the **next version of a rule** that came from an earlier version of the same pack and that the pack changed since. A rule the company
+  prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
 - A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
@@ -59,7 +61,7 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 `Samples/` holds one invented story for each industry pack, as facts and rates, not finished entries. `POST companies/{id}/sample` saves them in an empty
 practice company and the worker posts them. The pharmaceutical story is example 1 of the plan and must end in its exact balances.
 
-`POST companies/{id}/reset` removes every entry, match, rate and fact of one practice company, and the names those facts brought, reopens its months and starts its
+`POST companies/{id}/reset` removes every entry, match, batch, rate and fact of one practice company, and the names those facts brought, reopens its months and starts its
 numbers again. Accounts, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
 
 ## Readiness check
@@ -79,6 +81,7 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Posting rules | A rule uses a use that has no account | There are no rules |
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
+| Production rates | | The company makes goods, but no labour or overhead rate is approved |
 
 ## Entries
 
@@ -153,13 +156,34 @@ items as they stood on a day; `matchWith` keeps only what one item can be matche
 **Customers and suppliers** (`parties`): a fact brings its own name, found again by its key, so nobody must set it up first. A person can add one for entries by
 hand, and change a name or the payment days. One name can be both a customer and a supplier; the two are never set off against each other.
 
+## Stock value and batch cost
+
+A fact about goods carries `Stock`: the batches, quantities and hours, not their cost. When ORYX posts it, it **works out the amounts itself**, and saves what
+happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A batch (`FinanceLots`) is a received lot or a production batch.
+
+- **Places** are the uses of the stock accounts: quarantine, materials, in production and finished. The value of the batches in a place equals its accounts on any
+  day; `stock-value` shows that proof. Entries by hand, and facts that give their own amounts, show as value **without a batch**.
+- **Cost method**, a company setting: the average of all batches of an item (the default), or the cost of each batch itself. Goods in quarantine and in production
+  always keep their own cost. It cannot change once goods have moved. Either way each batch also keeps its **actual cost**, for the batch cost page.
+- **Production:** a batch takes the cost of the material it uses, and labour and overhead by hours. An hour costs the approved monthly cost of the work centre divided by
+  its **normal** hours, so a quiet month does not make batches dearer. What no batch took is an expense (`OverheadNotShared`). When batches took more than was
+  spent, the excess goes back to the batches of that month.
+- **Output in parts** is valued by the expected output until the last part. That one brings every unit of the batch to the same cost, also those already sold.
+- **A cost that arrives late** (freight, duty) is shared by quantity over where the goods are now: quarantine, materials, batches in production, finished, sold or lost.
+  Goods that went back on a claim carry none of it. A batch that used the material passes its part on in the same way.
+- Shares are rounded so that they add up to the last cent, and the last goods to leave a place take all that is left of its value.
+- **A fact that does not fit waits with the reason:** more goods than there are, no cost, another unit than the item has, no approved rate, a finished batch, or a date before
+  a change that is already posted.
+- **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
+- **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -175,6 +199,8 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Statements | `CanViewFinanceStatements`, `CanExportFinanceStatements` |
 | Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
+| Ledger Stock Value | `CanViewFinanceStockValue` |
+| Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -187,5 +213,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), stock value, posting from daily work, closing a month,
+payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

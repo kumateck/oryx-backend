@@ -70,6 +70,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 Rate = line.Rate == null ? null : line.Rate.Rate, RateDate = line.Rate == null ? null : line.Rate.Date,
             }).ToList(),
         }).FirstOrDefaultAsync();
+        if (entry is not null) entry.Stock = await FinanceStockValues.Rows(db.FinanceStockMoves.Where(move => move.EntryId == id)).ToListAsync();
         return entry is null ? NoEntry : entry;
     }
 
@@ -111,16 +112,9 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         var rates = new Dictionary<Guid, FinanceRate>();
         foreach (var currency in lines.Where(line => line is not FinanceSettledLine).Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
         {
-            var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
-            if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
-            var oldest = date.AddDays(-company.RateMaxAgeDays);
-            var rate = await db.FinanceRates.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved
-                    && item.Date <= date && item.Date >= oldest && (item.BaseCurrencyId == currency || item.QuoteCurrencyId == currency))
-                .OrderByDescending(item => item.Date).FirstOrDefaultAsync();
-            if (rate is null)
-                return Error.Validation("FinanceLedger.RateMissing",
-                    $"There is no approved rate for {name} from {oldest:d MMMM yyyy} to {date:d MMMM yyyy}. Add one and have it approved first.");
-            rates[currency] = rate;
+            var rate = await RateOn(company, currency, date);
+            if (rate.IsFailure) return rate.Error;
+            rates[currency] = rate.Value.Rate;
         }
 
         var entry = Prepare(companyId, requestId, date, period.Value.Id, reason, actor);
@@ -155,6 +149,20 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             return Error.Validation("FinanceLedger.Balance",
                 $"The entry does not balance in the ledger currency: debit {debit:#,##0.00########}, credit {credit:#,##0.00########}, difference {Math.Abs(debit - credit):#,##0.00########}.");
         return entry;
+    }
+
+    /// <summary>The newest approved rate that may be used on a day. It holds none for the ledger currency itself.</summary>
+    internal async Task<Result<(FinanceRate Rate, bool Needed)>> RateOn(FinanceCompany company, Guid currency, DateOnly date)
+    {
+        if (currency == company.LedgerCurrencyId) return (null, false);
+        var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
+        if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
+        var oldest = date.AddDays(-company.RateMaxAgeDays);
+        var rate = await db.FinanceRates.AsNoTracking().Where(item => item.CompanyId == company.Id && item.Status == FinanceDecision.Approved
+                && item.Date <= date && item.Date >= oldest && (item.BaseCurrencyId == currency || item.QuoteCurrencyId == currency))
+            .OrderByDescending(item => item.Date).FirstOrDefaultAsync();
+        return rate is not null ? (rate, true) : Error.Validation("FinanceLedger.RateMissing",
+            $"There is no approved rate for {name} from {oldest:d MMMM yyyy} to {date:d MMMM yyyy}. Add one and have it approved first.");
     }
 
     /// <summary>Checks who each line is with, and gives the payment days of everyone named.</summary>
@@ -192,6 +200,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
             if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
+            if (await FinanceStockLedger.ReversalRefused(db, id, request.Date) is { } moved) return moved;
             var period = await OpenPeriod(companyId, request.Date);
             if (period.IsFailure) return period.Error;
             var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
@@ -216,11 +225,13 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var period = await OpenPeriod(companyId, entry.Date);
             if (period.IsFailure) return period.Error;
             if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
+            if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
             var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
             // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
             (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
             await db.SaveChangesAsync();
             if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
+            if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
             return entry.Id;
         });
 
