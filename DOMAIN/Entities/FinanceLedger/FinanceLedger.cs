@@ -129,6 +129,7 @@ public enum FinanceAccountRole
     StaffClaims = 75, StaffAdvances = 76, PettyCash = 77, PrepaidCosts = 78,
     /// <summary>No account has this use. In a posting rule it means the account the document names, such as that of an expense type or a project.</summary>
     NamedAccount = 79,
+    AssetCost = 55, AccumulatedDepreciation, IntangibleAssets, RightOfUseAssets, LeaseLiabilities, RevaluationReserve, DepreciationExpense, AssetGainsAndLosses, LeaseInterest, LeaseRent,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

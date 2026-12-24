@@ -142,8 +142,14 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.AddRange(await FinanceTaxReturns.Checks(db, companyId, today));
         checks.AddRange(await Banks(companyId, today));
         checks.AddRange(await FinanceExpenseSetup.Checks(db, companyId, today));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.Depreciation, FinanceCheckCode.AssetMonths, "depreciation", today));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.LeaseInterest, FinanceCheckCode.LeaseMonths, "lease interest", today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
+
+    private async Task<FinanceCheckDto> Months(Guid companyId, FinanceAssetRunKind kind, FinanceCheckCode code, string what, DateOnly today) =>
+        await FinanceAssetRuns.Behind(db, companyId, kind, today) is { } month
+            ? Check(code, FinanceCheckState.Attention, $"The {what} of {month:MMMM yyyy} is not posted yet.") : Check(code, FinanceCheckState.Ready, $"No month of {what} is left to post.");
 
     internal static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
 

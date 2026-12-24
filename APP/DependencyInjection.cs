@@ -146,6 +146,15 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceProjects>();
         services.AddScoped<APP.Services.FinanceLedger.FinancePrepaidCosts>();
         services.AddHostedService<APP.Services.FinanceLedger.FinanceExpenseWorker>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssets>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetRules>();
+        services.AddScoped<APP.Services.FinanceLedger.IFinanceAssetAmount, APP.Services.FinanceLedger.FinanceExpenseAssetAmount>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetChanges>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetRuns>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetCounts>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetReports>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceAssetTax>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceLeases>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();

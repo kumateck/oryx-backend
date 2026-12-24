@@ -86,6 +86,7 @@ public enum FinanceEventType
     BankCharged = 65, BankInterestReceived = 66, BankInterestPaid = 67,
     StaffClaimApproved = 100, StaffAdvancePaid = 101, StaffAdvanceReturned = 102, StaffClaimPaid = 103, PettyCashSpent = 104, PettyCashMoved = 105,
     PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
+    AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

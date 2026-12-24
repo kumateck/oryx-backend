@@ -24,6 +24,12 @@ public static partial class FinanceEventTypes
         [FinanceEventType.StaffClaimApproved] = ["cost", "owed", "advance"], [FinanceEventType.StaffAdvancePaid] = ["bank", "cash"], [FinanceEventType.StaffAdvanceReturned] = ["bank", "cash", "settled"],
         [FinanceEventType.StaffClaimPaid] = ["settled", "paid"], [FinanceEventType.PettyCashSpent] = ["cost", "cash"], [FinanceEventType.PettyCashMoved] = ["added", "banked", "taken"],
         [FinanceEventType.PettyCashCounted] = ["short", "over"], [FinanceEventType.ServiceBilled] = ["cost", "prepaid", "billed"], [FinanceEventType.PrepaidCostUsed] = ["value"], [FinanceEventType.ProjectFinished] = ["placed", "taken"],
+        [FinanceEventType.AssetAcquired] = ["asset", "intangible", "expensed", "paid", "owed"], [FinanceEventType.AssetTakenOn] = ["asset", "depreciation", "intangible", "opening"],
+        [FinanceEventType.AssetDepreciated] = ["asset", "assetFactory", "intangible", "intangibleFactory", "rightOfUse", "rightOfUseFactory"],
+        [FinanceEventType.AssetRevalued] = ["assetUp", "assetDown", "depreciationUp", "depreciationDown", "intangibleUp", "intangibleDown", "rightOfUseUp", "rightOfUseDown", "reserveUp", "reserveDown", "gain", "loss"],
+        [FinanceEventType.AssetDisposed] = ["asset", "depreciation", "intangible", "received", "owed", "reserve", "gain", "loss"],
+        [FinanceEventType.LeaseStarted] = ["rightOfUse", "liability", "startCosts", "incentive"], [FinanceEventType.LeaseInterestCharged] = ["interest", "interestBack", "exchangeLoss", "exchangeGain"],
+        [FinanceEventType.LeasePaid] = ["debt", "rent", "rentFactory"], [FinanceEventType.LeaseChanged] = ["rightOfUseUp", "rightOfUseDown", "liabilityUp", "liabilityDown", "paid", "gain", "loss"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
