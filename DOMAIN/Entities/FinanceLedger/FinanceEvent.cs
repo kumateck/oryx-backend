@@ -68,6 +68,7 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>
