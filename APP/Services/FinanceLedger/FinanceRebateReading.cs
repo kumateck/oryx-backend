@@ -77,9 +77,8 @@ public sealed partial class FinanceRebates
         var byValue = item.Measure == FinanceRebateMeasure.Value;
         var worked = Work(item, purchases, null, decimals);
         var (counted, earned) = worked.IsSuccess ? (worked.Value.Counted, worked.Value.Total) : (0m, 0m);
-        // Goods that wait or were refused are shown by quantity where one unit is known, or else by what they cost.
-        decimal Sized(Func<Purchase, decimal> part) => byValue
-            ? purchases.Sum(row => row.Counted > 0 ? Math.Round(FinanceStockCosting.Share(row.Value, part(row), row.Counted), decimals, MidpointRounding.AwayFromZero) : 0) : purchases.Sum(part);
+        // Goods that wait or were refused are shown in the measure of the steps: a quantity, or what they cost.
+        decimal Sized(Func<Purchase, decimal> part) => byValue ? purchases.Sum(row => Math.Round(FinanceStockCosting.Share(row.Cost, part(row), row.Received), decimals, MidpointRounding.AwayFromZero)) : purchases.Sum(part);
         var progress = new FinanceRebateProgressDto
         {
             AsOf = asOf, Counted = counted, CountedValue = purchases.Sum(row => row.Value), Received = Sized(row => row.Received), WaitingForQuality = Sized(row => row.Waiting), Rejected = Sized(row => row.Rejected), Earned = earned,

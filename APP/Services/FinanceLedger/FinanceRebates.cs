@@ -69,7 +69,7 @@ public sealed partial class FinanceRebates(ApplicationDbContext db, FinanceEvent
             if (agreement.Status != FinanceDecision.AwaitingApproval) return Decided;
             if (decision == FinanceDecision.Approved)
             {
-                if (agreement.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve an agreement you entered.");
+                if (OwnWork(agreement.CreatedById, actor) is { } own) return own;
                 if (await Overlapping(agreement) is { } other) return other;
             }
             (agreement.Status, agreement.DecidedAt, agreement.DecidedById, agreement.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
@@ -294,7 +294,7 @@ public sealed partial class FinanceRebates(ApplicationDbContext db, FinanceEvent
             var change = await db.FinanceRebateChanges.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId && item.Kind == kind);
             if (change is null) return NoChange;
             if (change.Status != FinanceDecision.AwaitingApproval) return Decided;
-            if (approve && change.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve what you prepared.");
+            if (approve && OwnWork(change.CreatedById, actor) is { } own) return own;
             var agreement = await db.FinanceRebateAgreements.AsNoTracking().Include(item => item.Party).SingleAsync(item => item.Id == change.AgreementId);
             var claim = change.ClaimId is null ? null : await db.FinanceRebateClaims.AsNoTracking().Include(item => item.Agreement).SingleAsync(item => item.Id == change.ClaimId);
             if (approve)
@@ -367,6 +367,9 @@ public sealed partial class FinanceRebates(ApplicationDbContext db, FinanceEvent
         ? Error.Conflict("FinanceLedger.RebateWaiting", "A change of this rebate waits for approval. Decide it first.") : null;
 
     private Task<int> Decimals(Guid companyId) => db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.LedgerDecimals).SingleAsync();
+
+    /// <summary>The one place that asks for a second person. The database asks the same.</summary>
+    private static Error OwnWork(Guid preparedBy, Guid actor) => preparedBy == actor ? Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve what you prepared.") : null;
 
     private static Error AmountWrong(decimal amount, int decimals) => amount <= 0 || amount > 1_000_000_000_000m || decimal.Round(amount, decimals) != amount
         ? Error.Validation("FinanceLedger.Amount", $"Enter an amount above zero, with at most {decimals} decimals.") : null;

@@ -122,7 +122,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceStockValues>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceProductionRates>();
         APP.Services.FinanceLedger.FinanceCloseChecks.Add(services);
-        services.AddScoped<APP.Services.FinanceLedger.FinanceRebates>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceRebates>().AddScoped<APP.Services.FinanceLedger.IFinanceCloseCheck, APP.Services.FinanceLedger.RebatesRecorded>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();

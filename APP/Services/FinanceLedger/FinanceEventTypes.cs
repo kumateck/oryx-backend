@@ -22,7 +22,7 @@ public static partial class FinanceEventTypes
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
-    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
+    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "supplierRebateClaims"];
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";

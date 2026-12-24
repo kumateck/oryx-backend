@@ -23,7 +23,9 @@ public sealed partial class FinanceRebates
         public decimal Rejected { get; init; }
         /// <summary>Accepted by quality control, or received by a company that has none.</summary>
         public decimal Counted { get; init; }
-        /// <summary>What that part cost, in the currency of the agreement.</summary>
+        /// <summary>What all of it cost, in the currency of the agreement.</summary>
+        public decimal Cost { get; init; }
+        /// <summary>What the counted part cost.</summary>
         public decimal Value { get; init; }
         public string Problem { get; init; }
     }
@@ -54,7 +56,7 @@ public sealed partial class FinanceRebates
         var until = asOf < last ? asOf : last;
         var supplier = await db.FinanceParties.Where(item => item.Id == partyId && item.CompanyId == companyId).Select(item => item.Key).SingleAsync();
         var receipts = await db.FinanceEntries.AsNoTracking().Include(entry => entry.Event)
-            .Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && entry.Date >= first && entry.Date <= until && entry.Event.Type == FinanceEventType.GoodsReceived && entry.Event.PartyKey == supplier
+            .Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && entry.Date >= first && entry.Date <= until && entry.EventId != null && entry.Event.Type == FinanceEventType.GoodsReceived && entry.Event.PartyKey == supplier
                 && !db.FinanceEntries.Any(other => other.ReversesEntryId == entry.Id && other.Status == FinanceEntryStatus.Posted && other.Date <= asOf)).ToDictionaryAsync(entry => entry.Id);
         var entries = receipts.Keys.ToList();
         var goods = await db.FinanceStockMoves.AsNoTracking().Include(move => move.Lot)
@@ -91,7 +93,7 @@ public sealed partial class FinanceRebates
             purchases.Add(new()
             {
                 LotId = lot.Id, Key = lot.Key, Number = lot.Number, Item = lot.ItemName, Unit = lot.Unit, Date = entry.Date, Reference = entry.Event.Reference, Problem = problem,
-                Entry = new() { Id = entry.Id, Number = entry.Number, Status = entry.Status }, Received = received, Waiting = Mine(waiting), Rejected = Mine(rejected), Counted = counted,
+                Entry = new() { Id = entry.Id, Number = entry.Number, Status = entry.Status }, Received = received, Waiting = Mine(waiting), Rejected = Mine(rejected), Counted = counted, Cost = cost ?? 0,
                 Value = Math.Round(FinanceStockCosting.Share(cost ?? 0, counted, received), company.LedgerDecimals, MidpointRounding.AwayFromZero),
             });
         }
@@ -127,9 +129,11 @@ public sealed partial class FinanceRebates
         if (expectedTotal < counted) return Error.Validation("FinanceLedger.RebateExpected", $"Already {counted:#,##0.##########} counts, so the whole period cannot reach less.");
         var weights = goods.Select(item => percentage ? item.Value : item.Counted).ToList();
         var total = FinanceRebateTerms.Rebate(agreement, expectedTotal ?? counted, weights.Sum(), decimals);
-        if (total > 0 && !percentage && goods.All(item => item.Problem is null) && purchases.All(item => item.Problem is null) && total >= goods.Sum(item => item.Value))
+        if (total > 0 && !percentage && purchases.All(item => item.Problem is null) && total >= goods.Sum(item => item.Value))
             return Error.Conflict("FinanceLedger.RebateValue", "This rebate is as much as the goods cost, or more. Check the amount for each unit.");
         var parts = weights.Sum() > 0 ? FinanceStockCosting.Split(total, weights, decimals) : new decimal[goods.Count];
+        // Cheap or free goods cannot take an amount for each unit that is more than they cost, so then dearer batches carry more of it.
+        if (!percentage && purchases.All(item => item.Problem is null) && goods.Select((item, index) => parts[index] > item.Value).Any(over => over)) parts = FinanceStockCosting.Split(total, goods.Select(item => item.Value).ToList(), decimals);
         return (counted, total, goods.Select((item, index) => (item, parts[index])).ToList());
     }
 
@@ -149,7 +153,7 @@ public sealed partial class FinanceRebates
     private async Task<List<Fact>> Facts(Guid companyId, Guid agreementId)
     {
         var prefix = Prefix(agreementId);
-        var rows = await db.FinanceEntries.AsNoTracking().Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && entry.Event.SourceKey.StartsWith(prefix)).OrderBy(entry => entry.Number)
+        var rows = await db.FinanceEntries.AsNoTracking().Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && entry.EventId != null && entry.Event.SourceKey.StartsWith(prefix)).OrderBy(entry => entry.Number)
             .Select(entry => new
             {
                 entry.Id, entry.Number, entry.Status, entry.Date, entry.Event.SourceKey, entry.Event.Type, entry.Event.Amounts,
