@@ -34,6 +34,7 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
 - An account the company has without a use gets the use the pack gives it, when the number and type are the same and the use holds no open items or stock.
 - Version 7 of both industry packs brings the accounts, uses and rules for payments and the bank, staff expenses, assets and leases, and payroll. Some give an account of the company its first use; the readiness check names the uses that still have no account.
+- Version 8 of both industry packs brings the accounts, uses and rules for dealings with group companies. A company without a group never uses them.
 - A released pack file never changes. To correct one, add the next version (`ghana-v4.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
