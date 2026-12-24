@@ -16,10 +16,19 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.PayrollApproved] = ["cost", .. PayrollDebts.Values], [FinanceEventType.PayrollDebtPaid] = ["settled", "paid"], [FinanceEventType.PayrollDebtDifference] = ["gain", "loss"],
+        [FinanceEventType.StaffProvisionSet] = ["leave", "endOfService"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
     private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
+
+    /// <summary>The amounts of an approved payroll, by the use of the account that holds the debt.</summary>
+    public static readonly IReadOnlyDictionary<FinanceAccountRole, string> PayrollDebts = new Dictionary<FinanceAccountRole, string>
+    {
+        [FinanceAccountRole.NetPayOwed] = "netPay", [FinanceAccountRole.StaffIncomeTax] = "incomeTax", [FinanceAccountRole.SocialSecurity] = "socialSecurity", [FinanceAccountRole.SecondPension] = "secondPension",
+        [FinanceAccountRole.ThirdPension] = "thirdPension", [FinanceAccountRole.OtherPayDeductions] = "otherDeductions", [FinanceAccountRole.StaffLoans] = "staffLoans",
+    };
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";
@@ -28,7 +37,7 @@ public static partial class FinanceEventTypes
     public const string Settled = "settled";
     public static string Money(FinanceEventType type) => type switch
     {
-        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid => "paid", FinanceEventType.CustomerPaid => "received", _ => null,
+        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid or FinanceEventType.PayrollDebtPaid => "paid", FinanceEventType.CustomerPaid => "received", _ => null,
     };
 
     /// <summary>"RawStock" becomes "raw stock", for messages.</summary>

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.FinanceLedger;
@@ -52,6 +53,14 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The account the source chose for this amount, instead of the one that has the use named in the rule.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? AccountId { get; set; }
+    /// <summary>Who this amount is owed to, when one fact makes debts to several.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyKey { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateOnly? DueDate { get; set; }
+    /// <summary>Written on the entry line, such as the department.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; set; }
 }
 
 public class FinanceEventSettles
@@ -68,6 +77,7 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    PayrollApproved = 110, PayrollDebtPaid = 111, PayrollDebtDifference = 112, StaffProvisionSet = 113,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

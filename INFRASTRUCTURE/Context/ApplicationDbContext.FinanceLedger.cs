@@ -25,6 +25,10 @@ public partial class ApplicationDbContext
     public DbSet<FinanceLot> FinanceLots => Set<FinanceLot>();
     public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
     public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
+    public DbSet<FinancePayroll> FinancePayrolls => Set<FinancePayroll>();
+    public DbSet<FinancePayItem> FinancePayItems => Set<FinancePayItem>();
+    public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
+    public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -35,6 +39,7 @@ public partial class ApplicationDbContext
 
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
+        ConfigureFinancePayroll(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);

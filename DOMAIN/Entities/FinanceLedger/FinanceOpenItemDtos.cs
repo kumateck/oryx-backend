@@ -13,7 +13,7 @@ public class CreateFinancePartyRequest { public string Name { get; set; } public
 public class EditFinancePartyRequest { public string Name { get; set; } public int PaymentDays { get; set; } public int Version { get; set; } }
 
 /// <summary>Whose items: what customers owe, what suppliers and other creditors are owed, or what suppliers owe back.</summary>
-public enum FinanceItemArea { Customers, Suppliers, Claims }
+public enum FinanceItemArea { Customers, Suppliers, Claims, Payroll = 80, StaffLoans = 81 }
 
 /// <summary>What is open on a day, by name and by how late it is. Owed is above zero; money and credits not matched yet are below.</summary>
 public class FinanceAgeingDto
