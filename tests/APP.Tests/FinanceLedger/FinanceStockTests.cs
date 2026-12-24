@@ -354,11 +354,12 @@ public abstract class FinanceStockRules : FinanceEventRules
         CreateFinancePostingRuleRequest own = new() { Type = FinanceEventType.LateCostAdded, FromDate = Day(1, 1), Lines = old.Rules.Single(rule => rule.Type == FinanceEventType.LateCostAdded).Lines };
         var rule = Good(await Rule(r => r.Create(made, own, Books.Maker))); Good(await Rule(r => r.Decide(made, rule, FinanceDecision.Approved, null, Books.Checker)));
         var shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker)));
-        Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared], shown.RulesUpdated.Order());
-        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff, FinanceEventType.BalancesRevalued], shown.RulesAdded.Order());
+        Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared, FinanceEventType.SettlementDifference], shown.RulesUpdated.Order());
+        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff, FinanceEventType.BalancesRevalued,
+            FinanceEventType.SupplierRebateRecorded, FinanceEventType.SupplierRebateClaimed, FinanceEventType.SupplierRebateCredited, FinanceEventType.SupplierRebateReduced], shown.RulesAdded.Order());
         Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 8, Version = 0 }, Books.Maker)));
         var rules = Good(await Rule(r => r.List(made, Books.Maker)));
-        Assert.Equal([(2, "pharmaceutical-v6"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, "pharmaceutical-v8"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
         Assert.Equal([(2, (string)null), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.LateCostAdded).Select(item => (item.Version, item.Pack)));
         shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker))); Assert.Empty(shown.RulesUpdated); Assert.Empty(shown.RulesAdded);
         // The own rule knows no place for goods in quarantine, so the bill waits instead of going somewhere wrong.
