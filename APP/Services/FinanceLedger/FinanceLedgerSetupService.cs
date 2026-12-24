@@ -78,6 +78,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             {
                 FinancePacks.Record(company, pack);
                 db.FinanceAccounts.AddRange(pack.Accounts.Select(item => FinancePacks.Account(company.Id, item, actor)));
+                db.FinancePostingRules.AddRange(FinancePostingRules.FromPack(company.Id, pack, request.YearStart, actor));
             }
             await db.SaveChangesAsync();
             return company.Id;
@@ -198,6 +199,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             if (refused is not null) return refused;
             account.Version++; account.UpdatedAt = DateTime.UtcNow; account.UpdatedById = actor;
             await db.SaveChangesAsync();
+            await FinanceEvents.TryWaitingNow(db, companyId);
             return account.Id;
         });
 
@@ -258,6 +260,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                     return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve a rate you entered.");
                 (rate.Status, rate.DecidedAt, rate.DecidedById, rate.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
                 await db.SaveChangesAsync();
+                if (decision == FinanceDecision.Approved) await FinanceEvents.TryWaitingNow(db, companyId);
                 return rate.Id;
             });
 }

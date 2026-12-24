@@ -1,0 +1,286 @@
+{
+  "industry": "pharmaceutical",
+  "rates": [
+    {
+      "month": 1,
+      "day": 12,
+      "otherForOneLedger": 12
+    },
+    {
+      "month": 1,
+      "day": 20,
+      "otherForOneLedger": 12
+    },
+    {
+      "month": 2,
+      "day": 18,
+      "otherForOneLedger": 12.5
+    }
+  ],
+  "events": [
+    {
+      "type": "MoneyIntroduced",
+      "month": 1,
+      "day": 2,
+      "reference": "SAMPLE-01",
+      "description": "Owners pay in the opening money",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 20000
+        }
+      ]
+    },
+    {
+      "type": "GoodsReceived",
+      "month": 1,
+      "day": 5,
+      "reference": "SAMPLE-02",
+      "description": "1,000 kg of material received into quarantine at 10.00",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10000
+        }
+      ]
+    },
+    {
+      "type": "SupplierInvoiced",
+      "month": 1,
+      "day": 6,
+      "reference": "SAMPLE-03",
+      "description": "Supplier invoice for the 1,000 kg",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10000
+        }
+      ]
+    },
+    {
+      "type": "QualityDecided",
+      "month": 1,
+      "day": 9,
+      "reference": "SAMPLE-04",
+      "description": "Quality control accepts 900 kg and rejects 100 kg",
+      "amounts": [
+        {
+          "name": "accepted",
+          "amount": 9000
+        },
+        {
+          "name": "rejected",
+          "amount": 1000
+        }
+      ]
+    },
+    {
+      "type": "PurchaseCostAdded",
+      "month": 1,
+      "day": 12,
+      "reference": "SAMPLE-05",
+      "description": "Clearing agent's charge for the material",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10800,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "LabourCostIncurred",
+      "month": 1,
+      "day": 20,
+      "reference": "SAMPLE-06",
+      "description": "Production wages for the month, paid",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 9600,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "OverheadCostIncurred",
+      "month": 1,
+      "day": 20,
+      "reference": "SAMPLE-07",
+      "description": "Production overhead for the month",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 600
+        }
+      ]
+    },
+    {
+      "type": "BatchCharged",
+      "month": 1,
+      "day": 21,
+      "reference": "SAMPLE-08",
+      "description": "Batch uses 450 kg of material, with its labour and overhead",
+      "amounts": [
+        {
+          "name": "material",
+          "amount": 4950
+        },
+        {
+          "name": "labour",
+          "amount": 800
+        },
+        {
+          "name": "overhead",
+          "amount": 550
+        }
+      ]
+    },
+    {
+      "type": "BatchCompleted",
+      "month": 1,
+      "day": 23,
+      "reference": "SAMPLE-09",
+      "description": "9,000 packs completed at 0.70",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 6300
+        }
+      ]
+    },
+    {
+      "type": "FinishedGoodsRejected",
+      "month": 1,
+      "day": 24,
+      "reference": "SAMPLE-10",
+      "description": "Quality control rejects 500 packs",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 350
+        }
+      ]
+    },
+    {
+      "type": "GoodsDelivered",
+      "month": 1,
+      "day": 27,
+      "reference": "SAMPLE-11",
+      "description": "6,000 packs delivered at 1.50",
+      "amounts": [
+        {
+          "name": "sales",
+          "amount": 9000
+        },
+        {
+          "name": "cost",
+          "amount": 4200
+        }
+      ]
+    },
+    {
+      "type": "OverheadNotShared",
+      "month": 1,
+      "day": 31,
+      "reference": "SAMPLE-12",
+      "description": "Overhead that no batch used",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 50
+        }
+      ]
+    },
+    {
+      "type": "LateCostAdded",
+      "month": 2,
+      "day": 5,
+      "reference": "SAMPLE-13",
+      "description": "Late freight on the 900 kg, shared by where the goods are now",
+      "amounts": [
+        {
+          "name": "rawStock",
+          "amount": 90
+        },
+        {
+          "name": "finishedStock",
+          "amount": 25
+        },
+        {
+          "name": "sold",
+          "amount": 60
+        },
+        {
+          "name": "lost",
+          "amount": 5
+        }
+      ]
+    },
+    {
+      "type": "SupplierPaid",
+      "month": 2,
+      "day": 10,
+      "reference": "SAMPLE-14",
+      "description": "Supplier paid for the accepted goods",
+      "amounts": [
+        {
+          "name": "settled",
+          "amount": 9000
+        },
+        {
+          "name": "paid",
+          "amount": 9000
+        }
+      ]
+    },
+    {
+      "type": "SupplierCredited",
+      "month": 2,
+      "day": 12,
+      "reference": "SAMPLE-15",
+      "description": "Supplier credit for the rejected goods",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 1000
+        }
+      ]
+    },
+    {
+      "type": "CreditorPaid",
+      "month": 2,
+      "day": 18,
+      "reference": "SAMPLE-16",
+      "description": "Clearing agent paid at a newer exchange rate",
+      "amounts": [
+        {
+          "name": "settled",
+          "amount": 900
+        },
+        {
+          "name": "paid",
+          "amount": 10800,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "CustomerPaid",
+      "month": 2,
+      "day": 20,
+      "reference": "SAMPLE-17",
+      "description": "Customer pays part of the invoice",
+      "amounts": [
+        {
+          "name": "received",
+          "amount": 5000
+        },
+        {
+          "name": "settled",
+          "amount": 5000
+        }
+      ]
+    }
+  ]
+}

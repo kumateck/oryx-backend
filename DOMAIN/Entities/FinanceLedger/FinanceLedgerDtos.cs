@@ -72,6 +72,7 @@ public class FinancePackDto
     /// <summary>The adviser who checked this version. Empty means nobody has.</summary>
     public string ReviewedBy { get; set; }
     public List<FinancePackAccountDto> Accounts { get; set; } = [];
+    public List<FinancePackRuleDto> Rules { get; set; } = [];
 }
 
 public class FinancePackAccountDto
@@ -89,6 +90,8 @@ public class FinancePackChangeDto
 {
     public List<FinancePackAccountDto> Added { get; set; } = [];
     public List<FinancePackSkippedDto> Skipped { get; set; } = [];
+    /// <summary>Kinds of fact that get their first posting rule. A kind the company already has a rule for keeps it.</summary>
+    public List<FinanceEventType> RulesAdded { get; set; } = [];
 }
 
 public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
@@ -109,7 +112,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 
@@ -186,6 +189,8 @@ public class FinanceEntryDto : FinanceEntrySummaryDto
     public FinanceEntryLinkDto Reverses { get; set; }
     /// <summary>The reversal of this entry that is posted or waiting, if there is one.</summary>
     public FinanceEntryLinkDto ReversedBy { get; set; }
+    /// <summary>Set when ORYX wrote the entry from a fact.</summary>
+    public FinanceEntrySourceDto Source { get; set; }
     public List<FinanceEntryLineDto> Lines { get; set; } = [];
 }
 

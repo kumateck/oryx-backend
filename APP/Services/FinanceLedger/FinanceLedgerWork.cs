@@ -23,7 +23,17 @@ public static class FinanceLedgerWork
     public static Task<bool> IsMember(ApplicationDbContext db, Guid companyId, Guid? person) =>
         db.FinanceCompanyMembers.AnyAsync(item => item.CompanyId == companyId && item.UserId == person);
 
-    public static async Task<Result<T>> Write<T>(ApplicationDbContext db, string key, Guid actor, Guid? companyId, Func<Task<Result<T>>> action)
+    public static Task<Result<T>> Write<T>(ApplicationDbContext db, string key, Guid actor, Guid? companyId, Func<Task<Result<T>>> action) =>
+        Locked<T>(db, companyId, async () =>
+        {
+            if (!(await CurrentPermissionSet.Load(db, actor)).Contains(key))
+                return Error.Forbidden("FinanceLedger.Permission", $"You need {key} for this action.");
+            if (companyId is { } company && !await IsMember(db, company, actor)) return NoCompany;
+            return await action();
+        });
+
+    /// <summary>The same lock and transaction without a person: only for work ORYX does by itself, such as posting facts.</summary>
+    internal static async Task<Result<T>> Locked<T>(ApplicationDbContext db, Guid? companyId, Func<Task<Result<T>>> action)
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted) : null;
         try
@@ -32,9 +42,6 @@ public static class FinanceLedgerWork
             var name = $"finance-ledger:{companyId?.ToString() ?? "companies"}";
             if (transaction is not null)
                 await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))");
-            if (!(await CurrentPermissionSet.Load(db, actor)).Contains(key))
-                return Error.Forbidden("FinanceLedger.Permission", $"You need {key} for this action.");
-            if (companyId is { } company && !await IsMember(db, company, actor)) return NoCompany;
             var result = await action();
             if (result.IsFailure) { db.ChangeTracker.Clear(); return result; }
             if (transaction is not null) await transaction.CommitAsync();

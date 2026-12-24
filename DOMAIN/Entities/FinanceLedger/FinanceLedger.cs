@@ -114,6 +114,8 @@ public class FinanceRate
     public decimal Rate { get; set; }
     public DateOnly Date { get; set; }
     [Required, StringLength(200)] public string Source { get; set; }
+    /// <summary>An invented rate that came with the sample story of a practice company. It has no approver.</summary>
+    public bool IsSample { get; set; }
     public FinanceDecision Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
@@ -146,6 +148,11 @@ public class FinanceEntry
     public FinanceEntryStatus Status { get; set; }
     public Guid? ReversesEntryId { get; set; }
     public FinanceEntry ReversesEntry { get; set; }
+    /// <summary>The fact and the rule behind an entry ORYX wrote by itself. The approved rule stands in for a second person.</summary>
+    public Guid? EventId { get; set; }
+    public FinanceEvent Event { get; set; }
+    public Guid? RuleId { get; set; }
+    public FinancePostingRule Rule { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
     public User CreatedBy { get; set; }

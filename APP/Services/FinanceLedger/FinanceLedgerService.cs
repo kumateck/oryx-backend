@@ -51,6 +51,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
                 : new FinanceEntryLinkDto { Id = item.ReversesEntry.Id, Number = item.ReversesEntry.Number, Status = item.ReversesEntry.Status },
             ReversedBy = db.FinanceEntries.Where(other => other.ReversesEntryId == item.Id && other.Status != FinanceEntryStatus.Rejected)
                 .Select(other => new FinanceEntryLinkDto { Id = other.Id, Number = other.Number, Status = other.Status }).FirstOrDefault(),
+            Source = item.Event == null ? null : new FinanceEntrySourceDto { Type = item.Event.Type, Reference = item.Event.Reference, RuleVersion = item.Rule.Version },
             Lines = item.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLineDto
             {
                 Id = line.Id, AccountId = line.AccountId, AccountNumber = line.Account.Number, AccountName = line.Account.Name, Debit = line.Debit,
@@ -69,57 +70,74 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var reason = request.Reason?.Trim();
             if (request.RequestId == Guid.Empty) return Error.Validation("FinanceLedger.Request", "The form is missing its request number. Open it again.");
             if (ReasonRefused(true, reason) is { } refused) return refused;
-            var lines = request.Lines ?? [];
-            if (lines.Count is < 2 or > 500) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
-            if (lines.Any(line => !Enum.IsDefined(line.Side) || line.Amount <= 0 || line.Amount > Largest || decimal.Round(line.Amount, 10) != line.Amount))
-                return Error.Validation("FinanceLedger.Amount", "Every line needs debit or credit and an amount above zero with at most 10 decimals.");
-            if (lines.Any(line => line.Note?.Trim().Length > 300)) return Error.Validation("FinanceLedger.Note", "Keep each line note within 300 characters.");
-            var period = await OpenPeriod(companyId, request.Date);
-            if (period.IsFailure) return period.Error;
-
-            var accountIds = lines.Select(line => line.AccountId).Distinct().ToList();
-            var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && accountIds.Contains(item.Id)).ToListAsync();
-            if (accounts.Count != accountIds.Count) return Error.Validation("FinanceLedger.Account", "Choose an account of this company on every line.");
-            if (accounts.FirstOrDefault(item => item.ClosedAt != null) is { } closed)
-                return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
-
-            var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
-            var rates = new Dictionary<Guid, FinanceRate>();
-            foreach (var currency in lines.Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
-            {
-                var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
-                if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
-                var oldest = request.Date.AddDays(-company.RateMaxAgeDays);
-                var rate = await db.FinanceRates.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved
-                        && item.Date <= request.Date && item.Date >= oldest && (item.BaseCurrencyId == currency || item.QuoteCurrencyId == currency))
-                    .OrderByDescending(item => item.Date).FirstOrDefaultAsync();
-                if (rate is null)
-                    return Error.Validation("FinanceLedger.RateMissing",
-                        $"There is no approved rate for {name} from {oldest:d MMMM yyyy} to {request.Date:d MMMM yyyy}. Add one and have it approved first.");
-                rates[currency] = rate;
-            }
-
-            var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
-            foreach (var line in lines)
-            {
-                var rate = rates.GetValueOrDefault(line.CurrencyId);
-                var amount = InLedger(line.Amount, line.CurrencyId, rate, company.LedgerDecimals);
-                if (amount <= 0) return Error.Validation("FinanceLedger.Amount", $"Line {entry.Lines.Count + 1} is worth nothing in the ledger currency.");
-                entry.Lines.Add(new FinanceEntryLine
-                {
-                    Id = Guid.NewGuid(), Order = entry.Lines.Count + 1, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.Amount,
-                    RateId = rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
-                    Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
-                });
-            }
-            var (debit, credit) = (entry.Lines.Sum(line => line.Debit), entry.Lines.Sum(line => line.Credit));
-            if (debit != credit)
-                return Error.Validation("FinanceLedger.Balance",
-                    $"The entry does not balance in the ledger currency: debit {debit:#,##0.00########}, credit {credit:#,##0.00########}, difference {Math.Abs(debit - credit):#,##0.00########}.");
-            db.FinanceEntries.Add(entry);
+            var composed = await Compose(companyId, request.RequestId, request.Date, reason, request.Lines ?? [], actor);
+            if (composed.IsFailure) return composed.Error;
+            db.FinanceEntries.Add(composed.Value);
             await db.SaveChangesAsync();
-            return entry.Id;
+            return composed.Value.Id;
         });
+
+    /// <summary>Checks the lines, converts them at the approved rates and returns a balanced entry that is not saved yet.</summary>
+    /// <param name="differenceAccount">Takes what is left between the two sides. Without one the sides must agree.</param>
+    internal async Task<Result<FinanceEntry>> Compose(Guid companyId, Guid requestId, DateOnly date, string reason, List<CreateFinanceEntryLineRequest> lines, Guid actor, Guid? differenceAccount = null)
+    {
+        if (lines.Count is < 2 or > 500) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
+        if (lines.Any(line => !Enum.IsDefined(line.Side) || line.Amount <= 0 || line.Amount > Largest || decimal.Round(line.Amount, 10) != line.Amount))
+            return Error.Validation("FinanceLedger.Amount", "Every line needs debit or credit and an amount above zero with at most 10 decimals.");
+        if (lines.Any(line => line.Note?.Trim().Length > 300)) return Error.Validation("FinanceLedger.Note", "Keep each line note within 300 characters.");
+        var period = await OpenPeriod(companyId, date);
+        if (period.IsFailure) return period.Error;
+
+        var accountIds = lines.Select(line => line.AccountId).Distinct().ToList();
+        var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && accountIds.Contains(item.Id)).ToListAsync();
+        if (accounts.Count != accountIds.Count) return Error.Validation("FinanceLedger.Account", "Choose an account of this company on every line.");
+        if (accounts.FirstOrDefault(item => item.ClosedAt != null) is { } closed)
+            return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
+
+        var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
+        var rates = new Dictionary<Guid, FinanceRate>();
+        foreach (var currency in lines.Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
+        {
+            var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
+            if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
+            var oldest = date.AddDays(-company.RateMaxAgeDays);
+            var rate = await db.FinanceRates.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved
+                    && item.Date <= date && item.Date >= oldest && (item.BaseCurrencyId == currency || item.QuoteCurrencyId == currency))
+                .OrderByDescending(item => item.Date).FirstOrDefaultAsync();
+            if (rate is null)
+                return Error.Validation("FinanceLedger.RateMissing",
+                    $"There is no approved rate for {name} from {oldest:d MMMM yyyy} to {date:d MMMM yyyy}. Add one and have it approved first.");
+            rates[currency] = rate;
+        }
+
+        var entry = Prepare(companyId, requestId, date, period.Value.Id, reason, actor);
+        foreach (var line in lines)
+        {
+            var rate = rates.GetValueOrDefault(line.CurrencyId);
+            var amount = InLedger(line.Amount, line.CurrencyId, rate, company.LedgerDecimals);
+            if (amount <= 0) return Error.Validation("FinanceLedger.Amount", $"Line {entry.Lines.Count + 1} is worth nothing in the ledger currency.");
+            entry.Lines.Add(new FinanceEntryLine
+            {
+                Id = Guid.NewGuid(), Order = entry.Lines.Count + 1, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.Amount,
+                RateId = rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
+                Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
+            });
+        }
+        var (debit, credit) = (entry.Lines.Sum(line => line.Debit), entry.Lines.Sum(line => line.Credit));
+        if (debit != credit && differenceAccount is { } takes)
+        {
+            entry.Lines.Add(new FinanceEntryLine
+            {
+                Id = Guid.NewGuid(), Order = entry.Lines.Count + 1, AccountId = takes, CurrencyId = company.LedgerCurrencyId, CurrencyAmount = Math.Abs(debit - credit),
+                Debit = Math.Max(0, credit - debit), Credit = Math.Max(0, debit - credit),
+            });
+            debit = credit = Math.Max(debit, credit);
+        }
+        if (debit != credit)
+            return Error.Validation("FinanceLedger.Balance",
+                $"The entry does not balance in the ledger currency: debit {debit:#,##0.00########}, credit {credit:#,##0.00########}, difference {Math.Abs(debit - credit):#,##0.00########}.");
+        return entry;
+    }
 
     /// <summary>One unit of the base currency is worth Rate units of the quote currency, so the direction decides multiply or divide.</summary>
     internal static decimal InLedger(decimal amount, Guid currency, FinanceRate rate, int decimals) => Math.Round(

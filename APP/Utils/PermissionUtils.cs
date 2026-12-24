@@ -1379,6 +1379,24 @@ public static class PermissionKeys
     public const string CanReverseFinanceEntry = "CanReverseFinanceEntry";
     /// <summary>See the trial balance.</summary>
     public const string CanViewFinanceStatements = "CanViewFinanceStatements";
+    /// <summary>Fill a practice company with the sample story.</summary>
+    public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
+    /// <summary>Remove every entry, rate and fact of a practice company.</summary>
+    public const string CanResetFinancePracticeCompany = "CanResetFinancePracticeCompany";
+    /// <summary>See how facts from daily work become ledger entries.</summary>
+    public const string CanViewFinancePostingRules = "CanViewFinancePostingRules";
+    /// <summary>Prepare a new version of a posting rule.</summary>
+    public const string CanCreateFinancePostingRule = "CanCreateFinancePostingRule";
+    /// <summary>Approve a posting rule another person prepared.</summary>
+    public const string CanApproveFinancePostingRule = "CanApproveFinancePostingRule";
+    /// <summary>Reject a posting rule.</summary>
+    public const string CanRejectFinancePostingRule = "CanRejectFinancePostingRule";
+    /// <summary>See the facts saved for the ledger and why any of them wait.</summary>
+    public const string CanViewFinanceWaitingEvents = "CanViewFinanceWaitingEvents";
+    /// <summary>Try again to post a fact.</summary>
+    public const string CanRetryFinanceWaitingEvent = "CanRetryFinanceWaitingEvent";
+    /// <summary>Set aside a fact that should not be posted, with a reason.</summary>
+    public const string CanDismissFinanceWaitingEvent = "CanDismissFinanceWaitingEvent";
     /// <summary>See and print credit notes for goods customers returned.</summary>
     public const string CanViewCreditNotes = "CanViewCreditNotes";
     /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
@@ -2961,6 +2979,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanRejectFinanceEntry);
         addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanReverseFinanceEntry);
         addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanViewFinanceStatements);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
+        addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);
+        addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanCreateFinancePostingRule);
+        addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanApproveFinancePostingRule);
+        addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanRejectFinancePostingRule);
+        addPermission(PermissionModules.Finance, "Ledger Facts", PermissionKeys.CanViewFinanceWaitingEvents);
+        addPermission(PermissionModules.Finance, "Ledger Facts", PermissionKeys.CanRetryFinanceWaitingEvent);
+        addPermission(PermissionModules.Finance, "Ledger Facts", PermissionKeys.CanDismissFinanceWaitingEvent);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);
