@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, with payments and the bank): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, facts that ORYX posts by itself, and payments, receipts and the bank. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -177,13 +177,46 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Payments and the bank
+
+ORYX **prepares payment files and keeps records. It never connects to a bank.** A person takes the file to the bank, and tells ORYX what the bank did.
+
+- **Bank accounts** (`bank-accounts`): one ledger account each, a currency, and two limits: the most in one payment and the most in one day. Another person approves an
+  account and every later change of its limits. Its name, number and currency never change; close it and add another one instead.
+- **Bank details of a supplier** (`bank-details`): one person enters them with the evidence, another approves them after calling somebody the company already knows, and writes
+  down whom and when. The page warns when the number differs from the one used until now or belongs to somebody else. Approved details can be paid after some days
+  (`FinanceLedger:NewBankDetailDays`, 3 by default). New details replace the old ones only when they are approved.
+- Account numbers are masked everywhere. Seeing a whole number needs a permission of its own. The activity log and the error log store **no request or response body** for addresses with a part
+  that starts with `bank-`. Every address that carries a whole number has such a part.
+- **Payment run** (`payment-runs`): one person picks bills, or parts of bills, and another approves. ORYX makes one payment for each supplier, currency and account. What a payment takes
+  is reserved until the bank paid or refused it: no other payment and no match by hand can take it too. Limits, holds and bank details are looked at when the run is prepared, approved and sent.
+- **Hold** (`payment-holds`): stops payment of one bill or of everything to a supplier, with a reason, until somebody releases it.
+- **Bank file** (`payment-runs/{id}/bank-file`): CSV or ISO 20022 (`pain.001.001.03`). A run has one file. Taking it again gives the same bytes, and ORYX keeps its SHA-256. `check` compares
+  a file with it, so a changed account number is found before the upload. Cheques and cash are sent without a file; a cheque needs its number.
+- **Nothing is in the ledger until the bank paid.** Confirming posts the fact `SupplierPaid`, `CreditorPaid` or `CustomerPaid` on the day the bank took it, and matches the bills. A payment in another currency
+  needs the amount that really left the bank. It is refused when that is more than 20% away from the approved rate, because a slip would become a large exchange difference.
+- **Failed:** the bank never paid. Nothing is posted and the bills can be paid again. **Returned:** the bank paid and the money came back. ORYX takes the matches back, posts the opposite and the
+  bills are open again. Only a whole payment can be returned. The entry of a payment or receipt cannot be reversed by hand, because the payment would still say "paid".
+- **Money received** (`receipts`) names the customer and, when known, the invoices. The same reference, day and amount is refused twice. **Money between own accounts** (`bank-transfers`) goes through the
+  account for money on its way, so both accounts are right on the days between.
+
+### Statements and agreeing with the bank
+
+- **Statements** (`bank-accounts/{id}/statements`): CSV, MT940 or CAMT.053. ORYX shows what it read before anything is saved. A file is refused as a whole when its balances do not add up, a date can be read in two ways,
+  an amount is unclear, it is for another account, or days are missing since the last one. Lines that an earlier file already had are left out. The first file starts with a line for its opening balance.
+- **Matching** (`lines`, `matches`): ORYX suggests ledger lines and payments with the same amount near the day, and says why. It is certain only with one candidate that also has the reference or the name. Nothing is matched
+  without a person. A matched line of the bank can confirm a payment. A charge or interest is posted from its line. A line can be explained without an entry, with a reason.
+- **Agreement on any day** (`report`): the ledger balance, less what the bank does not have yet, plus what the books do not have yet, equals the statement. It is worked out from the dated lines, so an earlier day keeps its answer.
+  One person prepares it and another approves. It then locks the statement lines and matches up to that day; only the newest can be opened again. A later entry in the agreed time shows as a change.
+- **Cash position** (`cash-position`): each account in the ledger and at the bank, payments under way, and thirteen weeks of what is due in and out by currency. Late items stand in the first week. Loans, wages and tax are not in it.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -201,6 +234,13 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Bank Accounts | `CanViewFinanceBankAccounts`, `CanCreateFinanceBankAccount`, `CanEditFinanceBankAccountLimits`, `CanApproveFinanceBankAccount`, `CanRejectFinanceBankAccount`, `CanCloseFinanceBankAccount`, `CanViewFinanceBankNumbers` |
+| Ledger Supplier Bank Details | `CanViewFinancePartyBankDetails`, `CanCreateFinancePartyBankDetail`, `CanApproveFinancePartyBankDetail`, `CanRejectFinancePartyBankDetail`, `CanEndFinancePartyBankDetail` |
+| Ledger Payments | `CanViewFinancePaymentRuns`, `CanCreateFinancePaymentRun`, `CanApproveFinancePaymentRun`, `CanRejectFinancePaymentRun`, `CanExportFinancePaymentFile`, `CanSendFinancePayment`, `CanConfirmFinancePaymentPaid`, `CanRecordFinancePaymentFailure`, `CanRecordFinancePaymentReturn`, `CanViewFinancePaymentHolds`, `CanHoldFinancePayment`, `CanReleaseFinancePaymentHold` |
+| Ledger Receipts | `CanViewFinanceReceipts`, `CanRecordFinanceReceipt`, `CanRecordFinanceReceiptReturn` |
+| Ledger Bank Reconciliation | `CanViewFinanceBankReconciliation`, `CanImportFinanceBankStatement`, `CanMatchFinanceBankLine`, `CanUndoFinanceBankMatch`, `CanPostFinanceBankCharge`, `CanExplainFinanceBankLine`, `CanPrepareFinanceBankReconciliation`, `CanApproveFinanceBankReconciliation`, `CanRejectFinanceBankReconciliation`, `CanReopenFinanceBankReconciliation` |
+| Ledger Bank Transfers | `CanViewFinanceBankTransfers`, `CanRecordFinanceBankTransfer` |
+| Ledger Cash Position | `CanViewFinanceCashPosition` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -212,6 +252,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
+returning part of a payment, tax held back from a payment, payment advice to suppliers, revaluing open items at month end, items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

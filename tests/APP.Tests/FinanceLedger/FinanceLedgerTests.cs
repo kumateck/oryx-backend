@@ -189,8 +189,8 @@ public class FinanceLedgerTests
             [PermissionKeys.CanRejectFinanceEntry] = async who => await books.Ledger(l => l.Reject(company, waiting, new() { Reason = "X" }, who)),
             [PermissionKeys.CanReverseFinanceEntry] = async who => await books.Ledger(l => l.Reverse(company, posted, new() { RequestId = Guid.NewGuid(), Date = Day, Reason = "X" }, who)),
         };
-        // The keys for facts, rules and practice companies are covered in FinanceEventTests; taking a statement out writes nothing.
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction" }.Any(key.Contains)).Order(), writes.Keys.Order());
+        // The keys for facts, rules and practice companies are covered in FinanceEventTests, those for payments and the bank in FinanceBankTests; taking a statement out writes nothing.
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction" }.Any(key.Contains) && !FinanceBankRules.BankKeys.Contains(key)).Order(), writes.Keys.Order());
         foreach (var (key, write) in writes)
         {
             var person = await books.Person(Keys.Where(other => other != key).ToArray());
@@ -206,11 +206,11 @@ public class FinanceLedgerTests
     [Fact]
     public void Every_address_names_one_registered_key_and_sits_behind_the_switch()
     {
-        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController)];
+        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController), typeof(FinanceBankAccountsController), typeof(FinancePaymentsController), typeof(FinanceBankController)];
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(41, Keys.Length);
+        Assert.Equal(81, Keys.Length);
         Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
         Assert.False(new FinanceLedgerOptions().Enabled);

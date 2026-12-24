@@ -355,10 +355,10 @@ public abstract class FinanceStockRules : FinanceEventRules
         var rule = Good(await Rule(r => r.Create(made, own, Books.Maker))); Good(await Rule(r => r.Decide(made, rule, FinanceDecision.Approved, null, Books.Checker)));
         var shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker)));
         Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared], shown.RulesUpdated.Order());
-        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff], shown.RulesAdded.Order());
-        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 5, Version = 0 }, Books.Maker)));
+        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff, .. Enum.GetValues<FinanceEventType>().Where(type => (int)type is >= 60 and < 70)], shown.RulesAdded.Order());
+        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 6, Version = 0 }, Books.Maker)));
         var rules = Good(await Rule(r => r.List(made, Books.Maker)));
-        Assert.Equal([(2, "pharmaceutical-v5"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, "pharmaceutical-v6"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
         Assert.Equal([(2, (string)null), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.LateCostAdded).Select(item => (item.Version, item.Pack)));
         shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker))); Assert.Empty(shown.RulesUpdated); Assert.Empty(shown.RulesAdded);
         // The own rule knows no place for goods in quarantine, so the bill waits instead of going somewhere wrong.
@@ -618,7 +618,7 @@ public class FinanceStockPostgresTests(FinanceLedgerDatabase database) : Finance
             await Say(Received(id, "OLD", 40, date: Day(1, 6)));
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>(); var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinanceStockValue")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinancePaymentsAndBank")));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before)); await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             Assert.Equal((40m, 40m, true), (Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.WithoutBatch, Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.Ledger, Good(await Stock(s => s.Value(id, End, Books.Maker))).Agrees));
             await Say(Arrive(id, "A", Day(1, 7), 10, 100)); await Agrees(id, Day(1, 5), Day(1, 6), Day(1, 7));
