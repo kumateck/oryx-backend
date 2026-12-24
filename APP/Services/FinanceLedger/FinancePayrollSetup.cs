@@ -18,7 +18,12 @@ public sealed class FinancePayrollSetup(ApplicationDbContext db)
         var mapped = departments.Select(item => item.DepartmentId).OfType<Guid>().ToHashSet();
         return new FinancePayrollSetupDto
         {
-            SmallestGroup = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.PayrollSmallestGroup).SingleAsync(),
+            SmallestGroup = await SmallestGroup(db, companyId),
+            GroupChanges = await db.FinancePayrollGroupChanges.AsNoTracking().Where(item => item.CompanyId == companyId).OrderByDescending(item => item.CreatedAt).Take(100).Select(item => new FinancePayrollGroupChangeDto
+            {
+                Id = item.Id, OldPeople = item.OldPeople, People = item.People, Reason = item.Reason, Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
+                DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt, DecisionReason = item.DecisionReason,
+            }).ToListAsync(),
             Items = await db.FinancePayItems.AsNoTracking().Where(item => item.CompanyId == companyId).OrderBy(item => item.Kind).ThenBy(item => item.Name).Select(item => new FinancePayItemDto
             {
                 Id = item.Id, Code = item.Code, Name = item.Name, Kind = item.Kind, Use = item.Use, Body = item.Body, DueDay = item.DueDay, AccountId = item.AccountId, IsClosed = item.IsClosed, Version = item.Version,
@@ -117,15 +122,40 @@ public sealed class FinancePayrollSetup(ApplicationDbContext db)
             return department.Id;
         });
 
-    /// <summary>Applies to payrolls brought in from now on.</summary>
-    public Task<Result<int>> SetSmallestGroup(Guid companyId, SetFinancePayrollPrivacyRequest request, Guid actor) =>
-        FinanceLedgerWork.Write<int>(db, PermissionKeys.CanEditFinancePayrollPrivacy, actor, companyId, async () =>
+    /// <summary>The fewest people a figure may stand for, for a payroll or an amount brought in now.</summary>
+    internal static async Task<int> SmallestGroup(ApplicationDbContext db, Guid companyId) =>
+        await db.FinancePayrollGroupChanges.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved).OrderByDescending(item => item.DecidedAt).Select(item => (int?)item.People).FirstOrDefaultAsync()
+            ?? FinancePayrollGroupChange.Default;
+
+    /// <summary>Asks for another smallest group. It protects people, so it always waits for another person.</summary>
+    public Task<Result<Guid>> AskSmallestGroup(Guid companyId, ChangeFinancePayrollPrivacyRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanEditFinancePayrollPrivacy, actor, companyId, async () =>
         {
             // Of two people, each could work out the pay of the other.
-            if (request.SmallestGroup is < 3 or > 100) return Error.Validation("FinanceLedger.PayrollPeople", "Choose from 3 to 100 people.");
-            (await db.FinanceCompanies.SingleAsync(item => item.Id == companyId)).PayrollSmallestGroup = request.SmallestGroup;
+            if (request.SmallestGroup is < FinancePayrollGroupChange.Lowest or > FinancePayrollGroupChange.Highest) return Error.Validation("FinanceLedger.PayrollPeople", "Choose from 3 to 100 people.");
+            var reason = request.Reason?.Trim();
+            if (FinanceLedgerService.ReasonRefused(true, reason) is { } refused) return refused;
+            var now = await SmallestGroup(db, companyId);
+            if (now == request.SmallestGroup) return Error.Validation("FinanceLedger.PayrollPeople", "This is already the number in use.");
+            if (await db.FinancePayrollGroupChanges.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.PayrollGroupWaits", "A change of this number already waits. Decide it first.");
+            var change = new FinancePayrollGroupChange { Id = Guid.NewGuid(), CompanyId = companyId, OldPeople = now, People = request.SmallestGroup, Reason = reason, CreatedAt = DateTime.UtcNow, CreatedById = actor };
+            db.FinancePayrollGroupChanges.Add(change);
             await db.SaveChangesAsync();
-            return request.SmallestGroup;
+            return change.Id;
+        });
+
+    public Task<Result<Guid>> DecideSmallestGroup(Guid companyId, Guid id, FinanceDecision decision, FinanceDecisionRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, decision == FinanceDecision.Approved ? PermissionKeys.CanApproveFinancePayrollPrivacy : PermissionKeys.CanRejectFinancePayrollPrivacy, actor, companyId, async () =>
+        {
+            var reason = request?.Reason?.Trim();
+            if (FinanceLedgerService.ReasonRefused(decision == FinanceDecision.Rejected, reason) is { } refused) return refused;
+            var change = await db.FinancePayrollGroupChanges.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+            if (change is null) return Error.NotFound("FinanceLedger.PayrollGroup", "The change was not found.");
+            if (change.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This change is already decided.");
+            if (decision == FinanceDecision.Approved && change.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve a change you asked for.");
+            (change.Status, change.DecidedAt, change.DecidedById, change.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
+            await db.SaveChangesAsync();
+            return change.Id;
         });
 
     /// <summary>Adds the usual items the company does not have yet, with the codes ORYX payroll runs use. It changes none that are there.</summary>

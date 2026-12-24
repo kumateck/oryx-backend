@@ -21,8 +21,6 @@ public class FinanceCompany
     public int RateMaxAgeDays { get; set; } = 7;
     /// <summary>How the books value stock that leaves. It is fixed once goods have moved.</summary>
     public FinanceStockCostMethod StockCostMethod { get; set; }
-    /// <summary>The fewest people a payroll figure may stand for. A smaller group is joined with another.</summary>
-    public int PayrollSmallestGroup { get; set; } = 5;
     /// <summary>The number the last posted entry took.</summary>
     public int LastEntryNumber { get; set; }
     [StringLength(500)] public string Address { get; set; }

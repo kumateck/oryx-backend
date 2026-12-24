@@ -28,6 +28,7 @@ public partial class ApplicationDbContext
     public DbSet<FinancePayroll> FinancePayrolls => Set<FinancePayroll>();
     public DbSet<FinancePayItem> FinancePayItems => Set<FinancePayItem>();
     public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
+    public DbSet<FinancePayrollGroupChange> FinancePayrollGroupChanges => Set<FinancePayrollGroupChange>();
     public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>

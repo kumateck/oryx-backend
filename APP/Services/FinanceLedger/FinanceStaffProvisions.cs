@@ -34,13 +34,13 @@ public sealed class FinanceStaffProvisions(ApplicationDbContext db, FinanceEvent
             var basis = request.Basis?.Trim();
             if (string.IsNullOrEmpty(basis) || basis.Length > 300) return Error.Validation("FinanceLedger.ProvisionBasis", "Say how the amount was worked out, within 300 characters.");
             if (!await db.Currencies.AnyAsync(item => item.Id == request.CurrencyId)) return Error.Validation("FinanceLedger.Currency", "Choose the currency of the amount.");
-            var smallest = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.PayrollSmallestGroup).SingleAsync();
+            var smallest = await FinancePayrollSetup.SmallestGroup(db, companyId);
             if (request.People < smallest) return Error.Validation("FinanceLedger.PayrollPeople", $"An amount for fewer than {smallest} people could show what one person is owed. Wait until it covers more people.");
             var others = db.FinanceStaffProvisions.Where(item => item.CompanyId == companyId && item.Kind == request.Kind);
             if (await others.AnyAsync(item => item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.ProvisionWaiting", "Another amount of this kind is waiting for approval. Decide it first.");
-            // An earlier day would change what the later amount was worked out from.
-            if (await others.Where(item => item.Status == FinanceDecision.Approved).MaxAsync(item => (DateOnly?)item.Date) is { } last && request.Date <= last)
-                return Error.Conflict("FinanceLedger.ProvisionDate", $"There is already an approved amount for {last:d MMMM yyyy}. Choose a later day.");
+            // An earlier day would change what the later amount was worked out from. The same day again corrects it: only the change is posted.
+            if (await others.Where(item => item.Status == FinanceDecision.Approved).MaxAsync(item => (DateOnly?)item.Date) is { } last && request.Date < last)
+                return Error.Conflict("FinanceLedger.ProvisionDate", $"There is already an approved amount for {last:d MMMM yyyy}. Choose that day or a later one.");
             var made = new FinanceStaffProvision
             {
                 Id = Guid.NewGuid(), CompanyId = companyId, RequestId = request.RequestId, Kind = request.Kind, Date = request.Date, CurrencyId = request.CurrencyId, Amount = request.Amount, People = request.People, Basis = basis,

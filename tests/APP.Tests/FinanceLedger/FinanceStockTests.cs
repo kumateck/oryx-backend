@@ -355,10 +355,10 @@ public abstract class FinanceStockRules : FinanceEventRules
         var rule = Good(await Rule(r => r.Create(made, own, Books.Maker))); Good(await Rule(r => r.Decide(made, rule, FinanceDecision.Approved, null, Books.Checker)));
         var shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker)));
         Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared], shown.RulesUpdated.Order());
-        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff], shown.RulesAdded.Order());
-        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 5, Version = 0 }, Books.Maker)));
+        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff, FinanceEventType.PayrollApproved, FinanceEventType.PayrollDebtPaid, FinanceEventType.PayrollDebtDifference, FinanceEventType.StaffProvisionSet], shown.RulesAdded.Order());
+        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 6, Version = 0 }, Books.Maker)));
         var rules = Good(await Rule(r => r.List(made, Books.Maker)));
-        Assert.Equal([(2, "pharmaceutical-v5"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, "pharmaceutical-v6"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
         Assert.Equal([(2, (string)null), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.LateCostAdded).Select(item => (item.Version, item.Pack)));
         shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker))); Assert.Empty(shown.RulesUpdated); Assert.Empty(shown.RulesAdded);
         // The own rule knows no place for goods in quarantine, so the bill waits instead of going somewhere wrong.

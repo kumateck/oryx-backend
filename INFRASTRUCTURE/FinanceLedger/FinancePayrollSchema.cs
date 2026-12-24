@@ -40,6 +40,26 @@ public static class FinancePayrollSchema
         END;
         $ledger$;
 
+        CREATE FUNCTION finance_ledger_payroll_group_guard() RETURNS trigger LANGUAGE plpgsql AS $ledger$
+        DECLARE decided text[] := ARRAY['Status', 'DecidedAt', 'DecidedById', 'DecisionReason'];
+        BEGIN
+            IF TG_OP = 'INSERT' THEN
+                IF NEW."Status" <> 0 THEN RAISE EXCEPTION 'A change of the smallest group must wait for approval.' USING ERRCODE = 'FL001'; END IF;
+                RETURN NEW;
+            END IF;
+            IF OLD."Status" <> 0 OR NEW."Status" NOT IN (1, 2) OR (to_jsonb(NEW) - decided) IS DISTINCT FROM (to_jsonb(OLD) - decided) THEN
+                RAISE EXCEPTION 'A change of the smallest group stays as it was made and decided.' USING ERRCODE = 'FL001';
+            END IF;
+            IF NEW."DecidedById" IS NULL OR NEW."DecidedAt" IS NULL OR (NEW."Status" = 1 AND NEW."DecidedById" = NEW."CreatedById") THEN
+                RAISE EXCEPTION 'Another person must approve a change of the smallest group.' USING ERRCODE = 'FL001';
+            END IF;
+            RETURN NEW;
+        END;
+        $ledger$;
+
+        -- It protects people, so not even a reset of a practice company removes it.
+        CREATE TRIGGER finance_payroll_group_guard BEFORE INSERT OR UPDATE ON "FinancePayrollGroupChanges" FOR EACH ROW EXECUTE FUNCTION finance_ledger_payroll_group_guard();
+        CREATE TRIGGER finance_payroll_group_keep BEFORE DELETE OR TRUNCATE ON "FinancePayrollGroupChanges" FOR EACH STATEMENT EXECUTE FUNCTION finance_ledger_refuse();
         CREATE TRIGGER finance_payroll_guard BEFORE INSERT OR UPDATE ON "FinancePayrolls" FOR EACH ROW EXECUTE FUNCTION finance_ledger_payroll_guard();
         CREATE TRIGGER finance_payroll_delete BEFORE DELETE ON "FinancePayrolls" FOR EACH ROW EXECUTE FUNCTION finance_ledger_keep();
         CREATE TRIGGER finance_payroll_keep BEFORE TRUNCATE ON "FinancePayrolls" FOR EACH STATEMENT EXECUTE FUNCTION finance_ledger_refuse();
@@ -49,5 +69,5 @@ public static class FinancePayrollSchema
         """;
 
     /// <summary>Run after the new tables are dropped, which takes their triggers along.</summary>
-    public const string Down = "DROP FUNCTION finance_ledger_payroll_guard();";
+    public const string Down = "DROP FUNCTION finance_ledger_payroll_guard(); DROP FUNCTION finance_ledger_payroll_group_guard();";
 }

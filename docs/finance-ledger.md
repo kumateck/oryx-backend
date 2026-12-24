@@ -82,6 +82,8 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
 | Production rates | | The company makes goods, but no labour or overhead rate is approved |
+| Payroll setup | A pay item or department goes to a use without an account, or to a closed account | No pay items or departments yet |
+| Payroll debts | | A debt is past its day, or a posted ORYX run was cancelled |
 
 ## Entries
 
@@ -177,13 +179,40 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Payroll entries
+
+The books hold approved payrolls as **totals**. The ledger calculates no pay: HR payroll or an outside payroll does. No table, fact, answer or entry of
+the ledger holds a name, a staff number or the pay of one person.
+
+- **Two ways in.** An approved run of ORYX payroll (`payroll/oryx-runs`), which ORYX adds up itself, or an Excel sheet of totals (`payroll/sheets`) with the columns
+  Department, Pay item, People and Amount. Any other column or tab is refused, an error in any row saves nothing, and errors name the row without repeating
+  what it says. The file is read and forgotten. The net pay typed from the payroll report must equal that of the sheet.
+- **One person brings a payroll in, another approves it.** The approval saves one fact (`PayrollApproved`) in the same transaction, and the worker posts it, dated the last
+  day of the period. For an ORYX run the approval compares the run again by pay item; if it changed, it must be brought in anew. Someone who only moved
+  to another department since then changes nothing.
+- **Never twice.** One live payroll per run, reference and set of totals, and one regular payroll per staff group and period. ORYX has one payroll, so a run goes into the
+  books of one company only. An extra payroll is off-cycle; a correction names the approved payroll it corrects and holds only the differences, below zero too.
+  To take one back, reverse its entry; the right one can then be brought in.
+- **Small groups are joined.** A cost or a pay item that stands for fewer people than the *smallest group* (5 at first, from 3 to 100) is joined with another before anything is saved. A payroll for
+  fewer people than that is refused. Pay and employer costs of a department are one amount. What is owed to one body must stay exact, because it is paid exactly, so it is shown only as
+  a total without a number of people. Changing the number needs a reason and a second person, counts from the approval, and every change stays on record.
+- **Setup** (`payroll/setup`). A *pay item* is pay, a deduction or an employer cost; the last two name the debt they make, who is owed and the day it is due. *The usual items* add
+  the codes ORYX runs use. They and their due days are working defaults for the payroll adviser to check. A *department* shares its cost over accounts, up to 100 percent; a part that goes to the labour account can
+  name a work centre. A run with a department that is not set up is refused and names it.
+- **Debts.** Net pay, income tax of staff, social security, the second and third pension tier, other deductions and loans to staff are open items (`payroll/debts`), each body a name
+  of its own, equal to their accounts on every day. A payment (`PayrollDebtPaid`) names the payroll it settles and is matched when it is posted; one that comes to another amount than it says waits.
+  A loan repayment lowers what staff owe. If more was taken back than the books show as lent, the payroll says so.
+- **Leave and end of service** (`payroll/provisions`) are entered as the whole amount owed on a day. ORYX posts the change since the last one, in order of date. The same day again corrects it.
+- **Labour cost** (`payroll/labour-cost`) puts what payrolls cost in each work centre beside what batches took at the approved production rates. It changes no rate and no batch.
+  The labour account keeps the difference until it becomes an expense, so labour is recorded here **or** by a labour cost fact, never both for the same wages.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinancePayrollSchema` adds: a payroll, an amount for leave or end of service and a change of the smallest group need a second person, never change once decided and are never deleted; an approved one has its fact; a payroll run is live in one company at most. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -201,6 +230,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Payroll | `CanViewFinancePayroll`, `CanImportFinancePayrollRun`, `CanUploadFinancePayrollSheet`, `CanApproveFinancePayroll`, `CanRejectFinancePayroll`, `CanViewFinancePayrollDebts`, `CanViewFinancePayrollMapping`, `CanEditFinancePayrollMapping`, `CanEditFinancePayrollPrivacy`, `CanApproveFinancePayrollPrivacy`, `CanRejectFinancePayrollPrivacy`, `CanViewFinanceStaffProvisions`, `CanCreateFinanceStaffProvision`, `CanApproveFinanceStaffProvision`, `CanRejectFinanceStaffProvision`, `CanViewFinanceLabourCost` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -212,6 +242,6 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
+payment runs, a screen that pays payroll debts, the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
 payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

@@ -143,6 +143,30 @@ public class FinancePayDepartmentPart
     public decimal Percent { get; set; }
 }
 
+/// <summary>
+/// One change of the fewest people a payroll figure may stand for. The newest approved change counts for payrolls brought in
+/// after it; without one the default counts. A change always needs another person and is never edited, so it is also the history.
+/// </summary>
+public class FinancePayrollGroupChange
+{
+    public const int Default = 5, Lowest = 3, Highest = 100;
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    /// <summary>The number in use when the change was asked for.</summary>
+    public int OldPeople { get; set; }
+    public int People { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; }
+    public FinanceDecision Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
+}
+
 /// <summary>What is owed to staff on a day for leave or for the end of their service, as one total. ORYX posts the change.</summary>
 public class FinanceStaffProvision
 {

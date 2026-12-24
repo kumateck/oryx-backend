@@ -34,7 +34,7 @@ public abstract class FinanceOpenItemRules : FinanceEventRules
             {
                 var ageing = await Ageing(id, area, day);
                 Assert.True(ageing.Agrees, $"{area} on {day}");
-                foreach (var control in ageing.Controls) Assert.Equal((day, control.Name, (area == Suppliers ? -1 : 1) * balance.GetValueOrDefault(control.AccountId)), (day, control.Name, control.Items));
+                foreach (var control in ageing.Controls) Assert.Equal((day, control.Name, (area is Suppliers or FinanceItemArea.Payroll ? -1 : 1) * balance.GetValueOrDefault(control.AccountId)), (day, control.Name, control.Items));
                 var sum = ageing.Rows.Sum(row => row.NotDue + row.Days1To30 + row.Days31To60 + row.Days61To90 + row.Over90 + row.Unmatched);
                 Assert.Equal((sum, sum), (ageing.Total.Total, ageing.Controls.Sum(item => item.Items)));
                 Assert.Equal(sum, (await Items(id, area, day)).Sum(item => item.IsDocument ? item.Open : -item.Open));

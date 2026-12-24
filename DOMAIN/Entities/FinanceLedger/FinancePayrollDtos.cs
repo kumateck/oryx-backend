@@ -100,6 +100,8 @@ public class FinancePayrollSetupDto
 {
     /// <summary>A group with fewer people is joined with another, so nobody's pay can be guessed.</summary>
     public int SmallestGroup { get; set; }
+    /// <summary>Every change of that number, newest first, the waiting one included.</summary>
+    public List<FinancePayrollGroupChangeDto> GroupChanges { get; set; } = [];
     public List<FinancePayItemDto> Items { get; set; } = [];
     public List<FinancePayDepartmentDto> Departments { get; set; } = [];
     /// <summary>ORYX departments nobody mapped yet.</summary>
@@ -160,7 +162,22 @@ public class SaveFinancePayDepartmentRequest
     public int Version { get; set; }
 }
 
-public class SetFinancePayrollPrivacyRequest { public int SmallestGroup { get; set; } }
+public class ChangeFinancePayrollPrivacyRequest { public int SmallestGroup { get; set; } public string Reason { get; set; } }
+
+public class FinancePayrollGroupChangeDto
+{
+    public Guid Id { get; set; }
+    public int OldPeople { get; set; }
+    public int People { get; set; }
+    public string Reason { get; set; }
+    public FinanceDecision Status { get; set; }
+    public Guid CreatedById { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionReason { get; set; }
+}
 
 public class FinanceStaffProvisionDto
 {

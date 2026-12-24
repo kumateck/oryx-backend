@@ -13,6 +13,7 @@ internal static class FinancePayrollRuns
         SecondPension = "TIER-2", ThirdPension = "TIER-3", Loan = "LOAN-REPAYMENT", Advance = "SALARY-ADVANCE", Union = "UNION-DUES", OtherDeductions = "OTHER-DEDUCTIONS";
     private const string NoDepartment = "No department";
 
+    /// <param name="departments">Null reads the run as a whole, only to see whether it changed.</param>
     public static async Task<Result<(List<FinancePayrollCell> Cells, int People)>> Read(ApplicationDbContext db, PayrollRun run, IReadOnlyCollection<FinancePayDepartment> departments, IReadOnlyCollection<FinancePayItem> items, Guid staffCosts)
     {
         // Former staff are still in the run, so the filter that hides deleted people must not drop their pay.
@@ -28,7 +29,7 @@ internal static class FinancePayrollRuns
         var staff = slips.Select(item => item.EmployeeId).ToList();
         var deductions = await db.PayrollDeductions.IgnoreQueryFilters().AsNoTracking().Where(item => staff.Contains(item.EmployeeId)).Select(item => new { item.Id, item.EmployeeId, item.Type, item.Amount, item.Description }).ToListAsync();
         var none = new FinancePayDepartment { Id = Guid.Empty, Name = NoDepartment, Parts = [new() { AccountId = staffCosts, Percent = 100 }] };
-        var unmapped = slips.Select(item => item.DepartmentId).OfType<Guid>().Distinct().Where(id => departments.All(item => item.DepartmentId != id)).ToList();
+        List<Guid> unmapped = departments is null ? [] : slips.Select(item => item.DepartmentId).OfType<Guid>().Distinct().Where(id => departments.All(item => item.DepartmentId != id)).ToList();
         if (unmapped.Count > 0)
         {
             var names = await db.Departments.IgnoreQueryFilters().Where(item => unmapped.Contains(item.Id)).OrderBy(item => item.Name).Select(item => item.Name).ToListAsync();
@@ -38,7 +39,7 @@ internal static class FinancePayrollRuns
         var figures = new List<(FinancePayDepartment Department, string Code, Guid Person, decimal Amount)>();
         foreach (var slip in slips)
         {
-            var department = slip.DepartmentId is { } id ? departments.First(item => item.DepartmentId == id) : none;
+            var department = departments is not null && slip.DepartmentId is { } id ? departments.First(item => item.DepartmentId == id) : none;
             void Add(string code, decimal amount) { if (amount != 0) figures.Add((department, code, slip.EmployeeId, amount)); }
             Add(Basic, slip.BasicSalary); Add(Allowances, slip.TotalAllowances); Add(Overtime, slip.Overtime); Add(Bonus, slip.Bonus); Add(OtherPay, slip.TotalAdditions - slip.Overtime - slip.Bonus);
             // The second tier is paid out of the employer's part, to another body.

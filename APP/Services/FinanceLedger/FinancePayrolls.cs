@@ -70,11 +70,11 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
         return dto;
     }
 
-    /// <summary>Approved ORYX runs that no live payroll of this company holds.</summary>
+    /// <summary>Approved ORYX runs that no live payroll holds. ORYX has one payroll, so a run goes into the books of one company.</summary>
     public async Task<Result<List<FinancePayrollRunOptionDto>>> Runs(Guid companyId, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
-        var runs = await db.PayrollRuns.AsNoTracking().Where(run => Done.Contains(run.Status) && !db.FinancePayrolls.Any(item => item.CompanyId == companyId && item.RunId == run.Id
+        var runs = await db.PayrollRuns.AsNoTracking().Where(run => Done.Contains(run.Status) && !db.FinancePayrolls.Any(item => item.RunId == run.Id
                 && (item.Status == FinancePayrollStatus.AwaitingApproval || item.Status == FinancePayrollStatus.Approved && !db.FinanceEntries.Any(entry => entry.Status == FinanceEntryStatus.Posted && entry.ReversesEntry.EventId != null && entry.ReversesEntry.EventId == item.EventId))))
             .OrderByDescending(run => run.PeriodStart).Take(60).Select(run => new { run.Id, run.PeriodStart, run.PeriodEnd }).ToListAsync();
         return runs.Select(run => new FinancePayrollRunOptionDto { Id = run.Id, PeriodStart = DateOnly.FromDateTime(run.PeriodStart), PeriodEnd = DateOnly.FromDateTime(run.PeriodEnd) }).ToList();
@@ -103,8 +103,22 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
         if (read.IsFailure) return read.Error;
         var end = DateOnly.FromDateTime(run.PeriodEnd);
         var totals = FinancePayrollTotals.Of(read.Value.Cells, read.Value.People, await Smallest(companyId), staffCosts, end, payDate, false);
-        // The people are counted in, so a run that was made again shows as another one.
-        return totals.IsFailure ? totals.Error : (totals.Value, read.Value.People, Print($"run:{run.Id}", read.Value.Cells));
+        return totals.IsFailure ? totals.Error : (totals.Value, read.Value.People, RunPrint(run, read.Value.Cells));
+    }
+
+    /// <summary>
+    /// By item, not by department: someone who moves to another department after the run changes nothing in the old month. The
+    /// people are counted in, so a run that was made again shows as another one.
+    /// </summary>
+    private static string RunPrint(PayrollRun run, IEnumerable<FinancePayrollCell> cells) => Print($"run:{run.Id}",
+        cells.GroupBy(cell => cell.Item).Select(group => new FinancePayrollCell(null, group.Key, group.Sum(cell => cell.People), group.Sum(cell => cell.Amount))));
+
+    /// <summary>What the run says now, to compare with what was brought in.</summary>
+    private async Task<string> PrintNow(Guid companyId, PayrollRun run)
+    {
+        var (items, _) = await Mapping(companyId);
+        var read = await FinancePayrollRuns.Read(db, run, null, items, Guid.Empty);
+        return read.IsFailure ? null : RunPrint(run, read.Value.Cells);
     }
 
     public async Task<Result<FinancePayrollTemplateDto>> Template(Guid companyId, Guid actor)
@@ -152,9 +166,11 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
         if (payroll.PeriodStart.Year is < 2000 or > 2100 || payroll.PeriodEnd < payroll.PeriodStart || payroll.PeriodEnd.DayNumber - payroll.PeriodStart.DayNumber > 366) return Error.Validation("FinanceLedger.PayrollPeriod", "Choose the first and the last day the payroll is for.");
         if (payroll.PayDate < payroll.PeriodStart || payroll.PayDate.DayNumber - payroll.PeriodEnd.DayNumber > 366) return Error.Validation("FinanceLedger.PayrollPayDate", "Choose the day staff are paid, near the period.");
         if (!await db.Currencies.AnyAsync(item => item.Id == payroll.CurrencyId)) return Error.Validation("FinanceLedger.Currency", "Choose the currency staff are paid in.");
-        await NoteReversed(payroll.CompanyId);
+        await NoteReversed(payroll.CompanyId, payroll.RunId);
         var live = db.FinancePayrolls.AsNoTracking().Where(item => item.CompanyId == payroll.CompanyId && (item.Status == FinancePayrollStatus.AwaitingApproval || item.Status == FinancePayrollStatus.Approved));
         var reference = payroll.Reference.ToLower();
+        if (payroll.RunId is { } shared && await db.FinancePayrolls.AnyAsync(item => item.RunId == shared && item.CompanyId != payroll.CompanyId && (item.Status == FinancePayrollStatus.AwaitingApproval || item.Status == FinancePayrollStatus.Approved)))
+            return Error.Conflict("FinanceLedger.PayrollTwice", "This payroll run is already in the books of another company. Reject or reverse it there first.");
         if (payroll.RunId is { } run && await live.AnyAsync(item => item.RunId == run) || await live.AnyAsync(item => item.Fingerprint == payroll.Fingerprint)) return Error.Conflict("FinanceLedger.PayrollTwice", "This payroll is already in the books.");
         if (await live.AnyAsync(item => item.Reference.ToLower() == reference)) return Error.Conflict("FinanceLedger.PayrollTwice", $"Payroll {payroll.Reference} is already in the books.");
         var group = payroll.StaffGroup.ToLower();
@@ -169,9 +185,9 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
     }
 
     /// <summary>A payroll whose entry was reversed makes room for the right one.</summary>
-    private async Task NoteReversed(Guid companyId)
+    private async Task NoteReversed(Guid companyId, Guid? run)
     {
-        var reversed = await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.Status == FinancePayrollStatus.Approved && item.EventId != null
+        var reversed = await db.FinancePayrolls.Where(item => (item.CompanyId == companyId || run != null && item.RunId == run) && item.Status == FinancePayrollStatus.Approved && item.EventId != null
             && db.FinanceEntries.Any(entry => entry.Status == FinanceEntryStatus.Posted && entry.ReversesEntry.EventId != null && entry.ReversesEntry.EventId == item.EventId)).ToListAsync();
         foreach (var item in reversed) item.Status = FinancePayrollStatus.Reversed;
         await db.SaveChangesAsync();
@@ -191,8 +207,7 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
                 if (payroll.RunId is { } source)
                 {
                     var run = await db.PayrollRuns.AsNoTracking().FirstOrDefaultAsync(item => item.Id == source);
-                    var now = run is not null && Done.Contains(run.Status) ? await FromRun(companyId, run, payroll.PayDate) : Error.Conflict("FinanceLedger.PayrollRun", "The payroll run is not approved any more.");
-                    if (now.IsFailure || now.Value.Print != payroll.Fingerprint) return Error.Conflict("FinanceLedger.PayrollChanged", "The payroll run changed since it was brought in. Reject this one and bring it in again.");
+                    if (run is null || !Done.Contains(run.Status) || await PrintNow(companyId, run) != payroll.Fingerprint) return Error.Conflict("FinanceLedger.PayrollChanged", "The payroll run changed since it was brought in. Reject this one and bring it in again.");
                 }
                 var chosen = payroll.Costs.Select(item => item.AccountId).Distinct().ToList();
                 if (await db.FinanceAccounts.CountAsync(item => item.CompanyId == companyId && chosen.Contains(item.Id) && item.ClosedAt == null) != chosen.Count)
@@ -230,7 +245,7 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
 
     private Task<Guid?> StaffCosts(Guid companyId) => db.FinanceAccounts.Where(item => item.CompanyId == companyId && item.Role == FinanceAccountRole.StaffCosts).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
 
-    private Task<int> Smallest(Guid companyId) => db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.PayrollSmallestGroup).SingleAsync();
+    private Task<int> Smallest(Guid companyId) => FinancePayrollSetup.SmallestGroup(db, companyId);
 
     private async Task<Guid?> Sent(Guid companyId, Guid requestId) =>
         await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.RequestId == requestId).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();

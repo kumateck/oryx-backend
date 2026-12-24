@@ -1421,8 +1421,12 @@ public static class PermissionKeys
     public const string CanViewFinancePayrollMapping = "CanViewFinancePayrollMapping";
     /// <summary>Choose which accounts pay items and departments go to.</summary>
     public const string CanEditFinancePayrollMapping = "CanEditFinancePayrollMapping";
-    /// <summary>Choose the fewest people a payroll figure may stand for.</summary>
+    /// <summary>Ask for another number of people a payroll figure must stand for. Another person approves it.</summary>
     public const string CanEditFinancePayrollPrivacy = "CanEditFinancePayrollPrivacy";
+    /// <summary>Approve a change of the fewest people a payroll figure may stand for, asked for by another person.</summary>
+    public const string CanApproveFinancePayrollPrivacy = "CanApproveFinancePayrollPrivacy";
+    /// <summary>Reject a change of the fewest people a payroll figure may stand for.</summary>
+    public const string CanRejectFinancePayrollPrivacy = "CanRejectFinancePayrollPrivacy";
     /// <summary>See what is set aside for leave and the end of service, as totals.</summary>
     public const string CanViewFinanceStaffProvisions = "CanViewFinanceStaffProvisions";
     /// <summary>Enter what is owed for leave or the end of service. Another person approves it.</summary>
@@ -3055,6 +3059,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinancePayrollMapping);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanEditFinancePayrollMapping);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanEditFinancePayrollPrivacy);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinancePayrollPrivacy);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanRejectFinancePayrollPrivacy);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinanceStaffProvisions);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanCreateFinanceStaffProvision);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinanceStaffProvision);

@@ -7,10 +7,14 @@ public partial class ApplicationDbContext
 {
     private static void ConfigureFinancePayroll(ModelBuilder builder)
     {
-        builder.Entity<FinanceCompany>(company =>
+        builder.Entity<FinancePayrollGroupChange>(change =>
         {
-            company.Property(item => item.PayrollSmallestGroup).HasDefaultValue(5);
-            company.ToTable(table => table.HasCheckConstraint("CK_FinanceCompanies_PayrollSmallestGroup", "\"PayrollSmallestGroup\" >= 3"));
+            change.ToTable(table => table.HasCheckConstraint("CK_FinancePayrollGroupChanges_People", "\"People\" BETWEEN 3 AND 100 AND \"People\" <> \"OldPeople\""));
+            change.HasIndex(item => item.CompanyId).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinancePayrollGroupChanges_OneWaiting");
+            change.HasIndex(item => new { item.CompanyId, item.DecidedAt });
+            change.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinancePayroll>(payroll =>
         {
@@ -22,7 +26,8 @@ public partial class ApplicationDbContext
             payroll.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
             // A payroll that waits or is approved. A rejected or reversed one leaves room for the right one.
             const string live = "\"Status\" IN (0, 1)";
-            payroll.HasIndex(item => new { item.CompanyId, item.RunId }).IsUnique().HasFilter($"{live} AND \"RunId\" IS NOT NULL").HasDatabaseName("IX_FinancePayrolls_OneLiveRun");
+            // ORYX has one payroll, so a run belongs in the books of one company only.
+            payroll.HasIndex(item => item.RunId).IsUnique().HasFilter($"{live} AND \"RunId\" IS NOT NULL").HasDatabaseName("IX_FinancePayrolls_OneLiveRun");
             payroll.HasIndex(item => new { item.CompanyId, item.Fingerprint }).IsUnique().HasFilter(live).HasDatabaseName("IX_FinancePayrolls_OneLiveFile");
             payroll.HasIndex(item => new { item.CompanyId, item.Reference }).IsUnique().HasFilter(live).HasDatabaseName("IX_FinancePayrolls_OneLiveReference");
             payroll.HasIndex(item => new { item.CompanyId, item.StaffGroup, item.PeriodStart, item.PeriodEnd }).IsUnique().HasFilter($"{live} AND \"Kind\" = 0").HasDatabaseName("IX_FinancePayrolls_OneLiveRegular");
@@ -55,7 +60,8 @@ public partial class ApplicationDbContext
             provision.Property(item => item.Amount).HasPrecision(29, 10);
             provision.ToTable(table => table.HasCheckConstraint("CK_FinanceStaffProvisions_Amount", "\"Amount\" >= 0 AND \"People\" >= 3"));
             provision.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
-            provision.HasIndex(item => new { item.CompanyId, item.Kind, item.Date }).IsUnique().HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceStaffProvisions_OneLivePerDay");
+            provision.HasIndex(item => new { item.CompanyId, item.Kind }).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceStaffProvisions_OneWaiting");
+            provision.HasIndex(item => new { item.CompanyId, item.Kind, item.Date });
             provision.HasIndex(item => item.EventId).IsUnique();
             provision.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             provision.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);

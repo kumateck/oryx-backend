@@ -161,16 +161,36 @@ public class FinancePayrollController(FinancePayrolls payrolls, FinancePayrollSe
     public async Task<IResult> SaveFinancePayDepartment(Guid companyId, [FromBody] SaveFinancePayDepartmentRequest request) =>
         Answer(await setup.SaveDepartment(companyId, request, Actor));
 
-    /// <summary>The fewest people a payroll figure may stand for.</summary>
-    [HttpPut("setup/smallest-group")]
+    /// <summary>Asks for another number of people a payroll figure must stand for. It waits for another person.</summary>
+    [HttpPost("setup/smallest-group")]
     [Authorize(PermissionKeys.CanEditFinancePayrollPrivacy)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(int))]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IResult> SetFinancePayrollPrivacy(Guid companyId, [FromBody] SetFinancePayrollPrivacyRequest request) =>
-        Answer(await setup.SetSmallestGroup(companyId, request, Actor));
+    public async Task<IResult> ChangeFinancePayrollPrivacy(Guid companyId, [FromBody] ChangeFinancePayrollPrivacyRequest request) =>
+        Answer(await setup.AskSmallestGroup(companyId, request, Actor));
+
+    [HttpPost("setup/smallest-group/{id:guid}/approve")]
+    [Authorize(PermissionKeys.CanApproveFinancePayrollPrivacy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ApproveFinancePayrollPrivacy(Guid companyId, Guid id, [FromBody] FinanceDecisionRequest request) =>
+        Answer(await setup.DecideSmallestGroup(companyId, id, FinanceDecision.Approved, request, Actor));
+
+    [HttpPost("setup/smallest-group/{id:guid}/reject")]
+    [Authorize(PermissionKeys.CanRejectFinancePayrollPrivacy)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RejectFinancePayrollPrivacy(Guid companyId, Guid id, [FromBody] FinanceDecisionRequest request) =>
+        Answer(await setup.DecideSmallestGroup(companyId, id, FinanceDecision.Rejected, request, Actor));
 
     /// <summary>What is set aside for leave and the end of service.</summary>
     [HttpGet("provisions")]

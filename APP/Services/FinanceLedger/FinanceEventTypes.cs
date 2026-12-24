@@ -6,6 +6,13 @@ namespace APP.Services.FinanceLedger;
 /// <summary>The kinds of fact finance understands and the amounts each may carry.</summary>
 public static partial class FinanceEventTypes
 {
+    /// <summary>The amounts of an approved payroll, by the use of the account that holds the debt. It stands first, because the list below reads it.</summary>
+    public static readonly IReadOnlyDictionary<FinanceAccountRole, string> PayrollDebts = new Dictionary<FinanceAccountRole, string>
+    {
+        [FinanceAccountRole.NetPayOwed] = "netPay", [FinanceAccountRole.StaffIncomeTax] = "incomeTax", [FinanceAccountRole.SocialSecurity] = "socialSecurity", [FinanceAccountRole.SecondPension] = "secondPension",
+        [FinanceAccountRole.ThirdPension] = "thirdPension", [FinanceAccountRole.OtherPayDeductions] = "otherDeductions", [FinanceAccountRole.StaffLoans] = "staffLoans",
+    };
+
     public static readonly IReadOnlyDictionary<FinanceEventType, string[]> Amounts = new Dictionary<FinanceEventType, string[]>
     {
         [FinanceEventType.MoneyIntroduced] = ["value"], [FinanceEventType.GoodsReceived] = ["value"], [FinanceEventType.SupplierInvoiced] = ["value"],
@@ -22,13 +29,6 @@ public static partial class FinanceEventTypes
     };
 
     private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
-
-    /// <summary>The amounts of an approved payroll, by the use of the account that holds the debt.</summary>
-    public static readonly IReadOnlyDictionary<FinanceAccountRole, string> PayrollDebts = new Dictionary<FinanceAccountRole, string>
-    {
-        [FinanceAccountRole.NetPayOwed] = "netPay", [FinanceAccountRole.StaffIncomeTax] = "incomeTax", [FinanceAccountRole.SocialSecurity] = "socialSecurity", [FinanceAccountRole.SecondPension] = "secondPension",
-        [FinanceAccountRole.ThirdPension] = "thirdPension", [FinanceAccountRole.OtherPayDeductions] = "otherDeductions", [FinanceAccountRole.StaffLoans] = "staffLoans",
-    };
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";

@@ -93,7 +93,8 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
     /// <param name="byHand">A person can always name the customer or supplier, so must. A fact without a name still posts and shows as not named.</param>
     internal async Task<Result<FinanceEntry>> Compose(Guid companyId, Guid requestId, DateOnly date, string reason, List<CreateFinanceEntryLineRequest> lines, Guid actor, Guid? differenceAccount = null, bool byHand = false)
     {
-        if (lines.Count is < 2 or > 500) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
+        // One line is enough when a difference account takes the other side, as for an exchange difference on a payroll debt.
+        if (lines.Count > 500 || lines.Count < (differenceAccount is null ? 2 : 1)) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
         if (lines.Any(line => !Enum.IsDefined(line.Side) || line.Amount <= 0 || line.Amount > Largest || decimal.Round(line.Amount, 10) != line.Amount))
             return Error.Validation("FinanceLedger.Amount", "Every line needs debit or credit and an amount above zero with at most 10 decimals.");
         if (lines.Any(line => line.Note?.Trim().Length > 300)) return Error.Validation("FinanceLedger.Note", "Keep each line note within 300 characters.");
