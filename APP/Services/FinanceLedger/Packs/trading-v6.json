@@ -10,7 +10,7 @@
     "When a payment is matched with a document recorded at another exchange rate, the difference is posted to exchange gains and losses.",
     "ORYX works out the cost of goods from the batches. A bill that arrives late follows the goods to where they are: in stock, sold or lost.",
     "Expenses of staff, petty cash, bills for services and costs paid ahead go to the account of their type of expense. What staff paid is owed to them; what they were given stays an advance until they account for it.",
-    "Costs a person paid from an advance keep the exchange rate of the advance. This is a working default for the company's accountant to confirm."
+    "Costs a person paid from an advance keep the exchange rate of the advance, unless the expense rules of the company say that they take the rate of the claim."
   ],
   "sources": [
     "ORYX working default WD05, for the company's accountant to confirm",

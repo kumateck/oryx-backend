@@ -25,13 +25,13 @@ public class FinancePackTests
             ["pharmaceutical-v3"] = "071208EE0D103F43",
             ["pharmaceutical-v4"] = "4E3BDBA9DA2C859A",
             ["pharmaceutical-v5"] = "0B82B6F72589EA6C",
-            ["pharmaceutical-v6"] = "06B6140B0EC2C827",
+            ["pharmaceutical-v6"] = "62AD0CB7AEF952D4",
             ["trading-v1"] = "22BFAD1E04A8953A",
             ["trading-v2"] = "D87AF10D0B488EF2",
             ["trading-v3"] = "E7ADD91B5DD116C5",
             ["trading-v4"] = "DBB2D5761A3654FF",
             ["trading-v5"] = "8B262C6AC2BF801F",
-            ["trading-v6"] = "CB2906B55DF3FBC4",
+            ["trading-v6"] = "FFC7C5422FD67DE1",
         };
         var assembly = typeof(FinancePacks).Assembly;
         var files = assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinancePacks/")).ToDictionary(name => name["FinancePacks/".Length..], name =>
@@ -186,7 +186,7 @@ public abstract class FinanceCompanySetupRules
         var after = Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(7), Books.Maker)));
         Assert.True(after.Ready);
         // Both people hold every key, so the overlap is shown but stops nothing; nobody has reviewed the packs.
-        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates],
+        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates, FinanceCheckCode.ExpenseSetup],
             after.Checks.Where(item => item.State == FinanceCheckState.Attention).Select(item => item.Code).Order());
         Assert.False(Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(8), Books.Maker))).Ready);
         Assert.Equal(FinanceCheckState.Attention, (await Checks(id, new(2027, 1, 1)))[FinanceCheckCode.OpenMonth]);
