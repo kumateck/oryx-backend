@@ -1475,6 +1475,34 @@ public static class PermissionKeys
     public const string CanViewFinanceBankTransfers = "CanViewFinanceBankTransfers";
     /// <summary>Record money moved between two bank accounts of the company.</summary>
     public const string CanRecordFinanceBankTransfer = "CanRecordFinanceBankTransfer";
+    /// <summary>See what a company chose about payments: waiting days and which steps need a second person.</summary>
+    public const string CanViewFinancePaymentSettings = "CanViewFinancePaymentSettings";
+    /// <summary>Ask for other payment settings. Another person approves them.</summary>
+    public const string CanEditFinancePaymentSettings = "CanEditFinancePaymentSettings";
+    /// <summary>Approve payment settings another person asked for.</summary>
+    public const string CanApproveFinancePaymentSettings = "CanApproveFinancePaymentSettings";
+    /// <summary>Reject payment settings.</summary>
+    public const string CanRejectFinancePaymentSettings = "CanRejectFinancePaymentSettings";
+    /// <summary>See how the payment file of a bank account is set up.</summary>
+    public const string CanViewFinancePaymentFileSetups = "CanViewFinancePaymentFileSetups";
+    /// <summary>Ask for another payment file set-up of a bank account. Another person approves it.</summary>
+    public const string CanEditFinancePaymentFileSetup = "CanEditFinancePaymentFileSetup";
+    /// <summary>Approve a payment file set-up another person asked for.</summary>
+    public const string CanApproveFinancePaymentFileSetup = "CanApproveFinancePaymentFileSetup";
+    /// <summary>Reject a payment file set-up.</summary>
+    public const string CanRejectFinancePaymentFileSetup = "CanRejectFinancePaymentFileSetup";
+    /// <summary>See receipts that wait for a second person.</summary>
+    public const string CanViewWaitingFinanceReceipts = "CanViewWaitingFinanceReceipts";
+    /// <summary>Approve a receipt another person recorded, which posts it.</summary>
+    public const string CanApproveFinanceReceipt = "CanApproveFinanceReceipt";
+    /// <summary>Reject a receipt that waits for approval.</summary>
+    public const string CanRejectFinanceReceipt = "CanRejectFinanceReceipt";
+    /// <summary>See bank transfers that wait for a second person.</summary>
+    public const string CanViewWaitingFinanceBankTransfers = "CanViewWaitingFinanceBankTransfers";
+    /// <summary>Approve a bank transfer another person recorded, which posts it.</summary>
+    public const string CanApproveFinanceBankTransfer = "CanApproveFinanceBankTransfer";
+    /// <summary>Reject a bank transfer that waits for approval.</summary>
+    public const string CanRejectFinanceBankTransfer = "CanRejectFinanceBankTransfer";
     /// <summary>Prepare the reconciliation of a bank account. Another person approves it.</summary>
     public const string CanPrepareFinanceBankReconciliation = "CanPrepareFinanceBankReconciliation";
     /// <summary>Approve a bank reconciliation another person prepared.</summary>
@@ -3133,6 +3161,20 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Bank Reconciliation", PermissionKeys.CanExplainFinanceBankLine);
         addPermission(PermissionModules.Finance, "Ledger Bank Transfers", PermissionKeys.CanViewFinanceBankTransfers);
         addPermission(PermissionModules.Finance, "Ledger Bank Transfers", PermissionKeys.CanRecordFinanceBankTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Payment Settings", PermissionKeys.CanViewFinancePaymentSettings);
+        addPermission(PermissionModules.Finance, "Ledger Payment Settings", PermissionKeys.CanEditFinancePaymentSettings);
+        addPermission(PermissionModules.Finance, "Ledger Payment Settings", PermissionKeys.CanApproveFinancePaymentSettings);
+        addPermission(PermissionModules.Finance, "Ledger Payment Settings", PermissionKeys.CanRejectFinancePaymentSettings);
+        addPermission(PermissionModules.Finance, "Ledger Payment Files", PermissionKeys.CanViewFinancePaymentFileSetups);
+        addPermission(PermissionModules.Finance, "Ledger Payment Files", PermissionKeys.CanEditFinancePaymentFileSetup);
+        addPermission(PermissionModules.Finance, "Ledger Payment Files", PermissionKeys.CanApproveFinancePaymentFileSetup);
+        addPermission(PermissionModules.Finance, "Ledger Payment Files", PermissionKeys.CanRejectFinancePaymentFileSetup);
+        addPermission(PermissionModules.Finance, "Ledger Receipts", PermissionKeys.CanViewWaitingFinanceReceipts);
+        addPermission(PermissionModules.Finance, "Ledger Receipts", PermissionKeys.CanApproveFinanceReceipt);
+        addPermission(PermissionModules.Finance, "Ledger Receipts", PermissionKeys.CanRejectFinanceReceipt);
+        addPermission(PermissionModules.Finance, "Ledger Bank Transfers", PermissionKeys.CanViewWaitingFinanceBankTransfers);
+        addPermission(PermissionModules.Finance, "Ledger Bank Transfers", PermissionKeys.CanApproveFinanceBankTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Bank Transfers", PermissionKeys.CanRejectFinanceBankTransfer);
         addPermission(PermissionModules.Finance, "Ledger Bank Reconciliation", PermissionKeys.CanPrepareFinanceBankReconciliation);
         addPermission(PermissionModules.Finance, "Ledger Bank Reconciliation", PermissionKeys.CanApproveFinanceBankReconciliation);
         addPermission(PermissionModules.Finance, "Ledger Bank Reconciliation", PermissionKeys.CanRejectFinanceBankReconciliation);

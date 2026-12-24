@@ -131,6 +131,8 @@ public sealed class FinanceBankAccounts(ApplicationDbContext db)
             if (bank.Status != FinanceDecision.Approved || bank.ClosedAt is not null) return Error.Conflict("FinanceLedger.BankAccountOff", "Only an approved, open bank account can be closed.");
             if (await db.FinancePayments.AnyAsync(item => item.Run.BankAccountId == id && (item.Status == FinancePaymentStatus.Proposed || item.Status == FinancePaymentStatus.Approved || item.Status == FinancePaymentStatus.Sent)))
                 return Error.Conflict("FinanceLedger.BankAccountBusy", "Payments from this account are not finished yet.");
+            if (await db.FinanceMoneyRequests.AnyAsync(item => (item.BankAccountId == id || item.ToBankAccountId == id) && item.Status == FinanceDecision.AwaitingApproval))
+                return Error.Conflict("FinanceLedger.BankAccountBusy", "A receipt or a transfer of this account waits for approval. Decide it first.");
             (bank.ClosedAt, bank.ClosedById) = (DateTime.UtcNow, actor);
             return null;
         });

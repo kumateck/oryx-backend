@@ -27,10 +27,10 @@ public class FinanceBankController(FinanceReceipts receipts, FinanceBankStatemen
     public async Task<IResult> GetFinanceReceipts(Guid companyId, [FromQuery] Guid? bankAccountId = null, [FromQuery] string searchQuery = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         Answer(await receipts.List(companyId, bankAccountId, searchQuery, page, pageSize, Actor));
 
-    /// <summary>Records money from a customer, and posts it.</summary>
+    /// <summary>Records money from a customer, and posts it unless the company asks for a second person.</summary>
     [HttpPost("companies/{companyId:guid}/receipts")]
     [Authorize(PermissionKeys.CanRecordFinanceReceipt)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinanceMoneyRecordedDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -54,10 +54,10 @@ public class FinanceBankController(FinanceReceipts receipts, FinanceBankStatemen
     public async Task<IResult> GetFinanceBankTransfers(Guid companyId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
         Answer(await receipts.Transfers(companyId, page, pageSize, Actor));
 
-    /// <summary>Records money moved between two bank accounts, and posts it.</summary>
+    /// <summary>Records money moved between two bank accounts, and posts it unless the company asks for a second person.</summary>
     [HttpPost("companies/{companyId:guid}/bank-transfers")]
     [Authorize(PermissionKeys.CanRecordFinanceBankTransfer)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinanceMoneyRecordedDto))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

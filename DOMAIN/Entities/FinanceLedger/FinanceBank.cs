@@ -130,6 +130,9 @@ public class FinancePaymentRun
     [StringLength(500)] public string DecisionReason { get; set; }
     /// <summary>The file for the bank. It is made again from the same records and must give the same fingerprint.</summary>
     public FinancePaymentFileFormat? FileFormat { get; set; }
+    /// <summary>The set-up it was made with, or null for the standard file.</summary>
+    public Guid? FileSetupId { get; set; }
+    public FinancePaymentFileSetup FileSetup { get; set; }
     [StringLength(64)] public string FileHash { get; set; }
     public DateTime? FileMadeAt { get; set; }
     public Guid? FileMadeById { get; set; }

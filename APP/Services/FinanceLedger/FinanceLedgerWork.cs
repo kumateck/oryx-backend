@@ -12,8 +12,6 @@ public sealed class FinanceLedgerOptions
 {
     public const string Section = "FinanceLedger";
     public bool Enabled { get; set; }
-    /// <summary>Days between the approval of a supplier's bank details and the first payment to them. A working default, for the company to confirm.</summary>
-    public int NewBankDetailDays { get; set; } = 3;
 }
 
 /// <summary>Runs one ledger change: one at a time for each company, in one transaction, after reloading the person's rights.</summary>

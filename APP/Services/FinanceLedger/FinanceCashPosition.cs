@@ -6,18 +6,18 @@ using SHARED;
 namespace APP.Services.FinanceLedger;
 
 /// <summary>
-/// What is in the bank accounts and what open invoices and bills will bring and take in the next 13 weeks, by currency. It is worked out
+/// What is in the bank accounts and what open invoices and bills will bring and take in the next weeks, by currency. It is worked out
 /// from what is recorded only: wages, taxes and loans are not in it until they are bills. See docs/finance-ledger.md.
 /// </summary>
 public sealed class FinanceCashPosition(ApplicationDbContext db, FinanceLedgerService ledger)
 {
-    public const int Weeks = 13;
     private static readonly FinancePaymentStatus[] UnderWay = [FinancePaymentStatus.Approved, FinancePaymentStatus.Sent];
     private static readonly FinanceAccountRole?[] Uses = [FinanceAccountRole.Customers, FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors];
 
     public async Task<Result<FinanceCashPositionDto>> Get(Guid companyId, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var weeks = (await FinancePaymentSetup.Settings(db, companyId)).ForecastWeeks;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         var banks = await db.FinanceBankAccounts.AsNoTracking().Include(item => item.Currency).Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.ClosedAt == null).OrderBy(item => item.Name).ThenBy(item => item.Id).ToListAsync();
@@ -50,8 +50,8 @@ public sealed class FinanceCashPosition(ApplicationDbContext db, FinanceLedgerSe
         var currencies = await db.Currencies.AsNoTracking().Where(item => used.Contains(item.Id)).OrderBy(item => item.Name).ThenBy(item => item.Id).ToListAsync();
         foreach (var currency in currencies)
         {
-            var row = new FinanceCashForecastDto { Currency = Option(currency), Balance = answer.Accounts.Where(item => item.Currency.Id == currency.Id).Sum(item => item.LedgerBalance), Weeks = Enumerable.Range(0, Weeks).Select(week => new FinanceCashWeekDto { Start = today.AddDays(7 * week) }).ToList() };
-            foreach (var payment in payments.Where(item => item.CurrencyId == currency.Id)) row.Weeks[Math.Clamp((payment.PayDate.DayNumber - today.DayNumber) / 7, 0, Weeks - 1)].OutInPayments += payment.Amount;
+            var row = new FinanceCashForecastDto { Currency = Option(currency), Balance = answer.Accounts.Where(item => item.Currency.Id == currency.Id).Sum(item => item.LedgerBalance), Weeks = Enumerable.Range(0, weeks).Select(week => new FinanceCashWeekDto { Start = today.AddDays(7 * week) }).ToList() };
+            foreach (var payment in payments.Where(item => item.CurrencyId == currency.Id)) row.Weeks[Math.Clamp((payment.PayDate.DayNumber - today.DayNumber) / 7, 0, weeks - 1)].OutInPayments += payment.Amount;
             foreach (var item in items.Where(item => item.CurrencyId == currency.Id))
             {
                 var open = Math.Max(0, item.CurrencyAmount - Math.Abs(item.Taken) - reserved.GetValueOrDefault(item.Id));
@@ -61,12 +61,12 @@ public sealed class FinanceCashPosition(ApplicationDbContext db, FinanceLedgerSe
                 else if (item.Customer)
                 {
                     if (days < 0) row.LateFromCustomers += open;
-                    if (week >= Weeks) row.LaterIn += open; else row.Weeks[week].In += open;
+                    if (week >= weeks) row.LaterIn += open; else row.Weeks[week].In += open;
                 }
                 else
                 {
                     if (days < 0) row.LateToSuppliers += open;
-                    if (week >= Weeks) row.LaterOut += open; else row.Weeks[week].OutDue += open;
+                    if (week >= weeks) row.LaterOut += open; else row.Weeks[week].OutDue += open;
                 }
             }
             var closing = row.Balance;

@@ -2,21 +2,20 @@ using APP.Utils;
 using DOMAIN.Entities.FinanceLedger;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using SHARED;
 
 namespace APP.Services.FinanceLedger;
 
 /// <summary>
 /// Where suppliers are paid. There is one way in and no setting that skips it: one person asks, another calls the supplier and
-/// approves, and the first payment waits some days. The number in use never changes; a new one takes its place.
+/// approves, and the first payment waits the days the company chose. The number in use never changes; a new one takes its place.
 /// </summary>
-public sealed class FinancePartyBankDetails(ApplicationDbContext db, IOptions<FinanceLedgerOptions> options)
+public sealed class FinancePartyBankDetails(ApplicationDbContext db)
 {
     private static readonly Error NoDetail = Error.NotFound("FinanceLedger.BankDetail", "The bank details were not found.");
 
     /// <summary>The first day a payment can go to these details.</summary>
-    internal static DateOnly UsableFrom(DateTime approvedAt, FinanceLedgerOptions options) => DateOnly.FromDateTime(approvedAt).AddDays(Math.Max(0, options.NewBankDetailDays));
+    internal static DateOnly UsableFrom(DateTime approvedAt, int days) => DateOnly.FromDateTime(approvedAt).AddDays(days);
 
     public async Task<Result<Paginateable<List<FinancePartyBankDetailDto>>>> List(Guid companyId, Guid? partyId, FinanceDecision? status, bool endedToo, string searchQuery, int page, int pageSize, Guid actor)
     {
@@ -31,10 +30,11 @@ public sealed class FinancePartyBankDetails(ApplicationDbContext db, IOptions<Fi
             Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
             DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt, DecisionReason = item.DecisionReason, EndedAt = item.EndedAt, EndReason = item.EndReason,
         }), page, pageSize);
+        var days = (await FinancePaymentSetup.Settings(db, companyId)).NewBankDetailDays;
         foreach (var item in found.Data)
         {
             if (item.Status != FinanceDecision.Rejected && item.EndedAt is null) item.Warnings = await Warnings(companyId, item.PartyId, item.MaskedNumber);
-            if (item.Status == FinanceDecision.Approved) item.UsableFrom = UsableFrom(item.DecidedAt!.Value, options.Value);
+            if (item.Status == FinanceDecision.Approved) item.UsableFrom = UsableFrom(item.DecidedAt!.Value, days);
             item.MaskedNumber = FinanceBankAccounts.Mask(item.MaskedNumber);
         }
         return found;

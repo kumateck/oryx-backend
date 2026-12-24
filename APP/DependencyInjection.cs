@@ -126,6 +126,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinancePaymentRuns>();
         services.AddScoped<APP.Services.FinanceLedger.FinancePayments>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceReceipts>();
+        services.AddScoped<APP.Services.FinanceLedger.FinancePaymentSetup>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBankStatements>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBankMatching>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBankReconciliations>();

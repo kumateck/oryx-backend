@@ -2,7 +2,6 @@ using APP.Utils;
 using DOMAIN.Entities.FinanceLedger;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using SHARED;
 
 namespace APP.Services.FinanceLedger;
@@ -11,7 +10,7 @@ namespace APP.Services.FinanceLedger;
 /// What happens to approved payments: the file for the bank, sending, and what the bank did with them. Only a payment a person
 /// confirms as paid reaches the ledger, in the same transaction, so a payment is never "paid" without its entry.
 /// </summary>
-public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerService ledger, FinanceEvents events, FinanceOpenItems items, IOptions<FinanceLedgerOptions> options)
+public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerService ledger, FinanceEvents events, FinanceOpenItems items)
 {
     private static readonly Error NoPayment = Error.NotFound("FinanceLedger.Payment", "The payment was not found.");
 
@@ -23,22 +22,27 @@ public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerServic
             if (run is null) return FinancePaymentRuns.NoRun;
             if (run.FileMadeAt is null)
             {
-                if (!Enum.IsDefined(request.Format)) return Error.Validation("FinanceLedger.FileFormat", "Choose the format your bank reads.");
+                var setup = await FinancePaymentSetup.File(db, run.BankAccountId);
+                if (setup is not null && request.Format is not null && request.Format != setup.Format) return Error.Conflict("FinanceLedger.FileFormat", "This bank account has a payment file set-up of its own. Refresh and try again.");
+                var format = setup?.Format ?? request.Format ?? FinancePaymentFileFormat.Csv;
+                if (!Enum.IsDefined(format)) return Error.Validation("FinanceLedger.FileFormat", "Choose the format your bank reads.");
                 if (run.Status != FinanceDecision.Approved) return Error.Conflict("FinanceLedger.NotApproved", "Another person must approve the run first.");
                 if (run.Method == FinancePaymentMethod.Cheque) return Error.Conflict("FinanceLedger.FileMethod", "Cheques are written by hand, so there is no file. Record each cheque number instead.");
                 var ready = run.Payments.Where(item => item.Status == FinancePaymentStatus.Approved).ToList();
                 if (ready.Count == 0) return Error.Conflict("FinanceLedger.PaymentStep", "No approved payment of this run waits to be sent.");
+                if (FinancePaymentFiles.NeedsCurrency(setup) && ready.Any(item => item.CurrencyId != run.BankAccount.CurrencyId))
+                    return Error.Conflict("FinanceLedger.FileCurrency", "This run has payments in another currency, and the payment file of this bank account has no column for the currency. Add the column first.");
                 var now = Now();
                 if (await ToBank(companyId, run, ready, now) is { } refused) return refused;
                 foreach (var payment in ready) (payment.Status, payment.SentAt, payment.SentById) = (FinancePaymentStatus.Sent, now, actor);
-                (run.FileFormat, run.FileMadeAt, run.FileMadeById) = (request.Format, now, actor);
-                var made = File(run);
+                (run.FileFormat, run.FileSetupId, run.FileMadeAt, run.FileMadeById) = (format, setup?.Id, now, actor);
+                var made = File(run, setup);
                 if (made.IsFailure) return made.Error;
                 run.FileHash = made.Value.Hash;
                 await db.SaveChangesAsync();
                 return made;
             }
-            var again = File(run);
+            var again = File(run, await db.FinancePaymentFileSetups.AsNoTracking().FirstOrDefaultAsync(item => item.Id == run.FileSetupId));
             if (again.IsFailure) return again.Error;
             return again.Value.Hash == run.FileHash ? again : Error.Conflict("FinanceLedger.FileChanged", "This file can no longer be made exactly as it was. Use the file you already have.");
         });
@@ -90,6 +94,8 @@ public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerServic
             if (payments.Count != ids.Count) return NoPayment;
             if (payments.FirstOrDefault(item => item.Status != FinancePaymentStatus.Sent) is { } wrong)
                 return Error.Conflict("FinanceLedger.PaymentStep", wrong.Status == FinancePaymentStatus.Paid ? $"Payment {wrong.Number} is already confirmed." : $"Payment {wrong.Number} is not with the bank.");
+            if (payments.Any(item => item.Run.DecidedById == actor) && !(await FinancePaymentSetup.Settings(db, companyId)).ApproverMayConfirm)
+                return Error.Forbidden("FinanceLedger.OwnWork", "In this company the person who approved a payment run does not confirm its payments. Another person must do it.");
             if (payments.DistinctBy(item => item.Run.BankAccountId).Count() != 1) return Error.Validation("FinanceLedger.Payment", "Choose payments from one bank account.");
             var bank = await db.FinanceBankAccounts.AsNoTracking().SingleAsync(item => item.Id == payments[0].Run.BankAccountId);
             var reference = FinanceBankAccounts.Text(request.BankReference);
@@ -221,13 +227,13 @@ public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerServic
     private async Task<Error> ToBank(Guid companyId, FinancePaymentRun run, List<FinancePayment> payments, DateTime now)
     {
         var bank = await FinanceBankAccounts.InUse(db, companyId, run.BankAccountId);
-        return bank.IsFailure ? bank.Error : await FinancePaymentRules.Refused(db, ledger, options.Value, run, bank.Value, payments, DateOnly.FromDateTime(now), true);
+        return bank.IsFailure ? bank.Error : await FinancePaymentRules.Refused(db, ledger, run, bank.Value, payments, DateOnly.FromDateTime(now), true);
     }
 
     /// <summary>The database keeps microseconds, so the time is cut to them before it is compared later.</summary>
     private static DateTime Now() { var now = DateTime.UtcNow; return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)); }
 
-    private static Result<FinancePaymentFileDto> File(FinancePaymentRun run)
+    private static Result<FinancePaymentFileDto> File(FinancePaymentRun run, FinancePaymentFileSetup setup)
     {
         var lines = new List<FinancePaymentFileLine>();
         foreach (var payment in run.Payments.Where(item => item.SentAt == run.FileMadeAt && item.SentAt != null).OrderBy(item => item.Order))
@@ -238,7 +244,7 @@ public sealed class FinancePayments(ApplicationDbContext db, FinanceLedgerServic
         }
         if (FinanceBankBooks.Code(run.BankAccount.Currency) is not { } own) return NoCode(run.BankAccount.Currency.Name);
         var (id, sent) = ($"PAY{run.Number:000000}", DateOnly.FromDateTime(run.FileMadeAt!.Value));
-        var content = FinancePaymentFiles.Write(run.FileFormat!.Value, new(id, run.Company.LegalName, run.BankAccount.AccountNumber, run.BankAccount.Swift, own, run.PayDate > sent ? run.PayDate : sent, run.DecidedAt!.Value), lines);
+        var content = FinancePaymentFiles.Write(run.FileFormat!.Value, setup, new(id, run.Company.LegalName, run.BankAccount.AccountNumber, run.BankAccount.Swift, own, run.PayDate > sent ? run.PayDate : sent, run.DecidedAt!.Value), lines);
         return new FinancePaymentFileDto { FileName = FinancePaymentFiles.Name(id, run.FileFormat.Value), Content = content, Hash = FinancePaymentFiles.Hash(content) };
     }
 

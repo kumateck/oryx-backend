@@ -94,9 +94,9 @@ public sealed class FinanceStatementFileTests
         List<FinancePaymentFileLine> lines = [new("PAY000001-01", 1_234.5m, "GHS", "=HYPERLINK(1)", "GH12EXBK000000012345", "Supplier Bank", "Main", null, "B-1, B-2"), new("PAY000001-02", 10, "USD", "Seller <Ltd>", "444555666", "Supplier Bank", null, "EXBKGHAC", null)];
         try
         {
-            var first = Enum.GetValues<FinancePaymentFileFormat>().Select(format => FinancePaymentFiles.Write(format, head, lines)).ToList();
+            var first = Enum.GetValues<FinancePaymentFileFormat>().Select(format => FinancePaymentFiles.Write(format, null, head, lines)).ToList();
             CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-            Assert.Equal(first, Enum.GetValues<FinancePaymentFileFormat>().Select(format => FinancePaymentFiles.Write(format, head, lines)));
+            Assert.Equal(first, Enum.GetValues<FinancePaymentFileFormat>().Select(format => FinancePaymentFiles.Write(format, null, head, lines)));
             Assert.Contains("PAY000001-01,2026-01-05,0099123456,'=HYPERLINK(1),Supplier Bank,Main,,GH12EXBK000000012345,GHS,1234.50,\"B-1, B-2\"\r\n", first[0]);
             var file = XDocument.Load(new MemoryStream(Encoding.UTF8.GetBytes(first[1])));
             XNamespace name = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.03";
@@ -104,6 +104,36 @@ public sealed class FinanceStatementFileTests
             Assert.Equal(["1244.50", "1234.50", "10.00"], file.Descendants(name + "CtrlSum").Select(item => item.Value));
             Assert.Equal("GH12EXBK000000012345", file.Descendants(name + "IBAN").Single().Value);
             Assert.Contains("Seller <Ltd>", file.Descendants(name + "Nm").Select(item => item.Value));
+        }
+        finally { CultureInfo.CurrentCulture = culture; }
+    }
+
+    [Fact]
+    public void A_payment_file_follows_the_set_up_of_the_bank_in_every_choice_offered()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        FinancePaymentFileHead head = new("PAY000001", "Example", "0099123456", "EXBKGHAC", "GHS", Day(2, 5), new(2026, 1, 4, 10, 0, 0, DateTimeKind.Utc));
+        List<FinancePaymentFileLine> lines = [new("PAY000001-01", 1_234.5m, "GHS", "=SUM(1)", "444555666", "A,B;C|D\tE", null, "EXBKGHAC", "\"Quoted\"")];
+        FinancePaymentFileSetup Csv(string separator, string date, bool headings = false) => new()
+        {
+            Separator = separator, DateFormat = date, HasHeadings = headings,
+            Columns = [new() { Field = FinancePaymentFileField.Amount, Heading = "+Amount" }, new() { Field = FinancePaymentFileField.Bank, Heading = $"Bank{separator}name" }, new() { Field = FinancePaymentFileField.PayTo, Heading = "Name" }, new() { Field = FinancePaymentFileField.Day, Heading = "Date" }, new() { Field = FinancePaymentFileField.For, Heading = "Text" }],
+        };
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            foreach (var separator in FinancePaymentFiles.Separators)
+                Assert.Equal(string.Join(separator, "'+Amount", $"\"Bank{separator}name\"", "Name", "Date", "Text") + "\r\n" + string.Join(separator, "1234.50", "\"A,B;C|D\tE\"", "'=SUM(1)", "05/02/2026", "\"\"\"Quoted\"\"\"") + "\r\n",
+                    FinancePaymentFiles.Write(FinancePaymentFileFormat.Csv, Csv(separator, "dd/MM/yyyy", true), head, lines));
+            Assert.Equal(["2026-02-05", "20260205", "05/02/2026", "05-02-2026", "05.02.2026", "02/05/2026"], FinancePaymentFiles.DateFormats.Select(date => FinancePaymentFiles.Write(FinancePaymentFileFormat.Csv, Csv(";", date), head, lines).Split(';')[^2]));
+            foreach (var (version, code, day) in new[] { ("pain.001.001.03", "BIC", "2026-02-05"), ("pain.001.001.09", "BICFI", "2026-02-05") })
+            {
+                var file = XDocument.Parse(FinancePaymentFiles.Write(FinancePaymentFileFormat.Iso20022, new() { Format = FinancePaymentFileFormat.Iso20022, MessageVersion = version }, head, lines));
+                XNamespace name = $"urn:iso:std:iso:20022:tech:xsd:{version}";
+                Assert.All(file.Descendants(), item => Assert.Equal(name, item.Name.Namespace));
+                Assert.Equal(2, file.Descendants(name + code).Count());
+                Assert.Equal((day, version.EndsWith("09")), (file.Descendants(name + "ReqdExctnDt").Single().Value, file.Descendants(name + "Dt").Any()));
+            }
         }
         finally { CultureInfo.CurrentCulture = culture; }
     }

@@ -185,20 +185,48 @@ ORYX **prepares payment files and keeps records. It never connects to a bank.** 
   account and every later change of its limits. Its name, number and currency never change; close it and add another one instead.
 - **Bank details of a supplier** (`bank-details`): one person enters them with the evidence, another approves them after calling somebody the company already knows, and writes
   down whom and when. The page warns when the number differs from the one used until now or belongs to somebody else. Approved details can be paid after some days
-  (`FinanceLedger:NewBankDetailDays`, 3 by default). New details replace the old ones only when they are approved.
+  (3 by default, a payment setting of the company). New details replace the old ones only when they are approved.
 - Account numbers are masked everywhere. Seeing a whole number needs a permission of its own. The activity log and the error log store **no request or response body** for addresses with a part
   that starts with `bank-`. Every address that carries a whole number has such a part.
 - **Payment run** (`payment-runs`): one person picks bills, or parts of bills, and another approves. ORYX makes one payment for each supplier, currency and account. What a payment takes
   is reserved until the bank paid or refused it: no other payment and no match by hand can take it too. Limits, holds and bank details are looked at when the run is prepared, approved and sent.
 - **Hold** (`payment-holds`): stops payment of one bill or of everything to a supplier, with a reason, until somebody releases it.
-- **Bank file** (`payment-runs/{id}/bank-file`): CSV or ISO 20022 (`pain.001.001.03`). A run has one file. Taking it again gives the same bytes, and ORYX keeps its SHA-256. `check` compares
+- **Bank file** (`payment-runs/{id}/bank-file`): CSV or ISO 20022, as the bank account is set up (see below). A run has one file. Taking it again gives the same bytes, and ORYX keeps its SHA-256. `check` compares
   a file with it, so a changed account number is found before the upload. Cheques go out without a file and each needs its number.
 - **Nothing is in the ledger until the bank paid.** Confirming posts the fact `SupplierPaid`, `CreditorPaid` or `CustomerPaid` on the day the bank took it, and matches the bills. A payment in another currency
-  needs the amount that really left the bank. It is refused when that is more than 20% away from the approved rate, because a slip would become a large exchange difference.
+  needs the amount that really left the bank. It is refused when that is far from the approved rate (20% by default, a payment setting), because a slip would become a large exchange difference.
 - **Failed:** the bank never paid. Nothing is posted and the bills can be paid again. **Returned:** the bank paid and the money came back. ORYX takes the matches back, posts the opposite and the
   bills are open again. Only a whole payment can be returned. The entry of a payment or receipt cannot be reversed by hand, because the payment would still say "paid".
 - **Money received** (`receipts`) names the customer and, when known, the invoices. The same reference, day and amount is refused twice. **Money between own accounts** (`bank-transfers`) goes through the
   account for money on its way, so both accounts are right on the days between.
+
+### What a company chooses
+
+Every change is a new version: one person asks, another approves, and the version in use counts until then. The newest approved version counts, older ones stay to read.
+
+- **Payment settings** (`payment-settings`), one set for each company:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Waiting days of new bank details | 3 (0 to 60) | Days between the approval of a supplier's details and the first payment to them. A change also counts for details approved before. |
+| Receipts need a second person | No | A receipt waits (`waiting-receipts`) and is posted when another person approves it. |
+| Transfers need a second person | No | The same for money between own accounts (`waiting-bank-transfers`). |
+| The approver of a run may confirm it | Yes | When off, the person who approved a payment run cannot record that the bank paid its payments. |
+| Days new bank details are pointed out | 30 (0 to 365) | A payment run shows for so long that the supplier's details are new. |
+| Difference from the approved rate | 20% (1 to 100) | What the bank moved for a payment or a transfer in another currency is refused when it is further from the approved rate. |
+| Days a match may be before and after | 120 (0 to 365) and 7 (0 to 60) | How far from a line of the bank an entry or a payment run is still suggested. A person decides. |
+| Weeks of the cash position | 13 (1 to 52) | How far the forecast looks ahead. What is due later stands in one sum. |
+| Days between agreements with the bank | 45 (1 to 366) | The setup page warns when a bank account was not agreed for longer. |
+
+- **Waiting receipts and transfers:** recording answers with `waits`. Nothing is in the ledger before the approval. Then everything is checked again, because an invoice may be paid or a month closed by then; what no longer fits stays waiting
+  until it is rejected with a reason. The entry names the person who recorded it. What already waits still needs its approval after the setting is turned off. Recording a return takes one person and its own key.
+- **Payment file set-up** (`bank-accounts/{id}/file-setups`), for each bank account:
+  - **CSV:** which columns, in what order and with what headings; the separator (comma, semicolon, tab or upright line); the form of dates (`yyyy-MM-dd`, `yyyyMMdd`, `dd/MM/yyyy`, `dd-MM-yyyy`, `dd.MM.yyyy`, `MM/dd/yyyy`); headings on the first line or not.
+    The account number and the amount must be there. Without a currency column, a run with another currency than the account's gets no file.
+  - **ISO 20022:** `pain.001.001.03` or `pain.001.001.09`.
+  - Without a set-up the person who makes the file chooses between the standard CSV file and `pain.001.001.03`. With one, the set-up decides. Amounts always have a point and two decimals, and text that starts like a formula always gets a quote mark in front.
+  - A run remembers the set-up its file was made with, so its file and its hash stay the same after the set-up changes.
+- **Always two people:** payment runs, bank accounts and their limits, bank details of suppliers, and every change of a setting or a payment file. The agreement with the bank takes two people as well.
 
 ### Statements and agreeing with the bank
 
@@ -208,7 +236,7 @@ ORYX **prepares payment files and keeps records. It never connects to a bank.** 
   without a person. A matched line of the bank can confirm a payment. A charge or interest is posted from its line. A line can be explained without an entry, with a reason.
 - **Agreement on any day** (`report`): the ledger balance, less what the bank does not have yet, plus what the books do not have yet, equals the statement. It is worked out from the dated lines, so an earlier day keeps its answer.
   One person prepares it and another approves. It then locks the statement lines and matches up to that day; only the newest can be opened again. A later entry in the agreed time shows as a change.
-- **Cash position** (`cash-position`): each account in the ledger and at the bank, payments under way, and thirteen weeks of what is due in and out by currency. Late items stand in the first week. Loans, wages and tax are not in it.
+- **Cash position** (`cash-position`): each account in the ledger and at the bank, payments under way, and the weeks ahead (13 by default, a payment setting) with what is due in and out by currency. Late items stand in the first week. Loans, wages and tax are not in it.
 
 ## What the database enforces
 
@@ -216,7 +244,7 @@ ORYX **prepares payment files and keeps records. It never connects to a bank.** 
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -237,9 +265,11 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Bank Accounts | `CanViewFinanceBankAccounts`, `CanCreateFinanceBankAccount`, `CanEditFinanceBankAccountLimits`, `CanApproveFinanceBankAccount`, `CanRejectFinanceBankAccount`, `CanCloseFinanceBankAccount`, `CanViewFinanceBankNumbers` |
 | Ledger Supplier Bank Details | `CanViewFinancePartyBankDetails`, `CanCreateFinancePartyBankDetail`, `CanApproveFinancePartyBankDetail`, `CanRejectFinancePartyBankDetail`, `CanEndFinancePartyBankDetail` |
 | Ledger Payments | `CanViewFinancePaymentRuns`, `CanCreateFinancePaymentRun`, `CanApproveFinancePaymentRun`, `CanRejectFinancePaymentRun`, `CanExportFinancePaymentFile`, `CanSendFinancePayment`, `CanConfirmFinancePaymentPaid`, `CanRecordFinancePaymentFailure`, `CanRecordFinancePaymentReturn`, `CanViewFinancePaymentHolds`, `CanHoldFinancePayment`, `CanReleaseFinancePaymentHold` |
-| Ledger Receipts | `CanViewFinanceReceipts`, `CanRecordFinanceReceipt`, `CanRecordFinanceReceiptReturn` |
+| Ledger Receipts | `CanViewFinanceReceipts`, `CanRecordFinanceReceipt`, `CanRecordFinanceReceiptReturn`, `CanViewWaitingFinanceReceipts`, `CanApproveFinanceReceipt`, `CanRejectFinanceReceipt` |
 | Ledger Bank Reconciliation | `CanViewFinanceBankReconciliation`, `CanImportFinanceBankStatement`, `CanMatchFinanceBankLine`, `CanUndoFinanceBankMatch`, `CanPostFinanceBankCharge`, `CanExplainFinanceBankLine`, `CanPrepareFinanceBankReconciliation`, `CanApproveFinanceBankReconciliation`, `CanRejectFinanceBankReconciliation`, `CanReopenFinanceBankReconciliation` |
-| Ledger Bank Transfers | `CanViewFinanceBankTransfers`, `CanRecordFinanceBankTransfer` |
+| Ledger Bank Transfers | `CanViewFinanceBankTransfers`, `CanRecordFinanceBankTransfer`, `CanViewWaitingFinanceBankTransfers`, `CanApproveFinanceBankTransfer`, `CanRejectFinanceBankTransfer` |
+| Ledger Payment Settings | `CanViewFinancePaymentSettings`, `CanEditFinancePaymentSettings`, `CanApproveFinancePaymentSettings`, `CanRejectFinancePaymentSettings` |
+| Ledger Payment Files | `CanViewFinancePaymentFileSetups`, `CanEditFinancePaymentFileSetup`, `CanApproveFinancePaymentFileSetup`, `CanRejectFinancePaymentFileSetup` |
 | Ledger Cash Position | `CanViewFinanceCashPosition` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |

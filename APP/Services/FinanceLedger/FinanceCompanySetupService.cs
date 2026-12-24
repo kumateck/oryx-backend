@@ -192,20 +192,18 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             : Check(FinanceCheckCode.PostingRules, FinanceCheckState.Missing, $"Posting rules find no account for: {string.Join(", ", missing.Select(role => FinanceEventTypes.Words(role)))}.");
     }
 
-    /// <summary>A signed reconciliation older than this is no longer a check on last month.</summary>
-    private const int ReconciledDays = 45;
-
     private async Task<List<FinanceCheckDto>> Banks(Guid companyId, DateOnly today)
     {
         var banks = await db.FinanceBankAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.ClosedAt == null).OrderBy(item => item.Name)
             .Select(item => new { item.Name, Signed = db.FinanceBankReconciliations.Where(row => row.BankAccountId == item.Id && row.Status == FinanceReconciliationStatus.Approved).Max(row => (DateOnly?)row.AsOf) }).ToListAsync();
         if (banks.Count == 0) return [Check(FinanceCheckCode.BankAccounts, FinanceCheckState.Attention, "No bank account is approved, so payments cannot be prepared and statements cannot be brought in.")];
-        var late = banks.Where(item => item.Signed is null || item.Signed < today.AddDays(-ReconciledDays)).Select(item => item.Name).ToList();
+        var most = (await FinancePaymentSetup.Settings(db, companyId)).ReconciledWithinDays;
+        var late = banks.Where(item => item.Signed is null || item.Signed < today.AddDays(-most)).Select(item => item.Name).ToList();
         return
         [
             Check(FinanceCheckCode.BankAccounts, FinanceCheckState.Ready, $"{banks.Count} bank {(banks.Count == 1 ? "account is" : "accounts are")} approved."),
-            late.Count == 0 ? Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Ready, $"Every bank account was agreed with its statement in the last {ReconciledDays} days.")
-                : Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Attention, $"Not agreed with a bank statement in the last {ReconciledDays} days: {string.Join(", ", late)}."),
+            late.Count == 0 ? Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Ready, $"Every bank account was agreed with its statement in the last {most} days.")
+                : Check(FinanceCheckCode.BankReconciliation, FinanceCheckState.Attention, $"Not agreed with a bank statement in the last {most} days: {string.Join(", ", late)}."),
         ];
     }
 

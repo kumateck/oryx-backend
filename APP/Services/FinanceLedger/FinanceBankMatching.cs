@@ -13,8 +13,6 @@ namespace APP.Services.FinanceLedger;
 /// </summary>
 public sealed partial class FinanceBankMatching(ApplicationDbContext db, FinanceEvents events)
 {
-    private const int DaysBefore = 120, DaysAfter = 7;
-
     /// <summary>Bank lines without a match, oldest first, with what they could be.</summary>
     public async Task<Result<Paginateable<List<FinanceBankLineSuggestionDto>>>> Lines(Guid companyId, Guid bankAccountId, int page, int pageSize, Guid actor)
     {
@@ -172,7 +170,9 @@ public sealed partial class FinanceBankMatching(ApplicationDbContext db, Finance
     {
         if (lines.Count == 0) return [];
         var amounts = lines.Select(item => item.Amount).Distinct().ToList();
-        var (first, last) = (lines.Min(item => item.Date).AddDays(-DaysBefore), lines.Max(item => item.Date).AddDays(DaysAfter));
+        var settings = await FinancePaymentSetup.Settings(db, bank.CompanyId);
+        var (before, after) = (settings.MatchDaysBefore, settings.MatchDaysAfter);
+        var (first, last) = (lines.Min(item => item.Date).AddDays(-before), lines.Max(item => item.Date).AddDays(after));
         var entries = await (await Unmatched(bank)).Where(item => amounts.Contains(item.Amount) && item.Date >= first && item.Date <= last).ToListAsync();
         var ids = entries.Select(item => item.EntryId).ToList();
         var references = await db.FinancePayments.Where(item => item.PaidEventId != null && item.BankReference != null && db.FinanceEntries.Any(entry => entry.EventId == item.PaidEventId && ids.Contains(entry.Id)))
@@ -182,7 +182,7 @@ public sealed partial class FinanceBankMatching(ApplicationDbContext db, Finance
         var made = new List<FinanceBankLineSuggestionDto>();
         foreach (var line in lines)
         {
-            var candidates = entries.Where(item => item.Amount == line.Amount && item.Date >= line.Date.AddDays(-DaysBefore) && item.Date <= line.Date.AddDays(DaysAfter)).Select(item =>
+            var candidates = entries.Where(item => item.Amount == line.Amount && item.Date >= line.Date.AddDays(-before) && item.Date <= line.Date.AddDays(after)).Select(item =>
                 Candidate(line, FinanceBankCandidateKind.LedgerLine, [item.Id], item.Date, item.Description, item.Reference, item.PartyName, item.Reference, references.GetValueOrDefault(item.EntryId))).ToList();
             if (line.Amount < 0)
             {

@@ -39,7 +39,7 @@ internal static class FinancePaymentRules
     }
 
     /// <summary>Why a bill cannot be paid on a day, or null when it can.</summary>
-    public static string Blocked(FinancePayable bill, FinancePaymentMethod method, DateOnly day, FinanceLedgerOptions options)
+    public static string Blocked(FinancePayable bill, FinancePaymentMethod method, DateOnly day, int newDetailDays)
     {
         if (bill.Item.PartyId is null) return "It has no supplier name, so ORYX cannot say who is paid.";
         if (bill.Item.Signed > 0) return "It is a payment or a credit, not a bill.";
@@ -49,7 +49,7 @@ internal static class FinancePaymentRules
         if (bill.Available <= 0) return "Other payments that are not finished already take all of it.";
         if (method == FinancePaymentMethod.Cheque) return null;
         if (bill.Detail is null) return $"The supplier has no approved {(method == FinancePaymentMethod.Transfer ? "bank" : "mobile money")} details in this currency.";
-        return FinancePartyBankDetails.UsableFrom(bill.Detail.DecidedAt!.Value, options) is var from && from > day ? $"The supplier's new bank details can be used from {from:d MMMM yyyy}." : null;
+        return FinancePartyBankDetails.UsableFrom(bill.Detail.DecidedAt!.Value, newDetailDays) is var from && from > day ? $"The supplier's new bank details can be used from {from:d MMMM yyyy}." : null;
     }
 
     /// <summary>What an amount is about worth in the currency of the bank account. A payment in another currency needs an approved rate for its limit.</summary>
@@ -73,10 +73,10 @@ internal static class FinancePaymentRules
         if (currency == bank.CurrencyId) return null;
         var worth = await InBank(db, ledger, company, bank, currency, amount, day);
         if (worth.IsFailure) return worth.Error;
-        return Math.Abs(moved - worth.Value) <= worth.Value * MostOffRate ? null : Error.Validation("FinanceLedger.BankAmount",
+        var most = (await FinancePaymentSetup.Settings(db, company.Id)).RateDifferencePercent / 100m;
+        return Math.Abs(moved - worth.Value) <= worth.Value * most ? null : Error.Validation("FinanceLedger.BankAmount",
             $"By the approved rate it is about {worth.Value:#,##0.00}, and {moved:#,##0.00} was entered. Check the amount, or have a newer rate approved first.");
     }
-    private const decimal MostOffRate = 0.2m;
 
     /// <summary>Why payments break a limit of the bank account, or null. Payments of other runs on the same day count too.</summary>
     public static async Task<Error> OverLimit(ApplicationDbContext db, FinanceLedgerService ledger, FinanceCompany company, FinanceCompanyBankAccount bank, IReadOnlyCollection<FinancePayment> payments, DateOnly day, bool sending)
@@ -104,16 +104,17 @@ internal static class FinancePaymentRules
     }
 
     /// <summary>Checks payments again before they go a step further: the bills, the holds, the bank details they were prepared with, and the limits.</summary>
-    public static async Task<Error> Refused(ApplicationDbContext db, FinanceLedgerService ledger, FinanceLedgerOptions options, FinancePaymentRun run, FinanceCompanyBankAccount bank, IReadOnlyCollection<FinancePayment> payments, DateOnly day, bool sending)
+    public static async Task<Error> Refused(ApplicationDbContext db, FinanceLedgerService ledger, FinancePaymentRun run, FinanceCompanyBankAccount bank, IReadOnlyCollection<FinancePayment> payments, DateOnly day, bool sending)
     {
         var bills = (await Look(db, run.CompanyId, payments.SelectMany(item => item.Items).Select(item => item.EntryLineId).Distinct().ToList(), run.Method, payments.Select(item => item.Id).ToList())).ToDictionary(item => item.Item.Id);
+        var days = (await FinancePaymentSetup.Settings(db, run.CompanyId)).NewBankDetailDays;
         var asked = new Dictionary<Guid, decimal>();
         foreach (var payment in payments)
             foreach (var item in payment.Items)
             {
                 var bill = bills.GetValueOrDefault(item.EntryLineId);
                 asked[item.EntryLineId] = asked.GetValueOrDefault(item.EntryLineId) + item.Amount;
-                var why = bill is null ? "A bill was not found." : Blocked(bill, run.Method, day, options)
+                var why = bill is null ? "A bill was not found." : Blocked(bill, run.Method, day, days)
                     ?? (run.Method != FinancePaymentMethod.Cheque && bill.Detail.Id != payment.BankDetailId ? "The supplier's bank details were replaced after this payment was prepared." : null)
                     ?? (asked[item.EntryLineId] > bill.Available ? $"Only {bill.Available:#,##0.00########} of a bill is still open." : null);
                 if (why is not null) return Error.Conflict("FinanceLedger.PaymentBlocked", $"Payment {payment.Number}: {why} {(sending ? "Record it as not paid, then prepare it again." : "Leave it out, or put this right first.")}");

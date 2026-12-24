@@ -95,6 +95,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinanceBankReconciliations.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBankMatchLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBankMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceMoneyRequests.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBankStatementLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBankStatements.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceReceipts.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

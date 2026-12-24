@@ -163,6 +163,8 @@ public class FinancePaymentRunDto : FinancePaymentRunSummaryDto
     public DateTime? DecidedAt { get; set; }
     public string DecisionReason { get; set; }
     public FinancePaymentFileFormat? FileFormat { get; set; }
+    /// <summary>The format the bank account is set up for. Without one the person chooses a standard file.</summary>
+    public FinancePaymentFileFormat? AccountFileFormat { get; set; }
     public string FileHash { get; set; }
     public DateTime? FileMadeAt { get; set; }
     public string FileMadeBy { get; set; }
@@ -250,7 +252,7 @@ public class FinancePaymentHoldDto
 }
 
 /// <summary>The format is chosen once. Asking again gives the same file.</summary>
-public class MakeFinancePaymentFileRequest { public FinancePaymentFileFormat Format { get; set; } }
+public class MakeFinancePaymentFileRequest { public FinancePaymentFileFormat? Format { get; set; } }
 
 /// <summary>A file as text, with its fingerprint.</summary>
 public class FinancePaymentFileDto { public string FileName { get; set; } public string Content { get; set; } public string Hash { get; set; } }

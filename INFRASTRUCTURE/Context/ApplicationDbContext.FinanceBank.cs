@@ -19,6 +19,10 @@ public partial class ApplicationDbContext
     public DbSet<FinanceBankMatchLine> FinanceBankMatchLines => Set<FinanceBankMatchLine>();
     public DbSet<FinanceBankReconciliation> FinanceBankReconciliations => Set<FinanceBankReconciliation>();
 
+    public DbSet<FinancePaymentSettings> FinancePaymentSettings => Set<FinancePaymentSettings>();
+    public DbSet<FinancePaymentFileSetup> FinancePaymentFileSetups => Set<FinancePaymentFileSetup>();
+    public DbSet<FinanceMoneyRequest> FinanceMoneyRequests => Set<FinanceMoneyRequest>();
+
     private static void Money<TRow>(EntityTypeBuilder<TRow> row, params string[] amounts) where TRow : class
     {
         foreach (var amount in amounts) row.Property(amount).HasPrecision(29, 10);
@@ -103,9 +107,31 @@ public partial class ApplicationDbContext
             sign.Property(item => item.Report).HasColumnType("jsonb");
             sign.HasIndex(item => new { item.BankAccountId, item.AsOf }).IsUnique().HasFilter("\"Status\" IN (0, 1)").HasDatabaseName("IX_FinanceBankReconciliations_OneLive");
         });
+        builder.Entity<FinancePaymentSettings>(settings =>
+        {
+            settings.ToTable(table => table.HasCheckConstraint("CK_FinancePaymentSettings_Limits", string.Join(" AND ", DOMAIN.Entities.FinanceLedger.FinancePaymentSettings.Limits.Select(item => $"\"{item.Name}\" BETWEEN {item.Least} AND {item.Most}"))));
+            settings.HasIndex(item => item.CompanyId).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinancePaymentSettings_OneWaiting");
+            settings.HasIndex(item => new { item.CompanyId, item.DecidedAt });
+        });
+        builder.Entity<FinancePaymentFileSetup>(setup =>
+        {
+            KeepAsJson(setup, item => item.Columns);
+            setup.HasIndex(item => item.BankAccountId).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinancePaymentFileSetups_OneWaiting");
+            setup.HasIndex(item => new { item.BankAccountId, item.DecidedAt });
+        });
+        builder.Entity<FinanceMoneyRequest>(request =>
+        {
+            Money(request, nameof(FinanceMoneyRequest.Amount), nameof(FinanceMoneyRequest.ReceivedAmount));
+            request.Property(item => item.Content).HasColumnType("jsonb");
+            request.ToTable(table => table.HasCheckConstraint("CK_FinanceMoneyRequests_Kind", "\"Amount\" > 0 AND (\"Kind\" = 0 AND \"PartyId\" IS NOT NULL AND \"ToBankAccountId\" IS NULL OR \"Kind\" = 1 AND \"ToBankAccountId\" IS NOT NULL AND \"ReceivedAmount\" > 0)"));
+            request.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
+            request.HasIndex(item => new { item.CompanyId, item.Kind, item.Status });
+            request.HasIndex(item => item.StatementLineId).IsUnique().HasFilter("\"Status\" = 0 AND \"StatementLineId\" IS NOT NULL").HasDatabaseName("IX_FinanceMoneyRequests_OneOnLine");
+        });
         // Nothing here is removed with something else: every link refuses a delete.
         foreach (var type in new[] { typeof(FinanceCompanyBankAccount), typeof(FinancePartyBankDetail), typeof(FinancePaymentHold), typeof(FinancePaymentRun), typeof(FinancePayment), typeof(FinancePaymentItem),
-            typeof(FinanceReceipt), typeof(FinanceBankStatement), typeof(FinanceBankStatementLine), typeof(FinanceBankMatch), typeof(FinanceBankMatchLine), typeof(FinanceBankReconciliation) })
+            typeof(FinanceReceipt), typeof(FinanceBankStatement), typeof(FinanceBankStatementLine), typeof(FinanceBankMatch), typeof(FinanceBankMatchLine), typeof(FinanceBankReconciliation),
+            typeof(FinancePaymentSettings), typeof(FinancePaymentFileSetup), typeof(FinanceMoneyRequest) })
             foreach (var link in builder.Entity(type).Metadata.GetForeignKeys()) link.DeleteBehavior = DeleteBehavior.Restrict;
     }
 }

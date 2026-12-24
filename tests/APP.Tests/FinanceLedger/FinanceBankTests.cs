@@ -3,7 +3,6 @@ using APP.Utils;
 using DOMAIN.Entities.FinanceLedger;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql;
 using SHARED;
 using Xunit;
@@ -17,23 +16,41 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
     private protected const string Number = "0099 1234 5678", Csv = "Date,Description,Reference,Debit,Credit,Balance\n";
     private protected static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
     private protected static DateOnly Ago(int days) => Today.AddDays(-days);
-    private protected static FinanceLedgerOptions Rules(int days = 0) => new() { Enabled = true, NewBankDetailDays = days };
 
     private protected async Task<T> Bank<T>(Func<FinanceBankAccounts, Task<T>> work) { await using var db = Books.Open(); return await work(new(db)); }
-    private protected async Task<T> Detail<T>(Func<FinancePartyBankDetails, Task<T>> work, int days = 0) { await using var db = Books.Open(); return await work(new(db, Options.Create(Rules(days)))); }
-    private protected async Task<T> Runs<T>(Func<FinancePaymentRuns, Task<T>> work, int days = 0) { await using var db = Books.Open(); return await work(new(db, new(db), Options.Create(Rules(days)))); }
-    private protected async Task<T> Pay<T>(Func<FinancePayments, Task<T>> work) { await using var db = Books.Open(); return await work(new(db, new(db), Facts(db), new(db, Facts(db)), Options.Create(Rules()))); }
+    private protected async Task<T> Detail<T>(Func<FinancePartyBankDetails, Task<T>> work) { await using var db = Books.Open(); return await work(new(db)); }
+    private protected async Task<T> Runs<T>(Func<FinancePaymentRuns, Task<T>> work) { await using var db = Books.Open(); return await work(new(db, new(db))); }
+    private protected async Task<T> Pay<T>(Func<FinancePayments, Task<T>> work) { await using var db = Books.Open(); return await work(new(db, new(db), Facts(db), new(db, Facts(db)))); }
+    private protected async Task<T> Setup<T>(Func<FinancePaymentSetup, Task<T>> work) { await using var db = Books.Open(); return await work(new(db)); }
     private protected async Task<T> Receipt<T>(Func<FinanceReceipts, Task<T>> work) { await using var db = Books.Open(); return await work(new(db, new(db), Facts(db), new(db, Facts(db)))); }
     private protected async Task<T> Statement<T>(Func<FinanceBankStatements, Task<T>> work) { await using var db = Books.Open(); return await work(new(db)); }
     private protected async Task<T> Matching<T>(Func<FinanceBankMatching, Task<T>> work) { await using var db = Books.Open(); return await work(new(db, Facts(db))); }
     private protected async Task<T> Signing<T>(Func<FinanceBankReconciliations, Task<T>> work) { await using var db = Books.Open(); return await work(new(db)); }
 
+    private protected static AskFinancePaymentSettingsRequest Wanted(int days = 0, bool receipts = false, bool transfers = false, bool approver = true) => new() { NewBankDetailDays = days, ReceiptsNeedApproval = receipts, TransfersNeedApproval = transfers, ApproverMayConfirm = approver };
+    /// <summary>The defaults, but new bank details at once, with one thing changed.</summary>
+    private protected static AskFinancePaymentSettingsRequest Change(Action<AskFinancePaymentSettingsRequest> change) { var wanted = Wanted(); change(wanted); return wanted; }
+    private protected async Task<Guid> Choose(Guid id, AskFinancePaymentSettingsRequest wanted)
+    {
+        var asked = Good(await Setup(s => s.Ask(id, wanted, Books.Maker)));
+        return Good(await Setup(s => s.Decide(id, asked, FinanceDecision.Approved, null, Books.Checker)));
+    }
+    private protected async Task<Guid> FileOf(Guid id, Guid bank, AskFinancePaymentFileSetupRequest wanted)
+    {
+        var asked = Good(await Setup(s => s.AskFile(id, bank, wanted, Books.Maker)));
+        return Good(await Setup(s => s.DecideFile(id, asked, FinanceDecision.Approved, null, Books.Checker)));
+    }
+    private protected static AskFinancePaymentFileSetupRequest OwnCsv(params FinancePaymentFileField[] fields) =>
+        new() { Format = FinancePaymentFileFormat.Csv, Separator = ";", DateFormat = "dd/MM/yyyy", HasHeadings = true, Columns = fields.Select(item => new FinancePaymentFileColumn { Field = item, Heading = $"My {item}" }).ToList() };
+
     /// <summary>A company whose year began some months ago, so the days around today are in its open months on any day the tests run.</summary>
-    private protected async Task<Guid> Firm()
+    private protected async Task<Guid> Firm(bool atOnce = true)
     {
         var start = new DateOnly(Today.Year, Today.Month, 1).AddMonths(-6);
         var id = Good(await Books.Setup(s => s.CreateCompany(new() { LegalName = "Practice " + Guid.NewGuid().ToString("N")[..8], LedgerCurrencyId = Books.Dollar, YearStart = start, CountryPack = "ghana", IndustryPack = "trading" }, Books.Maker)));
         Good(await Books.Setup(s => s.SetMembers(id, new() { UserIds = [Books.Maker, Books.Checker] }, Books.Maker)));
+        // New bank details can be used at once here; the default of three days has its own test.
+        if (atOnce) await Choose(id, Wanted());
         return id;
     }
 
@@ -107,10 +124,11 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         Good(await Detail(d => d.Approve(id, detail, new() { CalledPerson = "Ama", CalledOn = Today }, Books.Checker)));
         // Newly approved details wait some days before the first payment.
         var bill = (await Bills(id))["B-1"].Id;
-        Refused(await Runs(r => r.Create(id, Run(bank, (bill, 50)), Books.Maker), 3), "FinanceLedger.PaymentBlocked");
-        Assert.Contains("can be used from", Good(await Runs(r => r.Choices(id, Today, FinancePaymentMethod.Transfer, Today, null, seller, null, 1, 10, Books.Maker), 3)).Data.Single().Blocked);
+        await Choose(id, Wanted(3));
+        Refused(await Runs(r => r.Create(id, Run(bank, (bill, 50)), Books.Maker)), "FinanceLedger.PaymentBlocked");
+        Assert.Contains("can be used from", Good(await Runs(r => r.Choices(id, Today, FinancePaymentMethod.Transfer, Today, null, seller, null, 1, 10, Books.Maker))).Data.Single().Blocked);
         var later = Run(bank, (bill, 50)); later.PayDate = Today.AddDays(3);
-        Good(await Runs(r => r.Create(id, later, Books.Maker), 3));
+        Good(await Runs(r => r.Create(id, later, Books.Maker)));
         // A new number replaces the old one only when it is approved.
         var newer = await Details(id, seller, number: "777888999");
         var all = Good(await Detail(d => d.List(id, seller, null, true, null, 1, 10, Books.Maker))).Data;
@@ -190,6 +208,9 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         var (dollars, cedis) = (run.Lines.Single(item => item.Currency.Id == Books.Dollar).Id, run.Lines.Single(item => item.Currency.Id == Books.Cedi).Id);
         Refused(await Confirm(id, dollars, cedis), "FinanceLedger.BankAmount");
         Refused(await Confirm(id, dollars), "FinanceLedger.BankAmount");
+        // A company that wants to be stricter refuses 1,100, which is 12% away.
+        await Choose(id, Change(item => item.RateDifferencePercent = 5));
+        Refused(await Pay(p => p.Confirm(id, new() { PaymentIds = [dollars], Date = Today, BankAmount = 1_100 }, Books.Maker)), "FinanceLedger.BankAmount");
         // 126 instead of 1,260 would become a large exchange gain.
         Refused(await Pay(p => p.Confirm(id, new() { PaymentIds = [dollars], Date = Today, BankAmount = 126 }, Books.Maker)), "FinanceLedger.BankAmount");
         Good(await Pay(p => p.Confirm(id, new() { PaymentIds = [dollars], Date = Today, BankAmount = 1_260 }, Books.Maker)));
@@ -235,8 +256,8 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
             new() { RequestId = Guid.NewGuid(), BankAccountId = main, PartyId = invoice.PartyId!.Value, Date = Ago(1), Amount = amount, Reference = reference, Items = items.Select(item => new FinancePaymentRequestItem { Id = item.Id, Amount = item.Amount }).ToList() };
         Refused(await Receipt(r => r.Record(id, Money(100, "T-1", (invoice.Id, 101)), Books.Maker)), "FinanceLedger.MatchAmount");
         var request = Money(320, "T-1", (invoice.Id, 300));
-        var receipt = Good(await Receipt(r => r.Record(id, request, Books.Maker)));
-        Assert.Equal(receipt, Good(await Receipt(r => r.Record(id, request, Books.Maker))));
+        var receipt = Good(await Receipt(r => r.Record(id, request, Books.Maker))).Id;
+        Assert.Equal((receipt, false), Good(await Receipt(r => r.Record(id, request, Books.Maker))) is var twice ? (twice.Id, twice.Waits) : default);
         Refused(await Receipt(r => r.Record(id, Money(320, "T-1"), Books.Maker)), "FinanceLedger.ReceiptTwice");
         Assert.Equal([(true, 200m), (false, 20m)], (await Items(id, FinanceItemArea.Customers, Today)).Select(item => (item.IsDocument, item.Open)));
         var shown = Assert.Single(Good(await Receipt(r => r.List(id, main, "buyer", 1, 10, Books.Maker))).Data);
@@ -247,8 +268,8 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         await Agrees(id, Ago(3), Ago(1), Today);
 
         RecordFinanceBankTransferRequest move = new() { RequestId = Guid.NewGuid(), FromId = main, ToId = cedi, SentOn = Ago(1), SentAmount = 100, ReceivedOn = Today, ReceivedAmount = 1_240, Reference = "MOVE" };
-        var moved = Good(await Receipt(r => r.Transfer(id, move, Books.Maker)));
-        Assert.Equal(moved, Good(await Receipt(r => r.Transfer(id, move, Books.Maker))));
+        var moved = Good(await Receipt(r => r.Transfer(id, move, Books.Maker))).Id;
+        Assert.Equal(moved, Good(await Receipt(r => r.Transfer(id, move, Books.Maker))).Id);
         Assert.Equal(100m, (await Books.Balances(id, Ago(1)))["Money between bank accounts"]);
         var balances = await Books.Balances(id, Today);
         Assert.Equal((-100m, 99.20m, 0.80m, false), (balances["Bank"], balances["Cedi bank"], balances["Exchange gains and losses"], balances.ContainsKey("Money between bank accounts")));
@@ -276,6 +297,10 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         var list = Good(await Statement(s => s.List(id, bank, 1, 10, Books.Maker))).Data;
         Assert.Equal([(1, 1), (2, 0)], list.Select(item => (item.NewLines, item.KnownLines)));
 
+        // A company chooses how far apart the days may be.
+        await Choose(id, Change(item => (item.MatchDaysBefore, item.MatchDaysAfter) = (0, 0)));
+        Assert.Empty((await Free(id, bank))[2].Candidates);
+        await Choose(id, Wanted());
         var free = await Free(id, bank);
         Assert.Equal([1_000m, -5m, 250m, 2m], free.Select(item => item.Line.Amount));
         Assert.True(free[0].Line.IsOpening);
@@ -301,6 +326,10 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         Refused(await Signing(s => s.Approve(id, sign, Books.Maker)), "FinanceLedger.OwnWork");
         Good(await Signing(s => s.Approve(id, sign, Books.Checker)));
         Refused(await Signing(s => s.Prepare(id, bank, new() { AsOf = Ago(3) }, Books.Maker)), "FinanceLedger.Signed");
+        async Task<FinanceCheckState> Agreed() => Good(await Books.Begin(s => s.Readiness(id, Today, Books.Maker))).Checks.Single(item => item.Code == FinanceCheckCode.BankReconciliation).State;
+        Assert.Equal(FinanceCheckState.Ready, await Agreed());
+        await Choose(id, Change(item => item.ReconciledWithinDays = 1));
+        Assert.Equal(FinanceCheckState.Attention, await Agreed());
         var match = Good(await Matching(m => m.Matches(id, bank, false, 1, 10, Books.Maker))).Data;
         Assert.Equal(4, match.Count);
         Refused(await Matching(m => m.Undo(id, match[0].Id, new() { Reason = "Wrong" }, Books.Maker)), "FinanceLedger.Signed");
@@ -320,13 +349,23 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
             New(id, FinanceEventType.GoodsDelivered, "INV-1", Today, "Buyer", "sales", 400));
         var bills = await Bills(id);
         await Details(id, bills["B-1"].PartyId!.Value); await Details(id, bills["X-1"].PartyId!.Value, number: "444555666");
+        var tried = Good(await Runs(r => r.Create(id, Run(bank, (bills["B-1"].Id, 1)), Books.Maker)));
+        Assert.Contains("New bank details", (await Read(id, tried)).Lines.Single().Warning);
+        await Choose(id, Change(item => item.NewBankDetailWarningDays = 0));
+        Assert.Null((await Read(id, tried)).Lines.Single().Warning);
+        Good(await Runs(r => r.Reject(id, tried, new() { Reason = "Only a try" }, Books.Checker)));
         var run = await Sent(id, Run(bank, (bills["B-1"].Id, 300), (bills["X-1"].Id, 20)));
         var cash = await Cash(id);
         var account = Assert.Single(cash.Accounts);
         Assert.Equal((1_000m, 320m, 680m, (decimal?)null), (account.LedgerBalance, account.PaymentsUnderWay, account.Available, account.StatementBalance));
         var dollars = Assert.Single(cash.Currencies);
         Assert.Equal((320m, 0m, 400m, 80m, 30m), (dollars.Weeks[0].OutInPayments, dollars.Weeks[0].OutDue, dollars.Weeks[0].In, dollars.Weeks[1].OutDue, dollars.LaterOut));
-        Assert.Equal((FinanceCashPosition.Weeks, 1_000m), (dollars.Weeks.Count, dollars.Weeks[^1].Closing));
+        Assert.Equal((13, 1_000m), (dollars.Weeks.Count, dollars.Weeks[^1].Closing));
+
+        // A company looks as far ahead as it wants. What is due later stays in one sum.
+        await Choose(id, Change(item => item.ForecastWeeks = 1));
+        var near = Assert.Single((await Cash(id)).Currencies);
+        Assert.Equal((1, 110m), (near.Weeks.Count, near.LaterOut));
 
         // The bank books the whole file as one line.
         Good(await Statement(s => s.Import(id, bank, File(Csv + Line(Today, $"FILE PAY{run.Number:000000}", "", -320, 680)), Books.Maker)));
@@ -344,6 +383,134 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
     private async Task<FinanceCashPositionDto> Cash(Guid id) { await using var db = Books.Open(); return Good(await new FinanceCashPosition(db, new(db)).Get(id, Books.Maker)); }
 
     /// <summary>Every step, with the one key it needs. Holding all the other ledger keys is not enough, and neither is holding it without access to the company.</summary>
+    protected async Task A_company_chooses_its_safeguards_with_two_people()
+    {
+        var id = await Firm(false); var bank = await Account(id);
+        var start = Good(await Setup(s => s.Read(id, Books.Maker)));
+        Assert.Equal((3, false, false, true, 0), (start.NewBankDetailDays, start.ReceiptsNeedApproval, start.TransfersNeedApproval, start.ApproverMayConfirm, start.Versions.Count));
+        foreach (var days in new[] { -1, 61 }) Refused(await Setup(s => s.Ask(id, Wanted(days), Books.Maker)), "FinanceLedger.SettingRange");
+        Assert.Equal((30, 20, 120, 7, 13, 45), (start.NewBankDetailWarningDays, start.RateDifferencePercent, start.MatchDaysBefore, start.MatchDaysAfter, start.ForecastWeeks, start.ReconciledWithinDays));
+        foreach (var (wrong, right) in new (Action<AskFinancePaymentSettingsRequest>, Action<AskFinancePaymentSettingsRequest>)[]
+        {
+            (w => w.NewBankDetailWarningDays = 366, w => w.NewBankDetailWarningDays = 10), (w => w.RateDifferencePercent = 0, w => w.RateDifferencePercent = 5), (w => w.MatchDaysBefore = -1, w => w.MatchDaysBefore = 60),
+            (w => w.MatchDaysAfter = 61, w => w.MatchDaysAfter = 3), (w => w.ForecastWeeks = 53, w => w.ForecastWeeks = 26), (w => w.ReconciledWithinDays = 0, w => w.ReconciledWithinDays = 35),
+        })
+        {
+            Refused(await Setup(s => s.Ask(id, Change(wrong), Books.Maker)), "FinanceLedger.SettingRange");
+            // Each one alone is a change.
+            var one = new AskFinancePaymentSettingsRequest(); right(one);
+            var tried = Good(await Setup(s => s.Ask(id, one, Books.Maker)));
+            Good(await Setup(s => s.Decide(id, tried, FinanceDecision.Rejected, new() { Reason = "Only a try" }, Books.Checker)));
+        }
+        Refused(await Setup(s => s.Ask(id, new(), Books.Maker)), "FinanceLedger.Setup");
+        var asked = Good(await Setup(s => s.Ask(id, Wanted(5, true, true, false), Books.Maker)));
+        Refused(await Setup(s => s.Ask(id, Wanted(1), Books.Checker)), "FinanceLedger.SetupWaiting");
+        Refused(await Setup(s => s.Decide(id, asked, FinanceDecision.Approved, null, Books.Maker)), "FinanceLedger.OwnWork");
+        // Nothing changes before the second person.
+        Assert.Equal((3, false), Good(await Setup(s => s.Read(id, Books.Maker))) is var still ? (still.NewBankDetailDays, still.Versions.Any(item => item.IsInUse)) : default);
+        Refused(await Setup(s => s.Decide(id, asked, FinanceDecision.Rejected, new(), Books.Checker)), "FinanceLedger.Reason");
+        Good(await Setup(s => s.Decide(id, asked, FinanceDecision.Rejected, new() { Reason = "Too many" }, Books.Checker)));
+        Refused(await Setup(s => s.Decide(id, asked, FinanceDecision.Approved, null, Books.Checker)), "FinanceLedger.Decided");
+        await Choose(id, Wanted(5, true, true, false));
+        var now = Good(await Setup(s => s.Read(id, Books.Maker)));
+        Assert.Equal((5, true, true, false), (now.NewBankDetailDays, now.ReceiptsNeedApproval, now.TransfersNeedApproval, now.ApproverMayConfirm));
+        Assert.Equal([(FinanceDecision.Approved, true), (FinanceDecision.Rejected, false)], now.Versions.Take(2).Select(item => (item.Status, item.IsInUse)));
+        // Each version says what it changed: the first one in use replaced the defaults.
+        Assert.Equal((3, true, 5), (now.Versions[0].Before.NewBankDetailDays, now.Versions[0].Before.ApproverMayConfirm, now.Versions[0].NewBankDetailDays));
+        await Choose(id, Change(item => item.ForecastWeeks = 26));
+        var next = Good(await Setup(s => s.Read(id, Books.Maker))).Versions;
+        Assert.Equal((5, 0, 13, 26, 3), (next[0].Before.NewBankDetailDays, next[0].NewBankDetailDays, next[0].Before.ForecastWeeks, next[0].ForecastWeeks, next[1].Before.NewBankDetailDays));
+        Refused(await Setup(s => s.Files(Guid.NewGuid(), bank, Books.Maker)), "FinanceLedger.Company");
+    }
+
+    protected async Task Each_bank_account_has_the_payment_file_its_bank_reads()
+    {
+        var id = await Firm(); await Books.Rate(12m, Ago(3), id);
+        var bank = await Account(id);
+        await Say(Bill(id, "B-1", Ago(1), 300), Bill(id, "C-1", Ago(1), 120, Books.Cedi));
+        var bills = await Bills(id); var seller = bills["B-1"].PartyId!.Value;
+        await Details(id, seller); await Details(id, seller, Books.Cedi);
+        var fields = new[] { FinancePaymentFileField.AccountNumber, FinancePaymentFileField.PayTo, FinancePaymentFileField.Amount, FinancePaymentFileField.Day };
+        foreach (var (change, code) in new (Action<AskFinancePaymentFileSetupRequest>, string)[]
+        {
+            (f => f.Separator = "x", "FinanceLedger.FileSeparator"), (f => f.DateFormat = "yy", "FinanceLedger.FileDate"), (f => f.Columns.RemoveAt(0), "FinanceLedger.FileColumns"), (f => f.Columns.Add(f.Columns[0]), "FinanceLedger.FileColumns"), (f => f.Columns = null, "FinanceLedger.FileColumns"),
+            (f => f.Columns[0].Heading = " ", "FinanceLedger.FileHeading"), (f => f.Format = FinancePaymentFileFormat.Iso20022, "FinanceLedger.FileVersion"), (f => (f.Format, f.MessageVersion) = (FinancePaymentFileFormat.Iso20022, "pain.001.001.02"), "FinanceLedger.FileVersion"),
+        })
+        {
+            var wrong = OwnCsv(fields); change(wrong); Refused(await Setup(s => s.AskFile(id, bank, wrong, Books.Maker)), code);
+        }
+        var first = await Approved(id, Run(bank, (bills["B-1"].Id, 10)));
+        var standard = Good(await Pay(p => p.MakeFile(id, first, new(), Books.Maker)));
+        Assert.StartsWith("Payment,Day,From account,Pay to,Bank,Branch,SWIFT,Account number,Currency,Amount,For\r\n", standard.Content);
+
+        var asked = Good(await Setup(s => s.AskFile(id, bank, OwnCsv(fields), Books.Maker)));
+        Refused(await Setup(s => s.AskFile(id, bank, OwnCsv(fields), Books.Maker)), "FinanceLedger.SetupWaiting");
+        Refused(await Setup(s => s.DecideFile(id, asked, FinanceDecision.Approved, null, Books.Maker)), "FinanceLedger.OwnWork");
+        var second = await Approved(id, Run(bank, (bills["B-1"].Id, 20)));
+        Assert.Null((await Read(id, second)).AccountFileFormat);
+        Good(await Setup(s => s.DecideFile(id, asked, FinanceDecision.Approved, null, Books.Checker)));
+        Assert.Equal(FinancePaymentFileFormat.Csv, (await Read(id, second)).AccountFileFormat);
+        Refused(await Pay(p => p.MakeFile(id, second, new() { Format = FinancePaymentFileFormat.Iso20022 }, Books.Maker)), "FinanceLedger.FileFormat");
+        var own = Good(await Pay(p => p.MakeFile(id, second, new(), Books.Maker)));
+        Assert.Equal($"My AccountNumber;My PayTo;My Amount;My Day\r\n11112222333;Seller Limited;20.00;{Today.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)}\r\n", own.Content);
+        // Without a currency column nobody could tell cedis from dollars.
+        var mixed = await Approved(id, Run(bank, (bills["C-1"].Id, 120)));
+        Refused(await Pay(p => p.MakeFile(id, mixed, new(), Books.Maker)), "FinanceLedger.FileCurrency");
+        await FileOf(id, bank, new() { Format = FinancePaymentFileFormat.Iso20022, MessageVersion = "pain.001.001.09" });
+        Assert.Contains("pain.001.001.09", Good(await Pay(p => p.MakeFile(id, mixed, new(), Books.Maker))).Content);
+        // A file made before stays what it was, whatever the bank reads now.
+        Assert.Equal((standard.Hash, own.Hash), (Good(await Pay(p => p.MakeFile(id, first, new(), Books.Checker))).Hash, Good(await Pay(p => p.MakeFile(id, second, new(), Books.Checker))).Hash));
+        var setups = Good(await Setup(s => s.Files(id, bank, Books.Maker)));
+        Assert.Equal([(FinancePaymentFileFormat.Iso20022, true), (FinancePaymentFileFormat.Csv, false)], setups.Select(item => (item.Format, item.IsInUse)));
+        Assert.StartsWith("My AccountNumber;My PayTo;My Amount;My Day\r\n11112222333;Example Supplier;1250.50;31/01/2026", setups[1].Example);
+    }
+
+    protected async Task Receipts_transfers_and_confirming_take_two_people_when_the_company_says_so()
+    {
+        var id = await Firm(); await Books.Rate(12m, Ago(3), id);
+        var (main, cedi) = (await Account(id), await Account(id, "Cedi bank", "00771122", Books.Cedi));
+        await Say(New(id, FinanceEventType.GoodsDelivered, "INV-1", Ago(3), "Buyer", "sales", 500), Bill(id, "B-1", Ago(1), 40));
+        var invoice = Assert.Single(await Items(id, FinanceItemArea.Customers, Today));
+        var bill = (await Bills(id))["B-1"]; await Details(id, bill.PartyId!.Value);
+        await Choose(id, Wanted(0, true, true, false));
+
+        CreateFinanceReceiptRequest money = new() { RequestId = Guid.NewGuid(), BankAccountId = main, PartyId = invoice.PartyId!.Value, Date = Today, Amount = 300, Reference = "T-1", Items = [new() { Id = invoice.Id, Amount = 300 }] };
+        var asked = Good(await Receipt(r => r.Record(id, money, Books.Maker)));
+        Assert.True(asked.Waits);
+        Assert.Equal(asked.Id, Good(await Receipt(r => r.Record(id, money, Books.Maker))).Id);
+        Refused(await Receipt(r => r.Record(id, new() { RequestId = Guid.NewGuid(), BankAccountId = main, PartyId = money.PartyId, Date = Today, Amount = 300, Reference = "T-1" }, Books.Maker)), "FinanceLedger.ReceiptTwice");
+        Assert.Equal((500m, 0), (Assert.Single(await Items(id, FinanceItemArea.Customers, Today)).Open, Good(await Receipt(r => r.List(id, null, null, 1, 10, Books.Maker))).Data.Count));
+        Refused(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, asked.Id, FinanceDecision.Approved, null, Books.Maker)), "FinanceLedger.OwnWork");
+        Refused(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Transfer, asked.Id, FinanceDecision.Approved, null, Books.Checker)), "FinanceLedger.MoneyRequest");
+        Refused(await Bank(async b => await b.Close(id, main, new() { Version = (await b.List(id, Books.Maker)).Value.Single(item => item.Id == main).Version }, Books.Maker)), "FinanceLedger.BankAccountBusy");
+        Good(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, asked.Id, FinanceDecision.Approved, null, Books.Checker)));
+        Refused(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, asked.Id, FinanceDecision.Approved, null, Books.Checker)), "FinanceLedger.Decided");
+        Assert.Equal((200m, 300m), (Assert.Single(await Items(id, FinanceItemArea.Customers, Today)).Open, (await Books.Balances(id, Today))["Bank"]));
+
+        // What was open when it was asked for may be paid when it is approved, so it is looked at again.
+        CreateFinanceReceiptRequest More(string reference) => new() { RequestId = Guid.NewGuid(), BankAccountId = main, PartyId = money.PartyId, Date = Today, Amount = 200, Reference = reference, Items = [new() { Id = invoice.Id, Amount = 200 }] };
+        var (one, two) = (Good(await Receipt(r => r.Record(id, More("T-2"), Books.Maker))).Id, Good(await Receipt(r => r.Record(id, More("T-3"), Books.Maker))).Id);
+        Good(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, one, FinanceDecision.Approved, null, Books.Checker)));
+        Refused(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, two, FinanceDecision.Approved, null, Books.Checker)), "FinanceLedger.MatchAmount");
+        Refused(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, two, FinanceDecision.Rejected, new(), Books.Checker)), "FinanceLedger.Reason");
+        Good(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, two, FinanceDecision.Rejected, new() { Reason = "Entered twice" }, Books.Checker)));
+
+        RecordFinanceBankTransferRequest move = new() { RequestId = Guid.NewGuid(), FromId = main, ToId = cedi, SentOn = Ago(1), SentAmount = 100, ReceivedOn = Today, ReceivedAmount = 1_200, Reference = "MOVE" };
+        var moving = Good(await Receipt(r => r.Transfer(id, move, Books.Maker)));
+        Assert.True(moving.Waits);
+        var shown = Assert.Single(Good(await Receipt(r => r.Requests(id, FinanceMoneyRequestKind.Transfer, FinanceDecision.AwaitingApproval, 1, 10, Books.Maker))).Data);
+        Assert.Equal(("Bank account", "Cedi bank account", 100m, 1_200m), (shown.BankAccount, shown.ToBankAccount, shown.Amount, shown.ReceivedAmount));
+        Assert.False((await Books.Balances(id, Today)).ContainsKey("Cedi bank"));
+        Good(await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Transfer, moving.Id, FinanceDecision.Approved, null, Books.Checker)));
+        Assert.Equal((400m, 100m), ((await Books.Balances(id, Today))["Bank"], (await Books.Balances(id, Today))["Cedi bank"]));
+        Assert.Equal(3, Good(await Receipt(r => r.Requests(id, FinanceMoneyRequestKind.Receipt, null, 1, 10, Books.Maker))).TotalRecordCount);
+
+        var payment = (await Sent(id, Run(main, (bill.Id, 40)))).Lines[0].Id;
+        Refused(await Pay(p => p.Confirm(id, new() { PaymentIds = [payment], Date = Today }, Books.Checker)), "FinanceLedger.OwnWork");
+        Good(await Confirm(id, payment));
+        await Agrees(id, Ago(1), Today);
+    }
+
     protected async Task Each_bank_step_needs_its_own_key_and_membership()
     {
         var id = await Firm(); var none = Guid.NewGuid();
@@ -372,6 +539,16 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
             [PermissionKeys.CanRecordFinanceReceipt] = async who => await Receipt(r => r.Record(id, new(), who)),
             [PermissionKeys.CanRecordFinanceReceiptReturn] = async who => await Receipt(r => r.Return(id, none, new() { Reason = "X" }, who)),
             [PermissionKeys.CanRecordFinanceBankTransfer] = async who => await Receipt(r => r.Transfer(id, new(), who)),
+            [PermissionKeys.CanEditFinancePaymentSettings] = async who => await Setup(s => s.Ask(id, new() { NewBankDetailDays = -1 }, who)),
+            [PermissionKeys.CanApproveFinancePaymentSettings] = async who => await Setup(s => s.Decide(id, none, FinanceDecision.Approved, null, who)),
+            [PermissionKeys.CanRejectFinancePaymentSettings] = async who => await Setup(s => s.Decide(id, none, FinanceDecision.Rejected, no, who)),
+            [PermissionKeys.CanEditFinancePaymentFileSetup] = async who => await Setup(s => s.AskFile(id, none, new(), who)),
+            [PermissionKeys.CanApproveFinancePaymentFileSetup] = async who => await Setup(s => s.DecideFile(id, none, FinanceDecision.Approved, null, who)),
+            [PermissionKeys.CanRejectFinancePaymentFileSetup] = async who => await Setup(s => s.DecideFile(id, none, FinanceDecision.Rejected, no, who)),
+            [PermissionKeys.CanApproveFinanceReceipt] = async who => await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, none, FinanceDecision.Approved, null, who)),
+            [PermissionKeys.CanRejectFinanceReceipt] = async who => await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Receipt, none, FinanceDecision.Rejected, no, who)),
+            [PermissionKeys.CanApproveFinanceBankTransfer] = async who => await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Transfer, none, FinanceDecision.Approved, null, who)),
+            [PermissionKeys.CanRejectFinanceBankTransfer] = async who => await Receipt(r => r.Decide(id, FinanceMoneyRequestKind.Transfer, none, FinanceDecision.Rejected, no, who)),
             [PermissionKeys.CanImportFinanceBankStatement] = async who => await Statement(s => s.Import(id, none, new(), who)),
             [PermissionKeys.CanMatchFinanceBankLine] = async who => await Matching(m => m.Match(id, none, new(), who)),
             [PermissionKeys.CanUndoFinanceBankMatch] = async who => await Matching(m => m.Undo(id, none, why, who)),
@@ -399,6 +576,9 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         Refused(await Runs(r => r.List(id, null, false, 1, 10, stranger)), "FinanceLedger.Company");
         Refused(await Receipt(r => r.List(id, null, null, 1, 10, stranger)), "FinanceLedger.Company");
         Refused(await Signing(s => s.Report(id, none, Today, stranger)), "FinanceLedger.Company");
+        Refused(await Setup(s => s.Read(id, stranger)), "FinanceLedger.Company");
+        Refused(await Setup(s => s.Files(id, none, stranger)), "FinanceLedger.Company");
+        Refused(await Receipt(r => r.Requests(id, FinanceMoneyRequestKind.Receipt, null, 1, 10, stranger)), "FinanceLedger.Company");
     }
 
     public static readonly string[] BankKeys = Keys.Where(key => key.Contains("FinanceBank") || key.Contains("FinanceReceipt") || key.Contains("FinanceCash") || key.Contains("PartyBankDetail") || key.Contains("FinancePayment") && key != PermissionKeys.CanAllocateFinancePayment).ToArray();
@@ -415,6 +595,9 @@ public class FinanceBankTests : FinanceBankRules, IAsyncLifetime
     [Fact] public Task Other_currency() => A_bill_in_another_currency_is_paid_with_what_really_left_the_bank();
     [Fact] public Task Cheques() => Cheques_need_their_number_and_a_run_can_leave_payments_out();
     [Fact] public Task Receipts() => Money_from_customers_and_between_accounts_is_posted_once_and_can_go_back();
+    [Fact] public Task Safeguards() => A_company_chooses_its_safeguards_with_two_people();
+    [Fact] public Task Bank_files() => Each_bank_account_has_the_payment_file_its_bank_reads();
+    [Fact] public Task Second_person() => Receipts_transfers_and_confirming_take_two_people_when_the_company_says_so();
     [Fact] public Task Any_day() => Statements_follow_each_other_and_agree_with_the_ledger_on_any_day();
     [Fact] public Task Bank_line() => A_line_of_the_bank_confirms_payments_and_the_cash_position_shows_what_is_left();
     [Fact] public Task Keys_and_membership() => Each_bank_step_needs_its_own_key_and_membership();
@@ -430,6 +613,9 @@ public class FinanceBankPostgresTests(FinanceLedgerDatabase database) : FinanceB
     [FinanceLedgerPostgresFact] public Task Other_currency() => Run(A_bill_in_another_currency_is_paid_with_what_really_left_the_bank);
     [FinanceLedgerPostgresFact] public Task Cheques() => Run(Cheques_need_their_number_and_a_run_can_leave_payments_out);
     [FinanceLedgerPostgresFact] public Task Receipts() => Run(Money_from_customers_and_between_accounts_is_posted_once_and_can_go_back);
+    [FinanceLedgerPostgresFact] public Task Safeguards() => Run(A_company_chooses_its_safeguards_with_two_people);
+    [FinanceLedgerPostgresFact] public Task Bank_files() => Run(Each_bank_account_has_the_payment_file_its_bank_reads);
+    [FinanceLedgerPostgresFact] public Task Second_person() => Run(Receipts_transfers_and_confirming_take_two_people_when_the_company_says_so);
     [FinanceLedgerPostgresFact] public Task Any_day() => Run(Statements_follow_each_other_and_agree_with_the_ledger_on_any_day);
     [FinanceLedgerPostgresFact] public Task Bank_line() => Run(A_line_of_the_bank_confirms_payments_and_the_cash_position_shows_what_is_left);
     [FinanceLedgerPostgresFact] public Task Keys_and_membership() => Run(Each_bank_step_needs_its_own_key_and_membership);
@@ -460,7 +646,7 @@ public class FinanceBankPostgresTests(FinanceLedgerDatabase database) : FinanceB
         Assert.Single(await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Matching(m => m.PostCost(id, fee, new(), Books.Maker)))), item => item.IsSuccess);
         Assert.Equal(5m, (await Books.Balances(id, Today))["Bank charges"]);
         var receipt = new CreateFinanceReceiptRequest { RequestId = Guid.NewGuid(), BankAccountId = bank, PartyId = bill.PartyId!.Value, Date = Today, Amount = 9, Reference = "R" };
-        Assert.Single((await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Receipt(r => r.Record(id, receipt, Books.Maker))))).Select(item => Good(item)).Distinct());
+        Assert.Single((await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Receipt(r => r.Record(id, receipt, Books.Maker))))).Select(item => Good(item).Id).Distinct());
         await Agrees(id, Today);
     });
 
@@ -558,6 +744,59 @@ public class FinanceBankPostgresTests(FinanceLedgerDatabase database) : FinanceB
         await Stopped($"""UPDATE "FinanceBankReconciliations" SET "Status" = 2 WHERE "Id" = '{sign}'""");
         // Everything stopped above left the books as they were.
         await Agrees(id, Today);
+    });
+
+    [FinanceLedgerPostgresFact]
+    public Task Direct_sql_cannot_get_around_what_a_company_chose() => Run(async () =>
+    {
+        var id = await Firm(); var bank = await Account(id); var other = await Account(id, "Other bank", "00771122");
+        await Say(New(id, FinanceEventType.MoneyIntroduced, "OPEN", Today, "Owner", "value", 1_000), Bill(id, "B-1", Today, 100));
+        var bill = (await Bills(id))["B-1"]; await Details(id, bill.PartyId!.Value);
+        async Task Stopped(string sql)
+        {
+            await using var db = database.Open(); await using var transaction = await db.Database.BeginTransactionAsync();
+            var error = await Record.ExceptionAsync(async () => { Assert.NotEqual(0, await db.Database.ExecuteSqlRawAsync(sql)); await transaction.CommitAsync(); });
+            Assert.True(error is PostgresException { SqlState: "FL001" }, $"{sql}\n{error?.Message ?? "It was accepted."}");
+        }
+        var before = Good(await Receipt(r => r.Record(id, new() { RequestId = Guid.NewGuid(), BankAccountId = bank, PartyId = bill.PartyId!.Value, Date = Today, Amount = 5, Reference = "R-1" }, Books.Maker))).Id;
+        await Stopped($"""UPDATE "FinancePaymentSettings" SET "NewBankDetailDays" = 1 WHERE "CompanyId" = '{id}'""");
+        await Stopped($"""DELETE FROM "FinancePaymentSettings" WHERE "CompanyId" = '{id}'""");
+        await Stopped($"""
+            INSERT INTO "FinancePaymentSettings" ("Id", "CompanyId", "NewBankDetailDays", "NewBankDetailWarningDays", "RateDifferencePercent", "MatchDaysBefore", "MatchDaysAfter", "ForecastWeeks", "ReconciledWithinDays", "ReceiptsNeedApproval", "TransfersNeedApproval", "ApproverMayConfirm", "Status", "CreatedAt", "CreatedById", "DecidedAt", "DecidedById")
+                VALUES (gen_random_uuid(), '{id}', 0, 30, 20, 120, 7, 13, 45, false, false, true, 1, now(), '{Books.Maker}', now(), '{Books.Checker}')
+            """);
+        var wanted = Good(await Setup(s => s.Ask(id, Wanted(0, true, true, false), Books.Maker)));
+        await Stopped($"""UPDATE "FinancePaymentSettings" SET "Status" = 1, "DecidedAt" = now(), "DecidedById" = "CreatedById" WHERE "Id" = '{wanted}'""");
+        Good(await Setup(s => s.Decide(id, wanted, FinanceDecision.Approved, null, Books.Checker)));
+
+        var file = await FileOf(id, bank, OwnCsv(FinancePaymentFileField.AccountNumber, FinancePaymentFileField.Amount));
+        var foreign = await FileOf(id, other, OwnCsv(FinancePaymentFileField.AccountNumber, FinancePaymentFileField.Amount));
+        await Stopped($"""UPDATE "FinancePaymentFileSetups" SET "Separator" = ',' WHERE "Id" = '{file}'""");
+        var run = await Approved(id, Run(bank, (bill.Id, 100)));
+        await Stopped($"""UPDATE "FinancePaymentRuns" SET "FileSetupId" = '{foreign}', "FileFormat" = 0, "FileMadeAt" = now(), "FileMadeById" = "CreatedById" WHERE "Id" = '{run}'""");
+        Good(await Pay(p => p.MakeFile(id, run, new(), Books.Maker)));
+        await Stopped($"""UPDATE "FinancePaymentRuns" SET "FileHash" = 'x' WHERE "Id" = '{run}'""");
+        await Stopped($"""UPDATE "FinancePayments" SET "Status" = 4, "PaidOn" = now(), "BankAmount" = 100, "PaidById" = '{Books.Checker}' WHERE "RunId" = '{run}'""");
+
+        // A receipt and a transfer without an approved request, and an approval that posts nothing.
+        await Stopped($"""
+            INSERT INTO "FinanceEvents" SELECT (jsonb_populate_record(fact, jsonb_build_object('Id', gen_random_uuid(), 'SourceKey', 'transfer:' || gen_random_uuid() || ':sent', 'EffectKey', gen_random_uuid()::text, 'Type', 63))).*
+                FROM "FinanceEvents" fact WHERE fact."Id" = (SELECT "EventId" FROM "FinanceReceipts" WHERE "Id" = '{before}')
+            """);
+        var waiting = Good(await Receipt(r => r.Record(id, new() { RequestId = Guid.NewGuid(), BankAccountId = bank, PartyId = bill.PartyId!.Value, Date = Today, Amount = 7, Reference = "R-2" }, Books.Maker))).Id;
+        await Stopped($"""UPDATE "FinanceMoneyRequests" SET "Amount" = 8 WHERE "Id" = '{waiting}'""");
+        await Stopped($"""UPDATE "FinanceMoneyRequests" SET "Status" = 1, "DecidedAt" = now(), "DecidedById" = '{Books.Checker}' WHERE "Id" = '{waiting}'""");
+        await Stopped($"""
+            INSERT INTO "FinanceReceipts" ("Id", "CompanyId", "RequestId", "BankAccountId", "PartyId", "Date", "Method", "Amount", "Reference", "EventId", "CreatedAt", "CreatedById")
+                SELECT gen_random_uuid(), "CompanyId", "RequestId", "BankAccountId", "PartyId", "Date", 0, "Amount", 'R', (SELECT "Id" FROM "FinanceEvents" WHERE "CompanyId" = '{id}' AND "Type" <> 16 LIMIT 1), now(), "CreatedById" FROM "FinanceMoneyRequests" WHERE "Id" = '{waiting}'
+            """);
+        // The receipt from before the rule can still go back.
+        Good(await Receipt(r => r.Return(id, before, new() { Date = Today, Reason = "Bounced" }, Books.Maker)));
+        await Agrees(id, Today);
+        await using var last = database.Open();
+        Assert.Equal(waiting, (await last.FinanceMoneyRequests.SingleAsync(item => item.CompanyId == id)).Id);
+        Good(await Practice(p => p.Reset(id, Books.Maker)));
+        Assert.Equal((0, 2, 2), (await last.FinanceMoneyRequests.CountAsync(item => item.CompanyId == id), await last.FinancePaymentSettings.CountAsync(item => item.CompanyId == id), await last.FinancePaymentFileSetups.CountAsync(item => item.CompanyId == id)));
     });
 
     [FinanceLedgerPostgresFact]

@@ -2,7 +2,6 @@ using APP.Utils;
 using DOMAIN.Entities.FinanceLedger;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using SHARED;
 
 namespace APP.Services.FinanceLedger;
@@ -11,7 +10,7 @@ namespace APP.Services.FinanceLedger;
 /// Bills to pay, holds, and payment runs up to their approval. A run is prepared by one person and approved by another; there is no
 /// setting that skips it. What happens after approval is in <see cref="FinancePayments"/>. See docs/finance-ledger.md.
 /// </summary>
-public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerService ledger, IOptions<FinanceLedgerOptions> options)
+public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerService ledger)
 {
     internal static readonly Error NoRun = Error.NotFound("FinanceLedger.PaymentRun", "The payment run was not found.");
     private static readonly FinanceAccountRole?[] Payables = [FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors];
@@ -37,6 +36,7 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
             && (Payables.Contains(line.Account.Control) || line.Account.Control == FinanceAccountRole.SupplierClaims)))).Where(item => item.Open != 0).ToList();
         var payable = (await db.FinanceAccounts.Where(item => item.CompanyId == companyId && Payables.Contains(item.Control)).Select(item => item.Id).ToListAsync()).ToHashSet();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var days = (await FinancePaymentSetup.Settings(db, companyId)).NewBankDetailDays;
         foreach (var bill in found.Data)
         {
             var look = looks[bill.Id];
@@ -45,7 +45,7 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
             bill.DaysLate = Math.Max(0, today.DayNumber - bill.DueDate.DayNumber);
             bill.NotMatched = other.Where(item => item.PartyId == bill.PartyId && item.CurrencyId == bill.Currency.Id && payable.Contains(item.AccountId)).Sum(item => item.CurrencyOpen);
             bill.Claims = other.Where(item => item.PartyId == bill.PartyId && item.CurrencyId == bill.Currency.Id && !payable.Contains(item.AccountId)).Sum(item => item.CurrencyOpen);
-            bill.Blocked = FinancePaymentRules.Blocked(look, method, payDate, options.Value);
+            bill.Blocked = FinancePaymentRules.Blocked(look, method, payDate, days);
         }
         return found;
     }
@@ -106,10 +106,11 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
             var bank = await FinanceBankAccounts.InUse(db, companyId, request.BankAccountId);
             if (bank.IsFailure) return bank.Error;
             var bills = (await FinancePaymentRules.Look(db, companyId, wanted.Select(item => item.Id).ToList(), request.Method)).ToDictionary(item => item.Item.Id);
+            var days = (await FinancePaymentSetup.Settings(db, companyId)).NewBankDetailDays;
             foreach (var item in wanted)
             {
                 if (!bills.TryGetValue(item.Id, out var bill)) return Error.NotFound("FinanceLedger.Item", "A bill was not found.");
-                if (FinancePaymentRules.Blocked(bill, request.Method, request.PayDate, options.Value) is { } why) return Error.Conflict("FinanceLedger.PaymentBlocked", $"A bill cannot be paid: {why}");
+                if (FinancePaymentRules.Blocked(bill, request.Method, request.PayDate, days) is { } why) return Error.Conflict("FinanceLedger.PaymentBlocked", $"A bill cannot be paid: {why}");
                 if (item.Amount > bill.Available) return Error.Conflict("FinanceLedger.PaymentAmount", $"Only {bill.Available:#,##0.00########} of a bill can still be paid. Refresh and try again.");
             }
             var number = (await db.FinancePaymentRuns.Where(item => item.CompanyId == companyId).MaxAsync(item => (int?)item.Number) ?? 0) + 1;
@@ -147,7 +148,7 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
             var bank = await FinanceBankAccounts.InUse(db, companyId, run.BankAccountId);
             if (bank.IsFailure) return bank.Error;
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            if (await FinancePaymentRules.Refused(db, ledger, options.Value, run, bank.Value, stay, run.PayDate > today ? run.PayDate : today, false) is { } blocked) return blocked;
+            if (await FinancePaymentRules.Refused(db, ledger, run, bank.Value, stay, run.PayDate > today ? run.PayDate : today, false) is { } blocked) return blocked;
             var now = DateTime.UtcNow;
             foreach (var payment in run.Payments.Except(stay)) (payment.Status, payment.EndReason, payment.EndedAt, payment.EndedById) = (FinancePaymentStatus.LeftOut, reason, now, actor);
             foreach (var payment in stay) payment.Status = FinancePaymentStatus.Approved;
@@ -208,6 +209,7 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
             FileMadeBy = item.FileMadeBy == null ? null : item.FileMadeBy.FirstName + " " + item.FileMadeBy.LastName,
         }).FirstOrDefaultAsync();
         if (run is null) return NoRun;
+        if (run.FileMadeAt is null) run.AccountFileFormat = (await FinancePaymentSetup.File(db, run.BankAccountId))?.Format;
         run.Totals = (await Totals([id])).GetValueOrDefault(id) ?? [];
         run.Lines = await db.FinancePayments.AsNoTracking().Where(item => item.RunId == id).OrderBy(item => item.Order).Select(item => new FinancePaymentDto
         {
@@ -221,13 +223,14 @@ public sealed class FinancePaymentRuns(ApplicationDbContext db, FinanceLedgerSer
         var details = await db.FinancePayments.AsNoTracking().Where(item => item.RunId == id && item.BankDetailId != null).Select(item => new { item.Id, item.BankDetail.BankName, item.BankDetail.AccountNumber, item.BankDetail.AccountName, item.BankDetail.DecidedAt, item.BankDetail.EndedAt }).ToDictionaryAsync(item => item.Id);
         var waiting = run.Lines.Where(item => item.Status is FinancePaymentStatus.Proposed or FinancePaymentStatus.Approved).ToList();
         var looks = (await FinancePaymentRules.Look(db, companyId, waiting.SelectMany(item => item.Items).Select(item => item.Id).Distinct().ToList(), run.Method, waiting.Select(item => item.Id).ToList())).ToDictionary(item => item.Item.Id);
+        var settings = await FinancePaymentSetup.Settings(db, companyId);
         foreach (var payment in run.Lines)
         {
             var detail = details.GetValueOrDefault(payment.Id);
             if (detail is not null) payment.PaidTo = $"{detail.AccountName}, {detail.BankName}, {FinanceBankAccounts.Mask(detail.AccountNumber)}";
             if (!waiting.Contains(payment)) continue;
-            payment.Warning = payment.Items.Select(item => looks.GetValueOrDefault(item.Id) is { } look ? FinancePaymentRules.Blocked(look, run.Method, run.PayDate, options.Value) ?? (item.Amount > look.Available ? "Less is open on a bill than this payment takes." : null) : null).FirstOrDefault(item => item is not null)
-                ?? (detail?.EndedAt is not null ? "The bank details it was prepared with are no longer in use." : detail?.DecidedAt > DateTime.UtcNow.AddDays(-30) ? $"New bank details, approved on {detail.DecidedAt:d MMMM yyyy}." : null);
+            payment.Warning = payment.Items.Select(item => looks.GetValueOrDefault(item.Id) is { } look ? FinancePaymentRules.Blocked(look, run.Method, run.PayDate, settings.NewBankDetailDays) ?? (item.Amount > look.Available ? "Less is open on a bill than this payment takes." : null) : null).FirstOrDefault(item => item is not null)
+                ?? (detail?.EndedAt is not null ? "The bank details it was prepared with are no longer in use." : detail?.DecidedAt > DateTime.UtcNow.AddDays(-settings.NewBankDetailWarningDays) ? $"New bank details, approved on {detail.DecidedAt:d MMMM yyyy}." : null);
         }
         return run;
     }
