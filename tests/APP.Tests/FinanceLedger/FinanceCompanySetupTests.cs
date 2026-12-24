@@ -19,10 +19,13 @@ public class FinancePackTests
         var released = new Dictionary<string, string>
         {
             ["ghana-v1"] = "80FFED658880C04D",
+            ["ghana-v2"] = "14B80A648C5F842F",
             ["pharmaceutical-v1"] = "52858F90193C7D07",
             ["pharmaceutical-v2"] = "088ECEAE08E48A8E",
+            ["pharmaceutical-v3"] = "071208EE0D103F43",
             ["trading-v1"] = "22BFAD1E04A8953A",
             ["trading-v2"] = "D87AF10D0B488EF2",
+            ["trading-v3"] = "E7ADD91B5DD116C5",
         };
         var assembly = typeof(FinancePacks).Assembly;
         var files = assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinancePacks/")).ToDictionary(name => name["FinancePacks/".Length..], name =>
@@ -120,7 +123,7 @@ public abstract class FinanceCompanySetupRules
         Assert.Equal(["1000", "1210"], shown.Skipped.Select(item => item.Number).Order());
         Assert.Equal(2, Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count);
 
-        ApplyFinancePackRequest request = new() { Key = "pharmaceutical", PackVersion = 2, Version = 0 };
+        ApplyFinancePackRequest request = new() { Key = "pharmaceutical", PackVersion = 3, Version = 0 };
         Good(await Books.Begin(s => s.ApplyPack(id, request, Books.Maker)));
         var accounts = Good(await Books.Setup(s => s.Accounts(id, Books.Maker)));
         Assert.Equal(2 + shown.Added.Count, accounts.Count);
@@ -130,8 +133,8 @@ public abstract class FinanceCompanySetupRules
         Assert.Equal(FinanceCheckState.Missing, (await Checks(id, Day))[FinanceCheckCode.AccountUses]);
 
         Refused(await Books.Begin(s => s.ApplyPack(id, request, Books.Maker)), "FinanceLedger.Changed");
-        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "pharmaceutical", PackVersion = 1, Version = 1 }, Books.Maker)), "FinanceLedger.Changed");
-        Assert.Empty(Good(await Books.Begin(s => s.ApplyPack(id, new() { Key = "pharmaceutical", PackVersion = 2, Version = 1 }, Books.Maker))).Added);
+        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "pharmaceutical", PackVersion = 2, Version = 1 }, Books.Maker)), "FinanceLedger.Changed");
+        Assert.Empty(Good(await Books.Begin(s => s.ApplyPack(id, new() { Key = "pharmaceutical", PackVersion = 3, Version = 1 }, Books.Maker))).Added);
         Assert.Equal(accounts.Count, Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count);
         Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "moon", PackVersion = 1, Version = 2 }, Books.Maker)), "FinanceLedger.Pack");
         Refused(await Books.Setup(s => s.CreateCompany(new() { LegalName = "Swapped", LedgerCurrencyId = Books.Dollar, YearStart = new(2026, 1, 1), CountryPack = "trading" }, Books.Maker)), "FinanceLedger.Pack");
@@ -198,11 +201,11 @@ public abstract class FinanceCompanySetupRules
         var id = await Company("trading", Books.Dollar); var outsider = await Books.Person(Keys);
         Refused(await Books.Begin(s => s.Readiness(id, Day, outsider)), "FinanceLedger.Company");
         Refused(await Books.Begin(s => s.PackChange(id, "ghana", outsider)), "FinanceLedger.Company");
-        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 1 }, outsider)), "FinanceLedger.Company");
+        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 2 }, outsider)), "FinanceLedger.Company");
         Refused(await Books.Begin(s => s.EditSettings(id, Wanted(0), outsider)), "FinanceLedger.Company");
         var noKey = await Books.Person(Keys.Where(key => key != PermissionKeys.CanEditFinanceCompanySettings).ToArray());
         Good(await Books.Setup(s => s.SetMembers(id, new() { UserIds = [Books.Maker, noKey] }, Books.Maker)));
-        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 1 }, noKey)), "FinanceLedger.Permission");
+        Refused(await Books.Begin(s => s.ApplyPack(id, new() { Key = "ghana", PackVersion = 2 }, noKey)), "FinanceLedger.Permission");
     }
 }
 
@@ -238,7 +241,7 @@ public class FinanceCompanySetupPostgresTests(FinanceLedgerDatabase database) : 
     public Task A_pack_applied_by_many_at_once_adds_its_accounts_once() => Run(async () =>
     {
         var id = Good(await Books.Setup(s => s.CreateCompany(new() { LegalName = "Busy " + Guid.NewGuid().ToString("N")[..8], LedgerCurrencyId = Books.Dollar, YearStart = new(2026, 1, 1) }, Books.Maker)));
-        var answers = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Books.Begin(s => s.ApplyPack(id, new() { Key = "trading", PackVersion = 2 }, Books.Maker))));
+        var answers = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Books.Begin(s => s.ApplyPack(id, new() { Key = "trading", PackVersion = 3 }, Books.Maker))));
         Assert.Single(answers, answer => answer.IsSuccess);
         Assert.Equal(FinancePacks.Latest("trading").Accounts.Count, Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count);
     });

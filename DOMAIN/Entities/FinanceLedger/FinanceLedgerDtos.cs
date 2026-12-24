@@ -81,17 +81,20 @@ public class FinancePackAccountDto
     public string Name { get; set; }
     public FinanceAccountType Type { get; set; }
     public FinanceAccountRole? Role { get; set; }
+    public FinanceStatementGroup? Group { get; set; }
 }
 
 public class ApplyFinancePackRequest { public string Key { get; set; } public int PackVersion { get; set; } public int Version { get; set; } }
 
-/// <summary>What applying a pack would do. It adds accounts and changes none.</summary>
+/// <summary>What applying a pack would do. It adds accounts and gives a place in the statements to those without one.</summary>
 public class FinancePackChangeDto
 {
     public List<FinancePackAccountDto> Added { get; set; } = [];
     public List<FinancePackSkippedDto> Skipped { get; set; } = [];
     /// <summary>Kinds of fact that get their first posting rule. A kind the company already has a rule for keeps it.</summary>
     public List<FinanceEventType> RulesAdded { get; set; } = [];
+    /// <summary>Accounts the company has under the same number and type, without a place in the statements, that get the one of the pack.</summary>
+    public List<FinancePackAccountDto> Grouped { get; set; } = [];
 }
 
 public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
@@ -112,7 +115,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 
@@ -125,6 +128,7 @@ public class FinanceAccountDto
     public string Name { get; set; }
     public FinanceAccountType Type { get; set; }
     public FinanceAccountRole? Role { get; set; }
+    public FinanceStatementGroup? Group { get; set; }
     public bool IsClosed { get; set; }
     public int Version { get; set; }
 }
@@ -134,9 +138,16 @@ public class CreateFinanceAccountRequest
     public string Number { get; set; }
     public string Name { get; set; }
     public FinanceAccountType Type { get; set; }
+    public FinanceStatementGroup? Group { get; set; }
 }
 
-public class EditFinanceAccountRequest { public string Name { get; set; } public int Version { get; set; } }
+public class EditFinanceAccountRequest
+{
+    public string Name { get; set; }
+    /// <summary>Where it appears in the statements. Empty leaves it as it is.</summary>
+    public FinanceStatementGroup? Group { get; set; }
+    public int Version { get; set; }
+}
 
 public class SetFinanceAccountRoleRequest { public FinanceAccountRole? Role { get; set; } public int Version { get; set; } }
 

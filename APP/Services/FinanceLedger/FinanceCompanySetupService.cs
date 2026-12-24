@@ -40,7 +40,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         return FinancePacks.Latest(key) is { } pack ? await Change(companyId, pack) : FinancePacks.Unknown;
     }
 
-    /// <summary>Adds the accounts the company does not have yet. It never changes or closes one the company already has.</summary>
+    /// <summary>Adds the accounts the company does not have yet, and gives its own a place in the statements where nobody chose one. It changes nothing else.</summary>
     public Task<Result<FinancePackChangeDto>> ApplyPack(Guid companyId, ApplyFinancePackRequest request, Guid actor) =>
         FinanceLedgerWork.Write<FinancePackChangeDto>(db, PermissionKeys.CanEditFinanceCompanySettings, actor, companyId, async () =>
         {
@@ -51,6 +51,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             var change = await Change(companyId, pack);
             db.FinanceAccounts.AddRange(change.Added.Select(item => FinancePacks.Account(companyId, item, actor)));
             db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate), actor));
+            var places = change.Grouped.ToDictionary(item => item.Number, item => item.Group);
+            var numbers = places.Keys.ToList();
+            foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && numbers.Contains(item.Number)).ToListAsync())
+                (account.Group, account.Version, account.UpdatedAt, account.UpdatedById) = (places[account.Number], account.Version + 1, DateTime.UtcNow, actor);
             FinancePacks.Record(company, pack);
             await Save(company, actor);
             await FinanceEvents.TryWaitingNow(db, companyId);
@@ -71,6 +75,8 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
                 : $"Number {sameNumber.Number} is already {sameNumber.Name}.";
             if (reason is null) change.Added.Add(item);
             else change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
+            if (item.Group is not null && sameNumber is { Group: null } own && own.Type == item.Type)
+                change.Grouped.Add(new() { Number = own.Number, Name = own.Name, Type = own.Type, Role = own.Role, Group = item.Group });
         }
         change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         return change;
@@ -110,6 +116,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         var waiting = await db.FinanceEvents.CountAsync(item => item.CompanyId == companyId && item.Status == FinanceEventStatus.Waiting && item.Attempts > 0);
         checks.Add(waiting == 0 ? Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Ready, "No fact is waiting for something.")
             : Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Attention, $"{waiting} {(waiting == 1 ? "fact waits" : "facts wait")} and cannot be posted yet. Each one says why."));
+        checks.Add(await Places(companyId));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 
@@ -168,6 +175,16 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Order().ToList();
         return missing.Count == 0 ? Check(FinanceCheckCode.PostingRules, FinanceCheckState.Ready, "Every posting rule finds its accounts.")
             : Check(FinanceCheckCode.PostingRules, FinanceCheckState.Missing, $"Posting rules find no account for: {string.Join(", ", missing.Select(role => FinanceEventTypes.Words(role)))}.");
+    }
+
+    /// <summary>Closed accounts count too, because their history is still shown. Equity always has its place.</summary>
+    private async Task<FinanceCheckDto> Places(Guid companyId)
+    {
+        var accounts = (await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Group == null && item.Type != FinanceAccountType.Equity)
+            .Select(item => new { item.Number, item.Name }).ToListAsync()).OrderBy(item => item.Number, StringComparer.Ordinal).Select(item => $"{item.Number} {item.Name}").ToList();
+        return accounts.Count == 0 ? Check(FinanceCheckCode.StatementGroups, FinanceCheckState.Ready, "Every account has a place in the statements.")
+            : Check(FinanceCheckCode.StatementGroups, FinanceCheckState.Attention,
+                $"Choose a place in the statements for: {string.Join(", ", accounts.Take(5))}{(accounts.Count > 5 ? $" and {accounts.Count - 5} more" : "")}.");
     }
 
     private sealed record Duty(Guid UserId, string Name, string Key);

@@ -28,7 +28,7 @@ public static class FinancePacks
 
     public static FinanceAccount Account(Guid companyId, FinancePackAccountDto item, Guid actor) => new()
     {
-        Id = Guid.NewGuid(), CompanyId = companyId, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role,
+        Id = Guid.NewGuid(), CompanyId = companyId, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, Group = item.Group,
         CreatedAt = DateTime.UtcNow, CreatedById = actor,
     };
 
