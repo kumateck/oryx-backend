@@ -34,7 +34,7 @@ public sealed class FinanceBankAccounts(ApplicationDbContext db)
     internal static string Text(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>An account payments can use now: approved and not closed.</summary>
-    internal static async Task<Result<FinanceBankAccount>> InUse(ApplicationDbContext db, Guid companyId, Guid id)
+    internal static async Task<Result<FinanceCompanyBankAccount>> InUse(ApplicationDbContext db, Guid companyId, Guid id)
     {
         var bank = await db.FinanceBankAccounts.AsNoTracking().Include(item => item.Currency).Include(item => item.LedgerAccount).FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
         if (bank is null) return NoBank;
@@ -80,7 +80,7 @@ public sealed class FinanceBankAccounts(ApplicationDbContext db)
             var live = db.FinanceBankAccounts.Where(item => item.CompanyId == companyId && item.Status != FinanceDecision.Rejected);
             if (await live.AnyAsync(item => item.LedgerAccountId == ledger.Id)) return Error.Conflict("FinanceLedger.Account", $"{ledger.Number} {ledger.Name} already holds the money of another bank account. Each needs its own.");
             if (await live.AnyAsync(item => item.AccountNumber == number)) return Error.Conflict("FinanceLedger.AccountNumber", "This account number is already on the list.");
-            var bank = new FinanceBankAccount
+            var bank = new FinanceCompanyBankAccount
             {
                 Id = Guid.NewGuid(), CompanyId = companyId, Name = name, BankName = request.BankName.Trim(), Branch = Text(request.Branch), AccountNumber = number, Swift = Text(request.Swift)?.ToUpperInvariant(),
                 CurrencyId = request.CurrencyId, LedgerAccountId = ledger.Id, PaymentLimit = request.PaymentLimit, DailyLimit = request.DailyLimit, CreatedAt = DateTime.UtcNow, CreatedById = actor,
@@ -135,9 +135,9 @@ public sealed class FinanceBankAccounts(ApplicationDbContext db)
             return null;
         });
 
-    private Task<Result<Guid>> Change(string key, Guid companyId, Guid id, int? version, Guid actor, Func<FinanceBankAccount, Error> change) => Change(key, companyId, id, version, actor, bank => Task.FromResult(change(bank)));
+    private Task<Result<Guid>> Change(string key, Guid companyId, Guid id, int? version, Guid actor, Func<FinanceCompanyBankAccount, Error> change) => Change(key, companyId, id, version, actor, bank => Task.FromResult(change(bank)));
 
-    private Task<Result<Guid>> Change(string key, Guid companyId, Guid id, int? version, Guid actor, Func<FinanceBankAccount, Task<Error>> change) =>
+    private Task<Result<Guid>> Change(string key, Guid companyId, Guid id, int? version, Guid actor, Func<FinanceCompanyBankAccount, Task<Error>> change) =>
         FinanceLedgerWork.Write<Guid>(db, key, actor, companyId, async () =>
         {
             var bank = await db.FinanceBankAccounts.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);

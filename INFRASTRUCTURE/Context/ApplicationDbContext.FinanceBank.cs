@@ -6,7 +6,7 @@ namespace INFRASTRUCTURE.Context;
 
 public partial class ApplicationDbContext
 {
-    public DbSet<FinanceBankAccount> FinanceBankAccounts => Set<FinanceBankAccount>();
+    public DbSet<FinanceCompanyBankAccount> FinanceBankAccounts => Set<FinanceCompanyBankAccount>();
     public DbSet<FinancePartyBankDetail> FinancePartyBankDetails => Set<FinancePartyBankDetail>();
     public DbSet<FinancePaymentHold> FinancePaymentHolds => Set<FinancePaymentHold>();
     public DbSet<FinancePaymentRun> FinancePaymentRuns => Set<FinancePaymentRun>();
@@ -26,10 +26,10 @@ public partial class ApplicationDbContext
 
     private static void ConfigureFinanceBank(ModelBuilder builder)
     {
-        builder.Entity<FinanceEvent>().HasOne<FinanceBankAccount>().WithMany().HasForeignKey(item => item.BankAccountId).OnDelete(DeleteBehavior.Restrict);
-        builder.Entity<FinanceBankAccount>(account =>
+        builder.Entity<FinanceEvent>().HasOne<FinanceCompanyBankAccount>().WithMany().HasForeignKey(item => item.BankAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.Entity<FinanceCompanyBankAccount>(account =>
         {
-            Money(account, nameof(FinanceBankAccount.PaymentLimit), nameof(FinanceBankAccount.DailyLimit), nameof(FinanceBankAccount.NewPaymentLimit), nameof(FinanceBankAccount.NewDailyLimit));
+            Money(account, nameof(FinanceCompanyBankAccount.PaymentLimit), nameof(FinanceCompanyBankAccount.DailyLimit), nameof(FinanceCompanyBankAccount.NewPaymentLimit), nameof(FinanceCompanyBankAccount.NewDailyLimit));
             account.Property(item => item.Version).IsConcurrencyToken();
             account.HasIndex(item => item.LedgerAccountId).IsUnique().HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceBankAccounts_OneLedgerAccount");
             account.HasIndex(item => new { item.CompanyId, item.AccountNumber }).IsUnique().HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceBankAccounts_OneNumber");
@@ -104,7 +104,7 @@ public partial class ApplicationDbContext
             sign.HasIndex(item => new { item.BankAccountId, item.AsOf }).IsUnique().HasFilter("\"Status\" IN (0, 1)").HasDatabaseName("IX_FinanceBankReconciliations_OneLive");
         });
         // Nothing here is removed with something else: every link refuses a delete.
-        foreach (var type in new[] { typeof(FinanceBankAccount), typeof(FinancePartyBankDetail), typeof(FinancePaymentHold), typeof(FinancePaymentRun), typeof(FinancePayment), typeof(FinancePaymentItem),
+        foreach (var type in new[] { typeof(FinanceCompanyBankAccount), typeof(FinancePartyBankDetail), typeof(FinancePaymentHold), typeof(FinancePaymentRun), typeof(FinancePayment), typeof(FinancePaymentItem),
             typeof(FinanceReceipt), typeof(FinanceBankStatement), typeof(FinanceBankStatementLine), typeof(FinanceBankMatch), typeof(FinanceBankMatchLine), typeof(FinanceBankReconciliation) })
             foreach (var link in builder.Entity(type).Metadata.GetForeignKeys()) link.DeleteBehavior = DeleteBehavior.Restrict;
     }

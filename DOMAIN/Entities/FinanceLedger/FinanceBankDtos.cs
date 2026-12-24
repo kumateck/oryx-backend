@@ -99,7 +99,7 @@ public class FinancePayableChoiceDto
 {
     /// <summary>The open item.</summary>
     public Guid Id { get; set; }
-    public Guid PartyId { get; set; }
+    public Guid? PartyId { get; set; }
     public string Party { get; set; }
     public Guid AccountId { get; set; }
     public string AccountName { get; set; }
@@ -233,6 +233,25 @@ public class ReturnFinancePaymentRequest { public DateOnly Date { get; set; } pu
 
 public class CreateFinancePaymentHoldRequest { public Guid PartyId { get; set; } public Guid? ItemId { get; set; } public string Reason { get; set; } }
 
+public class FinancePaymentHoldDto
+{
+    public Guid Id { get; set; }
+    public Guid PartyId { get; set; }
+    public string Party { get; set; }
+    public string Document { get; set; }
+    /// <summary>Stops everything owed to the supplier, not one bill.</summary>
+    public bool IsWholeSupplier { get; set; }
+    public string Reason { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string ReleasedBy { get; set; }
+    public DateTime? ReleasedAt { get; set; }
+    public string ReleaseReason { get; set; }
+}
+
+/// <summary>The format is chosen once. Asking again gives the same file.</summary>
+public class MakeFinancePaymentFileRequest { public FinancePaymentFileFormat Format { get; set; } }
+
 /// <summary>A file as text, with its fingerprint.</summary>
 public class FinancePaymentFileDto { public string FileName { get; set; } public string Content { get; set; } public string Hash { get; set; } }
 
@@ -294,6 +313,8 @@ public class ImportFinanceBankStatementRequest
     public string FileContent { get; set; }
     /// <summary>For a CSV file whose headings ORYX does not know.</summary>
     public FinanceStatementColumns Columns { get; set; }
+    /// <summary>The last day the file covers, when that is later than its last line. A CSV file does not say it.</summary>
+    public DateOnly? CoversTo { get; set; }
     /// <summary>For a CSV file without a balance column.</summary>
     public decimal? Opening { get; set; }
     public decimal? Closing { get; set; }
@@ -405,6 +426,45 @@ public class RecordFinanceBankTransferRequest
     public string Reference { get; set; }
 }
 
+/// <summary>Money moved between two bank accounts of the company.</summary>
+public class FinanceBankTransferDto
+{
+    /// <summary>The fact that posted the money going out.</summary>
+    public Guid Id { get; set; }
+    public string From { get; set; }
+    public string To { get; set; }
+    public DateOnly SentOn { get; set; }
+    public decimal SentAmount { get; set; }
+    public FinanceOptionDto SentCurrency { get; set; }
+    public DateOnly ReceivedOn { get; set; }
+    public decimal ReceivedAmount { get; set; }
+    public FinanceOptionDto ReceivedCurrency { get; set; }
+    public string Reference { get; set; }
+    public Guid SentEntryId { get; set; }
+    public Guid ReceivedEntryId { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Accepts what ORYX suggests with certainty for these bank lines. Lines that are no longer certain are left alone.</summary>
+public class AcceptFinanceBankSuggestionsRequest { public List<Guid> StatementLineIds { get; set; } = []; }
+
+/// <summary>A match of bank lines with ledger lines, to show and to undo.</summary>
+public class FinanceBankMatchDto
+{
+    public Guid Id { get; set; }
+    public FinanceBankMatchKind Kind { get; set; }
+    public string Why { get; set; }
+    public decimal Amount { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string UndoneBy { get; set; }
+    public DateTime? UndoneAt { get; set; }
+    public string UndoReason { get; set; }
+    public List<FinanceStatementLineDto> StatementLines { get; set; } = [];
+    public List<FinanceBankLedgerLineDto> LedgerLines { get; set; } = [];
+}
+
 /// <summary>
 /// The statement of differences on a day, in the currency of the bank account:
 /// the ledger, less what the bank does not show yet, plus what the books do not have yet, equals the bank.
@@ -467,8 +527,9 @@ public class FinanceCashAccountDto
     public decimal? StatementBalance { get; set; }
     public DateOnly? StatementDate { get; set; }
     /// <summary>Approved payments and payments with the bank that are not confirmed.</summary>
-    public decimal PaymentsUnderWay { get; set; }
-    public decimal Available { get; set; }
+    public decimal? PaymentsUnderWay { get; set; }
+    /// <summary>The ledger balance less payments under way. Empty when a payment is in a currency without an approved rate.</summary>
+    public decimal? Available { get; set; }
     public DateOnly? ReconciledTo { get; set; }
 }
 

@@ -27,7 +27,7 @@ public static class FinanceBankSchema
         -- The arguments are the columns that may change.
         CREATE FUNCTION finance_ledger_bank_fixed() RETURNS trigger LANGUAGE plpgsql AS $ledger$
         BEGIN
-            IF (to_jsonb(NEW) - TG_ARGV) IS DISTINCT FROM (to_jsonb(OLD) - TG_ARGV) THEN
+            IF (to_jsonb(NEW) - coalesce(TG_ARGV, ARRAY[]::text[])) IS DISTINCT FROM (to_jsonb(OLD) - coalesce(TG_ARGV, ARRAY[]::text[])) THEN
                 RAISE EXCEPTION 'What this record says cannot change. Make a new one instead.' USING ERRCODE = 'FL001';
             END IF;
             RETURN NEW;
@@ -110,7 +110,7 @@ public static class FinanceBankSchema
                 RAISE EXCEPTION 'A payment goes to approved bank details of its own supplier only.' USING ERRCODE = 'FL001';
             END IF;
             IF pay."Status" IN (4, 6) AND NOT EXISTS (SELECT 1 FROM "FinanceEvents" fact WHERE fact."Id" = pay."PaidEventId" AND fact."Status" = 1 AND fact."CompanyId" = pay."CompanyId"
-                AND fact."BankAccountId" = run."BankAccountId" AND fact."Type" IN (13, 15)) THEN
+                AND fact."BankAccountId" = run."BankAccountId" AND fact."Type" IN (13, 15) AND (fact."Amounts" -> 0 ->> 'amount')::numeric = pay."BankAmount") THEN
                 RAISE EXCEPTION 'A paid payment needs its posted entry.' USING ERRCODE = 'FL001';
             END IF;
             IF pay."Status" = 6 AND NOT EXISTS (SELECT 1 FROM "FinanceEvents" fact WHERE fact."Id" = pay."ReturnedEventId" AND fact."Status" = 1 AND fact."BankAccountId" = run."BankAccountId" AND fact."Type" IN (60, 61)) THEN
@@ -162,6 +162,34 @@ public static class FinanceBankSchema
         END;
         $ledger$;
 
+        CREATE FUNCTION finance_ledger_receipt_check() RETURNS trigger LANGUAGE plpgsql AS $ledger$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM "FinanceEvents" fact JOIN "FinanceParties" party ON party."Id" = NEW."PartyId" WHERE fact."Id" = NEW."EventId" AND fact."Status" = 1 AND fact."Type" = 16 AND fact."CompanyId" = NEW."CompanyId"
+                AND fact."PartyKey" = party."Key" AND fact."BankAccountId" = NEW."BankAccountId" AND fact."Date" = NEW."Date" AND (fact."Amounts" -> 0 ->> 'amount')::numeric = NEW."Amount") THEN
+                RAISE EXCEPTION 'A receipt needs its posted entry.' USING ERRCODE = 'FL001';
+            END IF;
+            IF NEW."ReturnedOn" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "FinanceEvents" fact WHERE fact."Id" = NEW."ReturnedEventId" AND fact."Status" = 1 AND fact."Type" = 62 AND fact."CompanyId" = NEW."CompanyId"
+                AND fact."BankAccountId" = NEW."BankAccountId" AND (fact."Amounts" -> 0 ->> 'amount')::numeric = NEW."Amount") THEN
+                RAISE EXCEPTION 'A returned receipt needs its posted entry.' USING ERRCODE = 'FL001';
+            END IF;
+            RETURN NULL;
+        END;
+        $ledger$;
+
+        -- The way back of a payment or a receipt is its return, never a reversal of its entry alone.
+        CREATE FUNCTION finance_ledger_money_reversal_guard() RETURNS trigger LANGUAGE plpgsql AS $ledger$
+        DECLARE made uuid;
+        BEGIN
+            SELECT "EventId" INTO made FROM "FinanceEntries" WHERE "Id" = NEW."ReversesEntryId";
+            IF made IS NOT NULL AND (EXISTS (SELECT 1 FROM "FinancePayments" WHERE made IN ("PaidEventId", "ReturnedEventId")) OR EXISTS (SELECT 1 FROM "FinanceReceipts" WHERE made IN ("EventId", "ReturnedEventId"))) THEN
+                RAISE EXCEPTION 'This entry belongs to a payment or a receipt. Record it as returned there instead.' USING ERRCODE = 'FL001';
+            END IF;
+            IF EXISTS (SELECT 1 FROM "FinanceBankMatchLines" part JOIN "FinanceEntryLines" line ON line."Id" = part."EntryLineId" WHERE part."IsLive" AND line."EntryId" = NEW."ReversesEntryId") THEN
+                RAISE EXCEPTION 'This entry is matched with a line of the bank. Undo that match first.' USING ERRCODE = 'FL001';
+            END IF;
+            RETURN NEW;
+        END;
+        $ledger$;
 
         """ + string.Concat(Tables.Select(item => Guards(item.Table, item.Changes, item.TwoPeople))) + """
         CREATE TRIGGER finance_bank_limit_guard BEFORE UPDATE ON "FinanceBankAccounts" FOR EACH ROW
@@ -171,6 +199,8 @@ public static class FinanceBankSchema
         CREATE TRIGGER finance_payment_guard BEFORE INSERT OR UPDATE ON "FinancePayments" FOR EACH ROW EXECUTE FUNCTION finance_ledger_payment_guard();
         CREATE CONSTRAINT TRIGGER finance_payment_check AFTER INSERT OR UPDATE ON "FinancePayments" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_payment_check();
         CREATE CONSTRAINT TRIGGER finance_payment_item_check AFTER INSERT ON "FinancePaymentItems" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_payment_check();
+        CREATE CONSTRAINT TRIGGER finance_receipt_check AFTER INSERT OR UPDATE ON "FinanceReceipts" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_receipt_check();
+        CREATE TRIGGER finance_entry_money_guard BEFORE INSERT OR UPDATE OF "Status" ON "FinanceEntries" FOR EACH ROW WHEN (NEW."ReversesEntryId" IS NOT NULL AND NEW."Status" <> 2) EXECUTE FUNCTION finance_ledger_money_reversal_guard();
         CREATE CONSTRAINT TRIGGER finance_statement_check AFTER INSERT ON "FinanceBankStatements" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_statement_check();
         CREATE CONSTRAINT TRIGGER finance_bank_match_check AFTER INSERT OR UPDATE ON "FinanceBankMatches" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_bank_match_check();
         CREATE CONSTRAINT TRIGGER finance_bank_match_line_check AFTER INSERT OR UPDATE ON "FinanceBankMatchLines" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_bank_match_check();
@@ -198,6 +228,8 @@ public static class FinanceBankSchema
         DROP FUNCTION finance_ledger_event_bank_guard() CASCADE;
         DROP FUNCTION finance_ledger_payment_guard() CASCADE;
         DROP FUNCTION finance_ledger_payment_check() CASCADE;
+        DROP FUNCTION finance_ledger_receipt_check() CASCADE;
+        DROP FUNCTION finance_ledger_money_reversal_guard() CASCADE;
         DROP FUNCTION finance_ledger_statement_check() CASCADE;
         DROP FUNCTION finance_ledger_bank_match_check() CASCADE;
         """;

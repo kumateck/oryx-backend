@@ -8,7 +8,7 @@ namespace DOMAIN.Entities.FinanceLedger;
 /// A bank account of a company, with the ledger account that holds its money. One person adds it and another approves it.
 /// Only its limits can change, and a new limit needs a second person too. ORYX never connects to the bank.
 /// </summary>
-public class FinanceBankAccount
+public class FinanceCompanyBankAccount
 {
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
@@ -117,7 +117,7 @@ public class FinancePaymentRun
     public Guid RequestId { get; set; }
     public int Number { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     public DateOnly PayDate { get; set; }
     public FinancePaymentMethod Method { get; set; }
     public FinanceDecision Status { get; set; }
@@ -210,7 +210,7 @@ public class FinanceReceipt
     public FinanceCompany Company { get; set; }
     public Guid RequestId { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     public Guid PartyId { get; set; }
     public FinanceParty Party { get; set; }
     public DateOnly Date { get; set; }
@@ -238,7 +238,7 @@ public class FinanceBankStatement
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     [Required, StringLength(200)] public string FileName { get; set; }
     public FinanceStatementFormat Format { get; set; }
     [Required, StringLength(64)] public string Hash { get; set; }
@@ -266,7 +266,7 @@ public class FinanceBankStatementLine
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     public Guid StatementId { get; set; }
     public FinanceBankStatement Statement { get; set; }
     /// <summary>Zero for the opening balance of the first statement.</summary>
@@ -295,7 +295,7 @@ public class FinanceBankMatch
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     public Guid RequestId { get; set; }
     public FinanceBankMatchKind Kind { get; set; }
     /// <summary>Why ORYX suggested it.</summary>
@@ -335,7 +335,7 @@ public class FinanceBankReconciliation
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public Guid BankAccountId { get; set; }
-    public FinanceBankAccount BankAccount { get; set; }
+    public FinanceCompanyBankAccount BankAccount { get; set; }
     public DateOnly AsOf { get; set; }
     public decimal LedgerBalance { get; set; }
     public decimal StatementBalance { get; set; }
