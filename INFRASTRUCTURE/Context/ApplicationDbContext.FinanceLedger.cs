@@ -19,6 +19,9 @@ public partial class ApplicationDbContext
 
     public DbSet<FinanceEvent> FinanceEvents => Set<FinanceEvent>();
     public DbSet<FinancePostingRule> FinancePostingRules => Set<FinancePostingRule>();
+    public DbSet<FinanceParty> FinanceParties => Set<FinanceParty>();
+    public DbSet<FinanceMatch> FinanceMatches => Set<FinanceMatch>();
+    public DbSet<FinanceMatchLine> FinanceMatchLines => Set<FinanceMatchLine>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -32,6 +35,8 @@ public partial class ApplicationDbContext
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);
+            KeepAsJson(fact, item => item.Settles);
+            fact.Property(item => item.Settles).IsRequired();
             fact.HasIndex(item => new { item.CompanyId, item.SourceKey }).IsUnique();
             fact.HasIndex(item => new { item.CompanyId, item.EffectKey }).IsUnique().HasFilter("\"Status\" = 1").HasDatabaseName("IX_FinanceEvents_OnePostedEffect");
             fact.HasIndex(item => item.NextAttemptAt).HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceEvents_Due");
@@ -116,6 +121,32 @@ public partial class ApplicationDbContext
             line.HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Rate).WithMany().HasForeignKey(item => item.RateId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.Party).WithMany().HasForeignKey(item => item.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceParty>(party =>
+        {
+            party.Property(item => item.Version).IsConcurrencyToken();
+            party.HasIndex(item => new { item.CompanyId, item.Key }).IsUnique();
+            party.HasIndex(item => new { item.CompanyId, item.Name });
+            party.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceMatch>(match =>
+        {
+            match.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
+            match.HasIndex(item => item.UndoesMatchId).IsUnique();
+            match.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            match.HasOne(item => item.UndoesMatch).WithMany().HasForeignKey(item => item.UndoesMatchId).OnDelete(DeleteBehavior.Restrict);
+            match.HasOne(item => item.Event).WithMany().HasForeignKey(item => item.EventId).OnDelete(DeleteBehavior.Restrict);
+            match.HasOne(item => item.Reversal).WithMany().HasForeignKey(item => item.ReversalId).OnDelete(DeleteBehavior.Restrict);
+            match.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            match.HasMany(item => item.Lines).WithOne(item => item.Match).HasForeignKey(item => item.MatchId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceMatchLine>(line =>
+        {
+            line.Property(item => item.Amount).HasPrecision(29, 10);
+            line.Property(item => item.CurrencyAmount).HasPrecision(29, 10);
+            line.HasIndex(item => new { item.MatchId, item.EntryLineId }).IsUnique();
+            line.HasOne(item => item.EntryLine).WithMany().HasForeignKey(item => item.EntryLineId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

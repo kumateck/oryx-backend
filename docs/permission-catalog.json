@@ -2262,6 +2262,55 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanViewFinancePayableItems",
+    "name": "Can View Finance Payable Items",
+    "description": "Allows the user to  view finance payable items."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanViewFinanceReceivableItems",
+    "name": "Can View Finance Receivable Items",
+    "description": "Allows the user to  view finance receivable items."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanAllocateFinancePayment",
+    "name": "Can Allocate Finance Payment",
+    "description": "Allows the user to  allocate finance payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanReverseFinanceAllocation",
+    "name": "Can Reverse Finance Allocation",
+    "description": "Allows the user to  reverse finance allocation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanViewFinanceParties",
+    "name": "Can View Finance Parties",
+    "description": "Allows the user to  view finance parties."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanCreateFinanceParty",
+    "name": "Can Create Finance Party",
+    "description": "Allows the user to  create finance party."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanEditFinanceParty",
+    "name": "Can Edit Finance Party",
+    "description": "Allows the user to  edit finance party."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",

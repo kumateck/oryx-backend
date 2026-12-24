@@ -6,6 +6,15 @@ using SHARED;
 
 namespace APP.Services.FinanceLedger;
 
+/// <summary>A line that settles a document: it takes the ledger amount and the rate the document was recorded at.</summary>
+internal sealed class FinanceSettledLine : CreateFinanceEntryLineRequest
+{
+    public decimal Ledger { get; init; }
+    public Guid? RateId { get; init; }
+    /// <summary>The item it settles.</summary>
+    public FinanceItemState Item { get; init; }
+}
+
 /// <summary>
 /// The only code that writes ledger entries. An entry is prepared by one person and posted by another; after that it
 /// never changes. The database repeats the rules that must hold whatever code runs. See docs/finance-ledger.md.
@@ -56,6 +65,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             {
                 Id = line.Id, AccountId = line.AccountId, AccountNumber = line.Account.Number, AccountName = line.Account.Name, Debit = line.Debit,
                 Credit = line.Credit, CurrencyAmount = line.CurrencyAmount, Note = line.Note,
+                Party = line.Party == null ? null : line.Party.Name, Document = line.Document, DueDate = line.DueDate,
                 Currency = new FinanceOptionDto { Id = line.Currency.Id, Name = line.Currency.Name, Symbol = line.Currency.Symbol },
                 Rate = line.Rate == null ? null : line.Rate.Rate, RateDate = line.Rate == null ? null : line.Rate.Date,
             }).ToList(),
@@ -70,7 +80,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var reason = request.Reason?.Trim();
             if (request.RequestId == Guid.Empty) return Error.Validation("FinanceLedger.Request", "The form is missing its request number. Open it again.");
             if (ReasonRefused(true, reason) is { } refused) return refused;
-            var composed = await Compose(companyId, request.RequestId, request.Date, reason, request.Lines ?? [], actor);
+            var composed = await Compose(companyId, request.RequestId, request.Date, reason, request.Lines ?? [], actor, byHand: true);
             if (composed.IsFailure) return composed.Error;
             db.FinanceEntries.Add(composed.Value);
             await db.SaveChangesAsync();
@@ -79,7 +89,8 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
 
     /// <summary>Checks the lines, converts them at the approved rates and returns a balanced entry that is not saved yet.</summary>
     /// <param name="differenceAccount">Takes what is left between the two sides. Without one the sides must agree.</param>
-    internal async Task<Result<FinanceEntry>> Compose(Guid companyId, Guid requestId, DateOnly date, string reason, List<CreateFinanceEntryLineRequest> lines, Guid actor, Guid? differenceAccount = null)
+    /// <param name="byHand">A person can always name the customer or supplier, so must. A fact without a name still posts and shows as not named.</param>
+    internal async Task<Result<FinanceEntry>> Compose(Guid companyId, Guid requestId, DateOnly date, string reason, List<CreateFinanceEntryLineRequest> lines, Guid actor, Guid? differenceAccount = null, bool byHand = false)
     {
         if (lines.Count is < 2 or > 500) return Error.Validation("FinanceLedger.Lines", "An entry has from 2 to 500 lines.");
         if (lines.Any(line => !Enum.IsDefined(line.Side) || line.Amount <= 0 || line.Amount > Largest || decimal.Round(line.Amount, 10) != line.Amount))
@@ -93,10 +104,12 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (accounts.Count != accountIds.Count) return Error.Validation("FinanceLedger.Account", "Choose an account of this company on every line.");
         if (accounts.FirstOrDefault(item => item.ClosedAt != null) is { } closed)
             return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
+        var names = await NamedOn(companyId, lines, accounts, byHand);
+        if (names.IsFailure) return names.Error;
 
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         var rates = new Dictionary<Guid, FinanceRate>();
-        foreach (var currency in lines.Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
+        foreach (var currency in lines.Where(line => line is not FinanceSettledLine).Select(line => line.CurrencyId).Distinct().Where(id => id != company.LedgerCurrencyId))
         {
             var name = await db.Currencies.Where(item => item.Id == currency).Select(item => item.Name).FirstOrDefaultAsync();
             if (name is null) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list on every line.");
@@ -113,13 +126,18 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         var entry = Prepare(companyId, requestId, date, period.Value.Id, reason, actor);
         foreach (var line in lines)
         {
-            var rate = rates.GetValueOrDefault(line.CurrencyId);
-            var amount = InLedger(line.Amount, line.CurrencyId, rate, company.LedgerDecimals);
+            var settled = line as FinanceSettledLine;
+            var rate = settled is null ? rates.GetValueOrDefault(line.CurrencyId) : null;
+            var amount = settled?.Ledger ?? InLedger(line.Amount, line.CurrencyId, rate, company.LedgerDecimals);
             if (amount <= 0) return Error.Validation("FinanceLedger.Amount", $"Line {entry.Lines.Count + 1} is worth nothing in the ledger currency.");
+            var control = accounts.Single(item => item.Id == line.AccountId).Control;
+            var document = control is { } held && line.Side == FinanceMatching.DocumentSide(held);
             entry.Lines.Add(new FinanceEntryLine
             {
                 Id = Guid.NewGuid(), Order = entry.Lines.Count + 1, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.Amount,
-                RateId = rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
+                PartyId = line.PartyId, Document = control is null || string.IsNullOrWhiteSpace(line.Document) ? null : line.Document.Trim(),
+                DueDate = document ? line.DueDate ?? date.AddDays(line.PartyId is { } party ? names.Value[party] : 0) : null,
+                RateId = settled?.RateId ?? rate?.Id, Debit = line.Side == FinanceSide.Debit ? amount : 0, Credit = line.Side == FinanceSide.Credit ? amount : 0,
                 Note = string.IsNullOrWhiteSpace(line.Note) ? null : line.Note.Trim(),
             });
         }
@@ -137,6 +155,21 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             return Error.Validation("FinanceLedger.Balance",
                 $"The entry does not balance in the ledger currency: debit {debit:#,##0.00########}, credit {credit:#,##0.00########}, difference {Math.Abs(debit - credit):#,##0.00########}.");
         return entry;
+    }
+
+    /// <summary>Checks who each line is with, and gives the payment days of everyone named.</summary>
+    private async Task<Result<Dictionary<Guid, int>>> NamedOn(Guid companyId, List<CreateFinanceEntryLineRequest> lines, List<FinanceAccount> accounts, bool byHand)
+    {
+        var holding = accounts.Where(item => item.Control != null).Select(item => item.Id).ToHashSet();
+        if (lines.Any(line => line.PartyId != null && !holding.Contains(line.AccountId)))
+            return Error.Validation("FinanceLedger.Party", "Only a line on an account for customers or suppliers takes a name.");
+        if (byHand && lines.FirstOrDefault(line => line.PartyId == null && holding.Contains(line.AccountId)) is { } unnamed)
+            return Error.Validation("FinanceLedger.Party", $"Choose the customer or supplier on the line for {accounts.Single(item => item.Id == unnamed.AccountId).Name}.");
+        if (lines.Any(line => line.Document?.Trim().Length > 100)) return Error.Validation("FinanceLedger.Document", "Keep each document number within 100 characters.");
+        if (lines.Any(line => line.DueDate is { Year: < 2000 or > 2100 })) return Error.Validation("FinanceLedger.DueDate", "Choose a due date from 2000 to 2100.");
+        var wanted = lines.Select(line => line.PartyId).OfType<Guid>().Distinct().ToList();
+        var known = await db.FinanceParties.Where(item => item.CompanyId == companyId && wanted.Contains(item.Id)).ToDictionaryAsync(item => item.Id, item => item.PaymentDays);
+        return known.Count == wanted.Count ? known : Error.Validation("FinanceLedger.Party", "Choose a customer or supplier of this company.");
     }
 
     /// <summary>One unit of the base currency is worth Rate units of the quote currency, so the direction decides multiply or divide.</summary>
@@ -158,6 +191,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (request.Date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
             if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
+            if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
             var period = await OpenPeriod(companyId, request.Date);
             if (period.IsFailure) return period.Error;
             var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
@@ -165,7 +199,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             entry.Lines = original.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLine
             {
                 Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
-                RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note,
+                RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note, PartyId = line.PartyId, Document = line.Document,
             }).ToList();
             db.FinanceEntries.Add(entry);
             await db.SaveChangesAsync();
@@ -181,10 +215,12 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (entry.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve an entry you prepared.");
             var period = await OpenPeriod(companyId, entry.Date);
             if (period.IsFailure) return period.Error;
+            if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
             var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
             // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
             (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
             await db.SaveChangesAsync();
+            if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
             return entry.Id;
         });
 

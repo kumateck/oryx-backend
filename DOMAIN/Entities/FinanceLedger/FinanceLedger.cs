@@ -85,6 +85,12 @@ public class FinanceAccount
     public FinanceAccountRole? Role { get; set; }
     /// <summary>Where the account appears in the statements. Empty means nobody chose yet; the statements then show it apart.</summary>
     public FinanceStatementGroup? Group { get; set; }
+    /// <summary>
+    /// Whose balances the account holds: customers, suppliers, other creditors or claims on suppliers. Each posted line is then
+    /// an open item. It follows the use, but stays when an account with history loses that use or closes, so ageing on an
+    /// earlier day still agrees with the account.
+    /// </summary>
+    public FinanceAccountRole? Control { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -193,4 +199,11 @@ public class FinanceEntryLine
     public Guid? RateId { get; set; }
     public FinanceRate Rate { get; set; }
     [StringLength(300)] public string Note { get; set; }
+    /// <summary>Who owes or is owed, on an account that holds such balances. The line is then an open item until it is matched.</summary>
+    public Guid? PartyId { get; set; }
+    public FinanceParty Party { get; set; }
+    /// <summary>The number on the legal document, as the other side knows it.</summary>
+    [StringLength(100)] public string Document { get; set; }
+    /// <summary>When a bill or an invoice must be paid. Empty on money and credits.</summary>
+    public DateOnly? DueDate { get; set; }
 }

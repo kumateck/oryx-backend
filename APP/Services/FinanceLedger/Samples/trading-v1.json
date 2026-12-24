@@ -52,7 +52,9 @@
           "amount": 1000,
           "inOther": true
         }
-      ]
+      ],
+      "party": "Example Wholesale Ltd",
+      "dueInDays": 30
     },
     {
       "type": "GoodsDelivered",
@@ -69,7 +71,9 @@
           "name": "cost",
           "amount": 7200
         }
-      ]
+      ],
+      "party": "Example Pharmacy Group",
+      "dueInDays": 30
     },
     {
       "type": "SupplierPaid",
@@ -79,14 +83,14 @@
       "description": "Supplier paid at a newer exchange rate",
       "amounts": [
         {
-          "name": "settled",
-          "amount": 12000
-        },
-        {
           "name": "paid",
           "amount": 1000,
           "inOther": true
         }
+      ],
+      "party": "Example Wholesale Ltd",
+      "settles": [
+        "SAMPLE-03"
       ]
     },
     {
@@ -99,11 +103,11 @@
         {
           "name": "received",
           "amount": 12000
-        },
-        {
-          "name": "settled",
-          "amount": 12000
         }
+      ],
+      "party": "Example Pharmacy Group",
+      "settles": [
+        "SAMPLE-04"
       ]
     }
   ]
