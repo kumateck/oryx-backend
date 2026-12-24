@@ -20,7 +20,7 @@ public sealed class FinanceOpenItems(ApplicationDbContext db, FinanceEvents even
     private static FinanceAccountRole?[] Uses(FinanceItemArea area) => area switch
     {
         FinanceItemArea.Customers => [FinanceAccountRole.Customers],
-        FinanceItemArea.Claims => [FinanceAccountRole.SupplierClaims],
+        FinanceItemArea.Claims => [FinanceAccountRole.SupplierClaims, FinanceAccountRole.SupplierRebateClaims],
         _ => [FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors],
     };
 

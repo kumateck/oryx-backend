@@ -118,6 +118,7 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    SupplierRebates = 95, SupplierRebateClaims = 96,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

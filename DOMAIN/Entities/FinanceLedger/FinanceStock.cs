@@ -31,7 +31,7 @@ public class FinanceLot
 }
 
 /// <summary>What made a batch cost more or less. A move without a part only takes cost from one place to another.</summary>
-public enum FinanceCostPart { Goods, PurchaseCost, Material, Labour, Overhead, LateCost }
+public enum FinanceCostPart { Goods, PurchaseCost, Material, Labour, Overhead, LateCost, SupplierRebate = 130 }
 
 /// <summary>
 /// What one posted entry did to one batch in one place. For each stock account the moves of an entry add up to its lines, so

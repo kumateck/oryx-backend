@@ -116,12 +116,13 @@ public sealed class FinanceStockValues(ApplicationDbContext db)
         var places = await moves.GroupBy(move => move.Place).Select(group => new FinanceBatchPlaceDto { Place = group.Key, Quantity = group.Sum(move => move.Quantity), Cost = group.Sum(move => move.ActualCost) }).ToListAsync();
         var parts = await moves.Where(move => move.Part != null).GroupBy(move => move.Part).Select(group => new FinanceCostPartDto { Part = group.Key!.Value, Cost = group.Sum(move => move.ActualCost) }).ToListAsync();
         var produced = await moves.AnyAsync(move => move.Place == FinanceAccountRole.WorkInProgress);
-        // The part of a late bill that went straight to the batches the material was used in.
-        var passedOn = await db.FinanceStockMoves.Where(move => move.FromLotId == id && move.Part == FinanceCostPart.LateCost).SumAsync(move => move.ActualCost);
-        if (passedOn != 0)
+        // The part of a late bill or a rebate that went straight to the batches the material was used in.
+        foreach (var part in new[] { FinanceCostPart.LateCost, FinanceCostPart.SupplierRebate })
         {
-            var late = parts.FirstOrDefault(item => item.Part == FinanceCostPart.LateCost);
-            if (late is null) parts.Add(new() { Part = FinanceCostPart.LateCost, Cost = passedOn }); else late.Cost += passedOn;
+            var passedOn = await db.FinanceStockMoves.Where(move => move.FromLotId == id && move.Part == part).SumAsync(move => move.ActualCost);
+            if (passedOn == 0) continue;
+            var late = parts.FirstOrDefault(item => item.Part == part);
+            if (late is null) parts.Add(new() { Part = part, Cost = passedOn }); else late.Cost += passedOn;
         }
         var usedIn = await Links(db.FinanceStockMoves.Where(move => move.FromLotId == id), move => move.Lot);
         return new FinanceBatchCostDto

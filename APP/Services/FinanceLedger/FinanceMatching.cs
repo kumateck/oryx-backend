@@ -47,11 +47,11 @@ internal static class FinanceMatching
 {
     /// <summary>The uses whose accounts hold balances of customers and suppliers.</summary>
     public static bool Holds(FinanceAccountRole? role) =>
-        role is FinanceAccountRole.Customers or FinanceAccountRole.Suppliers or FinanceAccountRole.OtherCreditors or FinanceAccountRole.SupplierClaims;
+        role is FinanceAccountRole.Customers or FinanceAccountRole.Suppliers or FinanceAccountRole.OtherCreditors or FinanceAccountRole.SupplierClaims or FinanceAccountRole.SupplierRebateClaims;
 
     /// <summary>The side a bill, an invoice or a claim is on. The other side is money or a credit.</summary>
     public static FinanceSide DocumentSide(FinanceAccountRole role) =>
-        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims ? FinanceSide.Debit : FinanceSide.Credit;
+        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims or FinanceAccountRole.SupplierRebateClaims ? FinanceSide.Debit : FinanceSide.Credit;
 
     public static Task<List<FinanceItemState>> Items(ApplicationDbContext db, Guid companyId, IReadOnlyCollection<Guid> lines) =>
         States(db, companyId, item => item.Where(line => lines.Contains(line.Id)));

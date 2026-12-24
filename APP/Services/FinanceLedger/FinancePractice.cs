@@ -92,6 +92,10 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinanceRebateCredits.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateChanges.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateClaims.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateAgreements.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

@@ -25,6 +25,10 @@ public partial class ApplicationDbContext
     public DbSet<FinanceLot> FinanceLots => Set<FinanceLot>();
     public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
     public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
+    public DbSet<FinanceRebateAgreement> FinanceRebateAgreements => Set<FinanceRebateAgreement>();
+    public DbSet<FinanceRebateChange> FinanceRebateChanges => Set<FinanceRebateChange>();
+    public DbSet<FinanceRebateClaim> FinanceRebateClaims => Set<FinanceRebateClaim>();
+    public DbSet<FinanceRebateCredit> FinanceRebateCredits => Set<FinanceRebateCredit>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -159,6 +163,7 @@ public partial class ApplicationDbContext
             rate.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             rate.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureFinanceRebates(builder);
         builder.Entity<FinanceParty>(party =>
         {
             party.Property(item => item.Version).IsConcurrencyToken();
