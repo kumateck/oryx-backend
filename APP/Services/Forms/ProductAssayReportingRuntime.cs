@@ -51,14 +51,10 @@ internal static class ProductAssayReportingRuntime
             ? await db.ProductAnalyticalRawData.AsNoTracking()
                 .Where(ard => ard.Id == atr.ChemicalArdId && ard.FormId == response.FormId && ard.Stage == atr.Stage
                     && ard.AnalysisType == AnalysisType.Chemical && ard.ProductStandardTestProcedure.ProductId == atr.ProductId)
-                .Select(ard => ard.SpecNumber).SingleOrDefaultAsync() : null;
-        var specificationNumber = chemicalSpecification?.Trim();
-        var hasLinkedSpecification = !string.IsNullOrWhiteSpace(specificationNumber);
+                .Select(ard => ard.ProductSpecificationId).SingleOrDefaultAsync() : null;
         var specifications = await db.ProductSpecifications.AsNoTracking().Where(item => item.ProductId == atr.ProductId && item.TestStage == atr.Stage
             && item.AssayReportingRulesJson != null
-            && (hasLinkedSpecification
-                ? item.SpecificationNumber != null && item.SpecificationNumber.Trim() == specificationNumber
-                : item.FormId == response.FormId)).ToListAsync();
+            && (chemicalSpecification != null ? item.Id == chemicalSpecification : item.FormId == response.FormId)).ToListAsync();
         var configured = specifications.SelectMany(specification => ProductAssayReportingService.Rules(specification.AssayReportingRulesJson)
             .Select(rule => (Specification: specification, Rule: rule))).ToList();
         if (configured.Count == 0) return [];
