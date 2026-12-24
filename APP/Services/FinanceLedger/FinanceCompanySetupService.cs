@@ -60,6 +60,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             var first = await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate);
             db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, first, actor));
             db.FinancePostingRules.AddRange(await FinancePostingRules.Newer(db, companyId, pack, first, actor));
+            db.FinanceTaxCodes.AddRange(await FinanceTaxCodes.FromPack(db, companyId, pack, actor));
+            var uses = change.UsesGiven.ToDictionary(item => item.Number, item => item.Role);
+            foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && uses.Keys.Contains(item.Number)).ToListAsync())
+                (account.Role, account.Version, account.UpdatedAt, account.UpdatedById) = (uses[account.Number], account.Version + 1, DateTime.UtcNow, actor);
             var places = change.Grouped.ToDictionary(item => item.Number, item => item.Group);
             var numbers = places.Keys.ToList();
             foreach (var account in await db.FinanceAccounts.Where(item => item.CompanyId == companyId && numbers.Contains(item.Number)).ToListAsync())
@@ -86,9 +90,13 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             else change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
             if (item.Group is not null && sameNumber is { Group: null } own && own.Type == item.Type)
                 change.Grouped.Add(new() { Number = own.Number, Name = own.Name, Type = own.Type, Role = own.Role, Group = item.Group });
+            // Tax accounts hold no open items or stock, so an account that has entries can get its use later.
+            if (item.Role is { } use && sameUse is null && sameNumber is { Role: null, ClosedAt: null } unused && unused.Type == item.Type && !FinanceMatching.Holds(use) && !FinanceStockCosting.Holds(use))
+                change.UsesGiven.Add(new() { Number = unused.Number, Name = unused.Name, Type = unused.Type, Role = use, Group = unused.Group });
         }
         change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         change.RulesUpdated = (await FinancePostingRules.Newer(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
+        change.TaxCodes = (await FinanceTaxCodes.FromPack(db, companyId, pack, default)).Select(item => item.Code).ToList();
         return change;
     }
 
@@ -131,6 +139,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             checks.Add(await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)
                 ? Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Ready, "There is an approved rate for labour or overhead.")
                 : Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Attention, "No labour or overhead rate is approved, so batches can only take the cost of their material."));
+        checks.AddRange(await FinanceTaxReturns.Checks(db, companyId, today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 

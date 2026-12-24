@@ -31,6 +31,8 @@ public class FinanceEvent
     public List<FinanceEventSettles> Settles { get; set; } = [];
     /// <summary>The goods it is about. Empty when it is not about goods, or when it gives the amounts itself.</summary>
     public FinanceEventStock Stock { get; set; }
+    /// <summary>The taxes on the document. ORYX works them out at posting, by the codes approved for the day.</summary>
+    public List<FinanceEventTax> Taxes { get; set; } = [];
     public FinanceEventStatus Status { get; set; }
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -68,6 +70,7 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    TaxCharged = 50,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>
