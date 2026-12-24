@@ -14,8 +14,11 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
         var rules = await db.FinancePostingRules.AsNoTracking().Include(item => item.CreatedBy).Include(item => item.DecidedBy)
             .Where(item => item.CompanyId == companyId).OrderBy(item => item.Type).ThenByDescending(item => item.Version).ToListAsync();
+        var switches = await db.FinanceSettingChanges.AsNoTracking().Where(item => item.CompanyId == companyId && item.Key == FinanceSecondPerson.PostingRule && item.Status == FinanceDecision.Approved)
+            .OrderByDescending(item => item.DecidedAt).Select(item => new { item.DecidedAt, item.Value }).ToListAsync();
         return rules.Select(item => new FinancePostingRuleDto
         {
+            OwnMayApprove = switches.FirstOrDefault(change => change.DecidedAt <= item.CreatedAt)?.Value == FinanceSetting.Off,
             Id = item.Id, Type = item.Type, Version = item.Version, FromDate = item.FromDate, Lines = item.Lines, DifferenceRole = item.DifferenceRole, Pack = item.Pack,
             Status = item.Status, CreatedById = item.CreatedById, CreatedBy = $"{item.CreatedBy.FirstName} {item.CreatedBy.LastName}",
             DecidedBy = item.DecidedBy is null ? null : $"{item.DecidedBy.FirstName} {item.DecidedBy.LastName}", DecisionReason = item.DecisionReason,
@@ -49,8 +52,7 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
                 var rule = await db.FinancePostingRules.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
                 if (rule is null) return Error.NotFound("FinanceLedger.Rule", "The posting rule was not found.");
                 if (rule.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This rule is already decided.");
-                if (decision == FinanceDecision.Approved && rule.CreatedById == actor)
-                    return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve a rule you prepared.");
+                if (decision == FinanceDecision.Approved && await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.PostingRule, rule.CreatedById, actor, rule.CreatedAt, "Another person must approve a rule you prepared.") is { } own) return own;
                 (rule.Status, rule.DecidedAt, rule.DecidedById, rule.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
                 await db.SaveChangesAsync();
                 if (decision == FinanceDecision.Approved) await FinanceEvents.TryWaitingNow(db, companyId);
@@ -61,7 +63,7 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
     public static string Wrong(FinanceEventType type, List<FinancePostingRuleLine> lines, FinanceAccountRole? difference)
     {
         if (!FinanceEventTypes.Amounts.TryGetValue(type, out var names)) return "Choose what the rule is for.";
-        if (lines is null || lines.Count is < 2 or > 20) return "A rule has from 2 to 20 lines.";
+        if (lines is null || lines.Count is < 2 or > 60) return "A rule has from 2 to 60 lines.";
         if (lines.Any(line => !Enum.IsDefined(line.Side) || !Enum.IsDefined(line.Role)) || difference is { } role && !Enum.IsDefined(role)) return "Choose the side and the account use on every line.";
         if (lines.FirstOrDefault(line => !names.Contains(line.Amount)) is { } unknown) return $"\"{unknown.Amount}\" is not an amount of {FinanceEventTypes.Words(type)}.";
         if (difference is not null)

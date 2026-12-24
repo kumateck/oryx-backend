@@ -82,8 +82,12 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// Removes every entry, match, batch, rate, closing and fact of a practice company, with the names the facts brought, and opens its months
+    /// Removes every entry, match, batch, rate, payment, receipt, bank statement and fact of a practice company, with the names the facts brought, and opens its months
+    /// Removes every entry, match, batch, asset, lease, rate and fact of a practice company, with the names the facts brought, and opens its months
     /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// again. Accounts, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
@@ -92,9 +96,35 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePeriodClosings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCloseSignatures.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            // Tax codes and the labels of accounts are setup and stay.
+            await db.FinanceTaxReturnLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxReturns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceIncomeTaxPapers.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceTaxParties.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
+            await db.FinanceBankReconciliations.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBankMatchLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBankMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceMoneyRequests.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBankStatementLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBankStatements.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceReceipts.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePaymentItems.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePaymentRuns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePaymentHolds.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await FinanceExpenseSetup.Empty(db, companyId);
+            await FinanceAssetLedger.Clear(db, companyId);
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.CorrectsId != null).ExecuteDeleteAsync();
+            await db.FinancePayrolls.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceStaffProvisions.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
@@ -103,7 +133,8 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinanceEntries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceEvents.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
-            // Names a person added are setup and stay, like the accounts.
+            // Names a person added are setup and stay, like the accounts. The bank accounts stay too, and so do the bank details of those names.
+            await db.FinancePartyBankDetails.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             await db.FinanceParties.Where(item => item.CompanyId == companyId && !item.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             company.LastEntryNumber = 0;
             foreach (var period in company.Periods) period.Status = FinancePeriodStatus.Open;

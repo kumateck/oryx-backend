@@ -97,6 +97,8 @@ public class FinanceStockMoveDto
 
 public class FinanceProductionRateDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public FinanceProductionCost Kind { get; set; }
     public string WorkCentre { get; set; }

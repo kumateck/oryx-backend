@@ -95,6 +95,8 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>Which register keeps the details of the account: petty cash or prepaid costs. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Register { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -118,6 +120,19 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    /// <summary>What open balances in other currencies gained or lost by the last day of a month, beside the accounts they belong to.</summary>
+    ReceivablesRevaluation = 25, PayablesRevaluation = 26, MoneyRevaluation = 27, UnrealisedExchange = 28, RetainedEarnings = 29,
+    ClaimableTax = 35, TaxOnSales, TaxWithheldByCustomers, TaxWithheldFromSuppliers, TaxDue, IncomeTaxPayable, IncomeTaxPaidInAdvance, DeferredTax, IncomeTaxExpense,
+    TaxNotClaimable,
+    // Payments and bank.
+    BankCharges = 45, BankInterestReceived = 46, BankInterestPaid = 47, MoneyBetweenAccounts = 48,
+    StaffClaims = 75, StaffAdvances = 76, PettyCash = 77, PrepaidCosts = 78,
+    /// <summary>No account has this use. In a posting rule it means the account the document names, such as that of an expense type or a project.</summary>
+    NamedAccount = 79,
+    AssetCost = 55, AccumulatedDepreciation, IntangibleAssets, RightOfUseAssets, LeaseLiabilities, RevaluationReserve, DepreciationExpense, AssetGainsAndLosses, LeaseInterest, LeaseRent,
+    // Payroll. All but the last three hold open items: what is owed to staff and to each body, and what staff owe.
+    NetPayOwed = 80, StaffIncomeTax = 81, SocialSecurity = 82, SecondPension = 83, ThirdPension = 84, OtherPayDeductions = 85, StaffLoans = 86,
+    LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>
@@ -165,6 +180,7 @@ public class FinanceEntry
     public FinancePeriod Period { get; set; }
     [Required, StringLength(500)] public string Reason { get; set; }
     public FinanceEntryStatus Status { get; set; }
+    public FinanceEntryKind Kind { get; set; }
     public Guid? ReversesEntryId { get; set; }
     public FinanceEntry ReversesEntry { get; set; }
     /// <summary>The fact and the rule behind an entry ORYX wrote by itself. The approved rule stands in for a second person.</summary>
@@ -181,6 +197,9 @@ public class FinanceEntry
     [StringLength(500)] public string DecisionReason { get; set; }
     public List<FinanceEntryLine> Lines { get; set; } = [];
 }
+
+/// <summary>A year transfer moves the profit of a finished year to retained earnings. It is no income or cost, so the profit and loss leaves it out.</summary>
+public enum FinanceEntryKind { Ordinary, YearTransfer }
 
 public enum FinanceEntryStatus { AwaitingApproval, Posted, Rejected }
 

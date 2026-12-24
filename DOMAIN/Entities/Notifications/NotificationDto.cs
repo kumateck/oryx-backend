@@ -58,4 +58,5 @@ public enum NotificationType
     RndWorkAnswered = 35,
     ApprovalRouted = 36,
     ProductAtrNeeded = 37,
+    StaffAdvanceDue = 100,
 }
