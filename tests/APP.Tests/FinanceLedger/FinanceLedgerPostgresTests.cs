@@ -41,7 +41,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         await OneAtATime.WaitAsync();
         try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
-            DROP TABLE "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
+            DROP TABLE "FinanceAssetRules", "FinanceAssetClasses", "FinanceAssets", "FinanceAssetTerms", "FinanceAssetChanges", "FinanceAssetMoves", "FinanceAssetRuns", "FinanceAssetTaxItems", "FinanceAssetTaxYears", "FinanceAssetCounts", "FinanceAssetCountLines", "FinanceLeases", "FinanceLeaseTerms", "FinanceLeaseChanges", "FinanceLeaseMoves", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
             """);
         await Migrate(db, up: true);
@@ -51,7 +51,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     {
         var migrations = db.Database.GetMigrations().ToList();
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
-        var target = migrations.Single(id => id.EndsWith("_AddFinanceStockValue"));
+        var target = migrations.Single(id => id.EndsWith("_AddFinanceAssetsAndLeases"));
         var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
         var migrator = db.GetService<IMigrator>();
         await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));

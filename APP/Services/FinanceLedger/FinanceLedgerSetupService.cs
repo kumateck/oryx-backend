@@ -184,6 +184,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var stock = FinanceStockCosting.Holds(request.Role) ? request.Role : used ? account.Stock : null;
             if (used && account.Stock is { } kept && stock != kept)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(kept)}. Choose or create another account for this use.");
+            if (await FinanceAssetLedger.RoleRefused(db, account, request.Role) is { } behind) return behind;
             (account.Role, account.Control, account.Stock) = (request.Role, control, stock);
             return null;
         });
@@ -197,6 +198,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 return Error.Conflict("FinanceLedger.AccountWaiting", "An entry waiting for approval uses this account. Decide it first.");
             if (await lines.Where(item => item.Entry.Status == FinanceEntryStatus.Posted).SumAsync(item => item.Debit - item.Credit) != 0)
                 return Error.Conflict("FinanceLedger.AccountBalance", "This account still has a balance. Move the balance first.");
+            if (await FinanceAssetLedger.RoleRefused(db, account, null) is { } behind) return behind;
             (account.ClosedAt, account.ClosedById, account.Role) = (DateTime.UtcNow, actor, null);
             return null;
         });

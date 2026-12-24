@@ -30,6 +30,8 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
   packs (Ghana 2, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
 - It also gives the **next version of a rule** that came from an earlier version of the same pack and that the pack changed since. A rule the company
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
+- Version 6 of both industry packs gives five older accounts a use for assets and leases (1600, 1650, 1700, 2550, 6400) and adds five accounts. A company from an earlier version gets the new
+  accounts and rules when it applies version 6, and an administrator sets the five uses on its own accounts; the readiness check names them.
 - A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
@@ -52,6 +54,8 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 - An automatic entry has no approver: the approved rule stands in for the second person. The entry names the fact and the rule version.
 - A decided rule never changes. A correction is the next version, prepared by one person, approved by another, and used for facts dated from its first
   day. What is already posted stays. A rule must balance by its shape, or name the use that takes the difference, such as exchange differences.
+- An asset, a lease and a month of depreciation or interest are facts too, but their approval posts them in the same step. If the ledger refuses, the
+  approval fails with the reason and nothing is saved.
 - The industry packs carry rules from version 2. A company that started from version 1 gets them by applying
   the newer version; a kind of fact it already has a rule for is left alone. In a practice company these rules need no approver. **No accountant has
   checked them.**
@@ -82,6 +86,7 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
 | Production rates | | The company makes goods, but no labour or overhead rate is approved |
+| Months of depreciation and of lease interest | | A month that is over has something to charge and is not posted |
 
 ## Entries
 
@@ -177,13 +182,64 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Assets
+
+An asset (`FinanceAssets`) holds no amounts. Its cost, depreciation and revaluation reserve are the sum of its **moves** (`FinanceAssetMoves`), which are saved with
+the ledger entry they belong to. So the register equals the accounts on every day; `asset-proof` shows it account by account. Entries made by hand on those accounts
+are shown apart, as **outside the register**.
+
+- **Every change is asked for by one person and approved by another**, and the approval posts the entry in the same step. When it cannot be posted, such as in a closed month,
+  the approval is refused with the reason and nothing changes. The person who asked may take a request back by rejecting it.
+- **What can be asked:** buy, take on, add a cost, put in use, change the life, revalue, write down, take a write-down back, sell or scrap (all or a part), move. Each has its own key.
+- **Rules of a class** (`FinanceAssetRules`) are the company's own: method, life, yearly rate, what is left at the end, factory overhead or not, the class in the tax book, and whether depreciation
+  starts in the month an asset is ready or in the next one. A set of rules counts from a day on, once another person approved it. It is never edited, and the history shows the old and the new rules.
+  A class without approved rules cannot be used. What exists already keeps its own terms, and past months do not change.
+- **The smallest amount of an asset** is one setting of the company, read through `IFinanceAssetAmount`. The area that keeps it registers its answer; until then there is no limit. A cheaper
+  purchase is refused as an asset. A part, a later cost and an asset that is taken on are not checked.
+- **Cost** takes the price, delivery, installation, testing and professional fees. Training, opening a site and general overhead are an expense, on gains and losses on assets until the
+  accountant names another account.
+- **Parts** with a life of their own are assets under the main one. They share its cost, and leave with it.
+- **Take on** brings in an asset from before ORYX: cost and what is already depreciated, against owners' capital. The life entered is what is left. Taken on during a month, it is
+  charged from the next month.
+- **A cost that is already in the ledger**, such as the end of a project or an opening entry by hand, is taken over by naming that entry. The assets must take all of it, on its day.
+- **Being built:** without a day it was ready, an asset stays on the cost account and is not depreciated. It shows apart in the movement report.
+- **Depreciation** (`depreciation`) is one run a month for the company, dated on the last day, in order. The amount is what must be charged in total up to that month less what is
+  charged already, so nothing drifts by rounding and a missed month is caught up. Methods: equal parts, a yearly rate of what is left, units made, or none. An asset marked as
+  factory is charged to overhead, which batches take. The database refuses a second live run of a month.
+- **A change of value or life** needs all earlier months posted. New terms start with the first month not charged; the old ones stay on record.
+- **Revaluation:** a rise goes to the reserve after it made up for an earlier loss; a fall takes the reserve first. A write-down does the same, and taking it back stops at what the
+  asset would have been worth without it. The reserve goes to owners' capital when the asset leaves.
+- **Reversal** gives the asset back exactly what the entry changed, with its old life. It is refused while something happened to the asset since.
+- **Equipment** records of ORYX can be linked. Finance reads them and never changes them.
+- **Counts** (`asset-counts`): someone who did not count approves. An asset found elsewhere moves in the register. A missing one stays in the books until its removal is asked for.
+
+**Tax book** (`asset-tax-book`): the same assets by the classes of the tax law, in the tax currency. The rules are a file per country (`AssetTax/ghana-v1.json`) that no adviser has checked yet.
+It posts nothing. An approved year never changes; what arrives later goes into the next year.
+
+## Leases
+
+A lease (`FinanceLeases`) is entered with its payments and a yearly rate. Its debt is what the payments are worth on the first day, and the right to use the thing becomes an asset
+`ROU-…` in the register, depreciated in equal parts over the term. Its movements (`FinanceLeaseMoves`) explain the lease liability account.
+
+- **Exempt leases:** short ones without an option to buy, or things of low value. The company sets both limits (`lease-rules`), from a day on and with a second person: how many months are short
+  (twelve at the start, which is also the most the accounting rules allow; zero means none) and the most a thing costs when new (no limit at the start; with one, each such lease states that cost). Nothing is posted at the start; each payment is rent on the day it is paid.
+- **The debt is never rounded on the way.** Each month (`lease-interest`) ORYX works out what is owed at the end of the last day from the contract and from what was really paid, and posts
+  the difference. A payment that is late, early or partial therefore corrects itself in the next month. A payment on the last day of a month of the lease counts as made at its end.
+- **Another currency:** interest and debt go at the rate of the last day of the month, and the rest is an exchange difference. The asset keeps its first value.
+- **A changed contract** (`terms`) starts on the first day of a month, when everything before is posted: new payments, rate or last day. A part given back takes its share of the asset
+  and the debt, and the difference is a gain or a loss. The rest of the change goes to the asset.
+- **An early end** (`end`) takes out the asset and the debt, with what was paid for it.
+- **A lease from before ORYX** is entered from the day it is taken on, with the payments still to come.
+- **Disclosure** (`lease-disclosure`): depreciation, interest, rent of exempt leases, cash paid, the debt due within a year and later, and the payments to come by year. The later part is
+  the debt after twelve months. An older report never changes.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceAssetSchema` adds: moves and terms of assets and leases never change and add up to the lines of their entry on the six accounts behind the register; an entry about an asset or a lease needs them; no asset is worth less than nothing on any day; a request needs a second person and never changes once decided; a month has one live run; a reversal gives back exactly what was changed; those accounts keep their use. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -201,6 +257,15 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Assets | `CanViewFinanceAssets`, `CanCreateFinanceAsset`, `CanTakeOnFinanceAsset`, `CanEditFinanceAssetDetails`, `CanAddFinanceAssetCost`, `CanPutFinanceAssetInUse`, `CanChangeFinanceAssetLife`, `CanRevalueFinanceAsset`, `CanImpairFinanceAsset`, `CanRestoreFinanceAssetValue`, `CanDisposeFinanceAsset`, `CanMoveFinanceAsset`, `CanApproveFinanceAssetChange`, `CanRejectFinanceAssetChange` |
+| Ledger Asset Classes | `CanViewFinanceAssetClasses`, `CanCreateFinanceAssetClass`, `CanEditFinanceAssetClass`, `CanChangeFinanceAssetClassRules`, `CanApproveFinanceAssetClassRules`, `CanRejectFinanceAssetClassRules` |
+| Ledger Asset Reports | `CanViewFinanceAssetReport` |
+| Ledger Depreciation | `CanViewFinanceDepreciation`, `CanPrepareFinanceDepreciation`, `CanApproveFinanceDepreciation`, `CanRejectFinanceDepreciation` |
+| Ledger Asset Tax Book | `CanViewFinanceAssetTaxBook`, `CanAddFinanceAssetTaxOpening`, `CanRemoveFinanceAssetTaxOpening`, `CanPrepareFinanceAssetTaxYear`, `CanApproveFinanceAssetTaxYear`, `CanRejectFinanceAssetTaxYear` |
+| Ledger Asset Counts | `CanViewFinanceAssetCounts`, `CanStartFinanceAssetCount`, `CanCountFinanceAssets`, `CanApproveFinanceAssetCount` |
+| Ledger Leases | `CanViewFinanceLeases`, `CanCreateFinanceLease`, `CanApproveFinanceLease`, `CanRejectFinanceLease`, `CanRecordFinanceLeasePayment`, `CanChangeFinanceLease`, `CanEndFinanceLease`, `CanViewFinanceLeaseRules`, `CanChangeFinanceLeaseRules`, `CanApproveFinanceLeaseRules`, `CanRejectFinanceLeaseRules`, `CanApproveFinanceLeaseChange`, `CanRejectFinanceLeaseChange` |
+| Ledger Lease Interest | `CanViewFinanceLeaseInterest`, `CanPrepareFinanceLeaseInterest`, `CanApproveFinanceLeaseInterest`, `CanRejectFinanceLeaseInterest` |
+| Ledger Lease Reports | `CanViewFinanceLeaseReport` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -209,9 +274,14 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 `tests/APP.Tests/FinanceLedger`. The two worked examples of the plan must give their exact closing balances. The PostgreSQL tests make and drop their own
 database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role that may create databases.
 
+`FinanceAssetTests` checks after each story that the register and every lease schedule equal the ledger, on each month end. The lease example and the tax
+allowance example give their exact amounts. On PostgreSQL ten people prepare, approve and sell at once, and direct SQL is refused.
+
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
 payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
-reopening an account, and a history of account names (the activity log records each rename).
+reopening an account, a history of account names (the activity log records each rename), depreciation by finance account of a department, assets from purchase
+orders and supplier bills without typing them again, borrowing costs of a project, a lease with rent that follows an index (enter the new payments as a change), sale
+and leaseback, leases to others, deferred tax, and a tax book for a country without a file of tax classes.

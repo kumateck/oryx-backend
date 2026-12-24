@@ -18,15 +18,20 @@ internal sealed record FinanceAssetFigures(decimal Cost, decimal Depreciation, d
 /// </summary>
 internal static class FinanceAssetLedger
 {
-    /// <summary>The uses whose accounts are explained by assets and leases. Only ORYX writes on them.</summary>
+    /// <summary>The uses whose accounts are explained by assets and leases. An entry by hand on them is shown apart.</summary>
     public static readonly IReadOnlyList<FinanceAccountRole> Kept =
     [
         FinanceAccountRole.AssetCost, FinanceAccountRole.AccumulatedDepreciation, FinanceAccountRole.IntangibleAssets, FinanceAccountRole.RightOfUseAssets, FinanceAccountRole.LeaseLiabilities, FinanceAccountRole.RevaluationReserve,
     ];
 
-    /// <summary>A manual entry on these accounts would have no asset or lease behind it.</summary>
-    public static Error ByHandRefused(IEnumerable<FinanceAccount> accounts) => accounts.FirstOrDefault(item => item.Role is { } role && Kept.Contains(role)) is { } account
-        ? Error.Validation("FinanceLedger.AssetAccount", $"{account.Number} {account.Name} is kept by the asset register and the leases. Use those pages, so that each amount belongs to an asset or a lease. A balance from before ORYX is taken on there too.") : null;
+    /// <summary>These facts are posted together with their moves, never by the worker that posts facts from daily work.</summary>
+    public static bool Owns(FinanceEventType type) => type is >= FinanceEventType.AssetAcquired and <= FinanceEventType.LeaseChanged;
+
+    /// <summary>The account behind the register keeps its use, or an earlier day would no longer agree.</summary>
+    public static async Task<Error> RoleRefused(ApplicationDbContext db, FinanceAccount account, FinanceAccountRole? wanted) =>
+        account.Role is { } role && role != wanted && Kept.Contains(role)
+            && await db.FinanceEntryLines.AnyAsync(line => line.AccountId == account.Id && (db.FinanceAssetMoves.Any(move => move.EntryId == line.EntryId) || db.FinanceLeaseMoves.Any(move => move.EntryId == line.EntryId)))
+            ? Error.Conflict("FinanceLedger.Role", $"The asset register and the leases stand behind {account.Number} {account.Name}, so it keeps its use.") : null;
 
     public static async Task<Dictionary<Guid, FinanceAssetFigures>> Figures(ApplicationDbContext db, IReadOnlyCollection<Guid> assets, DateOnly? asOf = null) =>
         (await db.FinanceAssetMoves.AsNoTracking().Where(move => assets.Contains(move.AssetId) && (asOf == null || move.Entry.Date <= asOf)).GroupBy(move => move.AssetId)
@@ -34,15 +39,15 @@ internal static class FinanceAssetLedger
         .ToDictionary(item => item.Key, item => new FinanceAssetFigures(item.Cost, item.Depreciation, item.Reserve, item.Last));
 
     /// <summary>The amounts a move puts on each account, debits above zero.</summary>
-    private static IEnumerable<(FinanceAccountRole Role, decimal Amount)> Places(FinanceAssetMove move, FinanceAssetKind kind)
+    internal static IEnumerable<(FinanceAccountRole Role, decimal Amount)> Places(FinanceAssetMove move, FinanceAssetKind kind)
     {
         if (kind == FinanceAssetKind.Tangible)
         {
             yield return (FinanceAccountRole.AssetCost, move.Cost);
             yield return (FinanceAccountRole.AccumulatedDepreciation, -move.Depreciation);
-            yield return (FinanceAccountRole.RevaluationReserve, -move.Reserve);
         }
         else yield return (kind == FinanceAssetKind.Intangible ? FinanceAccountRole.IntangibleAssets : FinanceAccountRole.RightOfUseAssets, move.Cost - move.Depreciation);
+        yield return (FinanceAccountRole.RevaluationReserve, -move.Reserve);
     }
 
     /// <summary>Records the fact, posts it now and saves the moves. When it cannot be posted nothing is kept, and the person sees why.</summary>
@@ -50,13 +55,23 @@ internal static class FinanceAssetLedger
     {
         fact.Amounts = fact.Amounts.Where(item => item.Amount != 0).ToList();
         if (fact.Amounts.Any(item => item.Amount < 0)) throw new InvalidOperationException("A fact about an asset has only amounts above zero.");
+        if (fact.Amounts.Count == 0) return Error.Conflict("FinanceLedger.Fact", "It changes no amount, so there is nothing to post.");
         if (!await events.Record(fact)) return Error.Conflict("FinanceLedger.Fact", "This was already recorded, or the finance ledger is switched off.");
-        var posted = await events.Post(fact.CompanyId, fact.Id);
+        var posted = await events.Post(fact.CompanyId, fact.Id, withMoves: true);
         if (posted.IsFailure) return posted.Error;
         var entry = await db.FinanceEntries.AsNoTracking().Include(item => item.Lines).SingleAsync(item => item.EventId == fact.Id);
         if (await Refused(db, entry, assets, leases) is { } refused) return refused;
         await Save(db, entry.Id, assets, leases);
         return entry.Id;
+    }
+
+    /// <summary>Puts assets behind an entry that already brought their cost to the ledger. Together they must take all of it.</summary>
+    public static async Task<Error> Adopt(ApplicationDbContext db, Guid entryId, List<FinanceAssetMove> assets)
+    {
+        var entry = await db.FinanceEntries.AsNoTracking().Include(item => item.Lines).SingleAsync(item => item.Id == entryId);
+        if (await Refused(db, entry, assets, []) is { } refused) return refused;
+        await Save(db, entryId, assets, []);
+        return null;
     }
 
     private static async Task Save(ApplicationDbContext db, Guid entry, List<FinanceAssetMove> assets, List<FinanceLeaseMove> leases)
@@ -77,7 +92,7 @@ internal static class FinanceAssetLedger
         var written = entry.Lines.Where(line => roles.TryGetValue(line.AccountId, out var role) && Kept.Contains(role)).Select(line => (Role: roles[line.AccountId], Amount: line.Credit - line.Debit));
         var kept = assets.SelectMany(move => Places(move, kinds[move.AssetId])).Concat(leases.Select(move => (Role: FinanceAccountRole.LeaseLiabilities, Amount: -move.Value)));
         if (written.Concat(kept).GroupBy(item => item.Role).FirstOrDefault(group => group.Sum(item => item.Amount) != 0) is { } uneven)
-            return Error.Conflict("FinanceLedger.AssetRule", $"The posting rule does not put on {FinanceEventTypes.Words(uneven.Key)} what the register says. Correct the rule first, so that the register and the ledger stay equal.");
+            return Error.Conflict("FinanceLedger.AssetRule", $"The entry does not put on {FinanceEventTypes.Words(uneven.Key)} what the register says. Correct the posting rule or the amounts first, so that the register and the ledger stay equal.");
         var before = await db.FinanceAssetMoves.AsNoTracking().Where(move => ids.Contains(move.AssetId)).Select(move => new { move.AssetId, move.Entry.Date, move.Cost, move.Depreciation }).ToListAsync();
         foreach (var asset in before.Concat(assets.Select(move => new { move.AssetId, entry.Date, move.Cost, move.Depreciation })).GroupBy(move => move.AssetId))
         {

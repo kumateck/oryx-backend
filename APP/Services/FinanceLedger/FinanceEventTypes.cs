@@ -16,6 +16,12 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.AssetAcquired] = ["asset", "intangible", "expensed", "paid", "owed"], [FinanceEventType.AssetTakenOn] = ["asset", "depreciation", "intangible", "opening"],
+        [FinanceEventType.AssetDepreciated] = ["asset", "assetFactory", "intangible", "intangibleFactory", "rightOfUse", "rightOfUseFactory"],
+        [FinanceEventType.AssetRevalued] = ["assetUp", "assetDown", "depreciationUp", "depreciationDown", "intangibleUp", "intangibleDown", "rightOfUseUp", "rightOfUseDown", "reserveUp", "reserveDown", "gain", "loss"],
+        [FinanceEventType.AssetDisposed] = ["asset", "depreciation", "intangible", "received", "owed", "reserve", "gain", "loss"],
+        [FinanceEventType.LeaseStarted] = ["rightOfUse", "liability", "startCosts", "incentive"], [FinanceEventType.LeaseInterestCharged] = ["interest", "interestBack", "exchangeLoss", "exchangeGain"],
+        [FinanceEventType.LeasePaid] = ["debt", "rent", "rentFactory"], [FinanceEventType.LeaseChanged] = ["rightOfUseUp", "rightOfUseDown", "liabilityUp", "liabilityDown", "paid", "gain", "loss"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 

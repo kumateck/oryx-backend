@@ -27,9 +27,11 @@ public sealed class FinanceAssets(ApplicationDbContext db)
             TaxCurrency = company.TaxCurrency is null ? null : new() { Id = company.TaxCurrency.Id, Name = company.TaxCurrency.Name, Symbol = company.TaxCurrency.Symbol },
             Currencies = await db.Currencies.OrderBy(item => item.Name).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name, Symbol = item.Symbol }).ToListAsync(),
             Classes = await ClassRows(companyId, false),
+            LeaseRules = await FinanceAssetRules.OfLeases(db, companyId, Today),
             Departments = await db.Departments.OrderBy(item => item.Name).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name }).ToListAsync(),
             TaxClasses = FinanceTaxRules.Of(company)?.Classes.Select(item => item.Dto).ToList() ?? [],
             Locations = await db.FinanceAssets.Where(item => item.CompanyId == companyId && item.Location != null).Select(item => item.Location).Distinct().OrderBy(item => item).Take(500).ToListAsync(),
+            Parties = await db.FinanceParties.Where(item => item.CompanyId == companyId).OrderBy(item => item.Name).Take(2000).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name }).ToListAsync(),
         };
     }
 
@@ -49,53 +51,52 @@ public sealed class FinanceAssets(ApplicationDbContext db)
     public async Task<Result<List<FinanceAssetClassDto>>> Classes(Guid companyId, Guid actor) =>
         await FinanceLedgerWork.IsMember(db, companyId, actor) ? await ClassRows(companyId, true) : FinanceLedgerWork.NoCompany;
 
-    private Task<List<FinanceAssetClassDto>> ClassRows(Guid companyId, bool closedToo) => db.FinanceAssetClasses.AsNoTracking().Where(item => item.CompanyId == companyId && (closedToo || item.ClosedAt == null)).OrderBy(item => item.Name).Select(item => new FinanceAssetClassDto
-    {
-        Id = item.Id, Name = item.Name, Kind = item.Kind, Method = item.Method, LifeMonths = item.LifeMonths, YearRate = item.YearRate, ResidualShare = item.ResidualShare, Factory = item.Factory, TaxClass = item.TaxClass,
-        Closed = item.ClosedAt != null, Version = item.Version, Assets = db.FinanceAssets.Count(asset => asset.ClassId == item.Id && asset.Status != FinanceAssetStatus.Refused),
-    }).ToListAsync();
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
-    public Task<Result<Guid>> CreateClass(Guid companyId, SaveFinanceAssetClassRequest request, Guid actor) =>
+    private async Task<List<FinanceAssetClassDto>> ClassRows(Guid companyId, bool closedToo)
+    {
+        var rows = await db.FinanceAssetClasses.AsNoTracking().Where(item => item.CompanyId == companyId && (closedToo || item.ClosedAt == null)).OrderBy(item => item.Name).Select(item => new FinanceAssetClassDto
+        {
+            Id = item.Id, Name = item.Name, Kind = item.Kind, Closed = item.ClosedAt != null, Version = item.Version, Assets = db.FinanceAssets.Count(asset => asset.ClassId == item.Id && asset.Status != FinanceAssetStatus.Refused),
+        }).ToListAsync();
+        var sets = await FinanceAssetRules.Sets(db, companyId, Today);
+        foreach (var row in rows) row.Rules = sets.GetValueOrDefault(row.Id) ?? new();
+        return rows;
+    }
+
+    /// <summary>Adds a class and asks for its first rules in one step.</summary>
+    public Task<Result<Guid>> CreateClass(Guid companyId, CreateFinanceAssetClassRequest request, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanCreateFinanceAssetClass, actor, companyId, async () =>
         {
             if (!Enum.IsDefined(request.Kind)) return Error.Validation("FinanceLedger.AssetKind", "Choose what kind of asset it is for.");
-            var made = new FinanceAssetClass { Id = Guid.NewGuid(), CompanyId = companyId, Kind = request.Kind, CreatedAt = DateTime.UtcNow, CreatedById = actor };
-            if (await Fill(made, request) is { } refused) return refused;
+            var made = new FinanceAssetClass { Id = Guid.NewGuid(), CompanyId = companyId, Name = Text(request.Name), Kind = request.Kind, CreatedAt = DateTime.UtcNow, CreatedById = actor };
+            if (await NameRefused(made.Id, companyId, made.Name) is { } refused) return refused;
+            var rule = await FinanceAssetRules.Made(db, companyId, made, request.Rules, Today, actor);
+            if (rule.IsFailure) return rule.Error;
             db.FinanceAssetClasses.Add(made);
+            db.FinanceAssetRules.Add(rule.Value);
             await db.SaveChangesAsync();
             return made.Id;
         });
 
+    /// <summary>Renames a class, or closes or opens it. How it is depreciated changes through its rules.</summary>
     public Task<Result<Guid>> EditClass(Guid companyId, Guid id, SaveFinanceAssetClassRequest request, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanEditFinanceAssetClass, actor, companyId, async () =>
         {
             var found = await db.FinanceAssetClasses.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (found is null) return Error.NotFound("FinanceLedger.AssetClass", "The class was not found.");
             if (found.Version != request.Version) return Changed;
-            if (found.Kind != request.Kind) return Error.Validation("FinanceLedger.AssetKind", "The kind of a class cannot change. Create another class.");
-            if (await Fill(found, request) is { } refused) return refused;
-            found.ClosedAt = request.Closed ? found.ClosedAt ?? DateTime.UtcNow : null;
+            var name = Text(request.Name);
+            if (await NameRefused(id, companyId, name) is { } refused) return refused;
+            (found.Name, found.ClosedAt) = (name, request.Closed ? found.ClosedAt ?? DateTime.UtcNow : null);
             found.Version++;
             await db.SaveChangesAsync();
             return id;
         });
 
-    private async Task<Error> Fill(FinanceAssetClass row, SaveFinanceAssetClassRequest request)
-    {
-        var name = Text(request.Name);
-        if (name is null || name.Length > 100) return Error.Validation("FinanceLedger.AssetClass", "Enter the name of the class, within 100 characters.");
-        if (await db.FinanceAssetClasses.AnyAsync(item => item.CompanyId == row.CompanyId && item.Id != row.Id && item.Name.ToLower() == name.ToLower())) return Error.Conflict("FinanceLedger.AssetClass", "There is already a class with this name.");
-        if (!Enum.IsDefined(request.Method)) return Error.Validation("FinanceLedger.AssetPlan", "Choose how it is depreciated.");
-        if (request.ResidualShare is < 0 or >= 1) return Error.Validation("FinanceLedger.AssetResidual", "What is left at the end is from 0% to below 100% of the cost.");
-        if (request.LifeMonths is < 1 or > 1200 || request.Method == FinanceDepreciationMethod.StraightLine && request.LifeMonths is null && row.Kind != FinanceAssetKind.RightOfUse) return Error.Validation("FinanceLedger.AssetLife", "Enter the life, from 1 to 1,200 months.");
-        if (request.YearRate is <= 0 or >= 1 || request.Method == FinanceDepreciationMethod.ReducingBalance && request.YearRate is null) return Error.Validation("FinanceLedger.AssetRate", "Enter the yearly rate, above 0% and below 100%.");
-        if (row.Kind == FinanceAssetKind.RightOfUse && request.Method != FinanceDepreciationMethod.StraightLine) return Error.Validation("FinanceLedger.AssetPlan", "The right to use something is depreciated in equal parts over the lease.");
-        var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == row.CompanyId);
-        var tax = row.Kind == FinanceAssetKind.RightOfUse ? null : Text(request.TaxClass);
-        if (tax is not null && FinanceTaxRules.Of(company)?.Class(tax) is null) return Error.Validation("FinanceLedger.TaxClass", "Choose a class of the tax book.");
-        (row.Name, row.Method, row.LifeMonths, row.YearRate, row.ResidualShare, row.Factory, row.TaxClass) = (name, request.Method, request.LifeMonths, request.YearRate, request.ResidualShare, request.Factory, tax);
-        return null;
-    }
+    private async Task<Error> NameRefused(Guid id, Guid companyId, string name) =>
+        name is null || name.Length > 100 ? Error.Validation("FinanceLedger.AssetClass", "Enter the name of the class, within 100 characters.")
+        : await db.FinanceAssetClasses.AnyAsync(item => item.CompanyId == companyId && item.Id != id && item.Name.ToLower() == name.ToLower()) ? Error.Conflict("FinanceLedger.AssetClass", "There is already a class with this name.") : null;
 
     private sealed record Row(FinanceAsset Asset, string Class, string Parent, decimal Cost, decimal Depreciation, bool Waiting);
 

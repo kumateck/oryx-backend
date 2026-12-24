@@ -5,12 +5,8 @@ public class FinanceAssetClassDto
     public Guid Id { get; set; }
     public string Name { get; set; }
     public FinanceAssetKind Kind { get; set; }
-    public FinanceDepreciationMethod Method { get; set; }
-    public int? LifeMonths { get; set; }
-    public decimal? YearRate { get; set; }
-    public decimal ResidualShare { get; set; }
-    public bool Factory { get; set; }
-    public string TaxClass { get; set; }
+    /// <summary>A class without approved rules cannot be used yet.</summary>
+    public FinanceAssetRuleSetDto Rules { get; set; } = new();
     public bool Closed { get; set; }
     public int Assets { get; set; }
     public int Version { get; set; }
@@ -19,14 +15,6 @@ public class FinanceAssetClassDto
 public class SaveFinanceAssetClassRequest
 {
     public string Name { get; set; }
-    /// <summary>Fixed once the class exists.</summary>
-    public FinanceAssetKind Kind { get; set; }
-    public FinanceDepreciationMethod Method { get; set; }
-    public int? LifeMonths { get; set; }
-    public decimal? YearRate { get; set; }
-    public decimal ResidualShare { get; set; }
-    public bool Factory { get; set; }
-    public string TaxClass { get; set; }
     public bool Closed { get; set; }
     public int Version { get; set; }
 }
@@ -38,9 +26,13 @@ public class FinanceAssetOptionsDto
     public FinanceOptionDto TaxCurrency { get; set; }
     public List<FinanceOptionDto> Currencies { get; set; } = [];
     public List<FinanceAssetClassDto> Classes { get; set; } = [];
+    /// <summary>Which leases may stay off the balance sheet, as it counts today.</summary>
+    public FinanceAssetRuleValues LeaseRules { get; set; }
     public List<FinanceOptionDto> Departments { get; set; } = [];
     public List<FinanceTaxClassDto> TaxClasses { get; set; } = [];
     public List<string> Locations { get; set; } = [];
+    /// <summary>Customers and suppliers, for a bill or a sale.</summary>
+    public List<FinanceOptionDto> Parties { get; set; } = [];
 }
 
 public class FinanceTaxClassDto
@@ -380,6 +372,8 @@ public class CreateFinanceAssetTaxOpeningRequest
     public decimal Amount { get; set; }
     public decimal AllowedBefore { get; set; }
     public int? LifeYears { get; set; }
+    /// <summary>The asset it belongs to, for a class where each asset has a pool of its own. A sale later finds the pool by it.</summary>
+    public Guid? AssetId { get; set; }
     public string Description { get; set; }
 }
 

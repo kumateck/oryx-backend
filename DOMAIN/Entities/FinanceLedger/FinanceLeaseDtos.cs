@@ -18,6 +18,8 @@ public class CreateFinanceLeaseRequest
     public bool PurchaseOption { get; set; }
     public decimal StartCosts { get; set; }
     public decimal Incentive { get; set; }
+    /// <summary>What the thing costs when new, in the ledger currency. Asked for when the company limits leases of low value.</summary>
+    public decimal? NewValue { get; set; }
     /// <summary>Empty depreciates over the term. With a sure purchase it is the life of the asset.</summary>
     public int? AssetMonths { get; set; }
     public string Note { get; set; }
@@ -81,6 +83,8 @@ public class FinanceLeaseDto : FinanceLeaseRowDto
     public bool PurchaseOption { get; set; }
     public decimal StartCosts { get; set; }
     public decimal Incentive { get; set; }
+    /// <summary>What the thing costs when new, in the ledger currency. Asked for when the company limits leases of low value.</summary>
+    public decimal? NewValue { get; set; }
     public string Note { get; set; }
     public decimal? YearRate { get; set; }
     public Guid? AssetId { get; set; }

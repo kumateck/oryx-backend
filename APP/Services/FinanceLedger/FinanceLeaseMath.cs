@@ -8,6 +8,9 @@ namespace APP.Services.FinanceLedger;
 /// </summary>
 public static class FinanceLeaseMath
 {
+    /// <summary>The accounting rule for leases calls no lease of more than twelve months a short one.</summary>
+    public const int LongestShort = 12;
+
     /// <summary>Months from the first day to the start of a day.</summary>
     public static decimal Time(DateOnly from, DateOnly day)
     {

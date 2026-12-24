@@ -57,7 +57,7 @@ internal static class FinanceAssetTaxItems
         if (kind == FinanceAssetTaxItemKind.Cost && change.Details.PrivateCar && taxClass.CarLimit is { } limit) value = Math.Min(value, limit);
         db.FinanceAssetTaxItems.Add(new()
         {
-            Id = Guid.NewGuid(), CompanyId = company.Id, AssetId = asset.Id, ChangeId = change.Id, Kind = kind, TaxClass = asset.TaxClass, Date = change.Date, Amount = value,
+            Id = Guid.NewGuid(), CompanyId = company.Id, AssetId = asset.ParentId ?? asset.Id, ChangeId = change.Id, Kind = kind, TaxClass = asset.TaxClass, Date = change.Date, Amount = value,
             LifeYears = taxClass.Rate is null && kind == FinanceAssetTaxItemKind.Cost ? Math.Max(1, (int)Math.Ceiling((lifeMonths ?? 12) / 12m)) : null, Description = $"{asset.Number} {asset.Name}", CreatedAt = DateTime.UtcNow, CreatedById = change.CreatedById,
         });
         return null;
@@ -147,7 +147,7 @@ public sealed class FinanceAssetTax(ApplicationDbContext db)
                     TaxClass = rule.Key, Name = rule.Name, Rate = rule.Rate!.Value, Opening = earlier.Sum(item => item.Closing) + Of(here, FinanceAssetTaxItemKind.Opening), Added = Of(here, FinanceAssetTaxItemKind.Cost), Sold = Of(here, FinanceAssetTaxItemKind.Sale),
                 };
                 var basis = line.Opening + line.Added - line.Sold;
-                (line.Income, line.Allowance) = basis < 0 ? (-basis, 0) : (0, Cents(basis * line.Rate));
+                (line.Income, line.Allowance) = basis < 0 ? (-basis, 0m) : (0m, Cents(basis * line.Rate));
                 line.Closing = Math.Max(0, basis) - line.Allowance;
                 if (line.Closing < rules.SmallPool) (line.Allowance, line.Closing) = (line.Allowance + line.Closing, 0);
                 if (line.Opening != 0 || line.Added != 0 || line.Sold != 0) lines.Add(line);
@@ -165,7 +165,7 @@ public sealed class FinanceAssetTax(ApplicationDbContext db)
                     Cost = (old?.Cost ?? 0) + Of(now, FinanceAssetTaxItemKind.Opening) + Of(now, FinanceAssetTaxItemKind.Cost),
                 };
                 var basis = line.Opening + line.Added - line.Sold;
-                (line.Income, line.Allowance) = basis < 0 ? (-basis, 0) : (0, gone(key) ? basis : Math.Min(basis, Cents(line.Cost * line.Rate)));
+                (line.Income, line.Allowance) = basis < 0 ? (-basis, 0m) : (0m, gone(key) ? basis : Math.Min(basis, Cents(line.Cost * line.Rate)));
                 line.Closing = Math.Max(0, basis) - line.Allowance;
                 lines.Add(line);
             }
@@ -187,9 +187,13 @@ public sealed class FinanceAssetTax(ApplicationDbContext db)
             if (request.Date.Year is < 2000 or > 2100) return Error.Validation("FinanceLedger.Date", "Choose the first day of the tax year it is for.");
             if (rule.Shared && await db.FinanceAssetTaxItems.AnyAsync(item => item.CompanyId == companyId && item.Kind == FinanceAssetTaxItemKind.Opening && item.TaxClass == rule.Key))
                 return Error.Conflict("FinanceLedger.TaxOpening", "This pool already has its opening balance.");
+            if (request.AssetId is not null && (rule.Shared || !await db.FinanceAssets.AnyAsync(item => item.Id == request.AssetId && item.CompanyId == companyId && item.ParentId == null && item.TaxClass == rule.Key)))
+                return Error.Validation("FinanceLedger.Asset", "Choose an asset of this tax class. A shared pool takes no asset.");
+            if (request.AssetId is not null && await db.FinanceAssetTaxItems.AnyAsync(item => item.CompanyId == companyId && item.AssetId == request.AssetId && item.Kind == FinanceAssetTaxItemKind.Opening))
+                return Error.Conflict("FinanceLedger.TaxOpening", "This asset already has its opening balance.");
             var opening = new FinanceAssetTaxItem
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, Kind = FinanceAssetTaxItemKind.Opening, TaxClass = rule.Key, Date = request.Date, Amount = request.Amount, AllowedBefore = request.AllowedBefore,
+                Id = Guid.NewGuid(), CompanyId = companyId, AssetId = request.AssetId, Kind = FinanceAssetTaxItemKind.Opening, TaxClass = rule.Key, Date = request.Date, Amount = request.Amount, AllowedBefore = request.AllowedBefore,
                 LifeYears = rule.Rate is null ? request.LifeYears : null, Description = description, CreatedAt = DateTime.UtcNow, CreatedById = actor,
             };
             db.FinanceAssetTaxItems.Add(opening);
@@ -199,7 +203,7 @@ public sealed class FinanceAssetTax(ApplicationDbContext db)
 
     /// <summary>Takes an opening balance out again, as long as no approved year used it.</summary>
     public Task<Result<Guid>> RemoveOpening(Guid companyId, Guid id, Guid actor) =>
-        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanAddFinanceAssetTaxOpening, actor, companyId, async () =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanRemoveFinanceAssetTaxOpening, actor, companyId, async () =>
         {
             var item = await db.FinanceAssetTaxItems.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId && item.Kind == FinanceAssetTaxItemKind.Opening);
             if (item is null) return Error.NotFound("FinanceLedger.TaxOpening", "The opening balance was not found.");

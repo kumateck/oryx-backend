@@ -16,16 +16,6 @@ public class FinanceAssetClass
     public FinanceCompany Company { get; set; }
     [Required, StringLength(100)] public string Name { get; set; }
     public FinanceAssetKind Kind { get; set; }
-    public FinanceDepreciationMethod Method { get; set; }
-    public int? LifeMonths { get; set; }
-    /// <summary>The part of the value that goes in a year with a reducing balance: 0.25 is 25%.</summary>
-    public decimal? YearRate { get; set; }
-    /// <summary>What is left at the end, as a part of the cost.</summary>
-    public decimal ResidualShare { get; set; }
-    /// <summary>Its depreciation is factory overhead and becomes part of the cost of batches.</summary>
-    public bool Factory { get; set; }
-    /// <summary>The class in the tax book, by its key in the country's tax file.</summary>
-    [StringLength(20)] public string TaxClass { get; set; }
     public DateTime? ClosedAt { get; set; }
     public int Version { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -163,8 +153,14 @@ public class FinanceAssetCost
 {
     public FinanceAssetCostKind Kind { get; set; }
     public decimal Amount { get; set; }
-    /// <summary>The part of the asset it belongs to. Empty means the asset itself.</summary>
-    public Guid? AssetId { get; set; }
+}
+
+/// <summary>What one major part takes of the cost, and of what was depreciated before. The asset itself keeps the rest.</summary>
+public class FinanceAssetPartShare
+{
+    public Guid AssetId { get; set; }
+    public decimal Amount { get; set; }
+    public decimal Depreciated { get; set; }
 }
 
 /// <summary>The numbers of a request. Only those of its own kind are filled in.</summary>
@@ -172,6 +168,9 @@ public class FinanceAssetChangeDetails
 {
     public Guid? CurrencyId { get; set; }
     public List<FinanceAssetCost> Costs { get; set; } = [];
+    public List<FinanceAssetPartShare> Parts { get; set; } = [];
+    /// <summary>A posted entry that already put the cost on the asset account, such as the end of a project. Nothing is posted again.</summary>
+    public Guid? EntryId { get; set; }
     /// <summary>Paid from the bank on the day. Otherwise it is owed to the supplier, or by the buyer.</summary>
     public bool Paid { get; set; }
     public Guid? PartyId { get; set; }

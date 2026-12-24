@@ -76,12 +76,14 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
     }
 
     /// <summary>Posts one fact. The caller holds the company's lock.</summary>
-    internal async Task<Result<bool>> Post(Guid companyId, Guid id)
+    /// <param name="withMoves">The caller saves what the fact did to assets or leases with the entry.</param>
+    internal async Task<Result<bool>> Post(Guid companyId, Guid id, bool withMoves = false)
     {
         var fact = await db.FinanceEvents.SingleOrDefaultAsync(item => item.Id == id);
         // Another worker may have posted it, or a reset removed it, while this one waited for the lock.
         if (fact is not { Status: FinanceEventStatus.Waiting }) return true;
         var what = FinanceEventTypes.Words(fact.Type);
+        if (FinanceAssetLedger.Owns(fact.Type) && !withMoves) return Error.Conflict("FinanceLedger.Assets", "Assets and leases are posted from their own pages, so that the register always explains the ledger. Set this fact aside.");
         var twin = await db.FinanceEvents.Where(item => item.CompanyId == companyId && item.EffectKey == fact.EffectKey && item.Status == FinanceEventStatus.Posted)
             .Select(item => new { item.Reference, item.Description }).FirstOrDefaultAsync();
         if (twin is not null) return Error.Conflict("FinanceLedger.Effect", $"This was already posted from {twin.Reference ?? twin.Description}. Set this one aside if it is the same thing.");

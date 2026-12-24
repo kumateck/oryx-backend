@@ -35,6 +35,7 @@ public partial class ApplicationDbContext
 
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
+        ConfigureFinanceAssets(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);

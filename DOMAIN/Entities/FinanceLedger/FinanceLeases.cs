@@ -37,6 +37,8 @@ public class FinanceLease
     /// <summary>Paid to get the lease, and received from the lessor, in the currency of the lease. Both change the asset only.</summary>
     public decimal StartCosts { get; set; }
     public decimal Incentive { get; set; }
+    /// <summary>What the thing costs when new, in the ledger currency. Asked for when the company limits leases of low value.</summary>
+    public decimal? NewValue { get; set; }
     /// <summary>The terms used now. Earlier ones stay on record.</summary>
     public Guid? TermsId { get; set; }
     public FinanceLeaseTerms Terms { get; set; }

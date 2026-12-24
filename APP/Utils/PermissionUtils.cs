@@ -1405,6 +1405,112 @@ public static class PermissionKeys
     public const string CanApproveFinanceProductionRate = "CanApproveFinanceProductionRate";
     /// <summary>Reject a labour or overhead rate.</summary>
     public const string CanRejectFinanceProductionRate = "CanRejectFinanceProductionRate";
+    /// <summary>See the asset register, one asset, its history and its plan.</summary>
+    public const string CanViewFinanceAssets = "CanViewFinanceAssets";
+    /// <summary>Register a bought asset. Another person approves it.</summary>
+    public const string CanCreateFinanceAsset = "CanCreateFinanceAsset";
+    /// <summary>Bring in an asset the company had before ORYX. Another person approves it.</summary>
+    public const string CanTakeOnFinanceAsset = "CanTakeOnFinanceAsset";
+    /// <summary>Change the name, serial number, note or equipment link of an asset.</summary>
+    public const string CanEditFinanceAssetDetails = "CanEditFinanceAssetDetails";
+    /// <summary>Ask to add a cost to an asset.</summary>
+    public const string CanAddFinanceAssetCost = "CanAddFinanceAssetCost";
+    /// <summary>Ask to put a finished asset in use, which starts its depreciation.</summary>
+    public const string CanPutFinanceAssetInUse = "CanPutFinanceAssetInUse";
+    /// <summary>Ask to change the life, method or remaining value of an asset.</summary>
+    public const string CanChangeFinanceAssetLife = "CanChangeFinanceAssetLife";
+    /// <summary>Ask to revalue an asset.</summary>
+    public const string CanRevalueFinanceAsset = "CanRevalueFinanceAsset";
+    /// <summary>Ask to write an asset down to what can be recovered.</summary>
+    public const string CanImpairFinanceAsset = "CanImpairFinanceAsset";
+    /// <summary>Ask to take an earlier write-down of an asset back.</summary>
+    public const string CanRestoreFinanceAssetValue = "CanRestoreFinanceAssetValue";
+    /// <summary>Ask to sell or scrap an asset or a part of it.</summary>
+    public const string CanDisposeFinanceAsset = "CanDisposeFinanceAsset";
+    /// <summary>Ask to move an asset to another place, department or keeper.</summary>
+    public const string CanMoveFinanceAsset = "CanMoveFinanceAsset";
+    /// <summary>Approve a request about an asset that another person made. It is posted at once.</summary>
+    public const string CanApproveFinanceAssetChange = "CanApproveFinanceAssetChange";
+    /// <summary>Reject or withdraw a request about an asset.</summary>
+    public const string CanRejectFinanceAssetChange = "CanRejectFinanceAssetChange";
+    /// <summary>See the asset classes of a company.</summary>
+    public const string CanViewFinanceAssetClasses = "CanViewFinanceAssetClasses";
+    /// <summary>Add an asset class.</summary>
+    public const string CanCreateFinanceAssetClass = "CanCreateFinanceAssetClass";
+    /// <summary>Rename or close an asset class.</summary>
+    public const string CanEditFinanceAssetClass = "CanEditFinanceAssetClass";
+    /// <summary>Ask for other rules of an asset class: life, method, rate and tax class.</summary>
+    public const string CanChangeFinanceAssetClassRules = "CanChangeFinanceAssetClassRules";
+    /// <summary>Approve rules of an asset class that another person asked for.</summary>
+    public const string CanApproveFinanceAssetClassRules = "CanApproveFinanceAssetClassRules";
+    /// <summary>Reject or withdraw rules of an asset class.</summary>
+    public const string CanRejectFinanceAssetClassRules = "CanRejectFinanceAssetClassRules";
+    /// <summary>See the movements of assets and the register beside the ledger.</summary>
+    public const string CanViewFinanceAssetReport = "CanViewFinanceAssetReport";
+    /// <summary>See the months of depreciation.</summary>
+    public const string CanViewFinanceDepreciation = "CanViewFinanceDepreciation";
+    /// <summary>Prepare a month of depreciation.</summary>
+    public const string CanPrepareFinanceDepreciation = "CanPrepareFinanceDepreciation";
+    /// <summary>Approve a month of depreciation another person prepared. It is posted at once.</summary>
+    public const string CanApproveFinanceDepreciation = "CanApproveFinanceDepreciation";
+    /// <summary>Reject or withdraw a prepared month of depreciation.</summary>
+    public const string CanRejectFinanceDepreciation = "CanRejectFinanceDepreciation";
+    /// <summary>See the tax book of assets.</summary>
+    public const string CanViewFinanceAssetTaxBook = "CanViewFinanceAssetTaxBook";
+    /// <summary>Enter an opening balance of the tax book.</summary>
+    public const string CanAddFinanceAssetTaxOpening = "CanAddFinanceAssetTaxOpening";
+    /// <summary>Remove an opening balance of the tax book that no approved year used.</summary>
+    public const string CanRemoveFinanceAssetTaxOpening = "CanRemoveFinanceAssetTaxOpening";
+    /// <summary>Prepare the capital allowances of a year.</summary>
+    public const string CanPrepareFinanceAssetTaxYear = "CanPrepareFinanceAssetTaxYear";
+    /// <summary>Approve the capital allowances another person prepared.</summary>
+    public const string CanApproveFinanceAssetTaxYear = "CanApproveFinanceAssetTaxYear";
+    /// <summary>Reject prepared capital allowances.</summary>
+    public const string CanRejectFinanceAssetTaxYear = "CanRejectFinanceAssetTaxYear";
+    /// <summary>See the counts of assets.</summary>
+    public const string CanViewFinanceAssetCounts = "CanViewFinanceAssetCounts";
+    /// <summary>Start a count of assets.</summary>
+    public const string CanStartFinanceAssetCount = "CanStartFinanceAssetCount";
+    /// <summary>Write down what was found in a count of assets.</summary>
+    public const string CanCountFinanceAssets = "CanCountFinanceAssets";
+    /// <summary>Approve a count that other people did.</summary>
+    public const string CanApproveFinanceAssetCount = "CanApproveFinanceAssetCount";
+    /// <summary>See the leases of a company, their schedules and payments.</summary>
+    public const string CanViewFinanceLeases = "CanViewFinanceLeases";
+    /// <summary>Enter a lease. Another person approves it.</summary>
+    public const string CanCreateFinanceLease = "CanCreateFinanceLease";
+    /// <summary>Approve a lease another person entered. It is posted at once.</summary>
+    public const string CanApproveFinanceLease = "CanApproveFinanceLease";
+    /// <summary>Reject or withdraw an entered lease.</summary>
+    public const string CanRejectFinanceLease = "CanRejectFinanceLease";
+    /// <summary>Record a payment of a lease. Another person approves it.</summary>
+    public const string CanRecordFinanceLeasePayment = "CanRecordFinanceLeasePayment";
+    /// <summary>Ask to change the term, the payments or the size of a lease.</summary>
+    public const string CanChangeFinanceLease = "CanChangeFinanceLease";
+    /// <summary>Ask to end a lease early.</summary>
+    public const string CanEndFinanceLease = "CanEndFinanceLease";
+    /// <summary>See which leases may stay off the balance sheet, and every change of that rule.</summary>
+    public const string CanViewFinanceLeaseRules = "CanViewFinanceLeaseRules";
+    /// <summary>Ask for other limits for leases off the balance sheet.</summary>
+    public const string CanChangeFinanceLeaseRules = "CanChangeFinanceLeaseRules";
+    /// <summary>Approve limits for leases that another person asked for.</summary>
+    public const string CanApproveFinanceLeaseRules = "CanApproveFinanceLeaseRules";
+    /// <summary>Reject or withdraw limits for leases.</summary>
+    public const string CanRejectFinanceLeaseRules = "CanRejectFinanceLeaseRules";
+    /// <summary>Approve a payment or a change of a lease that another person entered. It is posted at once.</summary>
+    public const string CanApproveFinanceLeaseChange = "CanApproveFinanceLeaseChange";
+    /// <summary>Reject or withdraw a payment or a change of a lease.</summary>
+    public const string CanRejectFinanceLeaseChange = "CanRejectFinanceLeaseChange";
+    /// <summary>See the months of lease interest.</summary>
+    public const string CanViewFinanceLeaseInterest = "CanViewFinanceLeaseInterest";
+    /// <summary>Prepare a month of lease interest and exchange differences.</summary>
+    public const string CanPrepareFinanceLeaseInterest = "CanPrepareFinanceLeaseInterest";
+    /// <summary>Approve a month of lease interest another person prepared. It is posted at once.</summary>
+    public const string CanApproveFinanceLeaseInterest = "CanApproveFinanceLeaseInterest";
+    /// <summary>Reject or withdraw a prepared month of lease interest.</summary>
+    public const string CanRejectFinanceLeaseInterest = "CanRejectFinanceLeaseInterest";
+    /// <summary>See the lease figures for the notes of the statements.</summary>
+    public const string CanViewFinanceLeaseReport = "CanViewFinanceLeaseReport";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3018,6 +3124,59 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanRejectFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanViewFinanceAssets);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanCreateFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanTakeOnFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanEditFinanceAssetDetails);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanAddFinanceAssetCost);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanPutFinanceAssetInUse);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanChangeFinanceAssetLife);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanRevalueFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanImpairFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanRestoreFinanceAssetValue);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanDisposeFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanMoveFinanceAsset);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanApproveFinanceAssetChange);
+        addPermission(PermissionModules.Finance, "Ledger Assets", PermissionKeys.CanRejectFinanceAssetChange);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanViewFinanceAssetClasses);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanCreateFinanceAssetClass);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanEditFinanceAssetClass);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanChangeFinanceAssetClassRules);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanApproveFinanceAssetClassRules);
+        addPermission(PermissionModules.Finance, "Ledger Asset Classes", PermissionKeys.CanRejectFinanceAssetClassRules);
+        addPermission(PermissionModules.Finance, "Ledger Asset Reports", PermissionKeys.CanViewFinanceAssetReport);
+        addPermission(PermissionModules.Finance, "Ledger Depreciation", PermissionKeys.CanViewFinanceDepreciation);
+        addPermission(PermissionModules.Finance, "Ledger Depreciation", PermissionKeys.CanPrepareFinanceDepreciation);
+        addPermission(PermissionModules.Finance, "Ledger Depreciation", PermissionKeys.CanApproveFinanceDepreciation);
+        addPermission(PermissionModules.Finance, "Ledger Depreciation", PermissionKeys.CanRejectFinanceDepreciation);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanViewFinanceAssetTaxBook);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanAddFinanceAssetTaxOpening);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanRemoveFinanceAssetTaxOpening);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanPrepareFinanceAssetTaxYear);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanApproveFinanceAssetTaxYear);
+        addPermission(PermissionModules.Finance, "Ledger Asset Tax Book", PermissionKeys.CanRejectFinanceAssetTaxYear);
+        addPermission(PermissionModules.Finance, "Ledger Asset Counts", PermissionKeys.CanViewFinanceAssetCounts);
+        addPermission(PermissionModules.Finance, "Ledger Asset Counts", PermissionKeys.CanStartFinanceAssetCount);
+        addPermission(PermissionModules.Finance, "Ledger Asset Counts", PermissionKeys.CanCountFinanceAssets);
+        addPermission(PermissionModules.Finance, "Ledger Asset Counts", PermissionKeys.CanApproveFinanceAssetCount);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanViewFinanceLeases);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanCreateFinanceLease);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanApproveFinanceLease);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanRejectFinanceLease);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanRecordFinanceLeasePayment);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanChangeFinanceLease);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanEndFinanceLease);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanViewFinanceLeaseRules);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanChangeFinanceLeaseRules);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanApproveFinanceLeaseRules);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanRejectFinanceLeaseRules);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanApproveFinanceLeaseChange);
+        addPermission(PermissionModules.Finance, "Ledger Leases", PermissionKeys.CanRejectFinanceLeaseChange);
+        addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanViewFinanceLeaseInterest);
+        addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanPrepareFinanceLeaseInterest);
+        addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanApproveFinanceLeaseInterest);
+        addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanRejectFinanceLeaseInterest);
+        addPermission(PermissionModules.Finance, "Ledger Lease Reports", PermissionKeys.CanViewFinanceLeaseReport);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

@@ -131,8 +131,14 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             checks.Add(await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)
                 ? Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Ready, "There is an approved rate for labour or overhead.")
                 : Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Attention, "No labour or overhead rate is approved, so batches can only take the cost of their material."));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.Depreciation, FinanceCheckCode.AssetMonths, "depreciation", today));
+        checks.Add(await Months(companyId, FinanceAssetRunKind.LeaseInterest, FinanceCheckCode.LeaseMonths, "lease interest", today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
+
+    private async Task<FinanceCheckDto> Months(Guid companyId, FinanceAssetRunKind kind, FinanceCheckCode code, string what, DateOnly today) =>
+        await FinanceAssetRuns.Behind(db, companyId, kind, today) is { } month
+            ? Check(code, FinanceCheckState.Attention, $"The {what} of {month:MMMM yyyy} is not posted yet.") : Check(code, FinanceCheckState.Ready, $"No month of {what} is left to post.");
 
     private static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
 
