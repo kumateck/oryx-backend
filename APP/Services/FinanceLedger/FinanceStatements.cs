@@ -24,7 +24,7 @@ public sealed class FinanceStatements(ApplicationDbContext db)
         if (from > to || compareFrom is null != compareTo is null || compareFrom > compareTo) return WrongDates;
         var compared = compareFrom is not null;
         var (thenFrom, thenTo) = (compareFrom ?? from, compareTo ?? to);
-        var totals = await Lines(companyId).Where(line => line.Type == FinanceAccountType.Income || line.Type == FinanceAccountType.Expense)
+        var totals = await Lines(companyId).Where(line => !line.Moved && (line.Type == FinanceAccountType.Income || line.Type == FinanceAccountType.Expense))
             .Where(line => line.Date >= from && line.Date <= to || line.Date >= thenFrom && line.Date <= thenTo)
             .GroupBy(line => new { line.AccountId, line.Number, line.Name, line.Type, line.Group }).Select(group => new
             {
@@ -68,8 +68,8 @@ public sealed class FinanceStatements(ApplicationDbContext db)
                 group.Key,
                 Now = group.Sum(line => line.Date <= asOf ? line.Credit - line.Debit : 0),
                 Then = group.Sum(line => line.Date <= then ? line.Credit - line.Debit : 0),
-                YearNow = group.Sum(line => line.Date >= yearStart && line.Date <= asOf ? line.Credit - line.Debit : 0),
-                YearThen = group.Sum(line => line.Date >= thenYearStart && line.Date <= then ? line.Credit - line.Debit : 0),
+                YearNow = group.Sum(line => !line.Moved && line.Date >= yearStart && line.Date <= asOf ? line.Credit - line.Debit : 0),
+                YearThen = group.Sum(line => !line.Moved && line.Date >= thenYearStart && line.Date <= then ? line.Credit - line.Debit : 0),
             }).ToListAsync();
         // Assets are shown as debit less credit, everything else as credit less debit.
         var figures = totals.Where(item => item.Key.Type is not (FinanceAccountType.Income or FinanceAccountType.Expense)).Select(item => new Figure(item.Key.AccountId, item.Key.Number, item.Key.Name,
@@ -159,7 +159,7 @@ public sealed class FinanceStatements(ApplicationDbContext db)
         .Where(line => line.Entry.CompanyId == companyId && line.Entry.Status == FinanceEntryStatus.Posted).Select(line => new PostedLine
         {
             AccountId = line.AccountId, Number = line.Account.Number, Name = line.Account.Name, Type = line.Account.Type, Group = line.Account.Group,
-            Date = line.Entry.Date, Debit = line.Debit, Credit = line.Credit,
+            Date = line.Entry.Date, Moved = line.Entry.Kind == FinanceEntryKind.YearTransfer, Debit = line.Debit, Credit = line.Credit,
         });
 
     private sealed class PostedLine
@@ -170,6 +170,8 @@ public sealed class FinanceStatements(ApplicationDbContext db)
         public FinanceAccountType Type { get; init; }
         public FinanceStatementGroup? Group { get; init; }
         public DateOnly Date { get; init; }
+        /// <summary>Part of the entry that moved a finished year to retained earnings, so no income or cost of the new one.</summary>
+        public bool Moved { get; init; }
         public decimal Debit { get; init; }
         public decimal Credit { get; init; }
     }

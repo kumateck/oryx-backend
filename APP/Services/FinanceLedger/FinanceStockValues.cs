@@ -85,6 +85,13 @@ public sealed class FinanceStockValues(ApplicationDbContext db)
         };
     }
 
+    /// <summary>What the books show for each batch in materials and finished goods, or null when each batch keeps its own cost.</summary>
+    internal async Task<Dictionary<(Guid Lot, FinanceAccountRole Place), decimal>> InBooks(Guid companyId, DateOnly asOf, List<string> items)
+    {
+        var company = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => new { item.StockCostMethod, item.LedgerDecimals }).SingleAsync();
+        return company.StockCostMethod == FinanceStockCostMethod.WeightedAverage ? await Averages(companyId, asOf, items, company.LedgerDecimals) : null;
+    }
+
     /// <summary>With an average cost the books value an item, not a batch. Each batch shows its part, and the parts add up to the item.</summary>
     private async Task<Dictionary<(Guid Lot, FinanceAccountRole Place), decimal>> Averages(Guid companyId, DateOnly asOf, List<string> items, int decimals)
     {

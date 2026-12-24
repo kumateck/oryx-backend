@@ -63,7 +63,8 @@ public sealed class FinanceCostCentres(ApplicationDbContext db)
             if (request.IsClosed && centre.ClosedAt is null && await db.FinanceEntryLines.AnyAsync(line => line.CostCentreId == id && line.Entry.Status == FinanceEntryStatus.AwaitingApproval))
                 return Error.Conflict("FinanceLedger.CostCentreWaiting", "An entry waiting for approval uses this cost centre. Decide it first.");
             (centre.Name, centre.DepartmentId, centre.ManagerId, centre.UpdatedAt, centre.UpdatedById) = (request.Name.Trim(), request.DepartmentId, request.ManagerId, DateTime.UtcNow, actor);
-            (centre.ClosedAt, centre.ClosedById) = request.IsClosed ? (centre.ClosedAt ?? DateTime.UtcNow, centre.ClosedById ?? actor) : (null, null);
+            if (!request.IsClosed) (centre.ClosedAt, centre.ClosedById) = (null, null);
+            else if (centre.ClosedAt is null) (centre.ClosedAt, centre.ClosedById) = (DateTime.UtcNow, actor);
             centre.Version++;
             await db.SaveChangesAsync();
             await FinanceEvents.TryWaitingNow(db, companyId);
