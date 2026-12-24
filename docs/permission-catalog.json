@@ -2760,6 +2760,20 @@
   {
     "module": "Finance",
     "submodule": "Ledger Expense Setup",
+    "key": "CanApproveFinanceExpenseSettings",
+    "name": "Can Approve Finance Expense Settings",
+    "description": "Allows the user to  approve finance expense settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanRejectFinanceExpenseSettings",
+    "name": "Can Reject Finance Expense Settings",
+    "description": "Allows the user to  reject finance expense settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
     "key": "CanCreateFinanceTravelAllowance",
     "name": "Can Create Finance Travel Allowance",
     "description": "Allows the user to  create finance travel allowance."
