@@ -296,14 +296,16 @@ public sealed partial class FinanceExpenses
     {
         var project = document.Project;
         if (project.ClosedAt is not null) return Error.Conflict("FinanceLedger.Project", "This project is finished.");
-        var accounts = db.FinanceAccounts.Where(FinanceExpenseSetup.CanBeNamed(document.CompanyId)).Where(item => item.Id == document.AccountId && item.Role == null);
+        var accounts = db.FinanceAccounts.Where(FinanceExpenseSetup.CanBeNamed(document.CompanyId)).Where(item => item.Id == document.AccountId);
         if (document.Kind == FinanceExpenseKind.ProjectCapitalise)
             return project.CapitaliseFrom is not null ? Error.Conflict("FinanceLedger.Project", "The costs of this project are already an asset.")
-                : await accounts.AnyAsync(item => item.Type == FinanceAccountType.Asset) ? null : Wrong("Choose an open asset account that has no use of its own.");
+                : await accounts.AnyAsync(item => item.Type == FinanceAccountType.Asset && item.Role == null) ? null : Wrong("Choose an open asset account that has no use of its own.");
         if (await FinanceProjects.Unfinished(db, project.Id) is { } waits) return waits;
         var capital = project.CapitalAccountId is { } from ? await FinanceExpensePosting.CapitalOf(db, project.Id, from) : 0;
         if (capital == 0) return document.AccountId is null ? null : Wrong("This project has no asset to move, so leave the account empty.");
-        return document.AccountId != project.CapitalAccountId && await accounts.AnyAsync(item => item.Type == FinanceAccountType.Asset || item.Type == FinanceAccountType.Expense) ? null
+        // The asset register takes the cost over from this entry, so the accounts it stands behind are allowed here.
+        return document.AccountId != project.CapitalAccountId && await accounts.AnyAsync(item => (item.Role == null && (item.Type == FinanceAccountType.Asset || item.Type == FinanceAccountType.Expense))
+                || item.Role == FinanceAccountRole.AssetCost || item.Role == FinanceAccountRole.IntangibleAssets) ? null
             : Wrong("Choose the account the asset moves to: another asset account, or an expense when the project is given up.");
     }
 

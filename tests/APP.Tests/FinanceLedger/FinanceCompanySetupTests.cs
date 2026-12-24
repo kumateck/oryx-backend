@@ -190,7 +190,8 @@ public abstract class FinanceCompanySetupRules
         var after = Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(7), Books.Maker)));
         Assert.True(after.Ready);
         // Both people hold every key, so the overlap is shown but stops nothing; nobody has reviewed the packs.
-        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates, FinanceCheckCode.TaxCodes],
+        Assert.Equal([FinanceCheckCode.CountryPack, FinanceCheckCode.IndustryPack, FinanceCheckCode.EntryPeople, FinanceCheckCode.RatePeople, FinanceCheckCode.FirstEntry, FinanceCheckCode.ProductionRates, FinanceCheckCode.TaxCodes,
+                FinanceCheckCode.BankAccounts, FinanceCheckCode.ExpenseSetup, FinanceCheckCode.PayrollSetup],
             after.Checks.Where(item => item.State == FinanceCheckState.Attention).Select(item => item.Code).Order());
         Assert.False(Good(await Books.Begin(s => s.Readiness(id, Day.AddDays(8), Books.Maker))).Ready);
         Assert.Equal(FinanceCheckState.Attention, (await Checks(id, new(2027, 1, 1)))[FinanceCheckCode.OpenMonth]);

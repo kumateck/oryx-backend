@@ -53,7 +53,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
         // Migrations of other modules between them are left out: the model this database was made from already has them.
         var first = migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger"));
-        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceSettings"));
+        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceTaxBankAndOperations"));
         var steps = Enumerable.Range(first, last - first + 1).Where(index => migrations[index].Contains("_AddFinance"));
         var migrator = db.GetService<IMigrator>();
         foreach (var index in up ? steps : steps.Reverse())

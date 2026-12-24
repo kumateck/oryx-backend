@@ -15,7 +15,9 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
     /// itself. The pools are allowed, because bills for the factory are what batches share.
     /// </summary>
     internal static Expression<Func<FinanceAccount, bool>> CanBeNamed(Guid companyId) => item => item.CompanyId == companyId && item.ClosedAt == null && item.Control == null
-        && item.Stock == null && item.Register == null && (item.Role == null || item.Role == FinanceAccountRole.LabourPool || item.Role == FinanceAccountRole.OverheadPool);
+        && item.Stock == null && item.Register == null && (item.Role == null || item.Role == FinanceAccountRole.LabourPool || item.Role == FinanceAccountRole.OverheadPool
+            || item.Role == FinanceAccountRole.StaffCosts || item.Role == FinanceAccountRole.BankCharges
+            || item.Role == FinanceAccountRole.AssetCost || item.Role == FinanceAccountRole.IntangibleAssets);
 
     public async Task<Result<List<FinanceExpenseAccountDto>>> Accounts(Guid companyId, Guid actor)
     {
@@ -55,7 +57,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             if (id is not null && category.Version != request.Version) return Changed;
             // A type that is closed may keep an account that is closed too.
             if ((!request.IsClosed || category.AccountId != request.AccountId) && !await db.FinanceAccounts.Where(CanBeNamed(companyId))
-                    .AnyAsync(item => item.Id == request.AccountId && (item.Type == FinanceAccountType.Expense || item.Role != null)))
+                    .AnyAsync(item => item.Id == request.AccountId && (item.Type == FinanceAccountType.Expense || item.Role == FinanceAccountRole.LabourPool || item.Role == FinanceAccountRole.OverheadPool)))
                 return Error.Validation("FinanceLedger.Account", "Choose an open expense account that has no use of its own.");
             (category.Name, category.AccountId, category.NeverCapitalise) = (name, request.AccountId, request.NeverCapitalise);
             category.ClosedAt = request.IsClosed ? category.ClosedAt ?? DateTime.UtcNow : null;

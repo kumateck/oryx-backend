@@ -190,7 +190,7 @@ public class FinanceLedgerTests
             [PermissionKeys.CanReverseFinanceEntry] = async who => await books.Ledger(l => l.Reverse(company, posted, new() { RequestId = Guid.NewGuid(), Date = Day, Reason = "X" }, who)),
         };
         // The keys for facts, rules and practice companies are covered in FinanceEventTests, those for closing in FinanceCloseTests, those for settings in FinanceSettingsTests; taking a statement out writes nothing.
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction", "FinanceClose", "FinancePeriod", "FinanceRevaluation", "FinanceYear", "FinanceSettings", "FinanceTax", "FinanceIncomeTax", "FinanceExpense", "FinanceStaffAdvance", "FinanceAdvanceReturn", "FinancePettyCash", "FinanceServiceBill", "FinancePrepaid", "FinanceProject", "FinanceTravel", "FinanceAsset", "FinanceDepreciation", "FinanceLease", "FinancePayroll", "FinanceStaffProvision" }.Any(key.Contains)).Order(), writes.Keys.Order());
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction", "FinanceClose", "FinancePeriod", "FinanceRevaluation", "FinanceYear", "FinanceSettings", "FinanceTax", "FinanceIncomeTax", "FinanceBank", "FinanceReceipt", "FinanceExpense", "FinanceStaffAdvance", "FinanceAdvanceReturn", "FinancePettyCash", "FinanceServiceBill", "FinancePrepaid", "FinanceProject", "FinanceTravel", "FinanceAsset", "FinanceDepreciation", "FinanceLease", "FinancePayroll", "FinanceStaffProvision" }.Any(key.Contains)).Order(), writes.Keys.Order());
         foreach (var (key, write) in writes)
         {
             var person = await books.Person(Keys.Where(other => other != key).ToArray());
@@ -210,8 +210,9 @@ public class FinanceLedgerTests
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(54, Keys.Length);
-        Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
+        Assert.Equal(257, Keys.Length);
+        // Approving above a limit is asked for inside the approval of an expense, so it has no address of its own.
+        Assert.Equal(Keys.Where(key => key != PermissionKeys.CanApproveFinanceExpenseException).Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
         Assert.False(new FinanceLedgerOptions().Enabled);
     }

@@ -659,8 +659,15 @@ public class FinanceBankPostgresTests(FinanceLedgerDatabase database) : FinanceB
         var bill = (await Bills(id))["C-1"]; await Details(id, bill.PartyId!.Value, Books.Cedi);
         var payment = (await Sent(id, Run(bank, (bill.Id, 120)))).Lines[0].Id;
         // Without its month the payment cannot be posted, and it stays with the bank until it can.
-        async Task Month(int status) { await using var db = database.Open(); await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = {status} WHERE "CompanyId" = {id} AND "StartDate" <= {Today} AND "EndDate" >= {Today}"""); }
-        await Month(1);
+        // Only this test's month matters here, so it closes and opens without the record of a closing.
+        async Task Month(int status)
+        {
+            await using var db = database.Open(); await using var step = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync("SET LOCAL session_replication_role = replica");
+            await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = {status} WHERE "CompanyId" = {id} AND "StartDate" <= {Today} AND "EndDate" >= {Today}""");
+            await step.CommitAsync();
+        }
+        await Month(2);
         Refused(await Confirm(id, payment), "FinanceLedger.PeriodClosed");
         await using (var db = database.Open()) Assert.False(await db.FinanceEvents.AnyAsync(item => item.CompanyId == id && item.Type == FinanceEventType.SupplierPaid));
         await Month(0);
