@@ -1444,9 +1444,9 @@ public static class PermissionKeys
     /// <summary>Approve a document in spite of its warnings, with a reason.</summary>
     public const string CanApproveFinanceExpenseException = "CanApproveFinanceExpenseException";
     /// <summary>Add a photo or scan of a receipt.</summary>
-    public const string CanUploadFinanceReceipt = "CanUploadFinanceReceipt";
+    public const string CanUploadFinanceExpenseReceipt = "CanUploadFinanceExpenseReceipt";
     /// <summary>Open the receipts one may see.</summary>
-    public const string CanViewFinanceReceipt = "CanViewFinanceReceipt";
+    public const string CanViewFinanceExpenseReceipt = "CanViewFinanceExpenseReceipt";
     /// <summary>See the advances of every employee.</summary>
     public const string CanViewFinanceStaffAdvances = "CanViewFinanceStaffAdvances";
     /// <summary>Ask for an advance.</summary>
@@ -3145,8 +3145,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanApproveFinanceExpenseClaim);
         addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanRejectFinanceExpenseClaim);
         addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanApproveFinanceExpenseException);
-        addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanUploadFinanceReceipt);
-        addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanViewFinanceReceipt);
+        addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanUploadFinanceExpenseReceipt);
+        addPermission(PermissionModules.Finance, "Ledger Expense Claims", PermissionKeys.CanViewFinanceExpenseReceipt);
         addPermission(PermissionModules.Finance, "Ledger Staff Advances", PermissionKeys.CanViewFinanceStaffAdvances);
         addPermission(PermissionModules.Finance, "Ledger Staff Advances", PermissionKeys.CanCreateFinanceStaffAdvance);
         addPermission(PermissionModules.Finance, "Ledger Staff Advances", PermissionKeys.CanApproveFinanceStaffAdvance);

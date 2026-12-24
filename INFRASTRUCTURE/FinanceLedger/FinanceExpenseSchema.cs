@@ -7,7 +7,7 @@ namespace INFRASTRUCTURE.FinanceLedger;
 public static class FinanceExpenseSchema
 {
     private static readonly string[] Kept =
-        ["FinanceExpenseDocuments", "FinanceExpenseCategories", "FinanceExpenseSettings", "FinanceTravelAllowances", "FinanceReceipts", "FinancePettyCashBoxes", "FinancePrepaidCosts", "FinanceProjects", "FinanceExpenseMoves"];
+        ["FinanceExpenseDocuments", "FinanceExpenseCategories", "FinanceExpenseSettings", "FinanceTravelAllowances", "FinanceExpenseReceipts", "FinancePettyCashBoxes", "FinancePrepaidCosts", "FinanceProjects", "FinanceExpenseMoves"];
 
     public static string Up => """
         -- 0 draft, 1 submitted, 2 approved, 3 rejected, 4 cancelled, 5 reversed. Kind 6 is a count of petty cash.
@@ -31,6 +31,9 @@ public static class FinanceExpenseSchema
                 RETURN NEW;
             END IF;
             IF OLD."Status" = 2 AND NEW."Status" = 5 AND (to_jsonb(NEW) - ARRAY['Status', 'Version', 'ReversedAt']) = (to_jsonb(OLD) - ARRAY['Status', 'Version', 'ReversedAt']) THEN RETURN NEW; END IF;
+            -- An approved advance that nobody paid can be taken back.
+            IF OLD."Status" = 2 AND NEW."Status" = 4 AND OLD."Kind" = 1 AND OLD."PaidOn" IS NULL
+                AND (to_jsonb(NEW) - ARRAY['Status', 'Version']) = (to_jsonb(OLD) - ARRAY['Status', 'Version']) THEN RETURN NEW; END IF;
             -- An advance is paid once. The box it came from is known only then.
             IF OLD."Status" = 2 AND NEW."Status" = 2 AND OLD."Kind" = 1 AND OLD."PaidOn" IS NULL AND NEW."PaidOn" IS NOT NULL
                 AND (to_jsonb(NEW) - ARRAY['PaidOn', 'PaidById', 'BoxId', 'Version']) = (to_jsonb(OLD) - ARRAY['PaidOn', 'PaidById', 'BoxId', 'Version']) THEN RETURN NEW; END IF;
@@ -142,7 +145,7 @@ public static class FinanceExpenseSchema
         CREATE TRIGGER finance_expense_line_keep BEFORE TRUNCATE ON "FinanceExpenseLines" FOR EACH STATEMENT EXECUTE FUNCTION finance_ledger_refuse();
         CREATE TRIGGER finance_allowance_guard BEFORE INSERT OR UPDATE ON "FinanceTravelAllowances" FOR EACH ROW EXECUTE FUNCTION finance_ledger_allowance_guard();
         CREATE TRIGGER finance_box_guard BEFORE UPDATE ON "FinancePettyCashBoxes" FOR EACH ROW EXECUTE FUNCTION finance_ledger_box_guard();
-        CREATE TRIGGER finance_receipt_fixed BEFORE UPDATE ON "FinanceReceipts" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
+        CREATE TRIGGER finance_receipt_fixed BEFORE UPDATE ON "FinanceExpenseReceipts" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
         CREATE TRIGGER finance_prepaid_fixed BEFORE UPDATE ON "FinancePrepaidCosts" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
         CREATE TRIGGER finance_expense_move_fixed BEFORE UPDATE ON "FinanceExpenseMoves" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
         CREATE CONSTRAINT TRIGGER finance_expense_move_check AFTER INSERT ON "FinanceExpenseMoves" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_check();

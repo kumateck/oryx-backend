@@ -103,8 +103,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         {
             var planned = await new FinanceExpensePosting(db, ledger, company).Plan(fact);
             if (planned.IsFailure) return planned.Error;
-            expense = planned.Value;
-            if (expense is not null) amounts = expense.Amounts;
+            if (planned.Value.Amounts.Count > 0) (expense, amounts) = (planned.Value, planned.Value.Amounts);
         }
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");

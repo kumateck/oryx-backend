@@ -4,7 +4,6 @@ namespace DOMAIN.Entities.FinanceLedger;
 public class SaveFinanceExpenseRequest
 {
     public Guid RequestId { get; set; }
-    public FinanceExpenseKind Kind { get; set; }
     /// <summary>The version that was read, when a claim is changed.</summary>
     public int Version { get; set; }
     public string Title { get; set; }
@@ -67,7 +66,7 @@ public class PayFinanceAdvanceRequest
 public enum FinanceExpenseWarningCode
 {
     PossibleDuplicate, NoReceipt, AboveItemLimit, AboveMonthLimit, OldCost, AllowanceOverlaps, AdvanceStillOpen, AdvanceLate, AboveAdvanceLimit,
-    AbovePaymentLimit, AboveAgreedPrice, AboveProjectBudget, CashDiffers, LimitNotChecked,
+    AbovePaymentLimit, AboveAgreedPrice, AboveProjectBudget, LimitNotChecked,
 }
 
 /// <summary>Something the approver must look at. It never accuses anybody; it says what was found.</summary>
@@ -105,6 +104,8 @@ public class FinanceExpenseDocumentDto
     public DateOnly? PaidOn { get; set; }
     /// <summary>What is left of an advance, in its own currency. Empty until it is in the books.</summary>
     public decimal? Open { get; set; }
+    /// <summary>For a claim in the books: the person has been paid everything it owed them.</summary>
+    public bool? Settled { get; set; }
 }
 
 public class FinanceExpenseDetailDto : FinanceExpenseDocumentDto
@@ -129,7 +130,7 @@ public class FinanceExpenseDetailDto : FinanceExpenseDocumentDto
     public string Project { get; set; }
     public string Account { get; set; }
     public decimal? Expected { get; set; }
-    public FinanceReceiptDto Receipt { get; set; }
+    public FinanceExpenseReceiptDto Receipt { get; set; }
     public string DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string DecisionReason { get; set; }
@@ -156,7 +157,7 @@ public class FinanceExpenseLineDto
     public decimal Amount { get; set; }
     public string Merchant { get; set; }
     public string ReceiptNumber { get; set; }
-    public FinanceReceiptDto Receipt { get; set; }
+    public FinanceExpenseReceiptDto Receipt { get; set; }
     public string NoReceiptReason { get; set; }
     public Guid? AllowanceId { get; set; }
     public string Allowance { get; set; }
@@ -167,7 +168,10 @@ public class FinanceExpenseLineDto
     public string Account { get; set; }
 }
 
-public class FinanceReceiptDto { public Guid Id { get; set; } public string Name { get; set; } public string ContentType { get; set; } public long Size { get; set; } }
+public class FinanceExpenseReceiptDto { public Guid Id { get; set; } public string Name { get; set; } public string ContentType { get; set; } public long Size { get; set; } }
+
+/// <summary>An account a type of expense, a project or a cash difference can use.</summary>
+public class FinanceExpenseAccountDto { public Guid Id { get; set; } public string Name { get; set; } public FinanceAccountType Type { get; set; } }
 
 public class FinanceExpenseCategoryDto
 {

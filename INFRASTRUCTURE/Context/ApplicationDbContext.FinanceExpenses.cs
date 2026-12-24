@@ -10,7 +10,7 @@ public partial class ApplicationDbContext
     public DbSet<FinanceExpenseCategory> FinanceExpenseCategories => Set<FinanceExpenseCategory>();
     public DbSet<FinanceExpenseSettings> FinanceExpenseSettings => Set<FinanceExpenseSettings>();
     public DbSet<FinanceTravelAllowance> FinanceTravelAllowances => Set<FinanceTravelAllowance>();
-    public DbSet<FinanceReceipt> FinanceReceipts => Set<FinanceReceipt>();
+    public DbSet<FinanceExpenseReceipt> FinanceExpenseReceipts => Set<FinanceExpenseReceipt>();
     public DbSet<FinancePettyCashBox> FinancePettyCashBoxes => Set<FinancePettyCashBox>();
     public DbSet<FinancePrepaidCost> FinancePrepaidCosts => Set<FinancePrepaidCost>();
     public DbSet<FinanceProject> FinanceProjects => Set<FinanceProject>();
@@ -86,7 +86,7 @@ public partial class ApplicationDbContext
             allowance.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             allowance.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
-        builder.Entity<FinanceReceipt>(receipt =>
+        builder.Entity<FinanceExpenseReceipt>(receipt =>
         {
             receipt.HasIndex(item => new { item.CompanyId, item.Fingerprint });
             receipt.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);

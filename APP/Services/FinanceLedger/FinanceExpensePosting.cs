@@ -10,6 +10,8 @@ namespace APP.Services.FinanceLedger;
 internal sealed record FinanceExpensePlan(List<FinanceEventAmount> Amounts, List<FinanceExpenseMove> Moves)
 {
     public List<FinancePrepaidCost> Prepaid { get; } = [];
+    /// <summary>For a fact that comes from no document here. Its own amounts then count, without a record.</summary>
+    public static FinanceExpensePlan None => new([], []);
 }
 
 /// <summary>
@@ -24,15 +26,15 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
     /// <summary>The uses whose accounts have a register beside them.</summary>
     public static bool Holds(FinanceAccountRole? role) => role is FinanceAccountRole.PettyCash or FinanceAccountRole.PrepaidCosts;
 
-    /// <summary>What a fact does, or why it must wait. Null when it comes from no document here: its own amounts then count, without a record.</summary>
+    /// <summary>What a fact does, or why it must wait.</summary>
     public async Task<Result<FinanceExpensePlan>> Plan(FinanceEvent fact)
     {
         if (fact.Type == FinanceEventType.PrepaidCostUsed && fact.SourceKey.Split(':') is ["prepaid", var item, var month] && Guid.TryParse(item, out var prepaid) && int.TryParse(month, out var number))
             return await Used(prepaid, number);
-        if (fact.SourceKey.Split(':') is not ["expense", var key] || !Guid.TryParse(key, out var id)) return (FinanceExpensePlan)null;
+        if (fact.SourceKey.Split(':') is not ["expense", var key] || !Guid.TryParse(key, out var id)) return FinanceExpensePlan.None;
         var document = await db.FinanceExpenseDocuments.AsNoTracking().Include(row => row.Lines.OrderBy(line => line.Order)).ThenInclude(line => line.Category)
             .Include(row => row.Box).Include(row => row.Project).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
-        if (document is null) return (FinanceExpensePlan)null;
+        if (document is null) return FinanceExpensePlan.None;
         if (document.Status != FinanceExpenseStatus.Approved) return Wait("The document behind it is not approved.");
         return document.Kind switch
         {
@@ -142,9 +144,8 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             return taken;
         }
         var held = await Held(document.Box.Id);
-        var worth = await Worth(difference, document.Box.CurrencyId, date);
         // Cash found takes the rate of the cash it lay with, so the box stays at one rate.
-        if (held.Currency > 0) worth = (Round(held.Ledger * difference / held.Currency), null);
+        Result<(decimal Ledger, Guid? RateId)> worth = held.Currency > 0 ? (Round(held.Ledger * difference / held.Currency), (Guid?)null) : await Worth(difference, document.Box.CurrencyId, date);
         if (worth.IsFailure) return worth.Error;
         var plan = new FinanceExpensePlan([Known("over", document.Box.CurrencyId, difference, worth.Value.Ledger, worth.Value.RateId, document.AccountId)], []);
         Add(plan, PettyCash, document.Box.Id, document.Box.CurrencyId, difference, worth.Value.Ledger);
@@ -170,7 +171,8 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
     {
         var item = await db.FinancePrepaidCosts.AsNoTracking().Include(row => row.Line).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
         if (item is null) return Wait("The prepaid cost it is for was not found.");
-        if (item.StoppedAt is not null) return Wait("This prepaid cost was ended or corrected, so no month follows. Set this fact aside.");
+        // What is left can still be ended by a document after a month was taken back, so nothing stays behind for ever.
+        if (month is not null && item.StoppedAt is not null) return Wait("This prepaid cost was ended or corrected, so no month follows. Set this fact aside.");
         var (total, left) = await PrepaidState(db, item);
         var used = total - left;
         if (month > 1 && used < PrepaidDue(total, item.Months, month.Value - 1, company.LedgerDecimals)) return Wait("An earlier month of this cost is not in the books yet.");
@@ -315,7 +317,7 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
         {
             var item = plan.Moves[0].ItemId;
             if (fact.Type == FinanceEventType.ProjectFinished) (await db.FinanceProjects.SingleAsync(project => project.Id == item)).ClosedAt = now;
-            else (await db.FinancePrepaidCosts.SingleAsync(prepaid => prepaid.Id == item)).StoppedAt = now;
+            else (await db.FinancePrepaidCosts.SingleAsync(prepaid => prepaid.Id == item)).StoppedAt ??= now;
         }
         await db.SaveChangesAsync();
     }
@@ -352,9 +354,16 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
         var ofDocument = fact.SourceKey.Split(':') is ["expense", var key] && Guid.TryParse(key, out var id) ? await db.FinanceExpenseDocuments.FirstOrDefaultAsync(item => item.Id == id) : null;
         if (ofDocument is not null) (ofDocument.Status, ofDocument.ReversedAt) = (FinanceExpenseStatus.Reversed, now);
         if (moves.Count > 0 && fact.Type == FinanceEventType.ProjectFinished) (await db.FinanceProjects.SingleAsync(item => item.Id == moves[0].ItemId)).ClosedAt = null;
-        // A month taken back means that the cost is being corrected, so no other month follows by itself.
+        // A month taken back means that the cost is being corrected, so no other month follows by itself. Taking back its end starts
+        // the months again, unless one of them was taken back before.
         foreach (var move in moves.Where(move => move.Register == PrepaidCost))
-            (await db.FinancePrepaidCosts.SingleAsync(item => item.Id == move.ItemId)).StoppedAt = ofDocument?.Kind == FinanceExpenseKind.PrepaidEnd ? null : now;
+        {
+            var months = $"prepaid:{move.ItemId}:";
+            var goesOn = ofDocument?.Kind == FinanceExpenseKind.PrepaidEnd
+                && !await db.FinanceEntries.AnyAsync(entry => entry.Status == FinanceEntryStatus.Posted && entry.ReversesEntry.Event.SourceKey.StartsWith(months));
+            var item = await db.FinancePrepaidCosts.SingleAsync(item => item.Id == move.ItemId);
+            item.StoppedAt = goesOn ? null : item.StoppedAt ?? now;
+        }
         await db.SaveChangesAsync();
         return null;
     }

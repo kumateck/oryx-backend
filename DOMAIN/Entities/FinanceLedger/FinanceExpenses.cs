@@ -82,7 +82,7 @@ public class FinanceExpenseDocument
     /// <summary>What the box should have held when it was counted.</summary>
     public decimal? Expected { get; set; }
     public Guid? ReceiptId { get; set; }
-    public FinanceReceipt Receipt { get; set; }
+    public FinanceExpenseReceipt Receipt { get; set; }
     public int Version { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
@@ -129,7 +129,7 @@ public class FinanceExpenseLine
     [StringLength(200)] public string Merchant { get; set; }
     [StringLength(100)] public string ReceiptNumber { get; set; }
     public Guid? ReceiptId { get; set; }
-    public FinanceReceipt Receipt { get; set; }
+    public FinanceExpenseReceipt Receipt { get; set; }
     [StringLength(300)] public string NoReceiptReason { get; set; }
     /// <summary>For an allowance: the rate, and the days it is for. ORYX works out the amount.</summary>
     public Guid? AllowanceId { get; set; }
@@ -210,7 +210,7 @@ public class FinanceTravelAllowance
 }
 
 /// <summary>A photo or scan of a receipt or bill. The file itself is in the file store and is only given out after a permission check.</summary>
-public class FinanceReceipt
+public class FinanceExpenseReceipt
 {
     public const string Bucket = "financereceipts";
     public Guid Id { get; set; }

@@ -131,10 +131,11 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             checks.Add(await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)
                 ? Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Ready, "There is an approved rate for labour or overhead.")
                 : Check(FinanceCheckCode.ProductionRates, FinanceCheckState.Attention, "No labour or overhead rate is approved, so batches can only take the cost of their material."));
+        checks.AddRange(await FinanceExpenseSetup.Checks(db, companyId, today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 
-    private static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
+    internal static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
 
     private static FinanceCheckDto Details(FinanceCompany company)
     {
