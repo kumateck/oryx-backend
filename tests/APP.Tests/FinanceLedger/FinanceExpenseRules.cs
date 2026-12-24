@@ -38,13 +38,19 @@ public abstract partial class FinanceExpenseRules : FinanceOpenItemRules
         return employee.Id;
     }
 
+    private Guid counted;
+
+    /// <summary>Months of prepaid costs saved so far in the company made last. Other tests may have costs in the same database.</summary>
+    private protected async Task<int> Released() { await using var db = Books.Open(); return await db.FinanceEvents.CountAsync(item => item.CompanyId == counted && item.SourceKey.StartsWith("prepaid:")); }
+
     private protected async Task<Site> Ready(Guid? currency = null)
     {
         var id = await Company("pharmaceutical", currency ?? Books.Dollar);
-        Assert.Equal(16, Good(await Rules(s => s.AddUsual(id, Books.Maker))));
+        Assert.Equal(17, Good(await Rules(s => s.AddUsual(id, Books.Maker))));
         var accounts = Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).ToDictionary(item => item.Name, item => item.Id);
         Good(await Rules(s => s.EditSettings(id, new() { OldestDays = 730, AdvanceDays = 30, ReminderDays = 7, CashDifferenceAccountId = accounts["Administration"] }, Books.Maker)));
         var types = Good(await Rules(s => s.Categories(id, Books.Maker))).ToDictionary(item => item.Name, item => item.Id);
+        counted = id;
         return new(id, accounts, types, await Worker("Maker", Books.Maker));
     }
 

@@ -63,6 +63,7 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             advance = await Advance(used);
             if (advance is null) return Wait("The advance it uses is not in the books yet.");
         }
+        var ofClaim = advance is not null && (await FinanceExpenseSetup.SettingsOf(db, company.Id)).AdvanceRate == FinanceAdvanceRate.OfClaim;
         foreach (var lines in document.Lines.GroupBy(line => line.CurrencyId))
         {
             var total = lines.Sum(line => line.Amount);
@@ -71,8 +72,14 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             Guid? rateId = null;
             if (taken > 0)
             {
-                // It is matched with the advance later, at this very amount.
+                // The advance goes down by what it was recorded at. At the rate of the claim, the rest is an exchange gain or loss.
                 worth = Math.Abs(advance.Part(taken, company.LedgerDecimals));
+                if (ofClaim)
+                {
+                    var today = await Worth(taken, lines.Key, date);
+                    if (today.IsFailure) return today.Error;
+                    worth = today.Value.Ledger;
+                }
                 plan.Amounts.Add(new() { Name = "advance", CurrencyId = lines.Key, Amount = taken });
             }
             if (total > taken)

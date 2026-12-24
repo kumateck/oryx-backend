@@ -60,13 +60,13 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             return category.Id;
         });
 
-    /// <summary>Common types with the account number of the industry packs. Training is never part of an asset (IAS 16, IAS 38).</summary>
+    /// <summary>Common types with the account number of the industry packs. Training is never part of an asset (IAS 16, IAS 38); a company can change that for each type.</summary>
     private static readonly (string Name, string Account, bool NeverCapitalise)[] Usual =
     [
         ("Travel and transport", "6200", false), ("Hotel", "6200", false), ("Meals and hosting", "6200", false), ("Travel allowance", "6200", false), ("Fuel and vehicles", "6100", false),
         ("Postage and courier", "6100", false), ("Advertising and samples", "6100", false), ("Office supplies", "6200", false), ("Phone and internet", "6200", false),
         ("Software and subscriptions", "6200", false), ("Insurance", "6200", false), ("Rent", "6200", false), ("Repairs and maintenance", "6200", false), ("Professional fees", "6200", false),
-        ("Training", "6000", true), ("Research materials and tests", "6300", false),
+        ("Training", "6000", true), ("Research materials and tests", "6300", false), ("Validation and qualification", "6300", false),
     ];
 
     /// <summary>Adds common types of expense that the company does not have yet, so it need not think them up.</summary>
@@ -97,7 +97,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
         return new FinanceExpenseSettingsDto
         {
             ReceiptFrom = kept.ReceiptFrom, OldestDays = kept.OldestDays, AdvanceDays = kept.AdvanceDays, AdvanceLimit = kept.AdvanceLimit, ReminderDays = kept.ReminderDays,
-            CashDifferenceAccountId = kept.CashDifferenceAccountId, Version = kept.Version,
+            CashDifferenceAccountId = kept.CashDifferenceAccountId, AdvanceRate = kept.AdvanceRate, AssetFrom = kept.AssetFrom, Version = kept.Version,
         };
     }
 
@@ -105,7 +105,8 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanEditFinanceExpenseSettings, actor, companyId, async () =>
         {
             if (request.ReceiptFrom < 0 || request.ReceiptFrom > Largest) return Error.Validation("FinanceLedger.Limit", "Enter from which amount a receipt is needed, zero or more.");
-            if (Limit(request.AdvanceLimit) is { } wrong) return wrong;
+            if ((Limit(request.AdvanceLimit) ?? Limit(request.AssetFrom)) is { } wrong) return wrong;
+            if (!Enum.IsDefined(request.AdvanceRate)) return Error.Validation("FinanceLedger.AdvanceRate", "Choose the exchange rate for costs paid from an advance.");
             if (request.OldestDays is < 1 or > 730 || request.AdvanceDays is < 1 or > 365 || request.ReminderDays is < 1 or > 90)
                 return Error.Validation("FinanceLedger.Days", "Enter 1 to 730 days for old costs, 1 to 365 for advances and 1 to 90 between reminders.");
             if (request.CashDifferenceAccountId is { } account && !await db.FinanceAccounts.Where(CanBeNamed(companyId))
@@ -115,6 +116,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             if ((kept?.Version ?? 0) != request.Version) return Changed;
             if (kept is null) db.FinanceExpenseSettings.Add(kept = new() { CompanyId = companyId });
             (kept.ReceiptFrom, kept.OldestDays, kept.AdvanceDays, kept.AdvanceLimit, kept.ReminderDays) = (request.ReceiptFrom, request.OldestDays, request.AdvanceDays, request.AdvanceLimit, request.ReminderDays);
+            (kept.AdvanceRate, kept.AssetFrom) = (request.AdvanceRate, request.AssetFrom);
             (kept.CashDifferenceAccountId, kept.UpdatedAt, kept.UpdatedById) = (request.CashDifferenceAccountId, DateTime.UtcNow, actor);
             kept.Version++;
             await db.SaveChangesAsync();
@@ -131,7 +133,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
     private static IQueryable<FinanceTravelAllowanceDto> Rows(IQueryable<FinanceTravelAllowance> items) => items.AsNoTracking().Select(item => new FinanceTravelAllowanceDto
     {
         Id = item.Id, Place = item.Place, Currency = new FinanceOptionDto { Id = item.Currency.Id, Name = item.Currency.Name, Symbol = item.Currency.Symbol }, DailyAmount = item.DailyAmount,
-        FromDate = item.FromDate, Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
+        IsTaxed = item.IsTaxed, FromDate = item.FromDate, Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
         DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecisionReason = item.DecisionReason,
     });
 
@@ -150,7 +152,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
                 return Error.Conflict("FinanceLedger.Place", $"{known} already has an allowance from that day.");
             var allowance = new FinanceTravelAllowance
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, Place = known, CurrencyId = request.CurrencyId, DailyAmount = request.DailyAmount, FromDate = request.FromDate, CreatedAt = DateTime.UtcNow, CreatedById = actor,
+                Id = Guid.NewGuid(), CompanyId = companyId, Place = known, CurrencyId = request.CurrencyId, DailyAmount = request.DailyAmount, IsTaxed = request.IsTaxed, FromDate = request.FromDate, CreatedAt = DateTime.UtcNow, CreatedById = actor,
             };
             db.FinanceTravelAllowances.Add(allowance);
             await db.SaveChangesAsync();

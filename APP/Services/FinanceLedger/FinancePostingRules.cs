@@ -61,7 +61,7 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
     public static string Wrong(FinanceEventType type, List<FinancePostingRuleLine> lines, FinanceAccountRole? difference)
     {
         if (!FinanceEventTypes.Amounts.TryGetValue(type, out var names)) return "Choose what the rule is for.";
-        if (lines is null || lines.Count is < 2 or > 20) return "A rule has from 2 to 20 lines.";
+        if (lines is null || lines.Count is < 2 or > 60) return "A rule has from 2 to 60 lines.";
         if (lines.Any(line => !Enum.IsDefined(line.Side) || !Enum.IsDefined(line.Role)) || difference is { } role && !Enum.IsDefined(role)) return "Choose the side and the account use on every line.";
         if (lines.FirstOrDefault(line => !names.Contains(line.Amount)) is { } unknown) return $"\"{unknown.Amount}\" is not an amount of {FinanceEventTypes.Words(type)}.";
         if (difference is not null)

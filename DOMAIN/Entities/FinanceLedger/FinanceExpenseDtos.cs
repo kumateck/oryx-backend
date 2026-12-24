@@ -66,7 +66,7 @@ public class PayFinanceAdvanceRequest
 public enum FinanceExpenseWarningCode
 {
     PossibleDuplicate, NoReceipt, AboveItemLimit, AboveMonthLimit, OldCost, AllowanceOverlaps, AdvanceStillOpen, AdvanceLate, AboveAdvanceLimit,
-    AbovePaymentLimit, AboveAgreedPrice, AboveProjectBudget, LimitNotChecked,
+    AbovePaymentLimit, AboveAgreedPrice, AboveProjectBudget, LimitNotChecked, BelowAssetAmount,
 }
 
 /// <summary>Something the approver must look at. It never accuses anybody; it says what was found.</summary>
@@ -161,6 +161,8 @@ public class FinanceExpenseLineDto
     public string NoReceiptReason { get; set; }
     public Guid? AllowanceId { get; set; }
     public string Allowance { get; set; }
+    /// <summary>Tax is due on this allowance. Payroll works it out.</summary>
+    public bool AllowanceIsTaxed { get; set; }
     public DateOnly? ToDate { get; set; }
     public decimal? Days { get; set; }
     public int? SpreadMonths { get; set; }
@@ -206,6 +208,8 @@ public class FinanceExpenseSettingsDto
     public decimal? AdvanceLimit { get; set; }
     public int ReminderDays { get; set; }
     public Guid? CashDifferenceAccountId { get; set; }
+    public FinanceAdvanceRate AdvanceRate { get; set; }
+    public decimal? AssetFrom { get; set; }
     public int Version { get; set; }
 }
 
@@ -215,6 +219,7 @@ public class FinanceTravelAllowanceDto
     public string Place { get; set; }
     public FinanceOptionDto Currency { get; set; }
     public decimal DailyAmount { get; set; }
+    public bool IsTaxed { get; set; }
     public DateOnly FromDate { get; set; }
     public FinanceDecision Status { get; set; }
     public Guid CreatedById { get; set; }
@@ -228,6 +233,7 @@ public class CreateFinanceTravelAllowanceRequest
     public string Place { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal DailyAmount { get; set; }
+    public bool IsTaxed { get; set; }
     public DateOnly FromDate { get; set; }
 }
 
@@ -304,6 +310,8 @@ public class FinanceProjectDto
     public Guid? RndProjectId { get; set; }
     public string RndProject { get; set; }
     public decimal? Budget { get; set; }
+    /// <summary>What it cost before it was kept here.</summary>
+    public decimal? SpentBefore { get; set; }
     public DateOnly? CapitaliseFrom { get; set; }
     public string CapitalAccount { get; set; }
     public bool IsClosed { get; set; }
@@ -343,6 +351,8 @@ public class SaveFinanceProjectRequest
     public string Name { get; set; }
     public Guid? RndProjectId { get; set; }
     public decimal? Budget { get; set; }
+    /// <summary>What it cost before it was kept here.</summary>
+    public decimal? SpentBefore { get; set; }
     public int Version { get; set; }
 }
 

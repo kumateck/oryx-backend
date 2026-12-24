@@ -166,6 +166,9 @@ public class FinanceExpenseCategory
     public Guid? UpdatedById { get; set; }
 }
 
+/// <summary>The rate for costs paid from an advance: the one the advance was paid at, or the one of the day the claim counts, with an exchange gain or loss.</summary>
+public enum FinanceAdvanceRate { OfAdvance, OfClaim }
+
 /// <summary>The rules for staff money in one company. Without a record the values here count.</summary>
 public class FinanceExpenseSettings
 {
@@ -182,6 +185,10 @@ public class FinanceExpenseSettings
     public int ReminderDays { get; set; } = 7;
     /// <summary>Takes what a count of petty cash finds too much or too little.</summary>
     public Guid? CashDifferenceAccountId { get; set; }
+    /// <summary>What costs paid from an advance in another currency are worth in the books.</summary>
+    public FinanceAdvanceRate AdvanceRate { get; set; }
+    /// <summary>A project that cost less than this, in the ledger currency, is not expected to become an asset. The approver is warned.</summary>
+    public decimal? AssetFrom { get; set; }
     public FinanceAccount CashDifferenceAccount { get; set; }
     public int Version { get; set; }
     public DateTime? UpdatedAt { get; set; }
@@ -198,6 +205,8 @@ public class FinanceTravelAllowance
     public Guid CurrencyId { get; set; }
     public Currency Currency { get; set; }
     public decimal DailyAmount { get; set; }
+    /// <summary>Whether tax is due on it for the person. Payroll works out the tax; another answer starts from a later day with a new allowance.</summary>
+    public bool IsTaxed { get; set; }
     public DateOnly FromDate { get; set; }
     public FinanceDecision Status { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -278,6 +287,8 @@ public class FinanceProject
     public RndProject RndProject { get; set; }
     /// <summary>In the ledger currency. Spending above it is a warning for the approver.</summary>
     public decimal? Budget { get; set; }
+    /// <summary>What it cost before it was kept here, in the ledger currency. It counts against the budget and is in no entry.</summary>
+    public decimal? SpentBefore { get; set; }
     /// <summary>Costs made from this day are an asset on the account below. Set by an approved decision; earlier costs stay an expense.</summary>
     public DateOnly? CapitaliseFrom { get; set; }
     public Guid? CapitalAccountId { get; set; }

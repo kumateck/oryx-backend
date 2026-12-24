@@ -196,11 +196,15 @@ money it is, or who keeps the box. ORYX works out the amounts under the company'
 
 - **Accounts:** a rule line on the use `NamedAccount` takes the account from the amount itself (`FinanceEventAmount.AccountId`). A document can name only an open account without open items,
   stock, a register or a use of its own; the pools for labour and overhead are allowed. The account of each line is fixed at approval.
+- **Everything a company may decide differently is its own setting** (`expense-settings`): from which amount a receipt is needed, how old a cost may be, the largest advance and the days to
+  account for it, the days between reminders, the account for petty cash differences, the exchange rate of costs paid from an advance (`AdvanceRate`: that of the advance, or that of the
+  claim, which books the difference as a gain or loss), and the smallest asset a project may make (`AssetFrom`). Limits for types of expense stand on the type, for a cash payment on the box.
+  An empty limit is no limit.
 - **Types of expense** carry the account, limits for one cost and for a person's month, and whether training-like costs are never part of an asset.
 - **Warnings** for the approver: a receipt, receipt number, or day and amount used before by anybody; no receipt; limits; old costs; overlapping allowances; an open or late advance; the agreed
   price of a service memo; the budget of a project. Approving in spite of one needs `CanApproveFinanceExpenseException` and a reason. The approver names the warnings they saw, so a new one
   stops the approval. A warning never accuses anybody.
-- **Claims** are the only kind with a draft. The approver chooses the day in the books, from the last cost to today. What an advance covers keeps the rate of the advance; the rest is owed.
+- **Claims** are the only kind with a draft. The approver chooses the day in the books, from the last cost to today. What an advance covers is taken at the rate the company chose; the rest is owed.
 - **Paying a claim** is not done here. A payment records `StaffClaimPaid` (103) with the amount `paid`, the party `employee:{id}` and `Settles` = `expense:{claim id}`.
 - **Travel allowance:** one person enters an amount for a day in a place, another approves it. The amount that counts on the first day is used, for whole or half days.
 - **Petty cash:** a box has one keeper, one currency and a fixed amount. A top-up never brings it above that. On no day may the books show less than nothing in it. A count says what
@@ -212,6 +216,9 @@ money it is, or who keeps the box. ORYX works out the amounts under the company'
 - **Projects** show what they cost from posted entries only. Costs are an expense until a second person approves that they are an asset from a day; what was an expense before stays one. A
   type that is never part of an asset, such as training, stays an expense. A project finishes only when all its documents are in the books.
 - **Reversing** the entry marks the document as reversed, and it then counts nowhere. Whatever was built on it must be reversed first.
+- A project already running when the books start says what was spent before (`SpentBefore`). It counts against the budget and is not booked again. A usual type for validation and
+  qualification is an expense like the others, and becomes part of an asset only by the same approved decision.
+- **Travel allowances** say whether they are taxed as pay (`IsTaxed`). The claim shows it and warns nobody; payroll taxes them, not this part.
 - **Proof:** `expense-balances` shows claims, advances, petty cash and prepaid costs beside their accounts on any day. What was entered by hand is counted by itself. `FinanceExpenseMoves`
   is the register behind petty cash, prepaid costs and projects; an account keeps its register (`FinanceAccount.Register`) when it loses its use.
 - **Receipts** are private. The first bytes decide the type (PDF, JPG, PNG, WebP or HEIC, up to 10 MB). Only `expense-receipts/{id}` opens them: for who added it, whose claim it is, or who may

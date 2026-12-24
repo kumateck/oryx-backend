@@ -291,7 +291,7 @@ public abstract partial class FinanceExpenseRules
         return (site, bill, Assert.Single(await Ahead(site)).Id);
     }
 
-    private protected async Task<int> Months(DateOnly today) { var saved = await Prepaid(p => p.Release(today)); await PostAll(); return saved; }
+    private protected async Task<int> Months(DateOnly today) { var before = await Released(); await Prepaid(p => p.Release(today)); await PostAll(); return await Released() - before; }
     private protected SaveFinanceExpenseRequest Stop(Guid item, DateOnly date) => new() { RequestId = Guid.NewGuid(), Title = "The contract ended", Date = date, PrepaidId = item };
 
     protected async Task A_cost_paid_ahead_becomes_an_expense_month_by_month_to_the_last_cent()
@@ -340,6 +340,101 @@ public abstract partial class FinanceExpenseRules
         Assert.True((await Ahead(site))[0].IsStopped); Assert.Equal(0, await Months(Day(4, 1)));
         await TakeBack(site, await Entry(1), Day(3, 4)); await TakeBack(site, (await See(site, bill)).Entry.Id, Day(3, 5));
         Assert.Empty(await Books.Balances(site.Id, End)); await Proof(site, Day(2, 28), Day(3, 1), Day(3, 2), Day(3, 3), Day(3, 4), Day(3, 5));
+    }
+
+    // ---- What a company decides itself ----
+
+    private Task<Result<Guid>> Decide(Site site, Action<FinanceExpenseSettingsDto> change) => Rules(async s =>
+    {
+        var kept = Good(await s.Settings(site.Id, Books.Maker)); change(kept);
+        return await s.EditSettings(site.Id, kept, Books.Maker);
+    });
+
+    /// <summary>The same advance and claim with each rate: 5,400 cedis are 450 dollars when they were given and 432 when they are claimed.</summary>
+    protected async Task A_company_chooses_the_rate_for_costs_from_an_advance()
+    {
+        foreach (var (choice, cost, exchange) in new[] { (FinanceAdvanceRate.OfAdvance, 450m, 0m), (FinanceAdvanceRate.OfClaim, 432m, 18m) })
+        {
+            var site = await Ready(); await Books.Rate(12m, Day(1, 5), site.Id); await Books.Rate(12.5m, Day(1, 20), site.Id);
+            Good(await Decide(site, s => s.AdvanceRate = choice));
+            var advance = await Advance(site, 5_400, Books.Cedi, Day(1, 6));
+            var request = Ask(null, Cost(site, "Hotel", 5_400, Day(1, 19), Books.Cedi)); request.AdvanceId = advance;
+            var claim = await Book(site, Kind.Claim, request, Day(1, 20));
+            var books = await Books.Balances(site.Id, End);
+            Assert.Equal((choice, cost, exchange, 0m), (choice, books["Administration"], books.GetValueOrDefault("Exchange gains and losses"), books.GetValueOrDefault("Advances to staff for expenses")));
+            await Proof(site, Day(1, 6), Day(1, 20));
+            // The claim is matched with the advance, so the matching goes first. Then the whole advance is open again, at its own rate.
+            Guid match;
+            await using (var db = Books.Open()) match = await db.FinanceMatches.Where(item => item.CompanyId == site.Id).Select(item => item.Id).SingleAsync();
+            Good(await Open(o => o.Undo(site.Id, match, new() { RequestId = Guid.NewGuid(), Date = Day(1, 21), Reason = "Wrong claim" }, Books.Maker)));
+            await TakeBack(site, (await See(site, claim)).Entry.Id, Day(1, 21));
+            Assert.Equal(450m, await Balance(site, "Advances to staff for expenses")); await Proof(site, Day(1, 21));
+        }
+        var other = await Ready();
+        Refused(await Decide(other, s => s.AdvanceRate = (FinanceAdvanceRate)9), "FinanceLedger.AdvanceRate"); Refused(await Decide(other, s => s.AssetFrom = -1), "FinanceLedger.Limit");
+    }
+
+    protected async Task A_company_chooses_from_what_amount_it_keeps_an_asset()
+    {
+        var site = await Ready(); Good(await Decide(site, s => s.AssetFrom = 500));
+        Assert.Equal(500m, Good(await Rules(s => s.Settings(site.Id, Books.Maker))).AssetFrom);
+        async Task<List<Warning>> End(string code, decimal cost, string account)
+        {
+            var project = Good(await Projects(p => p.Save(site.Id, null, new() { Code = code, Name = code }, Books.Maker)));
+            SaveFinanceExpenseRequest Step(string to, DateOnly date) => new() { RequestId = Guid.NewGuid(), Title = "Decided", Date = date, ProjectId = project, AccountId = site.Accounts[to] };
+            await Book(site, Kind.ProjectCapitalise, Step("Assets being built", Day(2, 1)));
+            await Book(site, Kind.ServiceBill, await Bill(site, code, Day(2, 2), Books.Dollar, Cost(site, "Validation and qualification", cost, Day(2, 2), Books.Dollar, project)));
+            var end = Good(await Send(site, Kind.ProjectFinish, Step(account, Day(2, 3))));
+            var found = (await See(site, end)).Warnings.Select(item => item.Code).ToList();
+            Good(await Approve(site, end)); await PostAll();
+            return found;
+        }
+        const string asset = "Property, plant and equipment at cost";
+        Assert.Equal([Warning.BelowAssetAmount], await End("SMALL", 499.99m, asset)); Assert.Empty(await End("LARGE", 500, asset)); Assert.Empty(await End("GIVEN-UP", 100, "Administration"));
+        await Proof(site, Day(2, 3));
+    }
+
+    /// <summary>Validation is part of the asset or an expense, as the company says for that type of cost.</summary>
+    protected async Task A_company_chooses_which_costs_are_never_part_of_an_asset()
+    {
+        foreach (var never in new[] { false, true })
+        {
+            var site = await Ready(); var type = Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Single(item => item.Name == "Validation and qualification");
+            Assert.False(type.NeverCapitalise);
+            Good(await Rules(s => s.SaveCategory(site.Id, type.Id, new() { Name = type.Name, AccountId = type.AccountId, NeverCapitalise = never, Version = type.Version }, Books.Maker)));
+            var project = Good(await Projects(p => p.Save(site.Id, null, new() { Code = "V", Name = "V" }, Books.Maker)));
+            await Book(site, Kind.ProjectCapitalise, new() { RequestId = Guid.NewGuid(), Title = "Decided", Date = Day(2, 1), ProjectId = project, AccountId = site.Accounts["Assets being built"] });
+            await Book(site, Kind.ServiceBill, await Bill(site, "V", Day(2, 2), Books.Dollar, Cost(site, type.Name, 70, Day(2, 2), Books.Dollar, project)));
+            var seen = Good(await Projects(p => p.Project(site.Id, project, Books.Maker)));
+            Assert.Equal(never ? (70m, 0m) : (0m, 70m), (seen.Expensed, seen.Capital));
+        }
+    }
+
+    protected async Task A_project_that_was_already_open_brings_what_it_cost_before()
+    {
+        var site = await Ready();
+        Refused(await Projects(p => p.Save(site.Id, null, new() { Code = "OLD", Name = "Old", SpentBefore = -5 }, Books.Maker)), "FinanceLedger.Project");
+        var project = Good(await Projects(p => p.Save(site.Id, null, new() { Code = "OLD", Name = "Old", Budget = 1_000, SpentBefore = 900 }, Books.Maker)));
+        async Task<List<Warning>> Costs(decimal amount) => (await See(site, Good(await Send(site, Kind.ServiceBill, await Bill(site, $"B-{amount}", Day(2, 2), Books.Dollar, Cost(site, "Rent", amount, Day(2, 2), Books.Dollar, project)))))).Warnings.Select(item => item.Code).ToList();
+        Assert.DoesNotContain(Warning.AboveProjectBudget, await Costs(100)); Assert.Contains(Warning.AboveProjectBudget, await Costs(1));
+        var seen = Good(await Projects(p => p.Project(site.Id, project, Books.Maker))); Assert.Equal((900m, 0m), (seen.SpentBefore, seen.Cost));
+        Assert.Empty(await Books.Balances(site.Id, End));
+    }
+
+    protected async Task An_allowance_says_whether_it_is_taxed_from_its_day()
+    {
+        var site = await Ready();
+        foreach (var (from, taxed) in new[] { (Day(1, 1), false), (Day(3, 1), true) })
+        {
+            var made = Good(await Rules(s => s.CreateAllowance(site.Id, new() { Place = "Harbour Town", CurrencyId = Books.Dollar, DailyAmount = 50, IsTaxed = taxed, FromDate = from }, Books.Maker)));
+            Good(await Rules(s => s.DecideAllowance(site.Id, made, FinanceDecision.Approved, null, Books.Checker)));
+        }
+        var newest = Good(await Rules(s => s.Choices(site.Id, Now, Books.Maker))).Allowances.Single(); Assert.True(newest.IsTaxed);
+        foreach (var (date, taxed) in new[] { (Day(2, 10), false), (Day(3, 10), true) })
+        {
+            var trip = Cost(site, "Travel allowance", 0, date, Books.Dollar); (trip.AllowanceId, trip.ToDate, trip.Days) = (newest.Id, date.AddDays(1), 2);
+            var line = Assert.Single((await See(site, await Claim(site, Ask(null, trip)))).Lines); Assert.Equal((taxed, 100m), (line.AllowanceIsTaxed, line.Amount));
+        }
     }
 
     // ---- Around it ----

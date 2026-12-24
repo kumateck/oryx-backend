@@ -214,6 +214,10 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                 .Select(item => new { item.EffectKey, item.Reference }).FirstOrDefaultAsync();
             var items = source is null ? [] : await FinanceMatching.States(db, companyId, lines => lines.Where(line => line.Entry.Event.CompanyId == companyId && line.Entry.Event.EffectKey == source.EffectKey));
             if (items.Count == 0) return Error.Conflict("FinanceLedger.Settles", $"It is for {source?.Reference ?? wanted.SourceKey}, which is not posted yet.");
+            // A claim can hold costs in several currencies, each an open item of its own. A payment is for the part in its currency, if there is one.
+            var paid = fact.Amounts.Where(item => item.Amount != 0).Select(item => item.CurrencyId).ToHashSet();
+            if (items.Select(item => item.EntryId).Distinct().Count() == 1 && items.GroupBy(item => item.AccountId).Any(group => group.Select(item => item.CurrencyId).Distinct().Count() > 1) && items.Any(item => paid.Contains(item.CurrencyId)))
+                items = items.Where(item => paid.Contains(item.CurrencyId)).ToList();
             named.Add((wanted, items));
         }
         return named;

@@ -5,6 +5,8 @@ using APP.Services.FinanceLedger;
 using APP.Services.Storage;
 using APP.Utils;
 using DOMAIN.Entities.FinanceLedger;
+using DOMAIN.Entities.JobRequests;
+using DOMAIN.Entities.ServiceProviders;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -41,8 +43,36 @@ public class FinanceExpenseTests : FinanceExpenseRules, IAsyncLifetime
     [Fact] public Task Undo_a_month() => A_month_that_is_taken_back_stops_the_plan_and_the_rest_can_be_ended();
     [Fact] public Task Reminder() => A_late_advance_reminds_once_in_each_period();
     [Fact] public Task By_hand() => An_entry_by_hand_shows_beside_the_records();
+    [Fact] public Task Advance_rate() => A_company_chooses_the_rate_for_costs_from_an_advance();
+    [Fact] public Task Asset_amount() => A_company_chooses_from_what_amount_it_keeps_an_asset();
+    [Fact] public Task Never_an_asset() => A_company_chooses_which_costs_are_never_part_of_an_asset();
+    [Fact] public Task Open_project() => A_project_that_was_already_open_brings_what_it_cost_before();
+    [Fact] public Task Taxed_allowance() => An_allowance_says_whether_it_is_taxed_from_its_day();
     [Fact] public Task Keys_and_membership() => Each_action_needs_its_own_key_and_membership();
     [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4)] public Task Any_order(int seed) => Any_order_of_work_equals_the_ledger_every_day(seed);
+
+    [Fact]
+    public async Task A_bill_above_the_price_agreed_in_its_memo_warns_the_approver()
+    {
+        var site = await Ready(); var memo = Guid.NewGuid();
+        await using (var db = Books.Open())
+        {
+            var (order, provider, quotation) = (Guid.NewGuid(), new ServiceProvider { Id = Guid.NewGuid(), Name = "Service Seller", Email = "seller@example.test" }, Guid.NewGuid());
+            db.AddRange(provider, new ServiceQuotation { Id = quotation, JobOrderId = order, ServiceProviderId = provider.Id, CurrencyId = Books.Dollar, QuotationNumber = "Q-1" },
+                new ServiceMemo { Id = memo, MemoNumber = "SM-1", JobOrderId = order, ServiceQuotationId = quotation, ServiceProviderId = provider.Id, AgreedServiceCharge = 80, AgreedMaterialsCost = 20, Approved = true });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(100m, Assert.Single(Good(await Views(v => v.Memos(site.Id, null, Books.Maker)))).Agreed);
+        async Task<List<FinanceExpenseWarningCode>> Billed(string number, decimal amount, Guid currency)
+        {
+            var bill = await Bill(site, number, Day(3, 1), currency, Cost(site, "Repairs and maintenance", amount, Day(3, 1), currency)); bill.ServiceMemoId = memo;
+            var id = Good(await Send(site, Kind.ServiceBill, bill)); var found = (await See(site, id)).Warnings.Select(item => item.Code).ToList();
+            Good(await Approve(site, id)); return found;
+        }
+        // Two bills that each fit, but come to more than was agreed together.
+        Assert.DoesNotContain(FinanceExpenseWarningCode.AboveAgreedPrice, await Billed("M-1", 60, Books.Dollar)); Assert.Contains(FinanceExpenseWarningCode.AboveAgreedPrice, await Billed("M-2", 41, Books.Dollar));
+        Assert.Contains(FinanceExpenseWarningCode.LimitNotChecked, await Billed("M-3", 1, Books.Cedi));
+    }
 
     [Fact]
     public void Every_key_of_this_part_is_registered_once_and_guards_an_address()
@@ -160,6 +190,11 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
     [FinanceLedgerPostgresFact] public Task Undo_a_month() => Run(A_month_that_is_taken_back_stops_the_plan_and_the_rest_can_be_ended);
     [FinanceLedgerPostgresFact] public Task Reminder() => Run(A_late_advance_reminds_once_in_each_period);
     [FinanceLedgerPostgresFact] public Task By_hand() => Run(An_entry_by_hand_shows_beside_the_records);
+    [FinanceLedgerPostgresFact] public Task Advance_rate() => Run(A_company_chooses_the_rate_for_costs_from_an_advance);
+    [FinanceLedgerPostgresFact] public Task Asset_amount() => Run(A_company_chooses_from_what_amount_it_keeps_an_asset);
+    [FinanceLedgerPostgresFact] public Task Never_an_asset() => Run(A_company_chooses_which_costs_are_never_part_of_an_asset);
+    [FinanceLedgerPostgresFact] public Task Open_project() => Run(A_project_that_was_already_open_brings_what_it_cost_before);
+    [FinanceLedgerPostgresFact] public Task Taxed_allowance() => Run(An_allowance_says_whether_it_is_taxed_from_its_day);
     [FinanceLedgerPostgresFact] public Task Keys_and_membership() => Run(Each_action_needs_its_own_key_and_membership);
     [FinanceLedgerPostgresFact] public Task Any_order() => Run(() => Any_order_of_work_equals_the_ledger_every_day(20_260_109));
 
@@ -202,7 +237,7 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
         await Bill(site, "FIRST", Day(3, 1), Books.Dollar); // Adds the supplier, so the attempts below only differ in the bill.
         Assert.Equal(1, await Accepted(Enumerable.Range(0, 6).Select(async _ => await Send(site, Kind.ServiceBill, await Bill(site, "SAME", Day(3, 1), Books.Dollar, Cost(site, "Rent", 9, Day(3, 1), Books.Dollar))))));
         var spread = await Bill(site, "YEAR", Day(3, 1), Books.Dollar, Cost(site, "Insurance", 100, Day(3, 1), Books.Dollar)); spread.Lines[0].SpreadMonths = 6; await Book(site, Kind.ServiceBill, spread);
-        Assert.Equal(4, (await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Prepaid(p => p.Release(Day(6, 30)))))).Sum());
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Prepaid(p => p.Release(Day(6, 30))))); Assert.Equal(4, await Released());
         await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => PostAll()));
         Assert.Equal(33.33m, await Balance(site, "Costs paid ahead")); await Proof(site, Day(3, 1), Day(3, 2), Day(3, 5), Day(4, 30), End);
     });
@@ -280,7 +315,7 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
         Good(await Practice(p => p.Reset(site.Id, Books.Maker)));
         Assert.Empty(await Books.Balances(site.Id, End)); Assert.Empty(await Ahead(site)); Assert.Empty(Good(await Boxes(b => b.List(site.Id, Books.Maker))));
         Assert.Empty(Good(await Views(v => v.List(site.Id, Every, null, null, null, null, 1, 20, Books.Maker))).Data);
-        Assert.Equal(16, Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Count);
+        Assert.Equal(17, Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Count);
         Assert.Equal(5, Good(await Views(v => v.List(other.Id, Every, null, null, null, null, 1, 20, Books.Maker))).Data.Count);
         await Proof(site, End); await Proof(other, Day(3, 1), Day(3, 2), Day(3, 31), Day(4, 1));
         await Advance(site, 5, Books.Dollar, Day(3, 1)); await Proof(site, Day(3, 1));

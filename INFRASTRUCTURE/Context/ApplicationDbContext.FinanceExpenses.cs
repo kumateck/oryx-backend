@@ -73,6 +73,7 @@ public partial class ApplicationDbContext
             settings.Property(item => item.Version).IsConcurrencyToken();
             settings.Property(item => item.ReceiptFrom).HasPrecision(29, 10);
             settings.Property(item => item.AdvanceLimit).HasPrecision(29, 10);
+            settings.Property(item => item.AssetFrom).HasPrecision(29, 10);
             settings.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             settings.HasOne(item => item.CashDifferenceAccount).WithMany().HasForeignKey(item => item.CashDifferenceAccountId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -112,6 +113,7 @@ public partial class ApplicationDbContext
         {
             project.Property(item => item.Version).IsConcurrencyToken();
             project.Property(item => item.Budget).HasPrecision(29, 10);
+            project.Property(item => item.SpentBefore).HasPrecision(29, 10);
             project.HasIndex(item => new { item.CompanyId, item.Code }).IsUnique();
             project.HasIndex(item => new { item.CompanyId, item.RndProjectId }).IsUnique().HasFilter("\"RndProjectId\" IS NOT NULL");
             project.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);

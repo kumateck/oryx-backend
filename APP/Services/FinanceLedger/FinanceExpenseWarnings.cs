@@ -40,6 +40,7 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
                 await Memo(document);
                 break;
             case FinanceExpenseKind.Advance: await Advance(document, rules, today); break;
+            case FinanceExpenseKind.ProjectFinish: await Small(document, rules); return found;
             default: return found;
         }
         await Budgets(document, today);
@@ -160,6 +161,17 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
         }
     }
 
+    /// <summary>A project that ends as an asset although it cost less than the company keeps assets for.</summary>
+    private async Task Small(FinanceExpenseDocument document, FinanceExpenseSettings rules)
+    {
+        if (rules.AssetFrom is not { } from || document.ProjectId is not { } id) return;
+        if (!await db.FinanceAccounts.AnyAsync(item => item.Id == document.AccountId && item.Type == FinanceAccountType.Asset)) return;
+        var project = await db.FinanceProjects.AsNoTracking().SingleAsync(item => item.Id == id);
+        if (project.CapitalAccountId is not { } account) return;
+        var worth = await FinanceExpensePosting.CapitalOf(db, id, account);
+        if (worth < from) Add(FinanceExpenseWarningCode.BelowAssetAmount, null, $"The asset is worth {worth:#,##0.00}. The company keeps assets from {from:#,##0.00}, both in the ledger currency. Below that it is usually an expense.");
+    }
+
     private async Task Budgets(FinanceExpenseDocument document, DateOnly today)
     {
         foreach (var group in document.Lines.Where(line => line.Project?.Budget is not null).GroupBy(line => line.ProjectId!.Value))
@@ -167,7 +179,7 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
             var project = group.First().Project;
             // What waits for the books counts too, or two bills could each fit and be too much together.
             var waiting = await Others(document).Where(line => line.ProjectId == group.Key && !db.FinanceEvents.Any(fact => fact.CompanyId == company.Id && fact.SourceKey == "expense:" + line.DocumentId.ToString() && fact.Status == FinanceEventStatus.Posted)).ToListAsync();
-            var sum = await FinanceProjects.CostOf(db, group.Key);
+            var sum = (project.SpentBefore ?? 0) + await FinanceProjects.CostOf(db, group.Key);
             foreach (var line in waiting.Concat(group))
             {
                 if (await Worth(line.Amount, line.CurrencyId, line.Date, today) is not { } worth) { Unchecked(line.DocumentId == document.Id ? line.Order : null); continue; }

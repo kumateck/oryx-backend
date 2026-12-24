@@ -38,7 +38,7 @@ public sealed class FinanceProjects(ApplicationDbContext db)
         if (!string.IsNullOrEmpty(search)) projects = projects.Where(item => (item.Code + " " + item.Name).ToLower().Contains(search));
         return await FinanceLedgerPages.Of(projects.OrderBy(item => item.ClosedAt != null).ThenBy(item => item.Code).Select(item => new FinanceProjectDto
         {
-            Id = item.Id, Code = item.Code, Name = item.Name, RndProjectId = item.RndProjectId, RndProject = item.RndProject == null ? null : item.RndProject.Code, Budget = item.Budget, CapitaliseFrom = item.CapitaliseFrom,
+            Id = item.Id, Code = item.Code, Name = item.Name, RndProjectId = item.RndProjectId, RndProject = item.RndProject == null ? null : item.RndProject.Code, Budget = item.Budget, SpentBefore = item.SpentBefore, CapitaliseFrom = item.CapitaliseFrom,
             CapitalAccount = item.CapitalAccount == null ? null : item.CapitalAccount.Number + " " + item.CapitalAccount.Name, IsClosed = item.ClosedAt != null, Version = item.Version,
             Cost = db.FinanceExpenseMoves.Where(move => move.Register == FinanceExpenseRegister.Project && move.ItemId == item.Id).Sum(move => move.Amount),
             Expensed = db.FinanceExpenseMoves.Where(move => move.Register == FinanceExpenseRegister.Project && move.ItemId == item.Id && move.Account.Type == FinanceAccountType.Expense).Sum(move => move.Amount),
@@ -55,7 +55,7 @@ public sealed class FinanceProjects(ApplicationDbContext db)
             .Select(group => new { group.Key, Amount = group.Sum(move => move.Amount) }).ToListAsync()).Where(row => row.Amount != 0).ToList();
         return new FinanceProjectDetailDto
         {
-            Id = item.Id, Code = item.Code, Name = item.Name, RndProjectId = item.RndProjectId, RndProject = item.RndProject is null ? null : $"{item.RndProject.Code} {item.RndProject.Title}", Budget = item.Budget,
+            Id = item.Id, Code = item.Code, Name = item.Name, RndProjectId = item.RndProjectId, RndProject = item.RndProject is null ? null : $"{item.RndProject.Code} {item.RndProject.Title}", Budget = item.Budget, SpentBefore = item.SpentBefore,
             CapitaliseFrom = item.CapitaliseFrom, CapitalAccount = item.CapitalAccount is null ? null : $"{item.CapitalAccount.Number} {item.CapitalAccount.Name}", IsClosed = item.ClosedAt is not null, Version = item.Version,
             Cost = costs.Sum(row => row.Amount), Expensed = costs.Where(row => row.Key.Type == FinanceAccountType.Expense).Sum(row => row.Amount), Capital = costs.Where(row => row.Key.AccountId == item.CapitalAccountId).Sum(row => row.Amount),
             ByType = costs.OrderBy(row => row.Key.Number, StringComparer.Ordinal).ThenBy(row => row.Key.Category).Select(row => new FinanceProjectCostDto
@@ -81,7 +81,7 @@ public sealed class FinanceProjects(ApplicationDbContext db)
             if (string.IsNullOrEmpty(code) || code.Length > 30 || string.IsNullOrEmpty(name) || name.Length > 200)
                 return Error.Validation("FinanceLedger.Project", "Enter a code within 30 characters and a name within 200.");
             if (await db.FinanceProjects.AnyAsync(item => item.CompanyId == companyId && item.Id != id && item.Code.ToLower() == code.ToLower())) return Error.Conflict("FinanceLedger.Project", $"Project {code} is already on the list.");
-            if (FinanceExpenseSetup.Limit(request.Budget) is not null) return Error.Validation("FinanceLedger.Project", "Enter a budget above zero with at most 2 decimals, or leave it empty.");
+            if ((FinanceExpenseSetup.Limit(request.Budget) ?? FinanceExpenseSetup.Limit(request.SpentBefore)) is not null) return Error.Validation("FinanceLedger.Project", "Enter a budget and what was spent before above zero with at most 2 decimals, or leave them empty.");
             if (request.RndProjectId is { } research && (!await db.RndProjects.AnyAsync(item => item.Id == research) || await db.FinanceProjects.AnyAsync(item => item.CompanyId == companyId && item.Id != id && item.RndProjectId == research)))
                 return Error.Validation("FinanceLedger.Project", "Choose a research project that no other project here follows.");
             var project = id is null ? new FinanceProject { Id = Guid.NewGuid(), CompanyId = companyId, CreatedAt = DateTime.UtcNow, CreatedById = actor }
@@ -89,7 +89,7 @@ public sealed class FinanceProjects(ApplicationDbContext db)
             if (project is null) return NoProject;
             if (id is not null && project.Version != request.Version) return FinanceExpenseSetup.Changed;
             if (project.ClosedAt is not null) return Error.Conflict("FinanceLedger.Project", "A finished project cannot change.");
-            (project.Code, project.Name, project.RndProjectId, project.Budget) = (code, name, request.RndProjectId, request.Budget);
+            (project.Code, project.Name, project.RndProjectId, project.Budget, project.SpentBefore) = (code, name, request.RndProjectId, request.Budget, request.SpentBefore);
             if (id is null) db.FinanceProjects.Add(project);
             else { project.Version++; (project.UpdatedAt, project.UpdatedById) = (DateTime.UtcNow, actor); }
             await db.SaveChangesAsync();

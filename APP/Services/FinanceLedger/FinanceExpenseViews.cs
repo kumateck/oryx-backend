@@ -109,7 +109,7 @@ public sealed class FinanceExpenseViews(ApplicationDbContext db, FinanceLedgerSe
         {
             Order = line.Order, Date = line.Date, CategoryId = line.CategoryId, Category = line.Category.Name, ProjectId = line.ProjectId, Project = line.Project is null ? null : $"{line.Project.Code} {line.Project.Name}",
             Description = line.Description, Currency = Option(line.Currency), Amount = line.Amount, Merchant = line.Merchant, ReceiptNumber = line.ReceiptNumber, Receipt = Receipt(line.Receipt), NoReceiptReason = line.NoReceiptReason,
-            AllowanceId = line.AllowanceId, Allowance = line.Allowance?.Place, ToDate = line.ToDate, Days = line.Days, SpreadMonths = line.SpreadMonths, SpreadFrom = line.SpreadFrom, Account = Name(line.Account),
+            AllowanceId = line.AllowanceId, Allowance = line.Allowance?.Place, AllowanceIsTaxed = line.Allowance?.IsTaxed ?? false, ToDate = line.ToDate, Days = line.Days, SpreadMonths = line.SpreadMonths, SpreadFrom = line.SpreadFrom, Account = Name(line.Account),
         }).ToList();
         return detail;
     }
