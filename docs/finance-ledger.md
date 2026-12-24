@@ -1,7 +1,8 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, and 8): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself, and the month and year close. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The finance module so far ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, 8, 9 and 11): companies and their setup and settings, accounts, exchange rates, entries, reversals,
+the trial balance, the profit and loss, the balance sheet, open items, the value of stock and the cost of each batch, tax, payments, receipts and the bank, staff expenses, petty cash, service bills and projects,
+assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -32,6 +33,7 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
 - It also gives the **next version of a rule** that came from an earlier version of the same pack and that the pack changed since. A rule the company
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
 - An account the company has without a use gets the use the pack gives it, when the number and type are the same and the use holds no open items or stock.
+- Version 7 of both industry packs brings the accounts, uses and rules for payments and the bank, staff expenses, assets and leases, and payroll. Some give an account of the company its first use; the readiness check names the uses that still have no account.
 - A released pack file never changes. To correct one, add the next version (`ghana-v4.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
@@ -574,7 +576,13 @@ allowance example give their exact amounts. On PostgreSQL ten people prepare, ap
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax on services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-payment runs, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, a thirteenth month for audit entries,
-reopening an account, and a history of account names (the activity log records each rename).
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
+cost centres and budgets, loans and trade credit, rebates, groups of companies,
+- tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
+- payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
+- expenses: reading receipts from a photo, a sample story;
+- payroll: the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff;
+- assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
+- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
+- reopening an account, and a history of account names (the activity log records each rename).

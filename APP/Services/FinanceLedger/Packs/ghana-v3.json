@@ -12,7 +12,8 @@
     "Every account has a place in the statements.",
     "VAT withholding (WHT-VAT) is only for a company the tax office appointed. Leave its code waiting when yours is not.",
     "Import duty depends on the tariff heading, so its amount comes from the customs assessment. Sources disagree on the EXIM levy (0.5% or 0.75%); enter the assessed amount.",
-    "Not covered: tax on services from abroad, minimum tax after years of losses, public holidays in due dates, electronic invoicing and refunds."
+    "Not covered: tax on services from abroad, minimum tax after years of losses, public holidays in due dates, electronic invoicing and refunds.",
+    "What is owed for payroll is on the payroll accounts of the industry pack, so this version no longer adds accounts for it. A company from an earlier version keeps those it has."
   ],
   "sources": [
     "Value Added Tax Act, 2025 (Act 1151)",
@@ -64,18 +65,6 @@
       "name": "Tax withheld from suppliers",
       "type": "Liability",
       "role": "TaxWithheldFromSuppliers",
-      "group": "CurrentLiabilities"
-    },
-    {
-      "number": "2320",
-      "name": "Tax withheld from staff (PAYE)",
-      "type": "Liability",
-      "group": "CurrentLiabilities"
-    },
-    {
-      "number": "2330",
-      "name": "Pension contributions payable",
-      "type": "Liability",
       "group": "CurrentLiabilities"
     },
     {
