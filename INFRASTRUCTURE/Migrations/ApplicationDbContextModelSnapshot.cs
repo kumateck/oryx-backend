@@ -14118,8 +14118,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("SpecNumber")
-                        .HasColumnType("text");
+                    b.Property<string>("LegacySpecNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("SpecNumber");
+
+                    b.Property<Guid?>("MaterialSpecificationId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("StpId")
                         .HasColumnType("uuid");
@@ -14145,6 +14149,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("MaterialSpecificationId");
 
                     b.HasIndex("StpId");
 
@@ -19425,8 +19431,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("SpecNumber")
-                        .HasColumnType("text");
+                    b.Property<string>("LegacySpecNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("SpecNumber");
+
+                    b.Property<Guid?>("ProductSpecificationId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Stage")
                         .HasColumnType("integer");
@@ -19452,6 +19462,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LastDeletedById");
 
                     b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ProductSpecificationId");
 
                     b.HasIndex("StpId");
 
@@ -43192,6 +43204,11 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.MaterialSpecifications.MaterialSpecification", "MaterialSpecification")
+                        .WithMany()
+                        .HasForeignKey("MaterialSpecificationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("DOMAIN.Entities.MaterialStandardTestProcedures.MaterialStandardTestProcedure", "MaterialStandardTestProcedure")
                         .WithMany()
                         .HasForeignKey("StpId")
@@ -43209,6 +43226,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("MaterialSpecification");
 
                     b.Navigation("MaterialStandardTestProcedure");
 
@@ -45992,6 +46011,11 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.ProductSpecifications.ProductSpecification", "ProductSpecification")
+                        .WithMany()
+                        .HasForeignKey("ProductSpecificationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("DOMAIN.Entities.ProductStandardTestProcedures.ProductStandardTestProcedure", "ProductStandardTestProcedure")
                         .WithMany()
                         .HasForeignKey("StpId")
@@ -46005,6 +46029,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("ProductSpecification");
 
                     b.Navigation("ProductStandardTestProcedure");
                 });
