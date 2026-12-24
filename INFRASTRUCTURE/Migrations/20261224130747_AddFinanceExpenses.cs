@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using INFRASTRUCTURE.FinanceLedger;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -94,6 +94,8 @@ namespace INFRASTRUCTURE.Migrations
                     AdvanceLimit = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     ReminderDays = table.Column<int>(type: "integer", nullable: false),
                     CashDifferenceAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AdvanceRate = table.Column<int>(type: "integer", nullable: false),
+                    AssetFrom = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     Version = table.Column<int>(type: "integer", nullable: false),
                     UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     UpdatedById = table.Column<Guid>(type: "uuid", nullable: true)
@@ -166,6 +168,7 @@ namespace INFRASTRUCTURE.Migrations
                     Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     RndProjectId = table.Column<Guid>(type: "uuid", nullable: true),
                     Budget = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
+                    SpentBefore = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     CapitaliseFrom = table.Column<DateOnly>(type: "date", nullable: true),
                     CapitalAccountId = table.Column<Guid>(type: "uuid", nullable: true),
                     ClosedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
@@ -207,6 +210,7 @@ namespace INFRASTRUCTURE.Migrations
                     Place = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     CurrencyId = table.Column<Guid>(type: "uuid", nullable: false),
                     DailyAmount = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: false),
+                    IsTaxed = table.Column<bool>(type: "boolean", nullable: false),
                     FromDate = table.Column<DateOnly>(type: "date", nullable: false),
                     Status = table.Column<int>(type: "integer", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),

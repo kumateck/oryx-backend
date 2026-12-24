@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace INFRASTRUCTURE.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261224124255_AddFinanceExpenses")]
+    [Migration("20261224130747_AddFinanceExpenses")]
     partial class AddFinanceExpenses
     {
         /// <inheritdoc />
@@ -5245,6 +5245,13 @@ namespace INFRASTRUCTURE.Migrations
                         .HasPrecision(29, 10)
                         .HasColumnType("numeric(29,10)");
 
+                    b.Property<int>("AdvanceRate")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("AssetFrom")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
                     b.Property<Guid?>("CashDifferenceAccountId")
                         .HasColumnType("uuid");
 
@@ -5747,6 +5754,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("RndProjectId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("SpentBefore")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -5937,6 +5948,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<DateOnly>("FromDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("IsTaxed")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Place")
                         .IsRequired()
