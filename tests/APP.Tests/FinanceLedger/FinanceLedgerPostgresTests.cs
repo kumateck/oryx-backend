@@ -41,7 +41,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         await OneAtATime.WaitAsync();
         try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
-            DROP TABLE "FinanceCloseSignatures", "FinancePeriodClosings", "FinancePeriodReopenings", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
+            DROP TABLE "FinanceSettingChanges", "FinanceCloseSignatures", "FinancePeriodClosings", "FinancePeriodReopenings", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
             """);
         await Migrate(db, up: true);
@@ -53,7 +53,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
         // Migrations of other modules between them are left out: the model this database was made from already has them.
         var first = migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger"));
-        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceMonthClose"));
+        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceSettings"));
         var steps = Enumerable.Range(first, last - first + 1).Where(index => migrations[index].Contains("_AddFinance"));
         var migrator = db.GetService<IMigrator>();
         foreach (var index in up ? steps : steps.Reverse())

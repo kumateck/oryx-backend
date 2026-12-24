@@ -54,7 +54,9 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         {
             Id = item.Id, Number = item.Number, Date = item.Date, Reason = item.Reason, Status = item.Status, Total = item.Lines.Sum(line => line.Debit),
             CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
-            DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt,
+            OwnMayApprove = db.FinanceSettingChanges.Where(change => change.CompanyId == companyId && change.Key == FinanceSecondPerson.Entry && change.Status == FinanceDecision.Approved && change.DecidedAt <= item.CreatedAt)
+                    .OrderByDescending(change => change.DecidedAt).Select(change => change.Value).FirstOrDefault() == FinanceSetting.Off,
+                DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecidedAt = item.DecidedAt,
             DecisionReason = item.DecisionReason,
             Reverses = item.ReversesEntry == null ? null
                 : new FinanceEntryLinkDto { Id = item.ReversesEntry.Id, Number = item.ReversesEntry.Number, Status = item.ReversesEntry.Status },
@@ -223,7 +225,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             var waiting = await Waiting(companyId, id);
             if (waiting.IsFailure) return waiting.Error;
             var entry = waiting.Value;
-            if (entry.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve an entry you prepared.");
+            if (await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Entry, entry.CreatedById, actor, entry.CreatedAt, "Another person must approve an entry you prepared.") is { } own) return own;
             var period = await OpenPeriod(companyId, entry.Date);
             if (period.IsFailure) return period.Error;
             if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;

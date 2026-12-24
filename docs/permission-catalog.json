@@ -2346,6 +2346,34 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Settings",
+    "key": "CanViewFinanceSettings",
+    "name": "Can View Finance Settings",
+    "description": "Allows the user to  view finance settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Settings",
+    "key": "CanChangeFinanceSettings",
+    "name": "Can Change Finance Settings",
+    "description": "Allows the user to  change finance settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Settings",
+    "key": "CanApproveFinanceSettings",
+    "name": "Can Approve Finance Settings",
+    "description": "Allows the user to  approve finance settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Settings",
+    "key": "CanRejectFinanceSettings",
+    "name": "Can Reject Finance Settings",
+    "description": "Allows the user to  reject finance settings."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Month Close",
     "key": "CanViewFinanceClose",
     "name": "Can View Finance Close",
