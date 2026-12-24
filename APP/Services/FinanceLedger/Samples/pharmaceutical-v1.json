@@ -57,6 +57,7 @@
           "amount": 10000
         }
       ],
+      "party": "Example Chemicals Ltd",
       "stock": {
         "lots": [
           {
@@ -93,7 +94,13 @@
         }
       ],
       "party": "Example Chemicals Ltd",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          { "key": "sample:RM-A", "quantity": 900, "amount": 9000 },
+          { "key": "sample:RM-B", "quantity": 100, "amount": 1000 }
+        ]
+      }
     },
     {
       "type": "QualityDecided",

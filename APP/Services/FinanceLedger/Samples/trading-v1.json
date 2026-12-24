@@ -39,6 +39,7 @@
           "inOther": true
         }
       ],
+      "party": "Example Wholesale Ltd",
       "stock": {
         "lots": [
           {
@@ -66,7 +67,10 @@
         }
       ],
       "party": "Example Wholesale Ltd",
-      "dueInDays": 30
+      "dueInDays": 30,
+      "stock": {
+        "lots": [{ "key": "sample:LOT-1", "quantity": 100 }]
+      }
     },
     {
       "type": "GoodsDelivered",

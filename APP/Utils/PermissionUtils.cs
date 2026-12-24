@@ -1397,6 +1397,12 @@ public static class PermissionKeys
     public const string CanEditFinanceParty = "CanEditFinanceParty";
     /// <summary>See what stock is worth and what each batch cost.</summary>
     public const string CanViewFinanceStockValue = "CanViewFinanceStockValue";
+    /// <summary>Follow goods and money from an invoice to the supplier's bill, and from a batch to its customers.</summary>
+    public const string CanViewFinanceTrace = "CanViewFinanceTrace";
+    /// <summary>See what a recall of a batch is worth: in stock, in production, sold and owed, by customer.</summary>
+    public const string CanViewFinanceRecallValue = "CanViewFinanceRecallValue";
+    /// <summary>See what batches and products earn.</summary>
+    public const string CanViewFinanceBatchProfit = "CanViewFinanceBatchProfit";
     /// <summary>See the labour and overhead rates of a company's books.</summary>
     public const string CanViewFinanceProductionRates = "CanViewFinanceProductionRates";
     /// <summary>Enter a labour or overhead rate. Another person approves it.</summary>
@@ -3440,6 +3446,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanCreateFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanEditFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Stock Value", PermissionKeys.CanViewFinanceStockValue);
+        addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceTrace);
+        addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceRecallValue);
+        addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceBatchProfit);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanViewFinanceProductionRates);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);

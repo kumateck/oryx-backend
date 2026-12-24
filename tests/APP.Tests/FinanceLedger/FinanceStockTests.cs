@@ -403,7 +403,7 @@ public abstract class FinanceStockRules : FinanceEventRules
     /// Random receipts, use, output, sales, losses, returns and late bills. Afterwards each unit of a batch must have the same cost, which the
     /// test works out in one line without the code under test: all that was paid for a batch, divided by its quantity.
     /// </summary>
-    protected async Task Random_work_equals_the_ledger_and_a_cost_worked_out_another_way(int seed)
+    protected async Task<Guid> Random_work_equals_the_ledger_and_a_cost_worked_out_another_way(int seed)
     {
         var random = new Random(seed);
         var id = await Company("pharmaceutical", Books.Dollar);
@@ -488,6 +488,7 @@ public abstract class FinanceStockRules : FinanceEventRules
                 Near(expected * unit, places.GetValueOrDefault(place).Cost, 0.25m);
             }
         }
+        return id;
         async Task<FinanceEventDto> Read2(Guid company, string key)
         {
             await using var db = Books.Open();

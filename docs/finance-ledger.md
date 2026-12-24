@@ -478,6 +478,28 @@ the ledger holds a name, a staff number or the pay of one person.
 - **Labour cost** (`payroll/labour-cost`) puts what payrolls cost in each work centre beside what batches took at the approved production rates. It changes no rate and no batch.
   The labour account keeps the difference until it becomes an expense, so labour is recorded here **or** by a labour cost fact, never both for the same wages.
 
+## Trace, recall value and batch profit
+
+Three pages that read what is already posted. They save nothing and keep no figures of their own.
+
+**Trace** (`trace`, `trace/{id}`) starts from a customer invoice, a batch or any entry with goods. From an invoice it goes back to its batches, the materials in them, the
+supplier's documents and every entry between. From a batch it goes back in the same way, and forward to the batches it was used in and the customers.
+
+- The supplier's invoice is found because its fact **names the batches** (`Stock.Lots` on `SupplierInvoiced`: key, quantity and, when known, amount). This changes no
+  posting. An invoice without batches posts as before, but a trace cannot show it and says so.
+- An invoice for several batches gives each its own sales when its fact states an amount for each batch. Otherwise ORYX shares the amount, by quantity for one item and by cost for
+  different items, and marks it **shared**.
+- The cost of a sale is the actual cost, with bills that came later. A reversed sale counts no goods.
+
+**Recall value** (`recall-value`, `recall-value/{batchId}`, on a day) takes one batch and every batch it was used in, whole. *In stock* and *in production* are values in the
+books; *sold* is what customers were charged for these goods; *still owed* is the whole open amount of the invoices that have them. It starts no recall and changes no stock.
+
+**Batch profit** (`batch-profit`, `batch-profit/rows`, by batch or by product) is sales less the actual cost of the goods sold between two days. Goods rejected or lost stand
+beside it and are not taken off. A late bill lowers the profit in the days it is dated, not when the goods were sold. The page proves itself: for revenue, cost of
+sales, quality loss and unabsorbed overhead, what batches carry and what stands **without a batch** equals the ledger account.
+
+The [demonstration script](finance-demonstration.md) shows these pages on the sample story.
+
 ## What the database enforces
 
 - An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
@@ -504,6 +526,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
+| Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
