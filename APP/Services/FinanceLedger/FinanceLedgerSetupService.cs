@@ -18,7 +18,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     /// <summary>An account as people see it. Equity has only one place in the statements, so an older account shows it too.</summary>
     internal static readonly Expression<Func<FinanceAccount, FinanceAccountDto>> AccountRow = item => new FinanceAccountDto
     {
-        Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, IsClosed = item.ClosedAt != null, Version = item.Version,
+        Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, Control = item.Control, IsClosed = item.ClosedAt != null, Version = item.Version,
         Group = item.Type == FinanceAccountType.Equity ? FinanceStatementGroup.Equity : item.Group,
     };
 
@@ -174,7 +174,11 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var holder = await db.FinanceAccounts.Where(item => item.CompanyId == companyId && item.Id != id && item.Role != null && item.Role == request.Role)
                 .Select(item => item.Number + " " + item.Name).FirstOrDefaultAsync();
             if (holder is not null) return Error.Conflict("FinanceLedger.Role", $"{holder} already has this use. Clear it there first.");
-            account.Role = request.Role;
+            var used = await db.FinanceEntryLines.AnyAsync(item => item.AccountId == id && item.Entry.Status != FinanceEntryStatus.Rejected);
+            var control = FinanceMatching.Holds(request.Role) ? request.Role : used ? account.Control : null;
+            if (used && account.Control is { } held && control != held)
+                return Error.Conflict("FinanceLedger.Role", $"This account already holds balances of {FinanceEventTypes.Words(held)}. Choose or create another account for this use.");
+            (account.Role, account.Control) = (request.Role, control);
             return null;
         });
 

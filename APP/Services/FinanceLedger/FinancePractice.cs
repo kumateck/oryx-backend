@@ -25,7 +25,8 @@ public sealed record FinanceSample(string Industry, List<FinanceSampleRate> Rate
 
 /// <summary>Months count from the company's first period. One of the two rates is given.</summary>
 public sealed record FinanceSampleRate(int Month, int Day, decimal? OtherForOneLedger = null, decimal? LedgerForOneOther = null);
-public sealed record FinanceSampleEvent(FinanceEventType Type, int Month, int Day, string Reference, string Description, List<FinanceSampleAmount> Amounts);
+public sealed record FinanceSampleEvent(FinanceEventType Type, int Month, int Day, string Reference, string Description, List<FinanceSampleAmount> Amounts,
+    string Party = null, int? DueInDays = null, List<string> Settles = null);
 public sealed record FinanceSampleAmount(string Name, decimal Amount, bool InOther = false);
 
 /// <summary>Fills a practice company with its sample story, and empties one again. Neither can touch an official company.</summary>
@@ -64,6 +65,8 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
                 {
                     CompanyId = companyId, Type = item.Type, SourceKey = $"sample:{item.Reference}", EffectKey = $"sample:{item.Reference}", Date = Day(item.Month, item.Day),
                     Reference = item.Reference, Description = item.Description, CreatedAt = now.AddMilliseconds(i), NextAttemptAt = now, CreatedById = actor,
+                    PartyKey = item.Party is null ? null : $"sample:{item.Party}", PartyName = item.Party, DueDate = item.DueInDays is { } days ? Day(item.Month, item.Day).AddDays(days) : null,
+                    Settles = (item.Settles ?? []).Select(reference => new FinanceEventSettles { SourceKey = $"sample:{reference}" }).ToList(),
                     Amounts = item.Amounts.Select(amount => new FinanceEventAmount { Name = amount.Name, Amount = amount.Amount, CurrencyId = amount.InOther ? other : company.LedgerCurrencyId }).ToList(),
                 });
             }
@@ -71,8 +74,8 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, rate and fact of a practice company and opens its months again. Accounts, rules, settings and
-    /// people stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// Removes every entry, match, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
@@ -81,11 +84,16 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
+            await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceEntryLines.Where(item => item.Entry.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceEntries.Where(item => item.CompanyId == companyId && item.ReversesEntryId != null).ExecuteDeleteAsync();
             await db.FinanceEntries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceEvents.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            // Names a person added are setup and stay, like the accounts.
+            await db.FinanceParties.Where(item => item.CompanyId == companyId && !item.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             company.LastEntryNumber = 0;
             foreach (var period in company.Periods) period.Status = FinancePeriodStatus.Open;
             await db.SaveChangesAsync();

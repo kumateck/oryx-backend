@@ -55,7 +55,9 @@
           "name": "value",
           "amount": 10000
         }
-      ]
+      ],
+      "party": "Example Chemicals Ltd",
+      "dueInDays": 30
     },
     {
       "type": "QualityDecided",
@@ -72,7 +74,8 @@
           "name": "rejected",
           "amount": 1000
         }
-      ]
+      ],
+      "party": "Example Chemicals Ltd"
     },
     {
       "type": "PurchaseCostAdded",
@@ -86,7 +89,9 @@
           "amount": 10800,
           "inOther": true
         }
-      ]
+      ],
+      "party": "Example Clearing Agency",
+      "dueInDays": 30
     },
     {
       "type": "LabourCostIncurred",
@@ -113,7 +118,9 @@
           "name": "value",
           "amount": 600
         }
-      ]
+      ],
+      "party": "Example Power Company",
+      "dueInDays": 14
     },
     {
       "type": "BatchCharged",
@@ -177,7 +184,9 @@
           "name": "cost",
           "amount": 4200
         }
-      ]
+      ],
+      "party": "Example Pharmacy Group",
+      "dueInDays": 30
     },
     {
       "type": "OverheadNotShared",
@@ -215,7 +224,9 @@
           "name": "lost",
           "amount": 5
         }
-      ]
+      ],
+      "party": "Example Clearing Agency",
+      "dueInDays": 30
     },
     {
       "type": "SupplierPaid",
@@ -225,13 +236,13 @@
       "description": "Supplier paid for the accepted goods",
       "amounts": [
         {
-          "name": "settled",
-          "amount": 9000
-        },
-        {
           "name": "paid",
           "amount": 9000
         }
+      ],
+      "party": "Example Chemicals Ltd",
+      "settles": [
+        "SAMPLE-03"
       ]
     },
     {
@@ -245,6 +256,11 @@
           "name": "value",
           "amount": 1000
         }
+      ],
+      "party": "Example Chemicals Ltd",
+      "settles": [
+        "SAMPLE-03",
+        "SAMPLE-04"
       ]
     },
     {
@@ -255,14 +271,14 @@
       "description": "Clearing agent paid at a newer exchange rate",
       "amounts": [
         {
-          "name": "settled",
-          "amount": 900
-        },
-        {
           "name": "paid",
           "amount": 10800,
           "inOther": true
         }
+      ],
+      "party": "Example Clearing Agency",
+      "settles": [
+        "SAMPLE-05"
       ]
     },
     {
@@ -275,11 +291,11 @@
         {
           "name": "received",
           "amount": 5000
-        },
-        {
-          "name": "settled",
-          "amount": 5000
         }
+      ],
+      "party": "Example Pharmacy Group",
+      "settles": [
+        "SAMPLE-11"
       ]
     }
   ]

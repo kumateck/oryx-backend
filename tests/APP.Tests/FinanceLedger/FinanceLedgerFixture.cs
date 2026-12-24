@@ -19,7 +19,7 @@ internal sealed class FinanceLedgerFixture(DbContextOptions<ApplicationDbContext
     private static int claim = 700_000;
     public static readonly string[] Keys = typeof(PermissionKeys).GetFields().Select(field => field.GetRawConstantValue() as string)
         .Where(key => key is not null && key.StartsWith("Can") && key.Contains("Finance") &&
-            new[] { "FinanceCompan", "FinanceAccount", "FinanceRate", "FinanceEntr", "FinanceStatements", "FinanceWaiting", "FinancePosting", "FinanceSample", "FinancePractice" }.Any(key.Contains)).ToArray();
+            new[] { "FinanceCompan", "FinanceAccount", "FinanceRate", "FinanceEntr", "FinanceStatements", "FinanceWaiting", "FinancePosting", "FinanceSample", "FinancePractice", "FinancePayable", "FinanceReceivable", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceParties" }.Any(key.Contains)).ToArray();
 
     public readonly Guid Dollar = Guid.NewGuid(), Cedi = Guid.NewGuid();
     public Guid Maker, Checker, Company;
@@ -75,6 +75,12 @@ internal sealed class FinanceLedgerFixture(DbContextOptions<ApplicationDbContext
     {
         var id = Good(await Setup(setup => setup.CreateAccount(company ?? Company, new() { Number = (1000 + Accounts.Count).ToString(), Name = name, Type = type }, Maker)));
         return Accounts[name] = id;
+    }
+
+    public async Task<Guid> Party(string name, int days = 0, Guid? company = null)
+    {
+        await using var db = Open();
+        return Good(await new FinanceParties(db).Create(company ?? Company, new() { Name = name, PaymentDays = days }, Maker));
     }
 
     public async Task Rate(decimal cedisForOneDollar, DateOnly date, Guid? company = null)

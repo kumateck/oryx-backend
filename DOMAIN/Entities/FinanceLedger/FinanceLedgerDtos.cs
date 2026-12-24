@@ -129,6 +129,8 @@ public class FinanceAccountDto
     public FinanceAccountType Type { get; set; }
     public FinanceAccountRole? Role { get; set; }
     public FinanceStatementGroup? Group { get; set; }
+    /// <summary>Set when the account holds balances of customers or suppliers, so each line needs a name.</summary>
+    public FinanceAccountRole? Control { get; set; }
     public bool IsClosed { get; set; }
     public int Version { get; set; }
 }
@@ -220,6 +222,9 @@ public class FinanceEntryLineDto
     public decimal? Rate { get; set; }
     public DateOnly? RateDate { get; set; }
     public string Note { get; set; }
+    public string Party { get; set; }
+    public string Document { get; set; }
+    public DateOnly? DueDate { get; set; }
 }
 
 public class CreateFinanceEntryRequest
@@ -237,6 +242,11 @@ public class CreateFinanceEntryLineRequest
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
     public string Note { get; set; }
+    /// <summary>The customer or supplier. Needed on an account that holds their balances, and refused on any other.</summary>
+    public Guid? PartyId { get; set; }
+    public string Document { get; set; }
+    /// <summary>For a bill or an invoice. Empty takes the payment days of the customer or supplier.</summary>
+    public DateOnly? DueDate { get; set; }
 }
 
 public enum FinanceSide { Debit, Credit }

@@ -1381,6 +1381,20 @@ public static class PermissionKeys
     public const string CanViewFinanceStatements = "CanViewFinanceStatements";
     /// <summary>Take a trial balance, a profit and loss or a balance sheet out of ORYX.</summary>
     public const string CanExportFinanceStatements = "CanExportFinanceStatements";
+    /// <summary>See what suppliers and other creditors are owed, and claims on suppliers.</summary>
+    public const string CanViewFinancePayableItems = "CanViewFinancePayableItems";
+    /// <summary>See what customers owe.</summary>
+    public const string CanViewFinanceReceivableItems = "CanViewFinanceReceivableItems";
+    /// <summary>Match payments and credits with bills and invoices.</summary>
+    public const string CanAllocateFinancePayment = "CanAllocateFinancePayment";
+    /// <summary>Undo the matching of payments with bills and invoices.</summary>
+    public const string CanReverseFinanceAllocation = "CanReverseFinanceAllocation";
+    /// <summary>See the customers and suppliers in a company's books.</summary>
+    public const string CanViewFinanceParties = "CanViewFinanceParties";
+    /// <summary>Add a customer or supplier to a company's books.</summary>
+    public const string CanCreateFinanceParty = "CanCreateFinanceParty";
+    /// <summary>Change the name or payment days of a customer or supplier in a company's books.</summary>
+    public const string CanEditFinanceParty = "CanEditFinanceParty";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -2982,6 +2996,13 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanReverseFinanceEntry);
         addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanViewFinanceStatements);
         addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanExportFinanceStatements);
+        addPermission(PermissionModules.Finance, "Ledger Open Items", PermissionKeys.CanViewFinancePayableItems);
+        addPermission(PermissionModules.Finance, "Ledger Open Items", PermissionKeys.CanViewFinanceReceivableItems);
+        addPermission(PermissionModules.Finance, "Ledger Open Items", PermissionKeys.CanAllocateFinancePayment);
+        addPermission(PermissionModules.Finance, "Ledger Open Items", PermissionKeys.CanReverseFinanceAllocation);
+        addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanViewFinanceParties);
+        addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanCreateFinanceParty);
+        addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanEditFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

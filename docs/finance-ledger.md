@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 4): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 5): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -27,7 +27,7 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
 - Applying a pack to an existing company **adds** accounts. An account number or use the company already has is skipped, with the reason. The
   person sees the list first; if the settings or the pack changed since, nothing is applied.
 - It also gives a place in the statements to an account with the same number and type that has none. A place someone chose stays. The newest
-  packs (Ghana 2, Pharmaceutical manufacturer 3, Trading company 3) place all their accounts; older versions place none.
+  packs (Ghana 2, Pharmaceutical manufacturer 4, Trading company 4) place all their accounts; older versions place none.
 - A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
@@ -59,8 +59,8 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 `Samples/` holds one invented story for each industry pack, as facts and rates, not finished entries. `POST companies/{id}/sample` saves them in an empty
 practice company and the worker posts them. The pharmaceutical story is example 1 of the plan and must end in its exact balances.
 
-`POST companies/{id}/reset` removes every entry, rate and fact of one practice company, reopens its months and starts its numbers again. Accounts, rules,
-settings and people stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
+`POST companies/{id}/reset` removes every entry, match, rate and fact of one practice company, and the names those facts brought, reopens its months and starts its
+numbers again. Accounts, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
 
 ## Readiness check
 
@@ -94,7 +94,8 @@ The client sends a `requestId` with each new entry, so a form sent twice makes o
 - A line keeps its own currency and amount, and the rate it used. Its ledger amount is rounded once, to the ledger's decimals, halves away from zero.
 - An entry uses the newest approved rate dated on or before it, at most seven days old (`RateMaxAgeDays`, a working assumption for the accountant to
   confirm). Without one the entry is refused; there is no fallback to 1.
-- A debt settled at another rate is entered in the ledger currency at the amount it was first recorded, with the difference on an exchange account.
+- A debt settled at another rate leaves the account at the rate it was first recorded at, with the difference on an exchange account. For a payment
+  that names its documents ORYX works this out; see open items.
 
 ## Statements
 
@@ -125,12 +126,40 @@ The place is chosen when an account is made or edited (`CanEditFinanceAccount`),
 statements show it under "Not placed yet", for a profit and loss inside operating profit. The place of a closed account can still change; its name cannot.
 **No accountant has checked the places in the packs.**
 
+## Open items: who owes what
+
+An **open item is a posted entry line**, not a copy of one. Accounts used for customers, suppliers, other creditors and claims on suppliers hold such
+items (`FinanceAccount.Control`). Each line there carries a customer or supplier, the document number and, for a bill or an invoice, a due date. Because
+ageing reads the same lines as the trial balance, it equals the account on any date. The page shows that proof for every account.
+
+- **Match:** sets payments and credits against documents of one name on one account. What it takes from the debits equals what it takes from the credits,
+  so the account never changes. A match has a date and never changes. **Undo** adds the opposite match from a later day, so what an earlier day showed stays.
+- A match is dated on or after its items and their last match, and in an open month. So the ageing of a closed month is fixed.
+- **Part payment:** amounts are in the currency of the document. A part takes its share of the ledger amount; the last part takes the rest, to the last cent.
+- **Payment facts** name the documents they are for (`Settles`, by source key), with an amount or without. ORYX takes each at the ledger amount it was recorded
+  at and posts the difference in rates. What the documents do not take, or a payment that names none, stays on the account as **not matched yet**. A payment
+  that names a document not posted yet, one of somebody else, or more than was paid, waits with the reason.
+- **Rates that differ in a match by hand:** the person sees the exchange gain or loss first and confirms it. ORYX then posts it by the approved rule for
+  `SettlementDifference`, and takes it back when the match is undone. Companies that started from an older industry pack get this rule by applying version 4.
+- **Reversal:** an entry with matched items cannot be reversed before the matches are undone. A posted reversal closes the items of the entry it reverses.
+- **Entries by hand** must name the customer or supplier on such an account. A fact without a name still posts and shows under "Not named", as do lines
+  from before this part.
+- An account that holds items keeps them in the ageing after it loses its use or closes, and cannot get the use of another kind.
+
+**Ageing** (`receivables/ageing`, `payables/ageing`, with `claims=true` for claims on suppliers) counts days after the due date: not due, 1 to 30, 31 to 60, 61 to
+90 and over 90. Money and credits not matched yet have their own column and are never taken off the oldest bill silently. `receivables` and `payables` list the
+items as they stood on a day; `matchWith` keeps only what one item can be matched with: the other side of the same name and account.
+
+**Customers and suppliers** (`parties`): a fact brings its own name, found again by its key, so nobody must set it up first. A person can add one for entries by
+hand, and change a name or the payment days. One name can be both a customer and a supplier; the two are never set off against each other.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
-and kind. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
+more than an item holds on any day, never changes, and is undone only by its exact opposite. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -144,6 +173,8 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Exchange Rates | `CanViewFinanceRates`, `CanCreateFinanceRate`, `CanApproveFinanceRate`, `CanRejectFinanceRate` |
 | Ledger Entries | `CanViewFinanceEntries`, `CanCreateFinanceEntry`, `CanApproveFinanceEntry`, `CanRejectFinanceEntry`, `CanReverseFinanceEntry` |
 | Ledger Statements | `CanViewFinanceStatements`, `CanExportFinanceStatements` |
+| Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
+| Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -154,5 +185,7 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, open items, stock value, posting from daily work, closing a month,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
+payments), stock value, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

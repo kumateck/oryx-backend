@@ -22,6 +22,13 @@ public class FinanceEvent
     [StringLength(100)] public string Reference { get; set; }
     [Required, StringLength(500)] public string Description { get; set; }
     public List<FinanceEventAmount> Amounts { get; set; } = [];
+    /// <summary>The customer or supplier: the key that finds it again, and the name used when finance first hears of it.</summary>
+    [StringLength(200)] public string PartyKey { get; set; }
+    [StringLength(200)] public string PartyName { get; set; }
+    /// <summary>When the document must be paid. Empty takes the payment days of the customer or supplier.</summary>
+    public DateOnly? DueDate { get; set; }
+    /// <summary>The documents a payment or a credit is for. What they do not take stays open on the account.</summary>
+    public List<FinanceEventSettles> Settles { get; set; } = [];
     public FinanceEventStatus Status { get; set; }
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -45,12 +52,20 @@ public class FinanceEventAmount
     public decimal Amount { get; set; }
 }
 
+public class FinanceEventSettles
+{
+    /// <summary>The <see cref="FinanceEvent.SourceKey"/> of the fact that brought the document in.</summary>
+    public string SourceKey { get; set; }
+    /// <summary>How much of it, in the currency of the document. Empty takes as much as is open and paid.</summary>
+    public decimal? Amount { get; set; }
+}
+
 /// <summary>What can happen. The amounts each one carries are listed in FinanceEventTypes.</summary>
 public enum FinanceEventType
 {
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
-    SupplierCredited, CreditorPaid, CustomerPaid,
+    SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>
