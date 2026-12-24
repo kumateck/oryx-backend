@@ -202,7 +202,7 @@ rebate, the claim, the credit and the difference. Purchasing screens, landed cos
 - An agreement in another currency keeps its amounts in that currency. Changes in rates between recording, claim and credit are exchange differences. Open claims are revalued at the end of a month as receivables.
 - A mistake is reversed through its entry. The rebate then counts as not recorded, the claim as not made, or the credit as not given.
 - **Month close** has a task for it: a change that waits blocks the month, and a rebate that is earned and not recorded needs a signature.
-- Facts `SupplierRebateRecorded`, `SupplierRebateClaimed`, `SupplierRebateCredited` and `SupplierRebateReduced`; uses `SupplierRebates` and `SupplierRebateClaims`. Pharmaceutical manufacturer 7 and Trading company 7
+- Facts `SupplierRebateRecorded`, `SupplierRebateClaimed`, `SupplierRebateCredited` and `SupplierRebateReduced`; uses `SupplierRebates` and `SupplierRebateClaims`. Pharmaceutical manufacturer 8 and Trading company 8
   bring the accounts and rules. A company from an older pack applies the newer one.
 - **Not covered:** free goods as a rebate (they are a receipt with their own batch), a rebate paid into the bank, tax on the credit note, counting purchases by the date or payment of the bill.
 
