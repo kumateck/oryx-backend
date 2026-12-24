@@ -1,0 +1,410 @@
+{
+  "key": "trading",
+  "version": 3,
+  "kind": "Industry",
+  "name": "Trading company",
+  "description": "For a company that buys goods and sells them without making anything.",
+  "notes": [
+    "Goods for resale are kept on one stock account. There are no accounts for production.",
+    "Every account has a place in the statements, using the profit and loss groups of IFRS 18. Loans and leases start as non-current; the part due within a year is not split out yet."
+  ],
+  "sources": [
+    "ORYX working default WD05, for the company's accountant to confirm",
+    "ORYX build plan FIN-PLAN-03, section 10, for the posting rules",
+    "IFRS 18, Presentation and Disclosure in Financial Statements, for the profit and loss groups, for the company's accountant to confirm"
+  ],
+  "accounts": [
+    {
+      "number": "1000",
+      "name": "Bank",
+      "type": "Asset",
+      "role": "Bank",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1050",
+      "name": "Cash on hand",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1100",
+      "name": "Customers",
+      "type": "Asset",
+      "role": "Customers",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1150",
+      "name": "Claims on suppliers",
+      "type": "Asset",
+      "role": "SupplierClaims",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1230",
+      "name": "Goods for resale",
+      "type": "Asset",
+      "role": "FinishedStock",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1400",
+      "name": "Prepayments and deposits paid",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1600",
+      "name": "Property, plant and equipment at cost",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "1650",
+      "name": "Accumulated depreciation",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "1700",
+      "name": "Intangible assets",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "2000",
+      "name": "Suppliers",
+      "type": "Liability",
+      "role": "Suppliers",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2050",
+      "name": "Goods received, not invoiced",
+      "type": "Liability",
+      "role": "GoodsReceivedNotInvoiced",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2100",
+      "name": "Other creditors",
+      "type": "Liability",
+      "role": "OtherCreditors",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2150",
+      "name": "Accrued expenses",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2200",
+      "name": "Customer deposits",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2500",
+      "name": "Loans",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "2550",
+      "name": "Lease liabilities",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "3000",
+      "name": "Owners' capital",
+      "type": "Equity",
+      "role": "Equity",
+      "group": "Equity"
+    },
+    {
+      "number": "3100",
+      "name": "Retained earnings",
+      "type": "Equity",
+      "group": "Equity"
+    },
+    {
+      "number": "4000",
+      "name": "Sales",
+      "type": "Income",
+      "role": "Revenue",
+      "group": "Revenue"
+    },
+    {
+      "number": "4100",
+      "name": "Exchange gains and losses",
+      "type": "Income",
+      "role": "ExchangeDifference",
+      "group": "OtherOperatingIncome"
+    },
+    {
+      "number": "4200",
+      "name": "Other income",
+      "type": "Income",
+      "group": "OtherOperatingIncome"
+    },
+    {
+      "number": "5000",
+      "name": "Cost of sales",
+      "type": "Expense",
+      "role": "CostOfSales",
+      "group": "CostOfSales"
+    },
+    {
+      "number": "5100",
+      "name": "Damaged and lost goods",
+      "type": "Expense",
+      "role": "QualityLoss",
+      "group": "CostOfSales"
+    },
+    {
+      "number": "6000",
+      "name": "Salaries and staff costs",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6100",
+      "name": "Selling and distribution",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6200",
+      "name": "Administration",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6400",
+      "name": "Depreciation and amortisation",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6500",
+      "name": "Interest and finance costs",
+      "type": "Expense",
+      "group": "Financing"
+    },
+    {
+      "number": "6550",
+      "name": "Bank charges",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6600",
+      "name": "Expected losses on customer balances",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    }
+  ],
+  "rules": [
+    {
+      "type": "MoneyIntroduced",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Equity",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "GoodsReceived",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "GoodsReceivedNotInvoiced",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "SupplierInvoiced",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "GoodsReceivedNotInvoiced",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Suppliers",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "PurchaseCostAdded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "FinishedGoodsRejected",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "FinishedStock",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "GoodsDelivered",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Customers",
+          "amount": "sales"
+        },
+        {
+          "side": "Credit",
+          "role": "Revenue",
+          "amount": "sales"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "cost"
+        },
+        {
+          "side": "Credit",
+          "role": "FinishedStock",
+          "amount": "cost"
+        }
+      ]
+    },
+    {
+      "type": "LateCostAdded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "SupplierPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "settled"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "SupplierCredited",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierClaims",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "CreditorPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "OtherCreditors",
+          "amount": "settled"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "CustomerPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "received"
+        },
+        {
+          "side": "Credit",
+          "role": "Customers",
+          "amount": "settled"
+        }
+      ]
+    }
+  ]
+}

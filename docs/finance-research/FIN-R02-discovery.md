@@ -59,3 +59,6 @@ Proposed dimensions: one legal-entity ledger per verified entity, with site, div
 | Implementation authorization | HELD | no coding dispatch, migration, production access, or Tally retirement |
 
 R02 remains open to bounded source qualification; avoid repeating tree retrieval unless baseline changes. R03 design can consume the verified observations but must not present speculative entries as approved. Preserve the exact findings and residual gates; no application code changes in this PR.
+
+## Successor consolidated assessment
+See [FIN-R02 consolidated closure](FIN-R02-closure.md) and [119 individual event dispositions](FIN-R02-event-disposition.md) for the cumulative successor revisions, Q01–Q04 evidence, gaps and explicit X01–X06 residuals. The earlier baseline and counts above remain historical. No exhaustive semantic completion or implementation release claimed.

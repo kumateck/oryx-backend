@@ -109,6 +109,18 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Costing.CostingPriceListService>();
         services.AddScoped<APP.Services.Costing.LandedCostService>();
         services.AddScoped<APP.Services.Costing.CreditNoteService>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceLedgerSetupService>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceCompanySetupService>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceEvents>();
+        services.AddScoped<APP.Services.FinanceLedger.FinancePostingRules>();
+        services.AddScoped<APP.Services.FinanceLedger.FinancePractice>();
+        services.AddHostedService<APP.Services.FinanceLedger.FinanceEventWorker>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceLedgerService>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceStatements>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceOpenItems>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceParties>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceStockValues>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceProductionRates>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();

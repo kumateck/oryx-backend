@@ -1,0 +1,83 @@
+{
+  "key": "ghana",
+  "version": 2,
+  "kind": "Country",
+  "name": "Ghana",
+  "description": "Accounts for the taxes and contributions a company in Ghana collects or pays.",
+  "notes": [
+    "Tax is worked out in Ghana cedi (GHS). Choose it as the tax currency, whatever currency the books are kept in.",
+    "Keeping records and accounts in a foreign currency for tax needs the written approval of the Ghana Revenue Authority.",
+    "Use the Bank of Ghana interbank rate as the source of an exchange rate, unless your adviser says otherwise.",
+    "This version holds accounts only. It calculates no tax and holds no tax rates.",
+    "Every account has a place in the statements."
+  ],
+  "sources": [
+    "Value Added Tax Act, 2025 (Act 1151)",
+    "Income Tax Act, 2015 (Act 896)",
+    "Revenue Administration Act, 2016 (Act 915), section 21",
+    "Social Security and National Insurance Trust, contribution guidance",
+    "IFRS 18, Presentation and Disclosure in Financial Statements, for the profit and loss groups, for the company's accountant to confirm"
+  ],
+  "accounts": [
+    {
+      "number": "1450",
+      "name": "VAT and levies recoverable",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1460",
+      "name": "Tax withheld by customers",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1470",
+      "name": "Income tax paid in advance",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "2300",
+      "name": "VAT and levies payable",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2310",
+      "name": "Tax withheld from suppliers",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2320",
+      "name": "Tax withheld from staff (PAYE)",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2330",
+      "name": "Pension contributions payable",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2340",
+      "name": "Income tax payable",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2350",
+      "name": "Deferred tax",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "6900",
+      "name": "Income tax expense",
+      "type": "Expense",
+      "group": "IncomeTax"
+    }
+  ]
+}

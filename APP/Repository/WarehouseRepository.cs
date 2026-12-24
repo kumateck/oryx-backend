@@ -1227,9 +1227,10 @@ public class WarehouseRepository(
 
     public async Task<Result<Guid>> CreateGrn(CreateGrnRequest request, List<Guid> materialBatchIds)
     {
-        var grn = mapper.Map<Grn>(request);
-        await context.Grns.AddAsync(grn);
-        await context.SaveChangesAsync();
+        // The GRN and its batches' move to quarantine are saved together or not at all.
+        await using var transaction = context.Database.IsRelational() && context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
 
         var materialBatches = await context
             .MaterialBatches.Where(mb => materialBatchIds.Contains(mb.Id))
@@ -1244,6 +1245,10 @@ public class WarehouseRepository(
             );
         }
 
+        var grn = mapper.Map<Grn>(request);
+        await context.Grns.AddAsync(grn);
+        await context.SaveChangesAsync();
+
         foreach (var batch in materialBatches)
         {
             batch.GrnId = grn.Id;
@@ -1255,6 +1260,8 @@ public class WarehouseRepository(
 
         context.MaterialBatches.UpdateRange(materialBatches);
         await context.SaveChangesAsync();
+
+        if (transaction is not null) await transaction.CommitAsync();
 
         return Result.Success(grn.Id);
     }
