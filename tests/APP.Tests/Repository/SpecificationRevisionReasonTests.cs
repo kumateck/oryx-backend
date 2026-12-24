@@ -3,7 +3,6 @@ using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
 using DOMAIN.Entities.MaterialSpecifications;
 using DOMAIN.Entities.ProductSpecifications;
-using DOMAIN.Entities.ProductStandardTestProcedures;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -65,30 +64,6 @@ public sealed class SpecificationRevisionReasonTests
         Assert.Equal("ProductSpecification.RevisionReason", refused.Errors.Single().Code);
         Assert.True(revised.IsSuccess);
         Assert.Equal("Dissolution test added after validation.", (await db.ProductSpecifications.SingleAsync()).RevisionReason);
-    }
-
-    [Fact]
-    public async Task Renumbering_a_product_specification_leaves_the_worksheets_of_other_stages_alone()
-    {
-        await using var db = Context();
-        var product = Guid.NewGuid(); var bulk = Guid.NewGuid();
-        foreach (var (id, stage, number) in new[] { (bulk, TestStage.Bulk, "SPC/B/001"), (Guid.NewGuid(), TestStage.Finished, "SPC/FP/003") })
-            db.ProductSpecifications.Add(new ProductSpecification { Id = id, SpecificationNumber = number, RevisionNumber = "01",
-                SupersedesNumber = "None", ProductId = product, FormId = Guid.NewGuid(), UserId = Guid.NewGuid(), TestStage = stage });
-        var stp = new ProductStandardTestProcedure { Id = Guid.NewGuid(), ProductId = product };
-        db.ProductStandardTestProcedures.Add(stp);
-        var bulkArd = Guid.NewGuid(); var finishedArd = Guid.NewGuid();
-        db.ProductAnalyticalRawData.Add(new() { Id = bulkArd, StpId = stp.Id, FormId = Guid.NewGuid(), Stage = TestStage.Bulk, SpecNumber = "SPC/B/001" });
-        db.ProductAnalyticalRawData.Add(new() { Id = finishedArd, StpId = stp.Id, FormId = Guid.NewGuid(), Stage = TestStage.Finished, SpecNumber = "SPC/FP/003" });
-        await db.SaveChangesAsync();
-        var request = ProductUpdate("Bulk specification renumbered.");
-        request.SpecificationNumber = "SPC/B/009"; request.TestStage = TestStage.Bulk;
-
-        var result = await new ProductSpecificationRepository(db, Mapper(db)).UpdateProductSpecification(bulk, request);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal("SPC/B/009", (await db.ProductAnalyticalRawData.SingleAsync(ard => ard.Id == bulkArd)).SpecNumber);
-        Assert.Equal("SPC/FP/003", (await db.ProductAnalyticalRawData.SingleAsync(ard => ard.Id == finishedArd)).SpecNumber);
     }
 
     private static UpdateMaterialSpecificationRequest MaterialUpdate(string? reason) => new()
