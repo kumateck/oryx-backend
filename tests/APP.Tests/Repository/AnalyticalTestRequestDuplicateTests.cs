@@ -74,7 +74,7 @@ public sealed class AnalyticalTestRequestDuplicateTests
         db.AddRange(product, stp, form, scheduleProduct, batch, granules, bulk,
             new ProductAnalyticalRawData
             {
-                Id = Guid.NewGuid(), SpecNumber = "SPC-1", Stage = TestStage.Bulk, AnalysisType = AnalysisType.Chemical,
+                Id = Guid.NewGuid(), LegacySpecNumber = "SPC-1", Stage = TestStage.Bulk, AnalysisType = AnalysisType.Chemical,
                 IsVerified = true, ProductStandardTestProcedure = stp, Form = form
             },
             new AnalyticalTestRequest

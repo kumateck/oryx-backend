@@ -49,6 +49,9 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             .ToListAsync();
 
         var mappings = new List<MaterialSpecificationMappingDto>();
+        var created = new List<MaterialSpecification>();
+        var taken = await MaterialTaken(request.MaterialIds);
+        if (taken is not null) return taken;
 
         foreach (var material in materials)
         {
@@ -66,6 +69,7 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             materialSpec.Reference = SpecificationReferenceHelper.FormatReference(request.Reference);
             materialSpec.MaterialId = material.Id;
             await context.MaterialSpecifications.AddAsync(materialSpec);
+            created.Add(materialSpec);
             mappings.Add(
                 new MaterialSpecificationMappingDto
                 {
@@ -75,6 +79,7 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             );
         }
 
+        await ArdSpecificationLink.Adopt(context, created);
         await context.SaveChangesAsync();
         return mappings;
     }
@@ -273,24 +278,8 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
 
         foreach (var spec in specsToUpdate)
         {
-            var oldSpecNumber = spec.SpecificationNumber;
             mapper.Map(request, spec);
             spec.Reference = SpecificationReferenceHelper.FormatReference(request.Reference);
-
-            if (oldSpecNumber != spec.SpecificationNumber)
-            {
-                var ards = await context
-                    .MaterialAnalyticalRawData.Where(ad =>
-                        ad.MaterialStandardTestProcedure.MaterialId == spec.MaterialId
-                    )
-                    .ToListAsync();
-
-                foreach (var ard in ards)
-                {
-                    ard.SpecNumber = spec.SpecificationNumber;
-                }
-                context.MaterialAnalyticalRawData.UpdateRange(ards);
-            }
         }
 
         context.MaterialSpecifications.UpdateRange(specsToUpdate);
@@ -334,9 +323,7 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             foreach (var spec in specsToRemove)
             {
                 var linkedArd = await context.MaterialAnalyticalRawData.AnyAsync(ard =>
-                    ard.SpecNumber == spec.SpecificationNumber
-                    && ard.MaterialStandardTestProcedure.MaterialId == spec.MaterialId
-                    && ard.DeletedAt == null
+                    ard.MaterialSpecificationId == spec.Id
                 );
 
                 if (linkedArd)
@@ -362,6 +349,10 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             if (materialsToAdd.Count != request.MaterialIdsToAdd.Count)
                 return Error.Validation("Invalid.Material", "One or more materials are invalid.");
 
+            var taken = await MaterialTaken(
+                request.MaterialIdsToAdd.Except(existingSpecs.Select(ms => ms.MaterialId)).ToList());
+            if (taken is not null) return taken;
+            var added = new List<MaterialSpecification>();
             foreach (
                 var spec in from material in materialsToAdd
                 where existingSpecs.All(ms => ms.MaterialId != material.Id)
@@ -384,7 +375,9 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             {
                 await context.MaterialSpecifications.AddAsync(spec);
                 existingSpecs.Add(spec);
+                added.Add(spec);
             }
+            await ArdSpecificationLink.Adopt(context, added);
         }
 
         await context.SaveChangesAsync();
@@ -414,9 +407,7 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
         var linkedArd = await context
             .MaterialAnalyticalRawData.Include(ard => ard.MaterialStandardTestProcedure.Material)
             .FirstOrDefaultAsync(ard =>
-                ard.SpecNumber == materialSpec.SpecificationNumber
-                && ard.MaterialStandardTestProcedure.MaterialId == materialSpec.MaterialId
-                && ard.DeletedAt == null
+                ard.MaterialSpecificationId == materialSpec.Id
             );
 
         if (linkedArd is not null)
@@ -491,6 +482,8 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             .Select(m => m.SpecificationNumber)
             .ToHashSetAsync();
 
+        var specified = await context.MaterialSpecifications.Select(m => m.MaterialId).ToHashSetAsync();
+
         while (await reader.ReadLineAsync() is { } line)
         {
             if (string.IsNullOrWhiteSpace(line))
@@ -510,6 +503,9 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
 
             var specNumber = Get("Specification");
             if (string.IsNullOrWhiteSpace(specNumber) || existingNumbers.Contains(specNumber))
+                continue;
+            // A material has one specification; the import never adds a second.
+            if (!specified.Add(materialId))
                 continue;
 
             var spec = new MaterialSpecification
@@ -545,16 +541,25 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
         if (specs.Count != 0)
         {
             await context.MaterialSpecifications.AddRangeAsync(specs);
+            await ArdSpecificationLink.Adopt(context, specs);
             await context.SaveChangesAsync();
         }
 
         return Result.Success();
     }
 
+    /// <summary>A material has one specification, so its worksheets always know which one they belong to.</summary>
+    private async Task<Error> MaterialTaken(List<Guid> materialIds)
+    {
+        var existing = await context.MaterialSpecifications.AsNoTracking().Include(spec => spec.Material)
+            .Where(spec => materialIds.Contains(spec.MaterialId)).FirstOrDefaultAsync();
+        return existing is null ? null : Error.Conflict("MaterialSpecification.MaterialExists",
+            $"Material '{existing.Material?.Name}' already has specification '{existing.SpecificationNumber}'. Revise that one instead.");
+    }
+
     private Task<bool> MicrobialArdUsesForm(string specificationNumber, Guid formId) =>
         context.MaterialAnalyticalRawData.AnyAsync(ard => ard.DeletedAt == null
             && ard.AnalysisType == DOMAIN.Entities.QualityRoutines.AnalysisType.Microbial
             && ard.FormId == formId
-            && context.MaterialSpecifications.Any(spec => spec.SpecificationNumber == specificationNumber
-                && spec.MaterialId == ard.MaterialStandardTestProcedure.MaterialId));
+            && ard.MaterialSpecification.SpecificationNumber == specificationNumber);
 }
