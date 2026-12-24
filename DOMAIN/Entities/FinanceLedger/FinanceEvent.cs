@@ -68,6 +68,7 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    BalancesRevalued = 30,
     SupplierRebateRecorded = 130, SupplierRebateClaimed = 131, SupplierRebateCredited = 132, SupplierRebateReduced = 133,
 }
 

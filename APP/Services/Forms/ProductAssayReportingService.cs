@@ -30,16 +30,15 @@ public sealed class ProductAssayReportingService(ApplicationDbContext db)
 
     private async Task<AssayReportingConfigurationDto> Describe(ProductSpecification specification)
     {
-        var number = specification.SpecificationNumber?.Trim();
         var worksheets = await db.ProductAnalyticalRawData.AsNoTracking()
             .Where(ard => ard.ProductStandardTestProcedure.ProductId == specification.ProductId
                 && ard.Stage == specification.TestStage && ard.AnalysisType == AnalysisType.Chemical)
-            .Select(ard => new { ard.FormId, ard.SpecNumber, ard.IsVerified }).ToListAsync();
-        // Older records may link the same form directly without storing a specification number on the ARD.
+            .Select(ard => new { ard.FormId, ard.ProductSpecificationId, ard.IsVerified }).ToListAsync();
+        // Older records may link the same form directly without a specification on the ARD.
         var useSpecificationForm = worksheets.All(ard =>
-            string.IsNullOrWhiteSpace(ard.SpecNumber) && ard.FormId == specification.FormId);
+            ard.ProductSpecificationId == null && ard.FormId == specification.FormId);
         var worksheetForms = useSpecificationForm ? [specification.FormId] : worksheets
-            .Where(ard => ard.IsVerified && !string.IsNullOrEmpty(number) && ard.SpecNumber?.Trim() == number)
+            .Where(ard => ard.IsVerified && ard.ProductSpecificationId == specification.Id)
             .Select(ard => ard.FormId).Distinct().ToArray();
         // A single worksheet must supply the readings. An ambiguous or differently linked ARD needs review.
         List<FormField> fields = worksheetForms.Length != 1 ? [] : await db.FormFields.AsNoTracking()

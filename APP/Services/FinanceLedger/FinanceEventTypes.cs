@@ -16,6 +16,7 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.BalancesRevalued] = [.. FinanceRevaluation.Adjustments.SelectMany(role => new[] { Difference(role, true), Difference(role, false) })],
         [FinanceEventType.SupplierRebateRecorded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierRebateClaimed] = ["claimed", "recorded"],
         [FinanceEventType.SupplierRebateCredited] = ["value"], [FinanceEventType.SupplierRebateReduced] = ["value"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],

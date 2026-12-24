@@ -2346,6 +2346,69 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanViewFinanceClose",
+    "name": "Can View Finance Close",
+    "description": "Allows the user to  view finance close."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanSignFinanceCloseTask",
+    "name": "Can Sign Finance Close Task",
+    "description": "Allows the user to  sign finance close task."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanPostFinanceRevaluation",
+    "name": "Can Post Finance Revaluation",
+    "description": "Allows the user to  post finance revaluation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanCloseFinancePeriod",
+    "name": "Can Close Finance Period",
+    "description": "Allows the user to  close finance period."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanRequestFinancePeriodReopening",
+    "name": "Can Request Finance Period Reopening",
+    "description": "Allows the user to  request finance period reopening."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanApproveFinancePeriodReopening",
+    "name": "Can Approve Finance Period Reopening",
+    "description": "Allows the user to  approve finance period reopening."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Month Close",
+    "key": "CanRejectFinancePeriodReopening",
+    "name": "Can Reject Finance Period Reopening",
+    "description": "Allows the user to  reject finance period reopening."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Year End",
+    "key": "CanOpenFinanceYear",
+    "name": "Can Open Finance Year",
+    "description": "Allows the user to  open finance year."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Year End",
+    "key": "CanPrepareFinanceYearTransfer",
+    "name": "Can Prepare Finance Year Transfer",
+    "description": "Allows the user to  prepare finance year transfer."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",

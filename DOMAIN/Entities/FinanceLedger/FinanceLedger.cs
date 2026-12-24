@@ -118,6 +118,8 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    /// <summary>What open balances in other currencies gained or lost by the last day of a month, beside the accounts they belong to.</summary>
+    ReceivablesRevaluation = 25, PayablesRevaluation = 26, MoneyRevaluation = 27, UnrealisedExchange = 28, RetainedEarnings = 29,
     SupplierRebates = 95, SupplierRebateClaims = 96,
 }
 
@@ -166,6 +168,7 @@ public class FinanceEntry
     public FinancePeriod Period { get; set; }
     [Required, StringLength(500)] public string Reason { get; set; }
     public FinanceEntryStatus Status { get; set; }
+    public FinanceEntryKind Kind { get; set; }
     public Guid? ReversesEntryId { get; set; }
     public FinanceEntry ReversesEntry { get; set; }
     /// <summary>The fact and the rule behind an entry ORYX wrote by itself. The approved rule stands in for a second person.</summary>
@@ -182,6 +185,9 @@ public class FinanceEntry
     [StringLength(500)] public string DecisionReason { get; set; }
     public List<FinanceEntryLine> Lines { get; set; } = [];
 }
+
+/// <summary>A year transfer moves the profit of a finished year to retained earnings. It is no income or cost, so the profit and loss leaves it out.</summary>
+public enum FinanceEntryKind { Ordinary, YearTransfer }
 
 public enum FinanceEntryStatus { AwaitingApproval, Posted, Rejected }
 

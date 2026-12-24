@@ -11,14 +11,13 @@
     "Every account has a place in the statements, using the profit and loss groups of IFRS 18. Loans and leases start as non-current; the part due within a year is not split out yet.",
     "When a payment is matched with a document recorded at another exchange rate, the difference is posted to exchange gains and losses.",
     "ORYX works out the cost of goods from the batches. A bill that arrives late follows the goods to where they are: in stock, sold or lost. Labour and overhead that no batch took is an expense of the month.",
-    "A rebate from a supplier lowers the cost of the goods it was given for, wherever they are now. It is not income. What the supplier gives less than was claimed goes back to the same goods."
+    "Open foreign balances are valued again at the end of each month on accounts of their own, and taken back the next day. The profit of a year moves to retained earnings when the next year opens."
   ],
   "sources": [
     "ORYX working defaults WD05, WD09, WD10 and WD11, for the company's accountant to confirm",
     "ORYX build plan FIN-PLAN-03, section 10, for the posting rules",
     "IFRS 18, Presentation and Disclosure in Financial Statements, for the profit and loss groups, for the company's accountant to confirm",
-    "IAS 2, Inventories, for the average cost and the sharing of overhead on normal hours, for the company's accountant to confirm",
-    "IAS 2, Inventories, paragraph 11, for rebates as a lower cost of purchase, for the company's accountant to confirm"
+    "IAS 2, Inventories, for the average cost and the sharing of overhead on normal hours, for the company's accountant to confirm"
   ],
   "accounts": [
     {
@@ -32,6 +31,13 @@
       "number": "1050",
       "name": "Cash on hand",
       "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1060",
+      "name": "Bank and cash, change in exchange rates",
+      "type": "Asset",
+      "role": "MoneyRevaluation",
       "group": "CurrentAssets"
     },
     {
@@ -49,17 +55,10 @@
       "group": "CurrentAssets"
     },
     {
-      "number": "1160",
-      "name": "Supplier rebates recorded, not claimed",
+      "number": "1190",
+      "name": "Receivables, change in exchange rates",
       "type": "Asset",
-      "role": "SupplierRebates",
-      "group": "CurrentAssets"
-    },
-    {
-      "number": "1170",
-      "name": "Rebate claims on suppliers",
-      "type": "Asset",
-      "role": "SupplierRebateClaims",
+      "role": "ReceivablesRevaluation",
       "group": "CurrentAssets"
     },
     {
@@ -156,6 +155,13 @@
       "group": "CurrentLiabilities"
     },
     {
+      "number": "2160",
+      "name": "Payables, change in exchange rates",
+      "type": "Liability",
+      "role": "PayablesRevaluation",
+      "group": "CurrentLiabilities"
+    },
+    {
       "number": "2200",
       "name": "Customer deposits",
       "type": "Liability",
@@ -184,6 +190,7 @@
       "number": "3100",
       "name": "Retained earnings",
       "type": "Equity",
+      "role": "RetainedEarnings",
       "group": "Equity"
     },
     {
@@ -198,6 +205,13 @@
       "name": "Exchange gains and losses",
       "type": "Income",
       "role": "ExchangeDifference",
+      "group": "OtherOperatingIncome"
+    },
+    {
+      "number": "4110",
+      "name": "Exchange differences on open balances",
+      "type": "Income",
+      "role": "UnrealisedExchange",
       "group": "OtherOperatingIncome"
     },
     {
@@ -882,115 +896,67 @@
       ]
     },
     {
-      "type": "SupplierRebateRecorded",
+      "type": "BalancesRevalued",
       "lines": [
         {
           "side": "Debit",
-          "role": "QuarantineStock",
-          "amount": "quarantineStock"
+          "role": "ReceivablesRevaluation",
+          "amount": "receivablesRevaluationGain"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "quarantineStock"
+          "role": "UnrealisedExchange",
+          "amount": "receivablesRevaluationGain"
         },
         {
           "side": "Debit",
-          "role": "RawStock",
-          "amount": "rawStock"
+          "role": "UnrealisedExchange",
+          "amount": "receivablesRevaluationLoss"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "rawStock"
+          "role": "ReceivablesRevaluation",
+          "amount": "receivablesRevaluationLoss"
         },
         {
           "side": "Debit",
-          "role": "WorkInProgress",
-          "amount": "inProgress"
+          "role": "PayablesRevaluation",
+          "amount": "payablesRevaluationGain"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "inProgress"
+          "role": "UnrealisedExchange",
+          "amount": "payablesRevaluationGain"
         },
         {
           "side": "Debit",
-          "role": "FinishedStock",
-          "amount": "finishedStock"
+          "role": "UnrealisedExchange",
+          "amount": "payablesRevaluationLoss"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "finishedStock"
+          "role": "PayablesRevaluation",
+          "amount": "payablesRevaluationLoss"
         },
         {
           "side": "Debit",
-          "role": "CostOfSales",
-          "amount": "sold"
+          "role": "MoneyRevaluation",
+          "amount": "moneyRevaluationGain"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "sold"
+          "role": "UnrealisedExchange",
+          "amount": "moneyRevaluationGain"
         },
         {
           "side": "Debit",
-          "role": "QualityLoss",
-          "amount": "lost"
+          "role": "UnrealisedExchange",
+          "amount": "moneyRevaluationLoss"
         },
         {
           "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "lost"
-        }
-      ]
-    },
-    {
-      "type": "SupplierRebateClaimed",
-      "difference": "ExchangeDifference",
-      "lines": [
-        {
-          "side": "Debit",
-          "role": "SupplierRebateClaims",
-          "amount": "claimed"
-        },
-        {
-          "side": "Credit",
-          "role": "SupplierRebates",
-          "amount": "recorded"
-        }
-      ]
-    },
-    {
-      "type": "SupplierRebateCredited",
-      "difference": "ExchangeDifference",
-      "lines": [
-        {
-          "side": "Debit",
-          "role": "Suppliers",
-          "amount": "value"
-        },
-        {
-          "side": "Credit",
-          "role": "SupplierRebateClaims",
-          "amount": "value"
-        }
-      ]
-    },
-    {
-      "type": "SupplierRebateReduced",
-      "difference": "ExchangeDifference",
-      "lines": [
-        {
-          "side": "Debit",
-          "role": "SupplierRebates",
-          "amount": "value"
-        },
-        {
-          "side": "Credit",
-          "role": "SupplierRebateClaims",
-          "amount": "value"
+          "role": "MoneyRevaluation",
+          "amount": "moneyRevaluationLoss"
         }
       ]
     }

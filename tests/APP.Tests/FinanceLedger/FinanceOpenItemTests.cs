@@ -464,7 +464,7 @@ public class FinanceOpenItemPostgresTests(FinanceLedgerDatabase database) : Fina
         await Fact(f => f.Record(Paid(id, "LATER", Day(1, 12), 5, null, For("NOT-YET")))); await PostAll();
         await Stopped($"""UPDATE "FinanceEvents" SET "Settles" = '[]' WHERE "CompanyId" = '{id}' AND "Reference" = 'LATER'""");
         // A closed month keeps its ageing: nothing can be matched or undone in it.
-        await using (var db = database.Open()) await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {id} AND "Number" = 1""");
+        await FinanceLedgerDatabase.Close(database.Options, id, 1, Books.Maker);
         await Stopped(Make("2026-01-21", 2, "NULL", ("B-1", -30), ("P-2", 30)));
         Refused(await Open(o => o.Undo(id, made, new() { RequestId = Guid.NewGuid(), Date = Day(1, 25), Reason = "Late" }, Books.Maker)), "FinanceLedger.PeriodClosed");
         Good(await Open(o => o.Match(id, Pair(Day(2, 1), 0, (items["B-1"], 30), (items["P-2"], 30)), Books.Maker)));
@@ -500,7 +500,7 @@ public class FinanceOpenItemPostgresTests(FinanceLedgerDatabase database) : Fina
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>();
             var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith("_AddFinanceStockValue")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith("_AddFinanceMonthClose")));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             await Agrees(id, Day(1, 9), Day(1, 10), End);

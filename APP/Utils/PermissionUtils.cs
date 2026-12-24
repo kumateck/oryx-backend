@@ -1405,6 +1405,24 @@ public static class PermissionKeys
     public const string CanApproveFinanceProductionRate = "CanApproveFinanceProductionRate";
     /// <summary>Reject a labour or overhead rate.</summary>
     public const string CanRejectFinanceProductionRate = "CanRejectFinanceProductionRate";
+    /// <summary>See the checks, signatures and history of the month close.</summary>
+    public const string CanViewFinanceClose = "CanViewFinanceClose";
+    /// <summary>Sign a task of the month close with its evidence.</summary>
+    public const string CanSignFinanceCloseTask = "CanSignFinanceCloseTask";
+    /// <summary>Post open balances in other currencies at the rate of the last day of a month.</summary>
+    public const string CanPostFinanceRevaluation = "CanPostFinanceRevaluation";
+    /// <summary>Close a month whose tasks other people signed.</summary>
+    public const string CanCloseFinancePeriod = "CanCloseFinancePeriod";
+    /// <summary>Ask to open a closed month again. Another person decides.</summary>
+    public const string CanRequestFinancePeriodReopening = "CanRequestFinancePeriodReopening";
+    /// <summary>Open a closed month again after another person asked.</summary>
+    public const string CanApproveFinancePeriodReopening = "CanApproveFinancePeriodReopening";
+    /// <summary>Reject a request to open a closed month again.</summary>
+    public const string CanRejectFinancePeriodReopening = "CanRejectFinancePeriodReopening";
+    /// <summary>Open the next financial year.</summary>
+    public const string CanOpenFinanceYear = "CanOpenFinanceYear";
+    /// <summary>Prepare the entry that moves the profit of a year to retained earnings.</summary>
+    public const string CanPrepareFinanceYearTransfer = "CanPrepareFinanceYearTransfer";
     /// <summary>See supplier rebate agreements, what they earn, and their claims.</summary>
     public const string CanViewFinanceRebates = "CanViewFinanceRebates";
     /// <summary>Enter a supplier rebate agreement. Another person approves it.</summary>
@@ -3044,6 +3062,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanRejectFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanViewFinanceClose);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanSignFinanceCloseTask);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanPostFinanceRevaluation);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanCloseFinancePeriod);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanRequestFinancePeriodReopening);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanApproveFinancePeriodReopening);
+        addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanRejectFinancePeriodReopening);
+        addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanOpenFinanceYear);
+        addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanPrepareFinanceYearTransfer);
         addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanViewFinanceRebates);
         addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateAgreement);
         addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanApproveFinanceRebateAgreement);

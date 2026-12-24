@@ -40,7 +40,7 @@ public class ProductArdListTemplateTests
         var stp = new ProductStandardTestProcedure { Id = Guid.NewGuid(), StpNumber = "QCD/STP/FP/020", Product = product };
         var form = new Form { Id = Guid.NewGuid(), Name = "Blopen bulk worksheet" };
         context.AddRange(product, stp, form,
-            new ProductAnalyticalRawData { Id = Guid.NewGuid(), SpecNumber = "NMP/B/SPC/014", Stage = TestStage.Bulk, ProductStandardTestProcedure = stp, Form = form });
+            new ProductAnalyticalRawData { Id = Guid.NewGuid(), LegacySpecNumber = "NMP/B/SPC/014", Stage = TestStage.Bulk, ProductStandardTestProcedure = stp, Form = form });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
