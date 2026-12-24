@@ -496,6 +496,17 @@ public abstract class FinanceGroupRules : FinanceStockRules
         var sale = await SellInside(maker, buyer, Day(1, 10), "B-1", 400, 3_200);
         var bought = Bought(stock.LotId, 400);
         Assert.Equal((400m, 3_200m), (await Where(buyer, bought.Key))[Place.QuarantineStock]);
+        // GC9: a recall names the group company, whose own books then lead on, and the profit of the batch counts the sale.
+        await using (var db = Books.Open())
+        {
+            var (trace, profit) = (new FinanceTrace(db, new(db)), new FinanceBatchProfit(db));
+            var name = await db.FinanceCompanies.Where(item => item.Id == buyer).Select(item => item.LegalName).SingleAsync(); var origin = await db.FinanceCompanies.Where(item => item.Id == maker).Select(item => item.LegalName).SingleAsync();
+            var recall = Good(await trace.Recall(maker, stock.LotId, Day(1, 11), Books.Maker));
+            Assert.Equal((name, 3_200m, 3_200m, 3_600m), (recall.Customers.Single().Name, recall.Sold, recall.Owed, recall.InStock));
+            var start = Assert.Single(Good(await trace.Starts(maker, FinanceTraceKind.Sale, null, 1, 20, Books.Maker)).Data); Assert.Equal((name, 3_200m, "IC-0001"), (start.Name, start.Amount, start.Number));
+            Assert.Equal((origin, 3_200m, "IC-0001"), Good(await trace.Of(buyer, await LotOf(buyer, bought.Key), Books.Maker)).Bills.Select(bill => (bill.Party, bill.Amount, bill.Document)).Single());
+            var earned = Good(await profit.Total(maker, First, Day(1, 11), Books.Maker)); Assert.Equal((true, 3_200m, 2_400m, 800m), (earned.Agrees, earned.Total.Sales, earned.Total.Cost, earned.Total.Profit));
+        }
         await Waits(Goods(buyer, FinanceEventType.GoodsDelivered, "S-0", Day(1, 11), new() { Lots = [Bought(stock.LotId, 1)] }, 10), "needs");
         await Say(Goods(buyer, FinanceEventType.QualityDecided, "Q-1", Day(1, 12), new() { Lots = [bought] }));
         Good(await Dealings(d => d.AskCancellation(maker, sale, new() { Version = 2, Date = Day(1, 13), Reason = "Returned" }, Books.Maker)));

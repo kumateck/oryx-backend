@@ -359,7 +359,7 @@ public abstract class FinanceStockRules : FinanceEventRules
         Assert.Equal(Enum.GetValues<FinanceEventType>().Except(old.Rules.Select(item => item.Type)).Except([FinanceEventType.TaxCharged]), shown.RulesAdded.Order());
         Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = FinancePacks.Latest("pharmaceutical").Version, Version = 0 }, Books.Maker)));
         var rules = Good(await Rule(r => r.List(made, Books.Maker)));
-        Assert.Equal([(2, "pharmaceutical-v7"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, "pharmaceutical-v8"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
         Assert.Equal([(2, (string)null), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.LateCostAdded).Select(item => (item.Version, item.Pack)));
         shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker))); Assert.Empty(shown.RulesUpdated); Assert.Empty(shown.RulesAdded);
         // The own rule knows no place for goods in quarantine, so the bill waits instead of going somewhere wrong.
