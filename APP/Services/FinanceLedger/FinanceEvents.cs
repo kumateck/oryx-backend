@@ -92,7 +92,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         var amounts = fact.Amounts.Where(item => item.Amount != 0).ToList();
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         List<FinanceStockMove> moves = [];
-        if (fact.Stock is not null)
+        // A supplier's bill names the batches it is for, so that they can be traced. Their cost came with the receipt.
+        if (fact.Stock is not null && fact.Type != FinanceEventType.SupplierInvoiced)
         {
             var costed = await Costed(company, fact, rule, amounts);
             if (costed.IsFailure) return costed.Error;

@@ -206,11 +206,11 @@ public class FinanceLedgerTests
     [Fact]
     public void Every_address_names_one_registered_key_and_sits_behind_the_switch()
     {
-        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController)];
+        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController), typeof(FinanceStatementsController), typeof(FinanceOpenItemsController), typeof(FinanceStockController), typeof(FinanceTraceController)];
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(41, Keys.Length);
+        Assert.Equal(44, Keys.Length);
         Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
         Assert.False(new FinanceLedgerOptions().Enabled);

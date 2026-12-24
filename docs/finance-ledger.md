@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6 and 9): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -177,6 +177,28 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Trace, recall value and batch profit
+
+Three pages that read what is already posted. They save nothing and keep no figures of their own.
+
+**Trace** (`trace`, `trace/{id}`) starts from a customer invoice, a batch or any entry with goods. From an invoice it goes back to its batches, the materials in them, the
+supplier's documents and every entry between. From a batch it goes back in the same way, and forward to the batches it was used in and the customers.
+
+- The supplier's invoice is found because its fact **names the batches** (`Stock.Lots` on `SupplierInvoiced`: key, quantity and, when known, amount). This changes no
+  posting. An invoice without batches posts as before, but a trace cannot show it and says so.
+- An invoice for several batches gives each its own sales when its fact states an amount for each batch. Otherwise ORYX shares the amount, by quantity for one item and by cost for
+  different items, and marks it **shared**.
+- The cost of a sale is the actual cost, with bills that came later. A reversed sale counts no goods.
+
+**Recall value** (`recall-value`, `recall-value/{batchId}`, on a day) takes one batch and every batch it was used in, whole. *In stock* and *in production* are values in the
+books; *sold* is what customers were charged for these goods; *still owed* is the whole open amount of the invoices that have them. It starts no recall and changes no stock.
+
+**Batch profit** (`batch-profit`, `batch-profit/rows`, by batch or by product) is sales less the actual cost of the goods sold between two days. Goods rejected or lost stand
+beside it and are not taken off. A late bill lowers the profit in the days it is dated, not when the goods were sold. The page proves itself: for revenue, cost of
+sales, quality loss and unabsorbed overhead, what batches carry and what stands **without a batch** equals the ledger account.
+
+The [demonstration script](finance-demonstration.md) shows these pages on the sample story.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
@@ -200,6 +222,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
+| Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
@@ -213,5 +236,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
+payments), a produced batch used as material in another batch, starting a recall and its credit notes, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).
