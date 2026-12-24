@@ -291,14 +291,17 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
         foreach (var spec in specsToUpdate)
         {
             var oldSpecNumber = spec.SpecificationNumber;
+            var oldStage = spec.TestStage;
             mapper.Map(request, spec);
             spec.Reference = SpecificationReferenceHelper.FormatReference(request.Reference);
 
             if (oldSpecNumber != spec.SpecificationNumber)
             {
+                // Each stage has its own specification: only the worksheets that carried the old number follow it.
                 var ards = await context
                     .ProductAnalyticalRawData.Where(ad =>
                         ad.ProductStandardTestProcedure.ProductId == spec.ProductId
+                        && ad.Stage == oldStage && ad.SpecNumber == oldSpecNumber
                     )
                     .ToListAsync();
 
