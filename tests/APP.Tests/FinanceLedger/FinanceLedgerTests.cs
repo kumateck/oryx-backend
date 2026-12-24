@@ -175,6 +175,7 @@ public class FinanceLedgerTests
         var writes = new Dictionary<string, Func<Guid, Task<Result>>>
         {
             [PermissionKeys.CanCreateFinanceCompany] = async who => await books.Setup(s => s.CreateCompany(new() { LegalName = "X", LedgerCurrencyId = books.Dollar, YearStart = new(2026, 1, 1) }, who)),
+            [PermissionKeys.CanEditFinanceCompanySettings] = async who => await books.Begin(s => s.EditSettings(company, new() { LegalName = "X", RateMaxAgeDays = 7 }, who)),
             [PermissionKeys.CanAssignFinanceCompanyAccess] = async who => await books.Setup(s => s.SetMembers(company, new() { UserIds = [who] }, who)),
             [PermissionKeys.CanCreateFinanceAccount] = async who => await books.Setup(s => s.CreateAccount(company, new() { Number = "9", Name = "X" }, who)),
             [PermissionKeys.CanEditFinanceAccount] = async who => await books.Setup(s => s.RenameAccount(company, bank, new() { Name = "X" }, who)),
@@ -207,7 +208,7 @@ public class FinanceLedgerTests
         var actions = typeof(FinanceLedgerController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(18, Keys.Length);
+        Assert.Equal(19, Keys.Length);
         Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.Equal(typeof(FinanceLedgerSwitchFilter), typeof(FinanceLedgerController).GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType);
         Assert.False(new FinanceLedgerOptions().Enabled);

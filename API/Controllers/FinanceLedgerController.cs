@@ -27,7 +27,7 @@ public sealed class FinanceLedgerSwitchFilter(IOptions<FinanceLedgerOptions> opt
 [Route("api/v{version:apiVersion}/finance-ledger")]
 [Tags("FinanceLedger")]
 [ServiceFilter(typeof(FinanceLedgerSwitchFilter))]
-public class FinanceLedgerController(FinanceLedgerSetupService setup, FinanceLedgerService ledger) : ControllerBase
+public class FinanceLedgerController(FinanceLedgerSetupService setup, FinanceCompanySetupService start, FinanceLedgerService ledger) : ControllerBase
 {
     private Guid Actor => Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor) ? actor : Guid.Empty;
 
@@ -49,6 +49,44 @@ public class FinanceLedgerController(FinanceLedgerSetupService setup, FinanceLed
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> CreateFinanceCompany([FromBody] CreateFinanceCompanyRequest request) => Answer(await setup.CreateCompany(request, Actor));
+
+    /// <summary>The setup packs a company can start from: one for its country, one for its industry.</summary>
+    [HttpGet("packs")]
+    [Authorize(PermissionKeys.CanViewFinanceCompanies)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<FinancePackDto>))]
+    public IResult GetFinancePacks() => TypedResults.Ok(FinancePacks.LatestOfEach);
+
+    [HttpPut("companies/{companyId:guid}/settings")]
+    [Authorize(PermissionKeys.CanEditFinanceCompanySettings)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> EditFinanceCompanySettings(Guid companyId, [FromBody] EditFinanceCompanySettingsRequest request) =>
+        Answer(await start.EditSettings(companyId, request, Actor));
+
+    /// <summary>What applying a pack would add, before anything is changed.</summary>
+    [HttpGet("companies/{companyId:guid}/packs/{key}")]
+    [Authorize(PermissionKeys.CanEditFinanceCompanySettings)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinancePackChangeDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetFinancePackChange(Guid companyId, string key) => Answer(await start.PackChange(companyId, key, Actor));
+
+    [HttpPost("companies/{companyId:guid}/packs")]
+    [Authorize(PermissionKeys.CanEditFinanceCompanySettings)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinancePackChangeDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ApplyFinancePack(Guid companyId, [FromBody] ApplyFinancePackRequest request) =>
+        Answer(await start.ApplyPack(companyId, request, Actor));
+
+    /// <summary>What is still missing before the company can be used.</summary>
+    [HttpGet("companies/{companyId:guid}/readiness")]
+    [Authorize(PermissionKeys.CanViewFinanceCompanies)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinanceReadinessDto))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetFinanceReadiness(Guid companyId) =>
+        Answer(await start.Readiness(companyId, DateOnly.FromDateTime(DateTime.UtcNow), Actor));
 
     [HttpGet("companies/{companyId:guid}/members")]
     [Authorize(PermissionKeys.CanAssignFinanceCompanyAccess)]

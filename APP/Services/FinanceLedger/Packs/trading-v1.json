@@ -1,0 +1,177 @@
+{
+  "key": "trading",
+  "version": 1,
+  "kind": "Industry",
+  "name": "Trading company",
+  "description": "For a company that buys goods and sells them without making anything.",
+  "notes": [
+    "Goods for resale are kept on one stock account. There are no accounts for production."
+  ],
+  "sources": [
+    "ORYX working default WD05, for the company's accountant to confirm"
+  ],
+  "accounts": [
+    {
+      "number": "1000",
+      "name": "Bank",
+      "type": "Asset",
+      "role": "Bank"
+    },
+    {
+      "number": "1050",
+      "name": "Cash on hand",
+      "type": "Asset"
+    },
+    {
+      "number": "1100",
+      "name": "Customers",
+      "type": "Asset",
+      "role": "Customers"
+    },
+    {
+      "number": "1150",
+      "name": "Claims on suppliers",
+      "type": "Asset",
+      "role": "SupplierClaims"
+    },
+    {
+      "number": "1230",
+      "name": "Goods for resale",
+      "type": "Asset",
+      "role": "FinishedStock"
+    },
+    {
+      "number": "1400",
+      "name": "Prepayments and deposits paid",
+      "type": "Asset"
+    },
+    {
+      "number": "1600",
+      "name": "Property, plant and equipment at cost",
+      "type": "Asset"
+    },
+    {
+      "number": "1650",
+      "name": "Accumulated depreciation",
+      "type": "Asset"
+    },
+    {
+      "number": "1700",
+      "name": "Intangible assets",
+      "type": "Asset"
+    },
+    {
+      "number": "2000",
+      "name": "Suppliers",
+      "type": "Liability",
+      "role": "Suppliers"
+    },
+    {
+      "number": "2050",
+      "name": "Goods received, not invoiced",
+      "type": "Liability",
+      "role": "GoodsReceivedNotInvoiced"
+    },
+    {
+      "number": "2100",
+      "name": "Other creditors",
+      "type": "Liability",
+      "role": "OtherCreditors"
+    },
+    {
+      "number": "2150",
+      "name": "Accrued expenses",
+      "type": "Liability"
+    },
+    {
+      "number": "2200",
+      "name": "Customer deposits",
+      "type": "Liability"
+    },
+    {
+      "number": "2500",
+      "name": "Loans",
+      "type": "Liability"
+    },
+    {
+      "number": "2550",
+      "name": "Lease liabilities",
+      "type": "Liability"
+    },
+    {
+      "number": "3000",
+      "name": "Owners' capital",
+      "type": "Equity",
+      "role": "Equity"
+    },
+    {
+      "number": "3100",
+      "name": "Retained earnings",
+      "type": "Equity"
+    },
+    {
+      "number": "4000",
+      "name": "Sales",
+      "type": "Income",
+      "role": "Revenue"
+    },
+    {
+      "number": "4100",
+      "name": "Exchange gains and losses",
+      "type": "Income",
+      "role": "ExchangeDifference"
+    },
+    {
+      "number": "4200",
+      "name": "Other income",
+      "type": "Income"
+    },
+    {
+      "number": "5000",
+      "name": "Cost of sales",
+      "type": "Expense",
+      "role": "CostOfSales"
+    },
+    {
+      "number": "5100",
+      "name": "Damaged and lost goods",
+      "type": "Expense",
+      "role": "QualityLoss"
+    },
+    {
+      "number": "6000",
+      "name": "Salaries and staff costs",
+      "type": "Expense"
+    },
+    {
+      "number": "6100",
+      "name": "Selling and distribution",
+      "type": "Expense"
+    },
+    {
+      "number": "6200",
+      "name": "Administration",
+      "type": "Expense"
+    },
+    {
+      "number": "6400",
+      "name": "Depreciation and amortisation",
+      "type": "Expense"
+    },
+    {
+      "number": "6500",
+      "name": "Interest and finance costs",
+      "type": "Expense"
+    },
+    {
+      "number": "6550",
+      "name": "Bank charges",
+      "type": "Expense"
+    },
+    {
+      "number": "6600",
+      "name": "Expected losses on customer balances",
+      "type": "Expense"
+    }
+  ]
+}

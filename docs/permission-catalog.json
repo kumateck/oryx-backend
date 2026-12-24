@@ -2137,6 +2137,13 @@
   {
     "module": "Finance",
     "submodule": "Ledger Companies",
+    "key": "CanEditFinanceCompanySettings",
+    "name": "Can Edit Finance Company Settings",
+    "description": "Allows the user to  edit finance company settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
     "key": "CanAssignFinanceCompanyAccess",
     "name": "Can Assign Finance Company Access",
     "description": "Allows the user to  assign finance company access."

@@ -1345,6 +1345,8 @@ public static class PermissionKeys
     public const string CanViewFinanceCompanies = "CanViewFinanceCompanies";
     /// <summary>Create a finance ledger company.</summary>
     public const string CanCreateFinanceCompany = "CanCreateFinanceCompany";
+    /// <summary>Change a finance ledger company's settings and add accounts from a setup pack.</summary>
+    public const string CanEditFinanceCompanySettings = "CanEditFinanceCompanySettings";
     /// <summary>Choose who may work in a finance ledger company.</summary>
     public const string CanAssignFinanceCompanyAccess = "CanAssignFinanceCompanyAccess";
     /// <summary>See the chart of accounts.</summary>
@@ -2942,6 +2944,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewProductCostingSchedule);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanViewFinanceCompanies);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanCreateFinanceCompany);
+        addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanEditFinanceCompanySettings);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanAssignFinanceCompanyAccess);
         addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanViewFinanceAccounts);
         addPermission(PermissionModules.Finance, "Ledger Accounts", PermissionKeys.CanCreateFinanceAccount);

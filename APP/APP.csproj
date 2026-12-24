@@ -29,6 +29,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="APP.Tests" />
     <EmbeddedResource Include="Services/Production/ReservationRepairPlan.sql" />
+    <EmbeddedResource Include="Services/FinanceLedger/Packs/*.json" LogicalName="FinancePacks/%(Filename)" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>

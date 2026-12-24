@@ -21,6 +21,22 @@ public class FinanceCompany
     public int RateMaxAgeDays { get; set; } = 7;
     /// <summary>The number the last posted entry took.</summary>
     public int LastEntryNumber { get; set; }
+    [StringLength(500)] public string Address { get; set; }
+    [StringLength(50)] public string TaxNumber { get; set; }
+    /// <summary>The usual currency of sales invoices, and the currency tax is worked out in. Empty until chosen in setup.</summary>
+    public Guid? InvoiceCurrencyId { get; set; }
+    public Currency InvoiceCurrency { get; set; }
+    public Guid? TaxCurrencyId { get; set; }
+    public Currency TaxCurrency { get; set; }
+    /// <summary>The setup packs used and the version applied. A newer version is offered, never applied by itself.</summary>
+    [StringLength(50)] public string CountryPack { get; set; }
+    public int? CountryPackVersion { get; set; }
+    [StringLength(50)] public string IndustryPack { get; set; }
+    public int? IndustryPackVersion { get; set; }
+    /// <summary>Counts changes to the settings, so two people do not overwrite each other. Posting entries does not change it.</summary>
+    public int Version { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public Guid? UpdatedById { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
     public User CreatedBy { get; set; }

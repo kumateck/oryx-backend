@@ -29,6 +29,8 @@ internal sealed class FinanceLedgerFixture(DbContextOptions<ApplicationDbContext
 
     public async Task<T> Setup<T>(Func<FinanceLedgerSetupService, Task<T>> work) { await using var db = Open(); return await work(new(db)); }
 
+    public async Task<T> Begin<T>(Func<FinanceCompanySetupService, Task<T>> work) { await using var db = Open(); return await work(new(db)); }
+
     public async Task<T> Ledger<T>(Func<FinanceLedgerService, Task<T>> work) { await using var db = Open(); return await work(new(db)); }
 
     public async Task<Guid> Person(params string[] keys)

@@ -110,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Costing.LandedCostService>();
         services.AddScoped<APP.Services.Costing.CreditNoteService>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceLedgerSetupService>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceCompanySetupService>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceLedgerService>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
