@@ -18,6 +18,9 @@ public static partial class FinanceEventTypes
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
         [FinanceEventType.BalancesRevalued] = [.. FinanceRevaluation.Adjustments.SelectMany(role => new[] { Difference(role, true), Difference(role, false) })],
         [FinanceEventType.TaxCharged] = ["value"],
+        [FinanceEventType.SupplierPaymentReturned] = ["returned", "settled"], [FinanceEventType.CreditorPaymentReturned] = ["returned", "settled"], [FinanceEventType.CustomerPaymentReturned] = ["settled", "returned"],
+        [FinanceEventType.BankTransferSent] = ["sent"], [FinanceEventType.BankTransferReceived] = ["received", "sent"],
+        [FinanceEventType.BankCharged] = ["value"], [FinanceEventType.BankInterestReceived] = ["value"], [FinanceEventType.BankInterestPaid] = ["value"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
@@ -30,7 +33,8 @@ public static partial class FinanceEventTypes
     public const string Settled = "settled";
     public static string Money(FinanceEventType type) => type switch
     {
-        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid => "paid", FinanceEventType.CustomerPaid => "received", _ => null,
+        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid => "paid", FinanceEventType.CustomerPaid => "received",
+        FinanceEventType.SupplierPaymentReturned or FinanceEventType.CreditorPaymentReturned or FinanceEventType.CustomerPaymentReturned => "returned", _ => null,
     };
 
     /// <summary>"RawStock" becomes "raw stock", for messages.</summary>

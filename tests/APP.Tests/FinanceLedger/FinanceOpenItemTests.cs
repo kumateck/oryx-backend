@@ -293,7 +293,7 @@ public abstract class FinanceOpenItemRules : FinanceEventRules
             [PermissionKeys.CanCreateFinanceParty] = async who => await Names(n => n.Create(id, new() { Name = "New" }, who)),
             [PermissionKeys.CanEditFinanceParty] = async who => await Names(n => n.Edit(id, party, new() { Name = "New" }, who)),
         };
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "FinancePayment", "FinanceAllocation", "FinanceParty" }.Any(key.Contains)).Order(), steps.Keys.Order());
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "FinancePayment", "FinanceAllocation", "FinanceParty" }.Any(key.Contains) && !FinanceBankRules.BankKeys.Contains(key)).Order(), steps.Keys.Order());
         var outsider = await Books.Person(Keys);
         foreach (var (key, step) in steps)
         {

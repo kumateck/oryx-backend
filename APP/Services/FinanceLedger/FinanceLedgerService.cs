@@ -204,6 +204,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
             if (await FinanceTaxes.Owned(db, id, reversing: true) is { } owned) return owned;
+            if (await FinanceBankBooks.ReversalRefused(db, id) is { } paid) return paid;
             if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
             if (await FinanceStockLedger.ReversalRefused(db, id, request.Date) is { } moved) return moved;
             var period = await OpenPeriod(companyId, request.Date);
@@ -241,6 +242,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (period.IsFailure) return period.Error;
         await db.Entry(entry).Collection(item => item.Lines).LoadAsync();
         if (await FinanceTaxes.Filed(db, entry, await db.FinanceTaxLines.AsNoTracking().Where(item => item.EntryId == entry.Id).ToListAsync()) is { } filed) return filed;
+        if (entry.ReversesEntryId is { } moneyOf && await FinanceBankBooks.ReversalRefused(db, moneyOf) is { } paid) return paid;
         if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
         if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
         var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);

@@ -122,6 +122,8 @@ public enum FinanceAccountRole
     ReceivablesRevaluation = 25, PayablesRevaluation = 26, MoneyRevaluation = 27, UnrealisedExchange = 28, RetainedEarnings = 29,
     ClaimableTax = 35, TaxOnSales, TaxWithheldByCustomers, TaxWithheldFromSuppliers, TaxDue, IncomeTaxPayable, IncomeTaxPaidInAdvance, DeferredTax, IncomeTaxExpense,
     TaxNotClaimable,
+    // Payments and bank.
+    BankCharges = 45, BankInterestReceived = 46, BankInterestPaid = 47, MoneyBetweenAccounts = 48,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

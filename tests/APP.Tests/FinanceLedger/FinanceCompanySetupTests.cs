@@ -178,7 +178,8 @@ public abstract class FinanceCompanySetupRules
     {
         var id = await Company("pharmaceutical", Books.Dollar);
         var before = await Checks(id, Day);
-        Assert.Equal(Enum.GetValues<FinanceCheckCode>(), before.Keys.Order());
+        // Without a bank account there is nothing to agree with a statement.
+        Assert.Equal(Enum.GetValues<FinanceCheckCode>().Where(code => code != FinanceCheckCode.BankReconciliation), before.Keys.Order());
         Assert.Equal([FinanceCheckCode.Details, FinanceCheckCode.Currencies], before.Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key).Order());
         Good(await Books.Begin(s => s.EditSettings(id, Wanted(0), Books.Maker)));
         Assert.Equal([FinanceCheckCode.Rates], (await Checks(id, Day)).Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key));

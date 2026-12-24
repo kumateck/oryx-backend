@@ -178,26 +178,32 @@ public sealed class FinanceOpenItems(ApplicationDbContext db, FinanceEvents even
             if (await Sent(companyId, request.RequestId) is { } sent) return sent;
             var reason = request.Reason?.Trim();
             if (FinanceLedgerService.ReasonRefused(true, reason) is { } refused) return refused;
-            var made = await db.FinanceMatches.AsNoTracking().Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
-            if (made is null) return Error.NotFound("FinanceLedger.Match", "The match was not found.");
-            if (made.UndoesMatchId is not null) return Error.Conflict("FinanceLedger.Undo", "This record already undoes a match. Match the items again instead.");
-            if (made.ReversalId is not null) return Error.Conflict("FinanceLedger.Undo", "This match closes a reversed entry, so it stays.");
-            if (await db.FinanceMatches.AnyAsync(item => item.UndoesMatchId == id)) return Error.Conflict("FinanceLedger.Undo", "This match is already undone.");
-            var items = await FinanceMatching.Items(db, companyId, made.Lines.Select(line => line.EntryLineId).ToList());
-            if (items.Max(item => item.Earliest) is var earliest && request.Date < earliest)
-                return Error.Validation("FinanceLedger.MatchDate", $"Choose {earliest:d MMMM yyyy} or later. One of these items was last matched then.");
-            var undo = new FinanceMatch { CompanyId = companyId, RequestId = request.RequestId, Date = request.Date, UndoesMatchId = id, Reason = reason, CreatedById = actor };
-            if (await FinanceMatching.Save(db, undo, made.Lines.Select(line => new FinanceMatchPart(line.EntryLineId, -line.Amount, -line.CurrencyAmount))) is { } closed) return closed;
-            // The exchange difference was right only while the items were matched, so the opposite is posted and the two close each other.
-            foreach (var item in items.Where(item => item.Source == FinanceEventType.SettlementDifference))
-            {
-                var opposite = await PostDifference(companyId, item, item.Signed > 0 ? -item.Signed : Math.Abs(item.Signed), request.Date, $"match:{request.RequestId}", "Exchange difference taken back, matching undone", actor);
-                if (opposite.IsFailure) return opposite.Error;
-                var pair = new FinanceMatch { CompanyId = companyId, Date = request.Date, CreatedById = actor, EventId = await db.FinanceEvents.Where(fact => fact.CompanyId == companyId && fact.SourceKey == $"match:{request.RequestId}").Select(fact => fact.Id).SingleAsync() };
-                if (await FinanceMatching.Save(db, pair, [new(item.Id, item.Signed, item.Signed), opposite.Value]) is { } refusedPair) return refusedPair;
-            }
-            return undo.Id;
+            return await Undone(companyId, id, request.RequestId, request.Date, reason, actor);
         });
+
+    /// <summary>Undoes a match for a caller that holds the lock and has checked the person's rights, such as a payment that came back.</summary>
+    internal async Task<Result<Guid>> Undone(Guid companyId, Guid id, Guid requestId, DateOnly date, string reason, Guid actor)
+    {
+        var made = await db.FinanceMatches.AsNoTracking().Include(item => item.Lines).FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+        if (made is null) return Error.NotFound("FinanceLedger.Match", "The match was not found.");
+        if (made.UndoesMatchId is not null) return Error.Conflict("FinanceLedger.Undo", "This record already undoes a match. Match the items again instead.");
+        if (made.ReversalId is not null) return Error.Conflict("FinanceLedger.Undo", "This match closes a reversed entry, so it stays.");
+        if (await db.FinanceMatches.AnyAsync(item => item.UndoesMatchId == id)) return Error.Conflict("FinanceLedger.Undo", "This match is already undone.");
+        var items = await FinanceMatching.Items(db, companyId, made.Lines.Select(line => line.EntryLineId).ToList());
+        if (items.Max(item => item.Earliest) is var earliest && date < earliest)
+            return Error.Validation("FinanceLedger.MatchDate", $"Choose {earliest:d MMMM yyyy} or later. One of these items was last matched then.");
+        var undo = new FinanceMatch { CompanyId = companyId, RequestId = requestId, Date = date, UndoesMatchId = id, Reason = reason, CreatedById = actor };
+        if (await FinanceMatching.Save(db, undo, made.Lines.Select(line => new FinanceMatchPart(line.EntryLineId, -line.Amount, -line.CurrencyAmount))) is { } closed) return closed;
+        // The exchange difference was right only while the items were matched, so the opposite is posted and the two close each other.
+        foreach (var item in items.Where(item => item.Source == FinanceEventType.SettlementDifference))
+        {
+            var opposite = await PostDifference(companyId, item, item.Signed > 0 ? -item.Signed : Math.Abs(item.Signed), date, $"match:{requestId}", "Exchange difference taken back, matching undone", actor);
+            if (opposite.IsFailure) return opposite.Error;
+            var pair = new FinanceMatch { CompanyId = companyId, Date = date, CreatedById = actor, EventId = await db.FinanceEvents.Where(fact => fact.CompanyId == companyId && fact.SourceKey == $"match:{requestId}").Select(fact => fact.Id).SingleAsync() };
+            if (await FinanceMatching.Save(db, pair, [new(item.Id, item.Signed, item.Signed), opposite.Value]) is { } refusedPair) return refusedPair;
+        }
+        return undo.Id;
+    }
 
     private async Task<Guid?> Sent(Guid companyId, Guid requestId) =>
         await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.RequestId == requestId).Select(item => (Guid?)item.Id).FirstOrDefaultAsync();
@@ -214,12 +220,15 @@ public sealed class FinanceOpenItems(ApplicationDbContext db, FinanceEvents even
         if (items.DistinctBy(item => (item.AccountId, item.PartyId)).Count() != 1) return Error.Validation("FinanceLedger.MatchItems", "Match items of one customer or supplier, on one account.");
         if (items.All(item => item.Signed > 0) || items.All(item => item.Signed < 0)) return Error.Validation("FinanceLedger.MatchItems", "Choose a payment or a credit, and what it is for.");
         var decimals = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.LedgerDecimals).SingleAsync();
+        var reserved = await FinancePaymentRules.Reserved(db, items.Select(item => item.Id).ToList());
         var parts = new List<FinanceMatchPart>();
         foreach (var item in items)
         {
             var amount = wanted.Single(other => other.Id == item.Id).Amount;
             if (amount <= 0 || decimal.Round(amount, 10) != amount) return Error.Validation("FinanceLedger.Amount", "Enter an amount above zero, with at most 10 decimals, for every item.");
             if (amount > item.CurrencyOpen) return Error.Conflict("FinanceLedger.MatchAmount", $"Only {item.CurrencyOpen:#,##0.00########} of an item is still open. Refresh and try again.");
+            if (reserved.GetValueOrDefault(item.Id) is > 0 and var kept && amount > item.CurrencyOpen - kept)
+                return Error.Conflict("FinanceLedger.InPayment", $"Payments that are not finished take {kept:#,##0.00########} of a bill. Only the rest can be matched.");
             var part = item.Part(amount, decimals);
             if (part == 0) return Error.Validation("FinanceLedger.Amount", "An amount is too small to be worth anything in the ledger currency.");
             parts.Add(new(item.Id, part, item.Signed > 0 ? amount : -amount));
