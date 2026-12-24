@@ -29,7 +29,7 @@ public class FinancePostingRuleFileTests
             Assert.All(pack.Rules, rule =>
             {
                 Assert.Null(FinancePostingRules.Wrong(rule.Type, rule.Lines, rule.Difference));
-                Assert.All(rule.Lines, line => Assert.Contains(line.Role, uses));
+                Assert.All(rule.Lines, line => Assert.True(line.Role == FinanceAccountRole.NamedAccount || uses.Contains(line.Role), $"{rule.Type}: {line.Role}"));
             });
         }
     }

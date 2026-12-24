@@ -85,6 +85,8 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
     /// Removes every entry, match, batch, rate, closing and fact of a practice company, with the names the facts brought, and opens its months
     /// Removes every entry, match, batch, rate, payment, receipt, bank statement and fact of a practice company, with the names the facts brought, and opens its months
     /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// again. Accounts, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
@@ -114,6 +116,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinancePaymentRuns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinancePaymentHolds.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await FinanceExpenseSetup.Empty(db, companyId);
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

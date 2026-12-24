@@ -45,13 +45,14 @@ internal readonly record struct FinanceMatchPart(Guid EntryLineId, decimal Amoun
 /// <summary>The only code that writes matches. Every caller holds the company's lock; the database checks the result again.</summary>
 internal static class FinanceMatching
 {
-    /// <summary>The uses whose accounts hold balances of customers and suppliers.</summary>
+    /// <summary>The uses whose accounts hold balances of customers, suppliers and staff.</summary>
     public static bool Holds(FinanceAccountRole? role) =>
-        role is FinanceAccountRole.Customers or FinanceAccountRole.Suppliers or FinanceAccountRole.OtherCreditors or FinanceAccountRole.SupplierClaims;
+        role is FinanceAccountRole.Customers or FinanceAccountRole.Suppliers or FinanceAccountRole.OtherCreditors or FinanceAccountRole.SupplierClaims
+            or FinanceAccountRole.StaffClaims or FinanceAccountRole.StaffAdvances;
 
     /// <summary>The side a bill, an invoice or a claim is on. The other side is money or a credit.</summary>
     public static FinanceSide DocumentSide(FinanceAccountRole role) =>
-        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims ? FinanceSide.Debit : FinanceSide.Credit;
+        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims or FinanceAccountRole.StaffAdvances ? FinanceSide.Debit : FinanceSide.Credit;
 
     public static Task<List<FinanceItemState>> Items(ApplicationDbContext db, Guid companyId, IReadOnlyCollection<Guid> lines) =>
         States(db, companyId, item => item.Where(line => lines.Contains(line.Id)));

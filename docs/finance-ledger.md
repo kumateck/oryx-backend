@@ -84,6 +84,8 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
 | Production rates | | The company makes goods, but no labour or overhead rate is approved |
+| Expenses (36) | | There are no types of expense, one has an account that is closed or has a use of its own, or petty cash has no account for differences |
+| Advances to staff (37) | | An advance is past the day the person should have accounted for it |
 
 ## Entries
 
@@ -344,6 +346,55 @@ Every change is a new version: one person asks, another approves, and the versio
   One person prepares it and another approves. It then locks the statement lines and matches up to that day; only the newest can be opened again. A later entry in the agreed time shows as a change.
 - **Cash position** (`cash-position`): each account in the ledger and at the bank, payments under way, and the weeks ahead (13 by default, a payment setting) with what is due in and out by currency. Late items stand in the first week. Loans, wages and tax are not in it.
 
+## Staff expenses, petty cash, service bills, prepaid costs and projects
+
+One record, `FinanceExpenseDocuments`, serves every kind. One person prepares it, another approves it, and approval saves a fact. The approver may not be who made it, whose
+money it is, or who keeps the box. ORYX works out the amounts under the company's lock (`FinanceExpensePosting`), so a document never changes a balance twice.
+
+| Kind | Fact | What the entry does |
+| --- | --- | --- |
+| Claim | `StaffClaimApproved` | The cost, against what is owed to the person or the advance they used |
+| Advance, when it is paid | `StaffAdvancePaid` | From the bank or a box to an advance |
+| Money given back | `StaffAdvanceReturned` | The other way; the exchange difference is a gain or loss |
+| Petty cash voucher, top-up, banking, count | `PettyCashSpent`, `PettyCashMoved`, `PettyCashCounted` | Cash leaves a box at the average rate it came in at |
+| Service bill | `ServiceBilled` | The cost or a prepaid cost, against the supplier, as an open item |
+| Month or end of a prepaid cost | `PrepaidCostUsed` | From paid ahead to the cost |
+| End of a project | `ProjectFinished` | From the asset being built to its final account |
+
+- **Accounts:** a rule line on the use `NamedAccount` takes the account from the amount itself (`FinanceEventAmount.AccountId`). A document can name only an open account without open items,
+  stock, a register or a use of its own; the pools for labour and overhead are allowed. The account of each line is fixed at approval.
+- **Everything a company may decide differently is its own setting** (`expense-settings`), with a usual value until it sets its own: receipt needed from (0), oldest cost (90 days), longest trip (366 days),
+  most for one advance (no limit), days to account for an advance (30) and the longest anybody can be given (366), days between reminders (7), latest due day of a bill (730 days), longest spreading (120 months), the account for cash
+  differences, the exchange rate of costs paid from an advance (that of the advance, or that of the day of the claim, which books the difference as a gain or loss), the smallest asset a project may make (`AssetFrom`, no smallest amount),
+  and the limits of each type of expense and each cash box. An empty limit is no limit.
+- **Changing these rules** needs a second person. A change is a whole new row that counts from a day on and is never edited, so `expense-settings/history` shows who asked, who decided, when, and the values before and after. Only the first
+  rules of a company may start in the past; a later change that waited past its day counts from the day it is approved. One change waits at a time. A document is measured by the rules of the day it was sent, or of its own date for its longest times.
+- **Types of expense** carry the account and whether training-like costs are never part of an asset. The limits that count today are read with them.
+- **Warnings** for the approver: a receipt, receipt number, or day and amount used before by anybody; no receipt; limits; old costs; overlapping allowances; an open or late advance; the agreed
+  price of a service memo; the budget of a project. Approving in spite of one needs `CanApproveFinanceExpenseException` and a reason. The approver names the warnings they saw, so a new one
+  stops the approval. A warning never accuses anybody.
+- **Claims** are the only kind with a draft. The approver chooses the day in the books, from the last cost to today. What an advance covers is taken at the rate the company chose; the rest is owed.
+- **Paying a claim** is not done here. A payment records `StaffClaimPaid` (103) with the amount `paid`, the party `employee:{id}` and `Settles` = `expense:{claim id}`.
+- **Travel allowance:** one person enters an amount for a day in a place, for everybody or for one staff level, another approves it. The amount for the level of the traveller that counts on the first day is used, else the one for everybody, for whole or half days.
+- **Who may not approve** is decided in one place, `FinanceExpenseApproval`, by the name of the document: whoever prepared it, gets its money or keeps its cash.
+- **Petty cash:** a box has one keeper, one currency and a fixed amount. A top-up never brings it above that. On no day may the books show less than nothing in it. A count says what
+  the box should hold; when it agrees nobody needs to decide, otherwise a second person approves the difference with a reason. Only an empty box can close.
+- **Service bills:** a supplier's number is accepted once. A line can be spread over 2 to 120 months.
+- **Prepaid costs:** `FinanceExpenseWorker` looks every hour and saves one fact for each month that ended, dated on its last day, or on the bill when that came later. The parts add up
+  to the last cent. The rest can be made an expense at any time. Taking back a month stops the plan, because the cost is being corrected; what is left can still be ended. Taking back the
+  end starts the months again, unless one of them was taken back before.
+- **Projects** show what they cost from posted entries only. Costs are an expense until a second person approves that they are an asset from a day; what was an expense before stays one. A
+  type that is never part of an asset, such as training, stays an expense. A project finishes only when all its documents are in the books.
+- **Reversing** the entry marks the document as reversed, and it then counts nowhere. Whatever was built on it must be reversed first.
+- A project already running when the books start says what was spent before (`SpentBefore`). It counts against the budget and is not booked again. A usual type for validation and
+  qualification is an expense like the others, and becomes part of an asset only by the same approved decision.
+- **Travel allowances** say whether they are taxed as pay (`IsTaxed`). The claim shows it and warns nobody; payroll taxes them, not this part.
+- **Proof:** `expense-balances` shows claims, advances, petty cash and prepaid costs beside their accounts on any day. What was entered by hand is counted by itself. `FinanceExpenseMoves`
+  is the register behind petty cash, prepaid costs and projects; an account keeps its register (`FinanceAccount.Register`) when it loses its use.
+- **Receipts** are private. The first bytes decide the type (PDF, JPG, PNG, WebP or HEIC, up to 10 MB). Only `expense-receipts/{id}` opens them: for who added it, whose claim it is, or who may
+  see all documents of that kind. The general file addresses refuse their bucket, `financereceipts`. Only who added a file can put it on a document.
+- A late advance sends `StaffAdvanceDue` to the person, or without an account to those who look after advances, once in each reminder period.
+
 ## What the database enforces
 
 - An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
@@ -352,7 +403,7 @@ Every change is a new version: one person asks, another approves, and the versio
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. `FinanceExpenseSchema` adds: a document waits for a second person, and after it was sent only the decision, the payment of an advance and a reversal change it; its lines, receipts, moves and approved allowances never change; moves belong to a posted entry and a record of the same company, and add up to its lines for petty cash and prepaid costs; a box never holds less than nothing on any day and no more of a prepaid cost is used than was paid; a reversal gives everything back. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 `FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
 
@@ -382,6 +433,13 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Payment Settings | `CanViewFinancePaymentSettings`, `CanEditFinancePaymentSettings`, `CanApproveFinancePaymentSettings`, `CanRejectFinancePaymentSettings` |
 | Ledger Payment Files | `CanViewFinancePaymentFileSetups`, `CanEditFinancePaymentFileSetup`, `CanApproveFinancePaymentFileSetup`, `CanRejectFinancePaymentFileSetup` |
 | Ledger Cash Position | `CanViewFinanceCashPosition` |
+| Ledger Expense Claims | `CanViewOwnFinanceExpenses`, `CanViewFinanceExpenseClaims`, `CanCreateFinanceExpenseClaim`, `CanEditFinanceExpenseClaim`, `CanSubmitFinanceExpenseClaim`, `CanEnterFinanceExpensesForOthers`, `CanWithdrawFinanceExpenseDocument`, `CanApproveFinanceExpenseClaim`, `CanRejectFinanceExpenseClaim`, `CanApproveFinanceExpenseException`, `CanUploadFinanceExpenseReceipt`, `CanViewFinanceExpenseReceipt` |
+| Ledger Staff Advances | `CanViewFinanceStaffAdvances`, `CanCreateFinanceStaffAdvance`, `CanApproveFinanceStaffAdvance`, `CanRejectFinanceStaffAdvance`, `CanPayFinanceStaffAdvance`, `CanCreateFinanceAdvanceReturn`, `CanApproveFinanceAdvanceReturn`, `CanRejectFinanceAdvanceReturn` |
+| Ledger Petty Cash | `CanViewFinancePettyCash`, `CanCreateFinancePettyCashBox`, `CanEditFinancePettyCashBox`, and create, approve and reject for `FinancePettyCashVoucher`, `FinancePettyCashTransfer` and `FinancePettyCashCount` |
+| Ledger Service Bills | `CanViewFinanceServiceBills`, `CanCreateFinanceServiceBill`, `CanApproveFinanceServiceBill`, `CanRejectFinanceServiceBill` |
+| Ledger Prepaid Costs | `CanViewFinancePrepaidCosts`, `CanCreateFinancePrepaidEnd`, `CanApproveFinancePrepaidEnd`, `CanRejectFinancePrepaidEnd` |
+| Ledger Projects | `CanViewFinanceProjects`, `CanCreateFinanceProject`, `CanEditFinanceProject`, `CanCreateFinanceProjectTreatment`, `CanApproveFinanceProjectTreatment`, `CanRejectFinanceProjectTreatment` |
+| Ledger Expense Setup | `CanViewFinanceExpenseSetup`, `CanCreateFinanceExpenseCategory`, `CanEditFinanceExpenseCategory`, `CanEditFinanceExpenseSettings`, `CanApproveFinanceExpenseSettings`, `CanRejectFinanceExpenseSettings`, `CanCreateFinanceTravelAllowance`, `CanApproveFinanceTravelAllowance`, `CanRejectFinanceTravelAllowance`, `CanViewFinanceExpenseBalances` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
 | Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |

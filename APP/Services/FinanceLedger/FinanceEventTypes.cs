@@ -21,10 +21,13 @@ public static partial class FinanceEventTypes
         [FinanceEventType.SupplierPaymentReturned] = ["returned", "settled"], [FinanceEventType.CreditorPaymentReturned] = ["returned", "settled"], [FinanceEventType.CustomerPaymentReturned] = ["settled", "returned"],
         [FinanceEventType.BankTransferSent] = ["sent"], [FinanceEventType.BankTransferReceived] = ["received", "sent"],
         [FinanceEventType.BankCharged] = ["value"], [FinanceEventType.BankInterestReceived] = ["value"], [FinanceEventType.BankInterestPaid] = ["value"],
+        [FinanceEventType.StaffClaimApproved] = ["cost", "owed", "advance"], [FinanceEventType.StaffAdvancePaid] = ["bank", "cash"], [FinanceEventType.StaffAdvanceReturned] = ["bank", "cash", "settled"],
+        [FinanceEventType.StaffClaimPaid] = ["settled", "paid"], [FinanceEventType.PettyCashSpent] = ["cost", "cash"], [FinanceEventType.PettyCashMoved] = ["added", "banked", "taken"],
+        [FinanceEventType.PettyCashCounted] = ["short", "over"], [FinanceEventType.ServiceBilled] = ["cost", "prepaid", "billed"], [FinanceEventType.PrepaidCostUsed] = ["value"], [FinanceEventType.ProjectFinished] = ["placed", "taken"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 
-    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
+    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances"];
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";
@@ -33,7 +36,7 @@ public static partial class FinanceEventTypes
     public const string Settled = "settled";
     public static string Money(FinanceEventType type) => type switch
     {
-        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid => "paid", FinanceEventType.CustomerPaid => "received",
+        FinanceEventType.SupplierPaid or FinanceEventType.CreditorPaid or FinanceEventType.StaffClaimPaid => "paid", FinanceEventType.CustomerPaid => "received",
         FinanceEventType.SupplierPaymentReturned or FinanceEventType.CreditorPaymentReturned or FinanceEventType.CustomerPaymentReturned => "returned", _ => null,
     };
 

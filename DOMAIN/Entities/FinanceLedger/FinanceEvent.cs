@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.FinanceLedger;
@@ -56,6 +57,10 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The account the document names, for a rule line with the use <see cref="FinanceAccountRole.NamedAccount"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? AccountId { get; set; }
+    /// <summary>What it is for, kept on the line of the entry.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; set; }
 }
 
 public class FinanceEventSettles
@@ -79,6 +84,8 @@ public enum FinanceEventType
     // Payments and bank.
     SupplierPaymentReturned = 60, CreditorPaymentReturned = 61, CustomerPaymentReturned = 62, BankTransferSent = 63, BankTransferReceived = 64,
     BankCharged = 65, BankInterestReceived = 66, BankInterestPaid = 67,
+    StaffClaimApproved = 100, StaffAdvancePaid = 101, StaffAdvanceReturned = 102, StaffClaimPaid = 103, PettyCashSpent = 104, PettyCashMoved = 105,
+    PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

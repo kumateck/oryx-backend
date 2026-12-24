@@ -67,7 +67,8 @@ public class FinancePackTests
                 var uses = accounts.Where(item => item.Role is not null).Select(item => item.Role).ToList();
                 Assert.Equal(uses.Count, uses.Distinct().Count());
             }
-        Assert.Equal(Enum.GetValues<FinanceAccountRole>(), FinancePacks.Latest("pharmaceutical").Accounts.Concat(FinancePacks.Latest("ghana").Accounts).Select(item => item.Role).OfType<FinanceAccountRole>().Order());
+        // A document names that account itself, so no account is used for it.
+        Assert.Equal(Enum.GetValues<FinanceAccountRole>().Except([FinanceAccountRole.NamedAccount]), FinancePacks.Latest("pharmaceutical").Accounts.Concat(FinancePacks.Latest("ghana").Accounts).Select(item => item.Role).OfType<FinanceAccountRole>().Order());
     }
 }
 

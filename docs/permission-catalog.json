@@ -3025,6 +3025,398 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanViewOwnFinanceExpenses",
+    "name": "Can View Own Finance Expenses",
+    "description": "Allows the user to  view own finance expenses."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanViewFinanceExpenseClaims",
+    "name": "Can View Finance Expense Claims",
+    "description": "Allows the user to  view finance expense claims."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanCreateFinanceExpenseClaim",
+    "name": "Can Create Finance Expense Claim",
+    "description": "Allows the user to  create finance expense claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanEditFinanceExpenseClaim",
+    "name": "Can Edit Finance Expense Claim",
+    "description": "Allows the user to  edit finance expense claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanSubmitFinanceExpenseClaim",
+    "name": "Can Submit Finance Expense Claim",
+    "description": "Allows the user to  submit finance expense claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanEnterFinanceExpensesForOthers",
+    "name": "Can Enter Finance Expenses For Others",
+    "description": "Allows the user to  enter finance expenses for others."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanWithdrawFinanceExpenseDocument",
+    "name": "Can Withdraw Finance Expense Document",
+    "description": "Allows the user to  withdraw finance expense document."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanApproveFinanceExpenseClaim",
+    "name": "Can Approve Finance Expense Claim",
+    "description": "Allows the user to  approve finance expense claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanRejectFinanceExpenseClaim",
+    "name": "Can Reject Finance Expense Claim",
+    "description": "Allows the user to  reject finance expense claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanApproveFinanceExpenseException",
+    "name": "Can Approve Finance Expense Exception",
+    "description": "Allows the user to  approve finance expense exception."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanUploadFinanceExpenseReceipt",
+    "name": "Can Upload Finance Expense Receipt",
+    "description": "Allows the user to  upload finance expense receipt."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Claims",
+    "key": "CanViewFinanceExpenseReceipt",
+    "name": "Can View Finance Expense Receipt",
+    "description": "Allows the user to  view finance expense receipt."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanViewFinanceStaffAdvances",
+    "name": "Can View Finance Staff Advances",
+    "description": "Allows the user to  view finance staff advances."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanCreateFinanceStaffAdvance",
+    "name": "Can Create Finance Staff Advance",
+    "description": "Allows the user to  create finance staff advance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanApproveFinanceStaffAdvance",
+    "name": "Can Approve Finance Staff Advance",
+    "description": "Allows the user to  approve finance staff advance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanRejectFinanceStaffAdvance",
+    "name": "Can Reject Finance Staff Advance",
+    "description": "Allows the user to  reject finance staff advance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanPayFinanceStaffAdvance",
+    "name": "Can Pay Finance Staff Advance",
+    "description": "Allows the user to  pay finance staff advance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanCreateFinanceAdvanceReturn",
+    "name": "Can Create Finance Advance Return",
+    "description": "Allows the user to  create finance advance return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanApproveFinanceAdvanceReturn",
+    "name": "Can Approve Finance Advance Return",
+    "description": "Allows the user to  approve finance advance return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Staff Advances",
+    "key": "CanRejectFinanceAdvanceReturn",
+    "name": "Can Reject Finance Advance Return",
+    "description": "Allows the user to  reject finance advance return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanViewFinancePettyCash",
+    "name": "Can View Finance Petty Cash",
+    "description": "Allows the user to  view finance petty cash."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanCreateFinancePettyCashBox",
+    "name": "Can Create Finance Petty Cash Box",
+    "description": "Allows the user to  create finance petty cash box."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanEditFinancePettyCashBox",
+    "name": "Can Edit Finance Petty Cash Box",
+    "description": "Allows the user to  edit finance petty cash box."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanCreateFinancePettyCashVoucher",
+    "name": "Can Create Finance Petty Cash Voucher",
+    "description": "Allows the user to  create finance petty cash voucher."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanApproveFinancePettyCashVoucher",
+    "name": "Can Approve Finance Petty Cash Voucher",
+    "description": "Allows the user to  approve finance petty cash voucher."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanRejectFinancePettyCashVoucher",
+    "name": "Can Reject Finance Petty Cash Voucher",
+    "description": "Allows the user to  reject finance petty cash voucher."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanCreateFinancePettyCashTransfer",
+    "name": "Can Create Finance Petty Cash Transfer",
+    "description": "Allows the user to  create finance petty cash transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanApproveFinancePettyCashTransfer",
+    "name": "Can Approve Finance Petty Cash Transfer",
+    "description": "Allows the user to  approve finance petty cash transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanRejectFinancePettyCashTransfer",
+    "name": "Can Reject Finance Petty Cash Transfer",
+    "description": "Allows the user to  reject finance petty cash transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanCreateFinancePettyCashCount",
+    "name": "Can Create Finance Petty Cash Count",
+    "description": "Allows the user to  create finance petty cash count."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanApproveFinancePettyCashCount",
+    "name": "Can Approve Finance Petty Cash Count",
+    "description": "Allows the user to  approve finance petty cash count."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Petty Cash",
+    "key": "CanRejectFinancePettyCashCount",
+    "name": "Can Reject Finance Petty Cash Count",
+    "description": "Allows the user to  reject finance petty cash count."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Service Bills",
+    "key": "CanViewFinanceServiceBills",
+    "name": "Can View Finance Service Bills",
+    "description": "Allows the user to  view finance service bills."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Service Bills",
+    "key": "CanCreateFinanceServiceBill",
+    "name": "Can Create Finance Service Bill",
+    "description": "Allows the user to  create finance service bill."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Service Bills",
+    "key": "CanApproveFinanceServiceBill",
+    "name": "Can Approve Finance Service Bill",
+    "description": "Allows the user to  approve finance service bill."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Service Bills",
+    "key": "CanRejectFinanceServiceBill",
+    "name": "Can Reject Finance Service Bill",
+    "description": "Allows the user to  reject finance service bill."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Prepaid Costs",
+    "key": "CanViewFinancePrepaidCosts",
+    "name": "Can View Finance Prepaid Costs",
+    "description": "Allows the user to  view finance prepaid costs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Prepaid Costs",
+    "key": "CanCreateFinancePrepaidEnd",
+    "name": "Can Create Finance Prepaid End",
+    "description": "Allows the user to  create finance prepaid end."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Prepaid Costs",
+    "key": "CanApproveFinancePrepaidEnd",
+    "name": "Can Approve Finance Prepaid End",
+    "description": "Allows the user to  approve finance prepaid end."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Prepaid Costs",
+    "key": "CanRejectFinancePrepaidEnd",
+    "name": "Can Reject Finance Prepaid End",
+    "description": "Allows the user to  reject finance prepaid end."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanViewFinanceProjects",
+    "name": "Can View Finance Projects",
+    "description": "Allows the user to  view finance projects."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanCreateFinanceProject",
+    "name": "Can Create Finance Project",
+    "description": "Allows the user to  create finance project."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanEditFinanceProject",
+    "name": "Can Edit Finance Project",
+    "description": "Allows the user to  edit finance project."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanCreateFinanceProjectTreatment",
+    "name": "Can Create Finance Project Treatment",
+    "description": "Allows the user to  create finance project treatment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanApproveFinanceProjectTreatment",
+    "name": "Can Approve Finance Project Treatment",
+    "description": "Allows the user to  approve finance project treatment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Projects",
+    "key": "CanRejectFinanceProjectTreatment",
+    "name": "Can Reject Finance Project Treatment",
+    "description": "Allows the user to  reject finance project treatment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanViewFinanceExpenseSetup",
+    "name": "Can View Finance Expense Setup",
+    "description": "Allows the user to  view finance expense setup."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanCreateFinanceExpenseCategory",
+    "name": "Can Create Finance Expense Category",
+    "description": "Allows the user to  create finance expense category."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanEditFinanceExpenseCategory",
+    "name": "Can Edit Finance Expense Category",
+    "description": "Allows the user to  edit finance expense category."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanEditFinanceExpenseSettings",
+    "name": "Can Edit Finance Expense Settings",
+    "description": "Allows the user to  edit finance expense settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanApproveFinanceExpenseSettings",
+    "name": "Can Approve Finance Expense Settings",
+    "description": "Allows the user to  approve finance expense settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanRejectFinanceExpenseSettings",
+    "name": "Can Reject Finance Expense Settings",
+    "description": "Allows the user to  reject finance expense settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanCreateFinanceTravelAllowance",
+    "name": "Can Create Finance Travel Allowance",
+    "description": "Allows the user to  create finance travel allowance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanApproveFinanceTravelAllowance",
+    "name": "Can Approve Finance Travel Allowance",
+    "description": "Allows the user to  approve finance travel allowance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanRejectFinanceTravelAllowance",
+    "name": "Can Reject Finance Travel Allowance",
+    "description": "Allows the user to  reject finance travel allowance."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Expense Setup",
+    "key": "CanViewFinanceExpenseBalances",
+    "name": "Can View Finance Expense Balances",
+    "description": "Allows the user to  view finance expense balances."
+  },
+  {
+    "module": "Finance",
     "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",

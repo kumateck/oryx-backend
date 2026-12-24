@@ -99,6 +99,13 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             if (costed.IsFailure) return costed.Error;
             (amounts, moves) = costed.Value;
         }
+        FinanceExpensePlan expense = null;
+        if (FinanceExpensePosting.Handles(fact.Type))
+        {
+            var planned = await new FinanceExpensePosting(db, ledger, company).Plan(fact);
+            if (planned.IsFailure) return planned.Error;
+            if (planned.Value.Amounts.Count > 0) (expense, amounts) = (planned.Value, planned.Value.Amounts);
+        }
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
 
@@ -111,6 +118,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Role != null).ToDictionaryAsync(item => item.Role!.Value);
         // The money of a named bank account is on its own ledger account.
         if (fact.BankAccountId is { } bank) accounts[FinanceAccountRole.Bank] = await db.FinanceBankAccounts.AsNoTracking().Where(item => item.Id == bank).Select(item => item.LedgerAccount).SingleAsync();
+        var chosen = await Chosen(companyId, amounts);
         var found = await Named(companyId, fact);
         if (found.IsFailure) return found.Error;
         var named = found.Value;
@@ -124,7 +132,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         foreach (var line in rule.Lines)
             foreach (var amount in amounts.Where(item => item.Name == line.Amount))
             {
-                if (!accounts.TryGetValue(line.Role, out var account)) return NoAccount(line.Role);
+                var account = line.Role == FinanceAccountRole.NamedAccount ? chosen.GetValueOrDefault(amount.AccountId ?? Guid.Empty) : accounts.GetValueOrDefault(line.Role);
+                if (account is null) return NoAccount(line.Role);
                 var holds = account.Control is not null;
                 var left = amount.Amount;
                 if (holds && named.Count > 0)
@@ -143,9 +152,9 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                     lines.Add(new FinanceSettledLine
                     {
                         AccountId = account.Id, Side = known.Amount > 0 ? line.Side : line.Side == FinanceSide.Debit ? FinanceSide.Credit : FinanceSide.Debit,
-                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId,
+                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note,
                     });
-                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left });
+                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left, Note = amount.Note });
                 foreach (var item in lines.Where(item => holds && item.AccountId == account.Id)) (item.PartyId, item.Document, item.DueDate) = (who, fact.Reference, fact.DueDate);
             }
         foreach (var (tax, line) in open)
@@ -176,6 +185,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         OneItemEach(entry, settles.Select(item => item.Written).Concat(entry.Lines.Skip(lines.Count)).ToHashSet(), accounts.Values.Where(item => item.Control is not null).Select(item => item.Id).ToHashSet());
         if (moves.Count > 0 && await FinanceStockLedger.Refused(db, company, entry, moves) is { } misfit) return misfit;
         if (await FinanceTaxes.Filed(db, entry, details.Value) is { } filed) return filed;
+        if (expense is not null && await FinanceExpensePosting.Refused(db, entry, expense.Moves) is { } wrong) return wrong;
         db.FinanceEntries.Add(entry);
         db.FinanceTaxLines.AddRange(details.Value);
         // The database accepts a new entry only as waiting, then checks everything when it becomes posted.
@@ -186,6 +196,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         (fact.Status, fact.WaitReason) = (FinanceEventStatus.Posted, null);
         await db.SaveChangesAsync();
         await FinanceStockLedger.Save(db, entry, moves);
+        await FinanceExpensePosting.Save(db, entry, fact, expense);
         foreach (var (line, written) in settles)
         {
             var took = written.Debit - written.Credit;
@@ -259,6 +270,10 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                 .Select(item => new { item.EffectKey, item.Reference }).FirstOrDefaultAsync();
             var items = source is null ? [] : await FinanceMatching.States(db, companyId, lines => lines.Where(line => line.Entry.Event.CompanyId == companyId && line.Entry.Event.EffectKey == source.EffectKey));
             if (items.Count == 0) return Error.Conflict("FinanceLedger.Settles", $"It is for {source?.Reference ?? wanted.SourceKey}, which is not posted yet.");
+            // A claim can hold costs in several currencies, each an open item of its own. A payment is for the part in its currency, if there is one.
+            var paid = fact.Amounts.Where(item => item.Amount != 0).Select(item => item.CurrencyId).ToHashSet();
+            if (items.Select(item => item.EntryId).Distinct().Count() == 1 && items.GroupBy(item => item.AccountId).Any(group => group.Select(item => item.CurrencyId).Distinct().Count() > 1) && items.Any(item => paid.Contains(item.CurrencyId)))
+                items = items.Where(item => paid.Contains(item.CurrencyId)).ToList();
             named.Add((wanted, items));
         }
         return named;
@@ -320,7 +335,16 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         for (var i = 0; i < entry.Lines.Count; i++) entry.Lines[i].Order = i + 1;
     }
 
-    private static Error NoAccount(FinanceAccountRole role) => Error.Conflict("FinanceLedger.Role", $"No open account is set for {FinanceEventTypes.Words(role)}.");
+    /// <summary>The accounts the document names itself. One that is closed, or that holds balances with a register of their own, cannot be used.</summary>
+    private async Task<Dictionary<Guid, FinanceAccount>> Chosen(Guid companyId, List<FinanceEventAmount> amounts)
+    {
+        var wanted = amounts.Select(item => item.AccountId).OfType<Guid>().Distinct().ToList();
+        return wanted.Count == 0 ? [] : await db.FinanceAccounts.AsNoTracking().Where(FinanceExpenseSetup.CanBeNamed(companyId)).Where(item => wanted.Contains(item.Id)).ToDictionaryAsync(item => item.Id);
+    }
+
+    private static Error NoAccount(FinanceAccountRole role) => role == FinanceAccountRole.NamedAccount
+        ? Error.Conflict("FinanceLedger.Role", "The account this document names is closed or has a use of its own. Reverse the change to the account, or set this fact aside and enter the document again.")
+        : Error.Conflict("FinanceLedger.Role", $"No open account is set for {FinanceEventTypes.Words(role)}.");
 
     /// <summary>Something a waiting fact may need has changed, so try them all again now. The caller holds the company's lock.</summary>
     internal static async Task TryWaitingNow(ApplicationDbContext db, Guid companyId)
