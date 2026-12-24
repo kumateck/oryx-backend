@@ -95,6 +95,8 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>Which balance with group companies the account holds: investments, owed by them or owed to them. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Internal { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -118,6 +120,8 @@ public enum FinanceAccountRole
     Bank, Customers, Suppliers, OtherCreditors, SupplierClaims, GoodsReceivedNotInvoiced, QuarantineStock, RawStock,
     WorkInProgress, FinishedStock, LabourPool, OverheadPool, Equity, Revenue, CostOfSales, QualityLoss,
     UnabsorbedOverhead, ExchangeDifference,
+    // Between companies of a group.
+    GroupInvestments = 90, OwedByGroup = 91, OwedToGroup = 92, GroupIncome = 93, GroupCosts = 94,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

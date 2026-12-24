@@ -105,6 +105,8 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (accounts.Count != accountIds.Count) return Error.Validation("FinanceLedger.Account", "Choose an account of this company on every line.");
         if (accounts.FirstOrDefault(item => item.ClosedAt != null) is { } closed)
             return Error.Validation("FinanceLedger.AccountClosed", $"Account {closed.Number} {closed.Name} is closed.");
+        if (byHand && accounts.FirstOrDefault(item => item.Internal is FinanceAccountRole.OwedByGroup or FinanceAccountRole.OwedToGroup) is { } between)
+            return Error.Validation("FinanceLedger.BetweenCompanies", $"{between.Number} {between.Name} takes entries only from dealings between companies, so both sides always agree. Prepare a dealing instead.");
         var names = await NamedOn(companyId, lines, accounts, byHand);
         if (names.IsFailure) return names.Error;
 
@@ -197,23 +199,42 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (original.Status != FinanceEntryStatus.Posted) return Error.Conflict("FinanceLedger.NotPosted", "Only a posted entry can be reversed.");
             if (original.ReversesEntryId is not null) return Error.Conflict("FinanceLedger.Reversal", "This entry is itself a reversal. Prepare a new entry instead.");
             if (request.Date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
-            if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
-                return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
-            if (await FinanceMatching.ReversalRefused(db, companyId, id, request.Date) is { } matched) return matched;
-            if (await FinanceStockLedger.ReversalRefused(db, id, request.Date) is { } moved) return moved;
-            var period = await OpenPeriod(companyId, request.Date);
-            if (period.IsFailure) return period.Error;
-            var entry = Prepare(companyId, request.RequestId, request.Date, period.Value.Id, reason, actor);
-            entry.ReversesEntryId = id;
-            entry.Lines = original.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLine
-            {
-                Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
-                RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note, PartyId = line.PartyId, Document = line.Document,
-            }).ToList();
-            db.FinanceEntries.Add(entry);
-            await db.SaveChangesAsync();
-            return entry.Id;
+            if (await db.FinanceDealingPostings.AnyAsync(item => item.EntryId == id) || await db.FinanceOwnershipChanges.AnyAsync(item => item.EntryId == id))
+                return Error.Conflict("FinanceLedger.BetweenCompanies", "This entry belongs to a dealing or a share in a group company. Cancel the dealing, so both companies stay in agreement.");
+            var prepared = await PrepareReversal(original, request.Date, reason, request.RequestId, actor);
+            return prepared.IsFailure ? prepared.Error : prepared.Value.Id;
         });
+
+    /// <summary>Saves the opposite of a posted entry, still waiting for approval.</summary>
+    private async Task<Result<FinanceEntry>> PrepareReversal(FinanceEntry original, DateOnly date, string reason, Guid requestId, Guid actor)
+    {
+        var (companyId, id) = (original.CompanyId, original.Id);
+        if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
+            return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
+        if (await FinanceMatching.ReversalRefused(db, companyId, id, date) is { } matched) return matched;
+        if (await FinanceStockLedger.ReversalRefused(db, id, date) is { } moved) return moved;
+        var period = await OpenPeriod(companyId, date);
+        if (period.IsFailure) return period.Error;
+        var entry = Prepare(companyId, requestId, date, period.Value.Id, reason, actor);
+        entry.ReversesEntryId = id;
+        entry.Lines = original.Lines.OrderBy(line => line.Order).Select(line => new FinanceEntryLine
+        {
+            Id = Guid.NewGuid(), Order = line.Order, AccountId = line.AccountId, CurrencyId = line.CurrencyId, CurrencyAmount = line.CurrencyAmount,
+            RateId = line.RateId, Debit = line.Credit, Credit = line.Debit, Note = line.Note, PartyId = line.PartyId, Document = line.Document,
+        }).ToList();
+        db.FinanceEntries.Add(entry);
+        await db.SaveChangesAsync();
+        return entry;
+    }
+
+    /// <summary>Reverses the entry of a cancelled dealing at once: one company asked for it and the other agreed. The caller holds the company's lock.</summary>
+    internal async Task<Result<Guid>> ReverseAgreed(Guid entryId, DateOnly date, string reason, Guid askedBy, Guid agreedBy)
+    {
+        var original = await db.FinanceEntries.AsNoTracking().Include(item => item.Lines).SingleAsync(item => item.Id == entryId);
+        if (date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
+        var prepared = await PrepareReversal(original, date, reason, Guid.NewGuid(), askedBy);
+        return prepared.IsFailure ? prepared.Error : await PostApproved(prepared.Value, agreedBy);
+    }
 
     public Task<Result<Guid>> Approve(Guid companyId, Guid id, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanApproveFinanceEntry, actor, companyId, async () =>
@@ -226,14 +247,19 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (period.IsFailure) return period.Error;
             if (entry.ReversesEntryId is { } reversed && await FinanceMatching.ReversalRefused(db, companyId, reversed, entry.Date) is { } matched) return matched;
             if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
-            var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
-            // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
-            (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
-            await db.SaveChangesAsync();
-            if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
-            if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
-            return entry.Id;
+            return await PostApproved(entry, actor);
         });
+
+    private async Task<Result<Guid>> PostApproved(FinanceEntry entry, Guid actor)
+    {
+        var company = await db.FinanceCompanies.SingleAsync(item => item.Id == entry.CompanyId);
+        // Numbers are given at posting, under the company's lock, so they follow each other without gaps.
+        (entry.Number, entry.Status, entry.DecidedAt, entry.DecidedById) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow, actor);
+        await db.SaveChangesAsync();
+        if (entry.ReversesEntryId is not null && await FinanceMatching.CloseReversed(db, entry, actor) is { } refused) return refused;
+        if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
+        return entry.Id;
+    }
 
     /// <summary>Refuses an entry that waits for approval. The person who prepared it may withdraw it this way too.</summary>
     public Task<Result<Guid>> Reject(Guid companyId, Guid id, FinanceDecisionRequest request, Guid actor) =>

@@ -64,6 +64,8 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
         if (lines is null || lines.Count is < 2 or > 20) return "A rule has from 2 to 20 lines.";
         if (lines.Any(line => !Enum.IsDefined(line.Side) || !Enum.IsDefined(line.Role)) || difference is { } role && !Enum.IsDefined(role)) return "Choose the side and the account use on every line.";
         if (lines.FirstOrDefault(line => !names.Contains(line.Amount)) is { } unknown) return $"\"{unknown.Amount}\" is not an amount of {FinanceEventTypes.Words(type)}.";
+        if (!FinanceEventTypes.BetweenCompanies(type) && (int)type is < 30 or > 39 && lines.Any(line => line.Role is FinanceAccountRole.OwedByGroup or FinanceAccountRole.OwedToGroup))
+            return "Balances between group companies change only by a dealing both companies agreed.";
         if (difference is not null)
             return lines.Any(line => line.Side == FinanceSide.Debit) && lines.Any(line => line.Side == FinanceSide.Credit) ? null : "A rule needs a debit and a credit line.";
         var uneven = lines.GroupBy(line => line.Amount).FirstOrDefault(group => group.Count(line => line.Side == FinanceSide.Debit) != group.Count(line => line.Side == FinanceSide.Credit));

@@ -26,6 +26,20 @@ public partial class ApplicationDbContext
     public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
     public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
 
+    public DbSet<FinanceGroup> FinanceGroups => Set<FinanceGroup>();
+    public DbSet<FinanceGroupMember> FinanceGroupMembers => Set<FinanceGroupMember>();
+    public DbSet<FinanceGroupCompany> FinanceGroupCompanies => Set<FinanceGroupCompany>();
+    public DbSet<FinanceOwnershipChange> FinanceOwnershipChanges => Set<FinanceOwnershipChange>();
+    public DbSet<FinanceGroupRate> FinanceGroupRates => Set<FinanceGroupRate>();
+    public DbSet<FinanceGroupInflation> FinanceGroupInflations => Set<FinanceGroupInflation>();
+    public DbSet<FinanceGroupAccount> FinanceGroupAccounts => Set<FinanceGroupAccount>();
+    public DbSet<FinanceGroupAccountMatch> FinanceGroupAccountMatches => Set<FinanceGroupAccountMatch>();
+    public DbSet<FinanceDealing> FinanceDealings => Set<FinanceDealing>();
+    public DbSet<FinanceDealingPart> FinanceDealingParts => Set<FinanceDealingPart>();
+    public DbSet<FinanceDealingPosting> FinanceDealingPostings => Set<FinanceDealingPosting>();
+    public DbSet<FinanceGroupEntry> FinanceGroupEntries => Set<FinanceGroupEntry>();
+    public DbSet<FinanceGroupReport> FinanceGroupReports => Set<FinanceGroupReport>();
+
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
         row.Property(list).HasColumnType("jsonb").HasConversion(
@@ -35,6 +49,7 @@ public partial class ApplicationDbContext
 
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
+        ConfigureFinanceGroups(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);

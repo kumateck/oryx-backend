@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using DOMAIN.Entities.Users;
 
 namespace DOMAIN.Entities.FinanceLedger;
@@ -52,6 +53,9 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>The ledger amount and the rate it was first recorded at, when the fact takes back a balance between group companies.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? Recorded { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? RecordedRateId { get; set; }
 }
 
 public class FinanceEventSettles
@@ -68,6 +72,9 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    // Between companies of a group.
+    GroupGoodsSold = 120, GroupGoodsBought = 121, GroupClaimMade = 122, GroupDebtTaken = 123, GroupMoneyReceived = 124, GroupMoneyPaid = 125, GroupSetOff = 126,
+    GroupCompanyBought = 127, GroupCompanySold = 128,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

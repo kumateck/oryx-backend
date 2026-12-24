@@ -17,7 +17,14 @@ public static partial class FinanceEventTypes
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
+        [FinanceEventType.GroupGoodsSold] = ["sales", "cost"], [FinanceEventType.GroupGoodsBought] = ["value"],
+        [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "money", "dividend"],
+        [FinanceEventType.GroupMoneyReceived] = ["received", "settled"], [FinanceEventType.GroupMoneyPaid] = ["settled", "paid"], [FinanceEventType.GroupSetOff] = ["claim", "debt"],
+        [FinanceEventType.GroupCompanyBought] = ["value"], [FinanceEventType.GroupCompanySold] = ["received", "cost"],
     };
+
+    /// <summary>These facts come only from a dealing both companies agreed, so no rule for another fact may touch their balances.</summary>
+    public static bool BetweenCompanies(FinanceEventType type) => type is >= FinanceEventType.GroupGoodsSold and <= FinanceEventType.GroupSetOff;
 
     private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims"];
 
