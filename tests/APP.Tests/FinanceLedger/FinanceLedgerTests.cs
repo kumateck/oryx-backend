@@ -189,7 +189,8 @@ public class FinanceLedgerTests
             [PermissionKeys.CanRejectFinanceEntry] = async who => await books.Ledger(l => l.Reject(company, waiting, new() { Reason = "X" }, who)),
             [PermissionKeys.CanReverseFinanceEntry] = async who => await books.Ledger(l => l.Reverse(company, posted, new() { RequestId = Guid.NewGuid(), Date = Day, Reason = "X" }, who)),
         };
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView")).Order(), writes.Keys.Order());
+        // The keys for facts, rules and practice companies are covered in FinanceEventTests.
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !new[] { "Waiting", "Posting", "Sample", "Practice" }.Any(key.Contains)).Order(), writes.Keys.Order());
         foreach (var (key, write) in writes)
         {
             var person = await books.Person(Keys.Where(other => other != key).ToArray());
@@ -205,12 +206,13 @@ public class FinanceLedgerTests
     [Fact]
     public void Every_address_names_one_registered_key_and_sits_behind_the_switch()
     {
-        var actions = typeof(FinanceLedgerController).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        Type[] controllers = [typeof(FinanceLedgerController), typeof(FinanceEventsController)];
+        var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(19, Keys.Length);
+        Assert.Equal(28, Keys.Length);
         Assert.Equal(Keys.Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
-        Assert.Equal(typeof(FinanceLedgerSwitchFilter), typeof(FinanceLedgerController).GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType);
+        Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
         Assert.False(new FinanceLedgerOptions().Enabled);
     }
 

@@ -1,5 +1,9 @@
+using System.Linq.Expressions;
+using System.Text.Json;
 using DOMAIN.Entities.FinanceLedger;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace INFRASTRUCTURE.Context;
 
@@ -13,8 +17,37 @@ public partial class ApplicationDbContext
     public DbSet<FinanceEntry> FinanceEntries => Set<FinanceEntry>();
     public DbSet<FinanceEntryLine> FinanceEntryLines => Set<FinanceEntryLine>();
 
+    public DbSet<FinanceEvent> FinanceEvents => Set<FinanceEvent>();
+    public DbSet<FinancePostingRule> FinancePostingRules => Set<FinancePostingRule>();
+
+    /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
+    private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
+        row.Property(list).HasColumnType("jsonb").HasConversion(
+            items => JsonSerializer.Serialize(items, JsonSerializerOptions.Web), text => JsonSerializer.Deserialize<List<TItem>>(text, JsonSerializerOptions.Web),
+            new ValueComparer<List<TItem>>((left, right) => JsonSerializer.Serialize(left, JsonSerializerOptions.Web) == JsonSerializer.Serialize(right, JsonSerializerOptions.Web),
+                items => JsonSerializer.Serialize(items, JsonSerializerOptions.Web).GetHashCode(), items => items.ToList()));
+
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
+        builder.Entity<FinanceEvent>(fact =>
+        {
+            KeepAsJson(fact, item => item.Amounts);
+            fact.HasIndex(item => new { item.CompanyId, item.SourceKey }).IsUnique();
+            fact.HasIndex(item => new { item.CompanyId, item.EffectKey }).IsUnique().HasFilter("\"Status\" = 1").HasDatabaseName("IX_FinanceEvents_OnePostedEffect");
+            fact.HasIndex(item => item.NextAttemptAt).HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceEvents_Due");
+            fact.HasIndex(item => new { item.CompanyId, item.Status, item.Date });
+            fact.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            fact.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            fact.HasOne(item => item.DismissedBy).WithMany().HasForeignKey(item => item.DismissedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinancePostingRule>(rule =>
+        {
+            KeepAsJson(rule, item => item.Lines);
+            rule.HasIndex(item => new { item.CompanyId, item.Type, item.Version }).IsUnique();
+            rule.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            rule.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            rule.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<FinanceCompany>(company =>
         {
             company.HasIndex(item => item.LegalName).IsUnique();
@@ -65,6 +98,9 @@ public partial class ApplicationDbContext
             entry.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             entry.HasOne(item => item.Period).WithMany().HasForeignKey(item => item.PeriodId).OnDelete(DeleteBehavior.Restrict);
             entry.HasOne(item => item.ReversesEntry).WithMany().HasForeignKey(item => item.ReversesEntryId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasIndex(item => item.EventId).IsUnique();
+            entry.HasOne(item => item.Event).WithMany().HasForeignKey(item => item.EventId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne(item => item.Rule).WithMany().HasForeignKey(item => item.RuleId).OnDelete(DeleteBehavior.Restrict);
             entry.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             entry.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
             entry.HasMany(item => item.Lines).WithOne(item => item.Entry).HasForeignKey(item => item.EntryId).OnDelete(DeleteBehavior.Restrict);

@@ -4582,6 +4582,9 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("EventId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("Number")
                         .HasColumnType("integer");
 
@@ -4599,6 +4602,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("ReversesEntryId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RuleId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -4608,12 +4614,17 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("DecidedById");
 
+                    b.HasIndex("EventId")
+                        .IsUnique();
+
                     b.HasIndex("PeriodId");
 
                     b.HasIndex("ReversesEntryId")
                         .IsUnique()
                         .HasDatabaseName("IX_FinanceEntries_OneLiveReversal")
                         .HasFilter("\"ReversesEntryId\" IS NOT NULL AND \"Status\" <> 2");
+
+                    b.HasIndex("RuleId");
 
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
@@ -4681,6 +4692,95 @@ namespace INFRASTRUCTURE.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Amounts")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DismissReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("DismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DismissedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EffectKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WaitReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DismissedById");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("IX_FinanceEvents_Due")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("CompanyId", "EffectKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinanceEvents_OnePostedEffect")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("CompanyId", "SourceKey")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "Status", "Date");
+
+                    b.ToTable("FinanceEvents");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePeriod", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4716,6 +4816,65 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("FinancePeriods");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePostingRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("DifferenceRole")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Lines")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Pack")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("CompanyId", "Type", "Version")
+                        .IsUnique();
+
+                    b.ToTable("FinancePostingRules");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceRate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4746,6 +4905,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("DecisionReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("QuoteCurrencyId")
                         .HasColumnType("uuid");
@@ -37803,6 +37965,11 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("DecidedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEvent", "Event")
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinancePeriod", "Period")
                         .WithMany()
                         .HasForeignKey("PeriodId")
@@ -37814,15 +37981,24 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("ReversesEntryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinancePostingRule", "Rule")
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Company");
 
                     b.Navigation("CreatedBy");
 
                     b.Navigation("DecidedBy");
 
+                    b.Navigation("Event");
+
                     b.Navigation("Period");
 
                     b.Navigation("ReversesEntry");
+
+                    b.Navigation("Rule");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceEntryLine", b =>
@@ -37859,6 +38035,32 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Rate");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceEvent", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DismissedBy")
+                        .WithMany()
+                        .HasForeignKey("DismissedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DismissedBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePeriod", b =>
                 {
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
@@ -37868,6 +38070,32 @@ namespace INFRASTRUCTURE.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinancePostingRule", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceRate", b =>

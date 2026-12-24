@@ -1,0 +1,94 @@
+using System.Text.Json;
+using APP.Utils;
+using DOMAIN.Entities.FinanceLedger;
+using INFRASTRUCTURE.Context;
+using Microsoft.EntityFrameworkCore;
+using SHARED;
+
+namespace APP.Services.FinanceLedger;
+
+/// <summary>An invented story for one kind of business: facts, not finished entries, so it goes through the same rules as real work.</summary>
+public sealed record FinanceSample(string Industry, List<FinanceSampleRate> Rates, List<FinanceSampleEvent> Events)
+{
+    public static readonly IReadOnlyDictionary<string, FinanceSample> All = Read();
+
+    private static Dictionary<string, FinanceSample> Read()
+    {
+        var assembly = typeof(FinanceSample).Assembly;
+        return assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinanceSamples/")).Select(name =>
+        {
+            using var file = assembly.GetManifestResourceStream(name)!;
+            return JsonSerializer.Deserialize<FinanceSample>(file, FinancePacks.FileOptions);
+        }).ToDictionary(sample => sample.Industry);
+    }
+}
+
+/// <summary>Months count from the company's first period. One of the two rates is given.</summary>
+public sealed record FinanceSampleRate(int Month, int Day, decimal? OtherForOneLedger = null, decimal? LedgerForOneOther = null);
+public sealed record FinanceSampleEvent(FinanceEventType Type, int Month, int Day, string Reference, string Description, List<FinanceSampleAmount> Amounts);
+public sealed record FinanceSampleAmount(string Name, decimal Amount, bool InOther = false);
+
+/// <summary>Fills a practice company with its sample story, and empties one again. Neither can touch an official company.</summary>
+public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents events)
+{
+    private static readonly Error NotPractice = Error.Conflict("FinanceLedger.NotPractice", "Only a practice company can do this.");
+
+    public Task<Result<int>> LoadSample(Guid companyId, LoadFinanceSampleRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<int>(db, PermissionKeys.CanLoadFinanceSampleData, actor, companyId, async () =>
+        {
+            var company = await db.FinanceCompanies.AsNoTracking().Include(item => item.Periods).SingleAsync(item => item.Id == companyId);
+            if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
+            if (company.IndustryPack is null || !FinanceSample.All.TryGetValue(company.IndustryPack, out var sample))
+                return Error.Conflict("FinanceLedger.Sample", "There is a sample only for a company that uses an industry pack.");
+            if (!await db.FinancePostingRules.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved))
+                return Error.Conflict("FinanceLedger.Sample", "This company has no posting rules yet. Apply the newest industry pack first.");
+            if (await db.FinanceEvents.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceEntries.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceRates.AnyAsync(item => item.CompanyId == companyId))
+                return Error.Conflict("FinanceLedger.Sample", "The sample needs an empty company. Reset this one first, or create another.");
+            var other = request.OtherCurrencyId;
+            if (other == company.LedgerCurrencyId || !await db.Currencies.AnyAsync(item => item.Id == other))
+                return Error.Validation("FinanceLedger.Currency", "Choose a second currency, different from the one the books are kept in.");
+            var first = company.Periods.Min(item => item.StartDate);
+            DateOnly Day(int month, int day) => first.AddMonths(month - 1).AddDays(Math.Min(day, DateTime.DaysInMonth(first.AddMonths(month - 1).Year, first.AddMonths(month - 1).Month)) - 1);
+            var now = DateTime.UtcNow;
+            db.FinanceRates.AddRange(sample.Rates.Select(item => new FinanceRate
+            {
+                Id = Guid.NewGuid(), CompanyId = companyId, Date = Day(item.Month, item.Day), Source = "Sample story, an invented rate", IsSample = true,
+                BaseCurrencyId = item.LedgerForOneOther is null ? company.LedgerCurrencyId : other, QuoteCurrencyId = item.LedgerForOneOther is null ? other : company.LedgerCurrencyId,
+                Rate = item.LedgerForOneOther ?? item.OtherForOneLedger!.Value, Status = FinanceDecision.Approved, CreatedAt = now, CreatedById = actor, DecidedAt = now,
+            }));
+            await db.SaveChangesAsync();
+            for (var i = 0; i < sample.Events.Count; i++)
+            {
+                var item = sample.Events[i];
+                await events.Record(new FinanceEvent
+                {
+                    CompanyId = companyId, Type = item.Type, SourceKey = $"sample:{item.Reference}", EffectKey = $"sample:{item.Reference}", Date = Day(item.Month, item.Day),
+                    Reference = item.Reference, Description = item.Description, CreatedAt = now.AddMilliseconds(i), NextAttemptAt = now, CreatedById = actor,
+                    Amounts = item.Amounts.Select(amount => new FinanceEventAmount { Name = amount.Name, Amount = amount.Amount, CurrencyId = amount.InOther ? other : company.LedgerCurrencyId }).ToList(),
+                });
+            }
+            return sample.Events.Count;
+        });
+
+    /// <summary>
+    /// Removes every entry, rate and fact of a practice company and opens its months again. Accounts, rules, settings and
+    /// people stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// </summary>
+    public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
+        {
+            var company = await db.FinanceCompanies.Include(item => item.Periods).SingleAsync(item => item.Id == companyId);
+            if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
+            var id = companyId.ToString();
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinanceEntryLines.Where(item => item.Entry.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceEntries.Where(item => item.CompanyId == companyId && item.ReversesEntryId != null).ExecuteDeleteAsync();
+            await db.FinanceEntries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceEvents.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            company.LastEntryNumber = 0;
+            foreach (var period in company.Periods) period.Status = FinancePeriodStatus.Open;
+            await db.SaveChangesAsync();
+            return companyId;
+        });
+}

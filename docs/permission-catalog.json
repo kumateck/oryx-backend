@@ -2255,6 +2255,69 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanLoadFinanceSampleData",
+    "name": "Can Load Finance Sample Data",
+    "description": "Allows the user to  load finance sample data."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanResetFinancePracticeCompany",
+    "name": "Can Reset Finance Practice Company",
+    "description": "Allows the user to  reset finance practice company."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanViewFinancePostingRules",
+    "name": "Can View Finance Posting Rules",
+    "description": "Allows the user to  view finance posting rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanCreateFinancePostingRule",
+    "name": "Can Create Finance Posting Rule",
+    "description": "Allows the user to  create finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanApproveFinancePostingRule",
+    "name": "Can Approve Finance Posting Rule",
+    "description": "Allows the user to  approve finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanRejectFinancePostingRule",
+    "name": "Can Reject Finance Posting Rule",
+    "description": "Allows the user to  reject finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanViewFinanceWaitingEvents",
+    "name": "Can View Finance Waiting Events",
+    "description": "Allows the user to  view finance waiting events."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanRetryFinanceWaitingEvent",
+    "name": "Can Retry Finance Waiting Event",
+    "description": "Allows the user to  retry finance waiting event."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanDismissFinanceWaitingEvent",
+    "name": "Can Dismiss Finance Waiting Event",
+    "description": "Allows the user to  dismiss finance waiting event."
+  },
+  {
+    "module": "Finance",
     "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",

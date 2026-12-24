@@ -32,12 +32,15 @@ public static class FinancePacks
         CreatedAt = DateTime.UtcNow, CreatedById = actor,
     };
 
+    /// <summary>Data files name every choice in words and may not hold a field ORYX does not know.</summary>
+    internal static JsonSerializerOptions FileOptions => new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(null, allowIntegerValues: false) }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
     private static List<FinancePackDto> Read()
     {
-        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
-        {
-            Converters = { new JsonStringEnumConverter(null, allowIntegerValues: false) }, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        };
+        var options = FileOptions;
         var assembly = typeof(FinancePacks).Assembly;
         return assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinancePacks/")).Order().Select(name =>
         {

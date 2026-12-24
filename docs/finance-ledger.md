@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 and 2): companies, their setup, accounts, exchange rates,
-entries, reversals and the trial balance. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 3): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -30,6 +30,36 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
 
+## Facts, rules and automatic entries
+
+A **fact** (`FinanceEvents`) says what happened in daily work: the kind, the date, the source document and its amounts. A **posting rule** says which
+accounts one kind of fact debits and credits, from a date. A background worker turns each fact into a posted entry.
+
+- Daily work calls `FinanceEvents.Record` inside its own transaction, so the fact and the work are saved or lost together. Recording checks no account,
+  rate or rule, so a finance setup problem never stops daily work. **No daily screen calls it yet**; only the sample story does. While the ledger
+  is off, nothing is saved.
+- `SourceKey` names the source action and gives one fact, however often it is sent. `EffectKey` names the business effect: when two actions describe the
+  same effect, only one is posted. Both are unique indexes.
+- The entry, its number and the fact's posted mark are saved together or not at all. Several API servers may run the worker: each fact is posted
+  under the company's lock.
+- A fact that cannot be posted **waits with the reason**: no approved rate, no account for a use, no rule, a closed month. The others go on. It is tried
+  again after 5, 10, 20, 40 and then every 60 minutes, and at once when a rate, a rule, an account or a pack is settled. A person can retry it, or set it
+  aside with a reason; it stays on record and can be brought back.
+- An automatic entry has no approver: the approved rule stands in for the second person. The entry names the fact and the rule version.
+- A decided rule never changes. A correction is the next version, prepared by one person, approved by another, and used for facts dated from its first
+  day. What is already posted stays. A rule must balance by its shape, or name the use that takes the difference, such as exchange differences.
+- Pack version 2 (Pharmaceutical manufacturer, Trading company) carries the first rules. A company that started from version 1 gets them by applying
+  the newer version; a kind of fact it already has a rule for is left alone. In a practice company these rules need no approver. **No accountant has
+  checked them.**
+
+## Practice company: sample and reset
+
+`Samples/` holds one invented story for each industry pack, as facts and rates, not finished entries. `POST companies/{id}/sample` saves them in an empty
+practice company and the worker posts them. The pharmaceutical story is example 1 of the plan and must end in its exact balances.
+
+`POST companies/{id}/reset` removes every entry, rate and fact of one practice company, reopens its months and starts its numbers again. Accounts, rules,
+settings and people stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
+
 ## Readiness check
 
 `GET companies/{id}/readiness` reads only and stops nothing. Each check is ready, needs attention or missing; a company is ready when nothing is missing.
@@ -44,6 +74,8 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
 | People for entries and rates | Nobody can prepare or approve, or one person alone does both | Someone can do both |
 | Rates | No usable approved rate for the invoice or tax currency | |
 | First entry | | Nothing is posted |
+| Posting rules | A rule uses a use that has no account | There are no rules |
+| Waiting facts | | A fact cannot be posted yet |
 
 ## Entries
 
@@ -65,7 +97,8 @@ The client sends a `requestId` with each new entry, so a form sent twice makes o
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
-the exact opposite. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
+and kind. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -74,11 +107,13 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 
 | Submodule | Keys |
 | --- | --- |
-| Ledger Companies | `CanViewFinanceCompanies`, `CanCreateFinanceCompany`, `CanEditFinanceCompanySettings`, `CanAssignFinanceCompanyAccess` |
+| Ledger Companies | `CanViewFinanceCompanies`, `CanCreateFinanceCompany`, `CanEditFinanceCompanySettings`, `CanAssignFinanceCompanyAccess`, `CanLoadFinanceSampleData`, `CanResetFinancePracticeCompany` |
 | Ledger Accounts | `CanViewFinanceAccounts`, `CanCreateFinanceAccount`, `CanEditFinanceAccount`, `CanCloseFinanceAccount`, `CanEditFinanceAccountRoles` |
 | Ledger Exchange Rates | `CanViewFinanceRates`, `CanCreateFinanceRate`, `CanApproveFinanceRate`, `CanRejectFinanceRate` |
 | Ledger Entries | `CanViewFinanceEntries`, `CanCreateFinanceEntry`, `CanApproveFinanceEntry`, `CanRejectFinanceEntry`, `CanReverseFinanceEntry` |
 | Ledger Statements | `CanViewFinanceStatements` |
+| Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
+| Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
 ## Tests
 
@@ -87,5 +122,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, sample data, statements beyond the trial balance, open items, stock value, posting from daily work, closing a month,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, statements beyond the trial balance, open items, stock value, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

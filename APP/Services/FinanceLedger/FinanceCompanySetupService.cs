@@ -50,8 +50,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             if (company.Version != request.Version || pack.Version != request.PackVersion) return Changed;
             var change = await Change(companyId, pack);
             db.FinanceAccounts.AddRange(change.Added.Select(item => FinancePacks.Account(companyId, item, actor)));
+            db.FinancePostingRules.AddRange(await FinancePostingRules.Missing(db, companyId, pack, await db.FinancePeriods.Where(item => item.CompanyId == companyId).MinAsync(item => item.StartDate), actor));
             FinancePacks.Record(company, pack);
             await Save(company, actor);
+            await FinanceEvents.TryWaitingNow(db, companyId);
             return change;
         });
 
@@ -70,6 +72,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
             if (reason is null) change.Added.Add(item);
             else change.Skipped.Add(new() { Number = item.Number, Name = item.Name, Reason = reason });
         }
+        change.RulesAdded = (await FinancePostingRules.Missing(db, companyId, pack, default, default)).Select(item => item.Type).ToList();
         return change;
     }
 
@@ -103,6 +106,10 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.Add(await db.FinanceEntries.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceEntryStatus.Posted)
             ? Check(FinanceCheckCode.FirstEntry, FinanceCheckState.Ready, "At least one entry is posted.")
             : Check(FinanceCheckCode.FirstEntry, FinanceCheckState.Attention, "Nothing is posted yet. Enter the opening balances first, unless the company starts from zero."));
+        checks.Add(await PostingRules(company, today));
+        var waiting = await db.FinanceEvents.CountAsync(item => item.CompanyId == companyId && item.Status == FinanceEventStatus.Waiting && item.Attempts > 0);
+        checks.Add(waiting == 0 ? Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Ready, "No fact is waiting for something.")
+            : Check(FinanceCheckCode.WaitingFacts, FinanceCheckState.Attention, $"{waiting} {(waiting == 1 ? "fact waits" : "facts wait")} and cannot be posted yet. Each one says why."));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 
@@ -144,6 +151,23 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         var missing = pack.Accounts.Where(item => item.Role is not null && !held.Contains(item.Role)).Select(item => item.Name).ToList();
         return missing.Count == 0 ? Check(FinanceCheckCode.AccountUses, FinanceCheckState.Ready, "Every use this company needs has an account.")
             : Check(FinanceCheckCode.AccountUses, FinanceCheckState.Missing, $"No account is set for: {string.Join(", ", missing)}.");
+    }
+
+    private async Task<FinanceCheckDto> PostingRules(FinanceCompany company, DateOnly today)
+    {
+        var rules = await db.FinancePostingRules.AsNoTracking().Where(item => item.CompanyId == company.Id && item.Status == FinanceDecision.Approved).ToListAsync();
+        if (rules.Count == 0)
+            return Check(FinanceCheckCode.PostingRules, FinanceCheckState.Attention, "There are no posting rules, so ORYX writes no entry by itself. Apply an industry pack, or prepare the rules.");
+        var held = await db.FinanceAccounts.Where(item => item.CompanyId == company.Id && item.Role != null).Select(item => item.Role!.Value).ToListAsync();
+        // The versions that apply today or later; an older one is only history.
+        var used = rules.GroupBy(item => item.Type).SelectMany(versions =>
+        {
+            var current = versions.Where(item => item.FromDate <= today).OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefault();
+            return versions.Where(item => item == current || item.FromDate > today);
+        });
+        var missing = used.SelectMany(rule => rule.Lines.Select(line => line.Role).Concat(rule.DifferenceRole is { } role ? [role] : [])).Distinct().Except(held).Order().ToList();
+        return missing.Count == 0 ? Check(FinanceCheckCode.PostingRules, FinanceCheckState.Ready, "Every posting rule finds its accounts.")
+            : Check(FinanceCheckCode.PostingRules, FinanceCheckState.Missing, $"Posting rules find no account for: {string.Join(", ", missing.Select(role => FinanceEventTypes.Words(role)))}.");
     }
 
     private sealed record Duty(Guid UserId, string Name, string Key);

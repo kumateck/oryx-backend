@@ -1,0 +1,110 @@
+{
+  "industry": "trading",
+  "rates": [
+    {
+      "month": 1,
+      "day": 5,
+      "ledgerForOneOther": 12
+    },
+    {
+      "month": 2,
+      "day": 10,
+      "ledgerForOneOther": 12.5
+    }
+  ],
+  "events": [
+    {
+      "type": "MoneyIntroduced",
+      "month": 1,
+      "day": 2,
+      "reference": "SAMPLE-01",
+      "description": "Owners pay in the opening money",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 50000
+        }
+      ]
+    },
+    {
+      "type": "GoodsReceived",
+      "month": 1,
+      "day": 5,
+      "reference": "SAMPLE-02",
+      "description": "100 units bought at 10.00 in the other currency",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 1000,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "SupplierInvoiced",
+      "month": 1,
+      "day": 5,
+      "reference": "SAMPLE-03",
+      "description": "Supplier invoice for the 100 units",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 1000,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "GoodsDelivered",
+      "month": 1,
+      "day": 20,
+      "reference": "SAMPLE-04",
+      "description": "60 units sold at 200.00",
+      "amounts": [
+        {
+          "name": "sales",
+          "amount": 12000
+        },
+        {
+          "name": "cost",
+          "amount": 7200
+        }
+      ]
+    },
+    {
+      "type": "SupplierPaid",
+      "month": 2,
+      "day": 10,
+      "reference": "SAMPLE-05",
+      "description": "Supplier paid at a newer exchange rate",
+      "amounts": [
+        {
+          "name": "settled",
+          "amount": 12000
+        },
+        {
+          "name": "paid",
+          "amount": 1000,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "CustomerPaid",
+      "month": 2,
+      "day": 15,
+      "reference": "SAMPLE-06",
+      "description": "Customer pays the invoice",
+      "amounts": [
+        {
+          "name": "received",
+          "amount": 12000
+        },
+        {
+          "name": "settled",
+          "amount": 12000
+        }
+      ]
+    }
+  ]
+}
