@@ -68,6 +68,8 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    // From daily work.
+    StockFound = 20, CustomerCredited = 21, CustomerCreditCancelled = 22, PurchaseCostWithdrawn = 23,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

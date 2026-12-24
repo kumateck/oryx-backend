@@ -1093,6 +1093,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
+        KeepFinanceDailyFacts();
         return base.SaveChanges();
     }
 
@@ -1113,6 +1114,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
+        await KeepFinanceDailyFactsAsync(cancellationToken);
         return await base.SaveChangesAsync(cancellationToken);
     }
 
@@ -1300,6 +1302,7 @@ public partial class ApplicationDbContext(
         ConfigureLandedCosts(modelBuilder);
         ConfigureCreditNotes(modelBuilder);
         ConfigureFinanceLedger(modelBuilder);
+        ConfigureFinanceDaily(modelBuilder);
         ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);
