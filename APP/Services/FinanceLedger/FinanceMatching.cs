@@ -48,11 +48,15 @@ internal static class FinanceMatching
     /// <summary>The uses whose accounts hold balances of customers, suppliers and staff.</summary>
     public static bool Holds(FinanceAccountRole? role) =>
         role is FinanceAccountRole.Customers or FinanceAccountRole.Suppliers or FinanceAccountRole.OtherCreditors or FinanceAccountRole.SupplierClaims
-            or FinanceAccountRole.StaffClaims or FinanceAccountRole.StaffAdvances;
+            or FinanceAccountRole.StaffClaims or FinanceAccountRole.StaffAdvances
+            || HoldsPayroll(role);
+
+    /// <summary>The uses whose accounts hold what payroll leaves open: debts to staff and to each body, and loans to staff.</summary>
+    public static bool HoldsPayroll(FinanceAccountRole? role) => role is { } use && FinanceEventTypes.PayrollDebts.ContainsKey(use);
 
     /// <summary>The side a bill, an invoice or a claim is on. The other side is money or a credit.</summary>
     public static FinanceSide DocumentSide(FinanceAccountRole role) =>
-        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims or FinanceAccountRole.StaffAdvances ? FinanceSide.Debit : FinanceSide.Credit;
+        role is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims or FinanceAccountRole.StaffAdvances or FinanceAccountRole.StaffLoans ? FinanceSide.Debit : FinanceSide.Credit;
 
     public static Task<List<FinanceItemState>> Items(ApplicationDbContext db, Guid companyId, IReadOnlyCollection<Guid> lines) =>
         States(db, companyId, item => item.Where(line => lines.Contains(line.Id)));

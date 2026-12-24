@@ -130,6 +130,9 @@ public enum FinanceAccountRole
     /// <summary>No account has this use. In a posting rule it means the account the document names, such as that of an expense type or a project.</summary>
     NamedAccount = 79,
     AssetCost = 55, AccumulatedDepreciation, IntangibleAssets, RightOfUseAssets, LeaseLiabilities, RevaluationReserve, DepreciationExpense, AssetGainsAndLosses, LeaseInterest, LeaseRent,
+    // Payroll. All but the last three hold open items: what is owed to staff and to each body, and what staff owe.
+    NetPayOwed = 80, StaffIncomeTax = 81, SocialSecurity = 82, SecondPension = 83, ThirdPension = 84, OtherPayDeductions = 85, StaffLoans = 86,
+    LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

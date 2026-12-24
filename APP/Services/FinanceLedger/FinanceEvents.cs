@@ -108,6 +108,12 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             if (planned.IsFailure) return planned.Error;
             if (planned.Value.Amounts.Count > 0) (expense, amounts) = (planned.Value, planned.Value.Amounts);
         }
+        else if (FinancePayrollPosting.Handles(fact.Type))
+        {
+            var worth = await new FinancePayrollPosting(db, ledger).Amounts(company, fact, amounts);
+            if (worth.IsFailure) return worth.Error;
+            amounts = worth.Value;
+        }
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
 
@@ -124,6 +130,13 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         var found = await Named(companyId, fact);
         if (found.IsFailure) return found.Error;
         var named = found.Value;
+        if (fact.Type == FinanceEventType.PayrollDebtPaid)
+        {
+            // One payroll makes debts to several; this payment is for one of them.
+            var paid = FinancePayrollPosting.OfOneBody(named, await db.FinanceParties.Where(item => item.CompanyId == companyId && item.Key == fact.PartyKey).Select(item => (Guid?)item.Id).FirstOrDefaultAsync(), amounts);
+            if (paid.IsFailure) return paid.Error;
+            named = paid.Value;
+        }
         var who = await Party(companyId, fact, named.SelectMany(item => item.Items).FirstOrDefault()?.PartyId);
         var asked = await Taxed(company, fact, rule, who, accounts);
         if (asked.IsFailure) return asked.Error;
@@ -134,8 +147,12 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         foreach (var line in rule.Lines)
             foreach (var amount in amounts.Where(item => item.Name == line.Amount))
             {
-                var account = line.Role == FinanceAccountRole.NamedAccount ? chosen.GetValueOrDefault(amount.AccountId ?? Guid.Empty) : accounts.GetValueOrDefault(line.Role);
+                // A line for the account a document names takes that one. For other facts a chosen account stands in for the one of the use.
+                var account = line.Role == FinanceAccountRole.NamedAccount ? chosen.GetValueOrDefault(amount.AccountId ?? Guid.Empty)
+                    : amount.AccountId is { } other && rule.Lines.All(item => item.Role != FinanceAccountRole.NamedAccount || item.Amount != amount.Name)
+                        ? await db.FinanceAccounts.AsNoTracking().FirstOrDefaultAsync(item => item.CompanyId == companyId && item.Id == other) : accounts.GetValueOrDefault(line.Role);
                 if (account is null) return NoAccount(line.Role);
+                var (from, partyId) = (lines.Count, amount.PartyKey is null ? who : await Party(companyId, new() { PartyKey = amount.PartyKey, PartyName = amount.PartyName, CreatedById = fact.CreatedById }, null));
                 var holds = account.Control is not null;
                 var left = amount.Amount;
                 if (holds && named.Count > 0)
@@ -157,7 +174,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                         CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note,
                     });
                 else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left, Note = amount.Note });
-                foreach (var item in lines.Where(item => holds && item.AccountId == account.Id)) (item.PartyId, item.Document, item.DueDate) = (who, fact.Reference, fact.DueDate);
+                foreach (var item in lines.Skip(from).Where(_ => holds)) (item.PartyId, item.Document, item.DueDate) = (partyId, fact.Reference, amount.DueDate ?? fact.DueDate);
             }
         foreach (var (tax, line) in open)
             foreach (var part in tax.Parts.Where(tax.Posts))
@@ -328,7 +345,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
     /// <summary>One document is one open item, however many cost lines a rule splits it into. The ledger amounts are added, not converted again.</summary>
     internal static void OneItemEach(FinanceEntry entry, HashSet<FinanceEntryLine> keep, HashSet<Guid> holding)
     {
-        foreach (var same in entry.Lines.Where(line => holding.Contains(line.AccountId) && !keep.Contains(line)).GroupBy(line => (line.AccountId, line.CurrencyId, line.Debit > 0)).Where(group => group.Count() > 1).ToList())
+        foreach (var same in entry.Lines.Where(line => holding.Contains(line.AccountId) && !keep.Contains(line)).GroupBy(line => (line.AccountId, line.PartyId, line.CurrencyId, line.Debit > 0)).Where(group => group.Count() > 1).ToList())
         {
             var first = same.First();
             (first.Debit, first.Credit, first.CurrencyAmount) = (same.Sum(line => line.Debit), same.Sum(line => line.Credit), same.Sum(line => line.CurrencyAmount));

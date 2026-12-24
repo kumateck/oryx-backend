@@ -3333,6 +3333,118 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanViewFinancePayroll",
+    "name": "Can View Finance Payroll",
+    "description": "Allows the user to  view finance payroll."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanImportFinancePayrollRun",
+    "name": "Can Import Finance Payroll Run",
+    "description": "Allows the user to  import finance payroll run."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanUploadFinancePayrollSheet",
+    "name": "Can Upload Finance Payroll Sheet",
+    "description": "Allows the user to  upload finance payroll sheet."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanApproveFinancePayroll",
+    "name": "Can Approve Finance Payroll",
+    "description": "Allows the user to  approve finance payroll."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanRejectFinancePayroll",
+    "name": "Can Reject Finance Payroll",
+    "description": "Allows the user to  reject finance payroll."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanViewFinancePayrollDebts",
+    "name": "Can View Finance Payroll Debts",
+    "description": "Allows the user to  view finance payroll debts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanViewFinancePayrollMapping",
+    "name": "Can View Finance Payroll Mapping",
+    "description": "Allows the user to  view finance payroll mapping."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanEditFinancePayrollMapping",
+    "name": "Can Edit Finance Payroll Mapping",
+    "description": "Allows the user to  edit finance payroll mapping."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanEditFinancePayrollPrivacy",
+    "name": "Can Edit Finance Payroll Privacy",
+    "description": "Allows the user to  edit finance payroll privacy."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanApproveFinancePayrollPrivacy",
+    "name": "Can Approve Finance Payroll Privacy",
+    "description": "Allows the user to  approve finance payroll privacy."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanRejectFinancePayrollPrivacy",
+    "name": "Can Reject Finance Payroll Privacy",
+    "description": "Allows the user to  reject finance payroll privacy."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanViewFinanceStaffProvisions",
+    "name": "Can View Finance Staff Provisions",
+    "description": "Allows the user to  view finance staff provisions."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanCreateFinanceStaffProvision",
+    "name": "Can Create Finance Staff Provision",
+    "description": "Allows the user to  create finance staff provision."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanApproveFinanceStaffProvision",
+    "name": "Can Approve Finance Staff Provision",
+    "description": "Allows the user to  approve finance staff provision."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanRejectFinanceStaffProvision",
+    "name": "Can Reject Finance Staff Provision",
+    "description": "Allows the user to  reject finance staff provision."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Payroll",
+    "key": "CanViewFinanceLabourCost",
+    "name": "Can View Finance Labour Cost",
+    "description": "Allows the user to  view finance labour cost."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",

@@ -122,6 +122,9 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.CorrectsId != null).ExecuteDeleteAsync();
+            await db.FinancePayrolls.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceStaffProvisions.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

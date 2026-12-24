@@ -57,9 +57,13 @@ public class FinanceEventAmount
     public string Name { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal Amount { get; set; }
-    /// <summary>The account the document names, for a rule line with the use <see cref="FinanceAccountRole.NamedAccount"/>.</summary>
+    /// <summary>The account the source chose for this amount. A rule line with the use <see cref="FinanceAccountRole.NamedAccount"/> takes it; without such a line it stands in for the account that has the use in the rule.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? AccountId { get; set; }
-    /// <summary>What it is for, kept on the line of the entry.</summary>
+    /// <summary>Who this amount is owed to, when one fact makes debts to several.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyKey { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string PartyName { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateOnly? DueDate { get; set; }
+    /// <summary>Written on the entry line, such as the department.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; set; }
 }
 
@@ -87,6 +91,7 @@ public enum FinanceEventType
     StaffClaimApproved = 100, StaffAdvancePaid = 101, StaffAdvanceReturned = 102, StaffClaimPaid = 103, PettyCashSpent = 104, PettyCashMoved = 105,
     PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
     AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
+    PayrollApproved = 110, PayrollDebtPaid = 111, PayrollDebtDifference = 112, StaffProvisionSet = 113,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

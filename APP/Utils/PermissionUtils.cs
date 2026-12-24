@@ -1687,6 +1687,38 @@ public static class PermissionKeys
     public const string CanRejectFinanceLeaseInterest = "CanRejectFinanceLeaseInterest";
     /// <summary>See the lease figures for the notes of the statements.</summary>
     public const string CanViewFinanceLeaseReport = "CanViewFinanceLeaseReport";
+    /// <summary>See payrolls in a company's books, as totals only.</summary>
+    public const string CanViewFinancePayroll = "CanViewFinancePayroll";
+    /// <summary>Bring an approved ORYX payroll run into a company's books. Another person approves it.</summary>
+    public const string CanImportFinancePayrollRun = "CanImportFinancePayrollRun";
+    /// <summary>Bring payroll totals into a company's books from a sheet. Another person approves it.</summary>
+    public const string CanUploadFinancePayrollSheet = "CanUploadFinancePayrollSheet";
+    /// <summary>Approve a payroll for a company's books, brought in by another person.</summary>
+    public const string CanApproveFinancePayroll = "CanApproveFinancePayroll";
+    /// <summary>Reject a payroll that waits for a company's books.</summary>
+    public const string CanRejectFinancePayroll = "CanRejectFinancePayroll";
+    /// <summary>See what a company still owes to staff, tax, social security and pension bodies, and what staff owe, as totals.</summary>
+    public const string CanViewFinancePayrollDebts = "CanViewFinancePayrollDebts";
+    /// <summary>See which accounts pay items and departments go to.</summary>
+    public const string CanViewFinancePayrollMapping = "CanViewFinancePayrollMapping";
+    /// <summary>Choose which accounts pay items and departments go to.</summary>
+    public const string CanEditFinancePayrollMapping = "CanEditFinancePayrollMapping";
+    /// <summary>Ask for another number of people a payroll figure must stand for. Another person approves it.</summary>
+    public const string CanEditFinancePayrollPrivacy = "CanEditFinancePayrollPrivacy";
+    /// <summary>Approve a change of the fewest people a payroll figure may stand for, asked for by another person.</summary>
+    public const string CanApproveFinancePayrollPrivacy = "CanApproveFinancePayrollPrivacy";
+    /// <summary>Reject a change of the fewest people a payroll figure may stand for.</summary>
+    public const string CanRejectFinancePayrollPrivacy = "CanRejectFinancePayrollPrivacy";
+    /// <summary>See what is set aside for leave and the end of service, as totals.</summary>
+    public const string CanViewFinanceStaffProvisions = "CanViewFinanceStaffProvisions";
+    /// <summary>Enter what is owed for leave or the end of service. Another person approves it.</summary>
+    public const string CanCreateFinanceStaffProvision = "CanCreateFinanceStaffProvision";
+    /// <summary>Approve an amount for leave or the end of service entered by another person.</summary>
+    public const string CanApproveFinanceStaffProvision = "CanApproveFinanceStaffProvision";
+    /// <summary>Reject an amount for leave or the end of service.</summary>
+    public const string CanRejectFinanceStaffProvision = "CanRejectFinanceStaffProvision";
+    /// <summary>Compare the actual cost of production labour with the approved rates.</summary>
+    public const string CanViewFinanceLabourCost = "CanViewFinanceLabourCost";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3553,6 +3585,22 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanApproveFinanceLeaseInterest);
         addPermission(PermissionModules.Finance, "Ledger Lease Interest", PermissionKeys.CanRejectFinanceLeaseInterest);
         addPermission(PermissionModules.Finance, "Ledger Lease Reports", PermissionKeys.CanViewFinanceLeaseReport);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinancePayroll);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanImportFinancePayrollRun);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanUploadFinancePayrollSheet);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinancePayroll);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanRejectFinancePayroll);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinancePayrollDebts);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinancePayrollMapping);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanEditFinancePayrollMapping);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanEditFinancePayrollPrivacy);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinancePayrollPrivacy);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanRejectFinancePayrollPrivacy);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinanceStaffProvisions);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanCreateFinanceStaffProvision);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinanceStaffProvision);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanRejectFinanceStaffProvision);
+        addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinanceLabourCost);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

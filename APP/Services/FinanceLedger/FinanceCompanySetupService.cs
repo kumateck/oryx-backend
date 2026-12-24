@@ -144,6 +144,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.AddRange(await FinanceExpenseSetup.Checks(db, companyId, today));
         checks.Add(await Months(companyId, FinanceAssetRunKind.Depreciation, FinanceCheckCode.AssetMonths, "depreciation", today));
         checks.Add(await Months(companyId, FinanceAssetRunKind.LeaseInterest, FinanceCheckCode.LeaseMonths, "lease interest", today));
+        checks.AddRange(await FinancePayrollSetup.Checks(db, companyId, today));
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 

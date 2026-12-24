@@ -25,6 +25,11 @@ public partial class ApplicationDbContext
     public DbSet<FinanceLot> FinanceLots => Set<FinanceLot>();
     public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
     public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
+    public DbSet<FinancePayroll> FinancePayrolls => Set<FinancePayroll>();
+    public DbSet<FinancePayItem> FinancePayItems => Set<FinancePayItem>();
+    public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
+    public DbSet<FinancePayrollGroupChange> FinancePayrollGroupChanges => Set<FinancePayrollGroupChange>();
+    public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
 
     public DbSet<FinanceCloseSignature> FinanceCloseSignatures => Set<FinanceCloseSignature>();
     public DbSet<FinancePeriodClosing> FinancePeriodClosings => Set<FinancePeriodClosing>();
@@ -41,6 +46,7 @@ public partial class ApplicationDbContext
     private static void ConfigureFinanceLedger(ModelBuilder builder)
     {
         ConfigureFinanceAssets(builder);
+        ConfigureFinancePayroll(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);
