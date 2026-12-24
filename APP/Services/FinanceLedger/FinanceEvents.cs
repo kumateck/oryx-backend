@@ -1,0 +1,317 @@
+using APP.Utils;
+using DOMAIN.Entities.FinanceLedger;
+using INFRASTRUCTURE.Context;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using SHARED;
+
+namespace APP.Services.FinanceLedger;
+
+/// <summary>Saves facts for finance, posts them by the approved rules, and lists the ones that wait. See docs/finance-ledger.md.</summary>
+public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService ledger, IOptions<FinanceLedgerOptions> options, ILogger<FinanceEvents> logger)
+{
+    private const string TryAgain = "ORYX could not post this yet and will try again.";
+    private static readonly Error NoFact = Error.NotFound("FinanceLedger.Fact", "The fact was not found.");
+    private static readonly int[] RetryMinutes = [5, 10, 20, 40, 60];
+
+    /// <summary>
+    /// Saves a fact in the caller's transaction, so the fact and the work it describes are kept or lost together. A fact
+    /// already saved for the same source action is left alone. It checks no account, rate or rule: that comes at posting.
+    /// </summary>
+    /// <returns>False when the source action already has its fact, or the ledger is switched off and nothing is kept.</returns>
+    public async Task<bool> Record(FinanceEvent fact)
+    {
+        if (!options.Value.Enabled) return false;
+        if (fact.Id == Guid.Empty) fact.Id = Guid.NewGuid();
+        if (fact.CreatedAt == default) fact.CreatedAt = DateTime.UtcNow;
+        if (fact.NextAttemptAt == default) fact.NextAttemptAt = fact.CreatedAt;
+        if (!db.Database.IsRelational())
+        {
+            if (await db.FinanceEvents.AnyAsync(item => item.CompanyId == fact.CompanyId && item.SourceKey == fact.SourceKey)) return false;
+            db.FinanceEvents.Add(fact); await db.SaveChangesAsync(); return true;
+        }
+        var amounts = System.Text.Json.JsonSerializer.Serialize(fact.Amounts, System.Text.Json.JsonSerializerOptions.Web);
+        var stock = fact.Stock is null ? null : System.Text.Json.JsonSerializer.Serialize(fact.Stock, System.Text.Json.JsonSerializerOptions.Web);
+        var settles = System.Text.Json.JsonSerializer.Serialize(fact.Settles, System.Text.Json.JsonSerializerOptions.Web);
+        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
+            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
+            ON CONFLICT ("CompanyId", "SourceKey") DO NOTHING
+            """) == 1;
+    }
+
+    /// <summary>Posts the next fact that is due, or notes why it must wait. False when nothing is due.</summary>
+    public async Task<bool> PostNext(DateTime now)
+    {
+        var due = await db.FinanceEvents.AsNoTracking().Where(item => item.Status == FinanceEventStatus.Waiting && item.NextAttemptAt <= now)
+            .OrderBy(item => item.NextAttemptAt).ThenBy(item => item.Date).ThenBy(item => item.CreatedAt).ThenBy(item => item.Id)
+            .Select(item => new { item.Id, item.CompanyId }).FirstOrDefaultAsync();
+        if (due is null) return false;
+        string reason;
+        try
+        {
+            var posted = await FinanceLedgerWork.Locked<bool>(db, due.CompanyId, () => Post(due.CompanyId, due.Id));
+            if (posted.IsSuccess) return true;
+            reason = posted.Errors[0].Description;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // One fact that cannot be posted must not hold up the others.
+            logger.LogError(error, "Finance fact {Fact} could not be posted", due.Id);
+            db.ChangeTracker.Clear();
+            reason = TryAgain;
+        }
+        await FinanceLedgerWork.Locked<bool>(db, due.CompanyId, async () =>
+        {
+            var fact = await db.FinanceEvents.SingleOrDefaultAsync(item => item.Id == due.Id);
+            if (fact is not { Status: FinanceEventStatus.Waiting }) return true;
+            fact.NextAttemptAt = now.AddMinutes(RetryMinutes[Math.Min(fact.Attempts, RetryMinutes.Length - 1)]);
+            fact.Attempts++; fact.WaitReason = reason.Length > 1000 ? reason[..1000] : reason;
+            await db.SaveChangesAsync();
+            return true;
+        });
+        db.ChangeTracker.Clear();
+        return true;
+    }
+
+    /// <summary>Posts one fact. The caller holds the company's lock.</summary>
+    internal async Task<Result<bool>> Post(Guid companyId, Guid id)
+    {
+        var fact = await db.FinanceEvents.SingleOrDefaultAsync(item => item.Id == id);
+        // Another worker may have posted it, or a reset removed it, while this one waited for the lock.
+        if (fact is not { Status: FinanceEventStatus.Waiting }) return true;
+        var what = FinanceEventTypes.Words(fact.Type);
+        var twin = await db.FinanceEvents.Where(item => item.CompanyId == companyId && item.EffectKey == fact.EffectKey && item.Status == FinanceEventStatus.Posted)
+            .Select(item => new { item.Reference, item.Description }).FirstOrDefaultAsync();
+        if (twin is not null) return Error.Conflict("FinanceLedger.Effect", $"This was already posted from {twin.Reference ?? twin.Description}. Set this one aside if it is the same thing.");
+        var rule = await db.FinancePostingRules.AsNoTracking()
+            .Where(item => item.CompanyId == companyId && item.Type == fact.Type && item.Status == FinanceDecision.Approved && item.FromDate <= fact.Date)
+            .OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefaultAsync();
+        if (rule is null) return Error.Conflict("FinanceLedger.Rule", $"There is no approved posting rule for {what} on {fact.Date:d MMMM yyyy}.");
+        var amounts = fact.Amounts.Where(item => item.Amount != 0).ToList();
+        var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
+        List<FinanceStockMove> moves = [];
+        if (fact.Stock is not null)
+        {
+            var costed = await Costed(company, fact, rule, amounts);
+            if (costed.IsFailure) return costed.Error;
+            (amounts, moves) = costed.Value;
+        }
+        if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
+            return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
+
+        if (FinanceEventTypes.Money(fact.Type) is { } money && amounts.All(item => item.Name != FinanceEventTypes.Settled))
+            amounts.AddRange(amounts.Where(item => item.Name == money).Select(item => new FinanceEventAmount { Name = FinanceEventTypes.Settled, Amount = item.Amount, CurrencyId = item.CurrencyId }).ToList());
+        else if (fact.Settles.Count > 0 && FinanceEventTypes.Money(fact.Type) is not null)
+            return Error.Conflict("FinanceLedger.Settles", "This payment names the documents it is for, so ORYX works out what it settles. It cannot also carry a settled amount.");
+
+        var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Role != null).ToDictionaryAsync(item => item.Role!.Value);
+        var found = await Named(companyId, fact);
+        if (found.IsFailure) return found.Error;
+        var named = found.Value;
+        var who = await Party(companyId, fact, named.SelectMany(item => item.Items).FirstOrDefault()?.PartyId);
+        var lines = new List<CreateFinanceEntryLineRequest>();
+        foreach (var line in rule.Lines)
+            foreach (var amount in amounts.Where(item => item.Name == line.Amount))
+            {
+                if (!accounts.TryGetValue(line.Role, out var account)) return NoAccount(line.Role);
+                var holds = account.Control is not null;
+                var left = amount.Amount;
+                if (holds && named.Count > 0)
+                {
+                    var settled = Settle(named, account.Id, line.Side, amount, company.LedgerDecimals);
+                    if (settled.IsFailure) return settled.Error;
+                    lines.AddRange(settled.Value.Lines);
+                    left = settled.Value.Left;
+                }
+                if (amount is FinanceCostedAmount known)
+                    // What takes cost away from a place goes on the other side of the rule.
+                    lines.Add(new FinanceSettledLine
+                    {
+                        AccountId = account.Id, Side = known.Amount > 0 ? line.Side : line.Side == FinanceSide.Debit ? FinanceSide.Credit : FinanceSide.Debit,
+                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId,
+                    });
+                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left });
+                foreach (var item in lines.Where(item => holds && item.AccountId == account.Id)) (item.PartyId, item.Document, item.DueDate) = (who, fact.Reference, fact.DueDate);
+            }
+        if (named.SelectMany(item => item.Items).Any(item => item.PartyId != who))
+            return Error.Conflict("FinanceLedger.Settles", "A document it names belongs to another customer or supplier.");
+        Guid? difference = null;
+        if (rule.DifferenceRole is { } role)
+        {
+            if (!accounts.TryGetValue(role, out var account)) return NoAccount(role);
+            difference = account.Id;
+        }
+        var composed = await ledger.Compose(companyId, fact.Id, fact.Date, fact.Description, lines, fact.CreatedById, difference);
+        if (composed.IsFailure) return composed.Error;
+        var entry = composed.Value;
+        (entry.EventId, entry.RuleId) = (fact.Id, rule.Id);
+        var settles = lines.Select((line, index) => (Line: line as FinanceSettledLine, Written: entry.Lines[index])).Where(item => item.Line?.Item is not null).ToList();
+        OneItemEach(entry, settles.Select(item => item.Written).Concat(entry.Lines.Skip(lines.Count)).ToHashSet(), accounts.Values.Where(item => item.Control is not null).Select(item => item.Id).ToHashSet());
+        if (moves.Count > 0 && await FinanceStockLedger.Refused(db, company, entry, moves) is { } misfit) return misfit;
+        db.FinanceEntries.Add(entry);
+        // The database accepts a new entry only as waiting, then checks everything when it becomes posted.
+        await db.SaveChangesAsync();
+        var counter = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
+        (entry.Number, entry.Status, entry.DecidedAt) = (++counter.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow);
+        await db.SaveChangesAsync();
+        (fact.Status, fact.WaitReason) = (FinanceEventStatus.Posted, null);
+        await db.SaveChangesAsync();
+        await FinanceStockLedger.Save(db, entry, moves);
+        foreach (var (line, written) in settles)
+        {
+            var took = written.Debit - written.Credit;
+            var currency = took > 0 ? line.Amount : -line.Amount;
+            var match = new FinanceMatch
+            {
+                CompanyId = companyId, EventId = fact.Id, CreatedById = fact.CreatedById, Date = line.Item.Earliest > entry.Date ? line.Item.Earliest : entry.Date,
+            };
+            if (await FinanceMatching.Save(db, match, [new(written.Id, took, currency), new(line.Item.Id, -took, -currency)]) is { } refused) return refused;
+        }
+        return true;
+    }
+
+    /// <summary>Works out what the goods of a fact are worth. The fact gives at most one amount: the bill, the receipt or the sale.</summary>
+    private async Task<Result<(List<FinanceEventAmount>, List<FinanceStockMove>)>> Costed(FinanceCompany company, FinanceEvent fact, FinancePostingRule rule, List<FinanceEventAmount> given)
+    {
+        if (given.Count > 1 || given.Any(item => item.Name != (fact.Type == FinanceEventType.GoodsDelivered ? "sales" : "value")))
+            return Error.Conflict("FinanceLedger.Stock", "This fact names its goods, so ORYX works out their cost. It cannot also carry amounts of cost.");
+        FinanceCostedAmount total = null;
+        if (given.SingleOrDefault() is { } amount)
+        {
+            var rate = await ledger.RateOn(company, amount.CurrencyId, fact.Date);
+            if (rate.IsFailure) return rate.Error;
+            total = new()
+            {
+                Name = amount.Name, CurrencyId = amount.CurrencyId, Amount = amount.Amount, RateId = rate.Value.Rate?.Id,
+                Ledger = FinanceLedgerService.InLedger(amount.Amount, amount.CurrencyId, rate.Value.Rate, company.LedgerDecimals),
+            };
+        }
+        var costed = await new FinanceStockCosting(db, company).Cost(fact, rule, total);
+        return costed.IsFailure ? costed.Error : (costed.Value.Amounts, costed.Value.Moves);
+    }
+
+    /// <summary>The open items a fact names, or why it must wait for one.</summary>
+    private async Task<Result<List<(FinanceEventSettles Wanted, List<FinanceItemState> Items)>>> Named(Guid companyId, FinanceEvent fact)
+    {
+        var named = new List<(FinanceEventSettles, List<FinanceItemState>)>();
+        foreach (var wanted in fact.Settles)
+        {
+            if (wanted.Amount <= 0) return Error.Conflict("FinanceLedger.Settles", "An amount it settles must be above zero.");
+            var source = await db.FinanceEvents.AsNoTracking().Where(item => item.CompanyId == companyId && item.SourceKey == wanted.SourceKey)
+                .Select(item => new { item.EffectKey, item.Reference }).FirstOrDefaultAsync();
+            var items = source is null ? [] : await FinanceMatching.States(db, companyId, lines => lines.Where(line => line.Entry.Event.CompanyId == companyId && line.Entry.Event.EffectKey == source.EffectKey));
+            if (items.Count == 0) return Error.Conflict("FinanceLedger.Settles", $"It is for {source?.Reference ?? wanted.SourceKey}, which is not posted yet.");
+            named.Add((wanted, items));
+        }
+        return named;
+    }
+
+    /// <summary>
+    /// Shares an amount over the documents it is for, each at the ledger amount it was recorded at. What they do not take is
+    /// left, and goes on the account as money not matched yet: a real payment is never held back because less was open.
+    /// </summary>
+    private static Result<(List<FinanceSettledLine> Lines, decimal Left)> Settle(List<(FinanceEventSettles Wanted, List<FinanceItemState> Items)> named, Guid account, FinanceSide side,
+        FinanceEventAmount amount, int decimals)
+    {
+        var lines = new List<FinanceSettledLine>();
+        var left = amount.Amount;
+        var items = named.SelectMany(item => item.Items.Select(state => (item.Wanted, State: state))).DistinctBy(item => item.State.Id)
+            .Where(item => item.State.AccountId == account && item.State.Signed > 0 == (side == FinanceSide.Credit)).ToList();
+        var other = items.Any(item => item.State.CurrencyId != amount.CurrencyId);
+        if (other && items.Any(item => item.State.CurrencyId == amount.CurrencyId))
+            return Error.Conflict("FinanceLedger.Settles", "It is for documents in different currencies. Each currency needs its own payment.");
+        foreach (var (wanted, state) in items)
+        {
+            if (!other && wanted.Amount > left) return Error.Conflict("FinanceLedger.Settles", "The documents it names add up to more than the payment.");
+            // In another currency only the source knows how much of the document was paid, so a wrong amount cannot be put down to the rate.
+            if (other && wanted.Amount > state.CurrencyOpen) return Error.Conflict("FinanceLedger.Settles", "It settles more of a document in another currency than is open.");
+            var take = Math.Min(wanted.Amount ?? state.CurrencyOpen, state.CurrencyOpen);
+            if (!other) take = Math.Min(take, left);
+            if (take <= 0) continue;
+            lines.Add(new() { AccountId = account, Side = side, CurrencyId = state.CurrencyId, Amount = take, RateId = state.RateId, Item = state, Ledger = Math.Abs(state.Part(take, decimals)) });
+            if (!other) left -= take;
+        }
+        return (lines, other && lines.Count > 0 ? 0 : left);
+    }
+
+    /// <summary>The customer or supplier a fact is about. A name finance has not met before is added, so no one must set it up first.</summary>
+    private async Task<Guid?> Party(Guid companyId, FinanceEvent fact, Guid? ofDocument)
+    {
+        if (string.IsNullOrWhiteSpace(fact.PartyKey)) return ofDocument;
+        var known = await db.FinanceParties.FirstOrDefaultAsync(item => item.CompanyId == companyId && item.Key == fact.PartyKey);
+        if (known is not null) return known.Id;
+        var party = new FinanceParty
+        {
+            Id = Guid.NewGuid(), CompanyId = companyId, Key = fact.PartyKey, Name = string.IsNullOrWhiteSpace(fact.PartyName) ? fact.PartyKey : fact.PartyName.Trim(),
+            CreatedAt = DateTime.UtcNow, CreatedById = fact.CreatedById,
+        };
+        db.FinanceParties.Add(party);
+        await db.SaveChangesAsync();
+        return party.Id;
+    }
+
+    /// <summary>One document is one open item, however many cost lines a rule splits it into. The ledger amounts are added, not converted again.</summary>
+    private static void OneItemEach(FinanceEntry entry, HashSet<FinanceEntryLine> keep, HashSet<Guid> holding)
+    {
+        foreach (var same in entry.Lines.Where(line => holding.Contains(line.AccountId) && !keep.Contains(line)).GroupBy(line => (line.AccountId, line.CurrencyId, line.Debit > 0)).Where(group => group.Count() > 1).ToList())
+        {
+            var first = same.First();
+            (first.Debit, first.Credit, first.CurrencyAmount) = (same.Sum(line => line.Debit), same.Sum(line => line.Credit), same.Sum(line => line.CurrencyAmount));
+            entry.Lines.RemoveAll(line => line != first && same.Contains(line));
+        }
+        for (var i = 0; i < entry.Lines.Count; i++) entry.Lines[i].Order = i + 1;
+    }
+
+    private static Error NoAccount(FinanceAccountRole role) => Error.Conflict("FinanceLedger.Role", $"No open account is set for {FinanceEventTypes.Words(role)}.");
+
+    /// <summary>Something a waiting fact may need has changed, so try them all again now. The caller holds the company's lock.</summary>
+    internal static async Task TryWaitingNow(ApplicationDbContext db, Guid companyId)
+    {
+        var now = DateTime.UtcNow;
+        var waiting = db.FinanceEvents.Where(item => item.CompanyId == companyId && item.Status == FinanceEventStatus.Waiting && item.NextAttemptAt > now);
+        if (db.Database.IsRelational()) { await waiting.ExecuteUpdateAsync(set => set.SetProperty(item => item.NextAttemptAt, now)); return; }
+        foreach (var fact in await waiting.ToListAsync()) fact.NextAttemptAt = now;
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<Result<Paginateable<List<FinanceEventDto>>>> List(Guid companyId, FinanceEventStatus? status, int page, int pageSize, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var facts = db.FinanceEvents.AsNoTracking().Where(item => item.CompanyId == companyId && (status == null || item.Status == status));
+        return await FinanceLedgerPages.Of(facts.OrderByDescending(item => item.Date).ThenByDescending(item => item.CreatedAt).ThenBy(item => item.Id).Select(item => new FinanceEventDto
+        {
+            Id = item.Id, Type = item.Type, Date = item.Date, Reference = item.Reference, Description = item.Description, Status = item.Status, Attempts = item.Attempts,
+            NextAttemptAt = item.NextAttemptAt, WaitReason = item.WaitReason, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, CreatedAt = item.CreatedAt,
+            DismissedBy = item.DismissedBy == null ? null : item.DismissedBy.FirstName + " " + item.DismissedBy.LastName, DismissReason = item.DismissReason,
+            Entry = db.FinanceEntries.Where(entry => entry.EventId == item.Id).Select(entry => new FinanceEntryLinkDto { Id = entry.Id, Number = entry.Number, Status = entry.Status }).FirstOrDefault(),
+        }), page, pageSize);
+    }
+
+    /// <summary>Tries a waiting fact again now, or brings back one that was set aside by mistake.</summary>
+    public Task<Result<Guid>> Retry(Guid companyId, Guid id, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanRetryFinanceWaitingEvent, actor, companyId, async () =>
+        {
+            var fact = await db.FinanceEvents.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+            if (fact is null) return NoFact;
+            if (fact.Status == FinanceEventStatus.Posted) return Error.Conflict("FinanceLedger.FactPosted", "This fact is already posted.");
+            (fact.Status, fact.NextAttemptAt) = (FinanceEventStatus.Waiting, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+            return fact.Id;
+        });
+
+    /// <summary>Sets a fact aside with a reason. It stays on record and can be brought back.</summary>
+    public Task<Result<Guid>> Dismiss(Guid companyId, Guid id, FinanceDecisionRequest request, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanDismissFinanceWaitingEvent, actor, companyId, async () =>
+        {
+            var reason = request?.Reason?.Trim();
+            if (FinanceLedgerService.ReasonRefused(true, reason) is { } refused) return refused;
+            var fact = await db.FinanceEvents.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+            if (fact is null) return NoFact;
+            if (fact.Status != FinanceEventStatus.Waiting) return Error.Conflict("FinanceLedger.FactDecided", "Only a waiting fact can be set aside.");
+            (fact.Status, fact.DismissedAt, fact.DismissedById, fact.DismissReason) = (FinanceEventStatus.Dismissed, DateTime.UtcNow, actor, reason);
+            await db.SaveChangesAsync();
+            return fact.Id;
+        });
+}

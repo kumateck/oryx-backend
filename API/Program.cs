@@ -48,6 +48,10 @@ builder.Logging.AddSimpleConsole(o =>
     o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
 
+builder.Services.Configure<APP.Services.FinanceLedger.FinanceLedgerOptions>(
+    builder.Configuration.GetSection(APP.Services.FinanceLedger.FinanceLedgerOptions.Section));
+builder.Services.AddScoped<API.Controllers.FinanceLedgerSwitchFilter>();
+
 var errorLogOptions = builder.Configuration.GetSection(ErrorLogOptions.Section).Get<ErrorLogOptions>() ?? new ErrorLogOptions();
 const string defaultSentryDsn =
     "https://a2211e70914a3e5d12bfc5840da8fc2f@o4507771832762368.ingest.de.sentry.io/4507771836301392";

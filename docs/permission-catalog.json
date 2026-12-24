@@ -2122,6 +2122,293 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanViewFinanceCompanies",
+    "name": "Can View Finance Companies",
+    "description": "Allows the user to  view finance companies."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanCreateFinanceCompany",
+    "name": "Can Create Finance Company",
+    "description": "Allows the user to  create finance company."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanEditFinanceCompanySettings",
+    "name": "Can Edit Finance Company Settings",
+    "description": "Allows the user to  edit finance company settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanAssignFinanceCompanyAccess",
+    "name": "Can Assign Finance Company Access",
+    "description": "Allows the user to  assign finance company access."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanViewFinanceAccounts",
+    "name": "Can View Finance Accounts",
+    "description": "Allows the user to  view finance accounts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanCreateFinanceAccount",
+    "name": "Can Create Finance Account",
+    "description": "Allows the user to  create finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanEditFinanceAccount",
+    "name": "Can Edit Finance Account",
+    "description": "Allows the user to  edit finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanCloseFinanceAccount",
+    "name": "Can Close Finance Account",
+    "description": "Allows the user to  close finance account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Accounts",
+    "key": "CanEditFinanceAccountRoles",
+    "name": "Can Edit Finance Account Roles",
+    "description": "Allows the user to  edit finance account roles."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanViewFinanceRates",
+    "name": "Can View Finance Rates",
+    "description": "Allows the user to  view finance rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanCreateFinanceRate",
+    "name": "Can Create Finance Rate",
+    "description": "Allows the user to  create finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanApproveFinanceRate",
+    "name": "Can Approve Finance Rate",
+    "description": "Allows the user to  approve finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Exchange Rates",
+    "key": "CanRejectFinanceRate",
+    "name": "Can Reject Finance Rate",
+    "description": "Allows the user to  reject finance rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanViewFinanceEntries",
+    "name": "Can View Finance Entries",
+    "description": "Allows the user to  view finance entries."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanCreateFinanceEntry",
+    "name": "Can Create Finance Entry",
+    "description": "Allows the user to  create finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanApproveFinanceEntry",
+    "name": "Can Approve Finance Entry",
+    "description": "Allows the user to  approve finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanRejectFinanceEntry",
+    "name": "Can Reject Finance Entry",
+    "description": "Allows the user to  reject finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Entries",
+    "key": "CanReverseFinanceEntry",
+    "name": "Can Reverse Finance Entry",
+    "description": "Allows the user to  reverse finance entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Statements",
+    "key": "CanViewFinanceStatements",
+    "name": "Can View Finance Statements",
+    "description": "Allows the user to  view finance statements."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Statements",
+    "key": "CanExportFinanceStatements",
+    "name": "Can Export Finance Statements",
+    "description": "Allows the user to  export finance statements."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanViewFinancePayableItems",
+    "name": "Can View Finance Payable Items",
+    "description": "Allows the user to  view finance payable items."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanViewFinanceReceivableItems",
+    "name": "Can View Finance Receivable Items",
+    "description": "Allows the user to  view finance receivable items."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanAllocateFinancePayment",
+    "name": "Can Allocate Finance Payment",
+    "description": "Allows the user to  allocate finance payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Open Items",
+    "key": "CanReverseFinanceAllocation",
+    "name": "Can Reverse Finance Allocation",
+    "description": "Allows the user to  reverse finance allocation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanViewFinanceParties",
+    "name": "Can View Finance Parties",
+    "description": "Allows the user to  view finance parties."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanCreateFinanceParty",
+    "name": "Can Create Finance Party",
+    "description": "Allows the user to  create finance party."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customers and Suppliers",
+    "key": "CanEditFinanceParty",
+    "name": "Can Edit Finance Party",
+    "description": "Allows the user to  edit finance party."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Stock Value",
+    "key": "CanViewFinanceStockValue",
+    "name": "Can View Finance Stock Value",
+    "description": "Allows the user to  view finance stock value."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanViewFinanceProductionRates",
+    "name": "Can View Finance Production Rates",
+    "description": "Allows the user to  view finance production rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanCreateFinanceProductionRate",
+    "name": "Can Create Finance Production Rate",
+    "description": "Allows the user to  create finance production rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanApproveFinanceProductionRate",
+    "name": "Can Approve Finance Production Rate",
+    "description": "Allows the user to  approve finance production rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanRejectFinanceProductionRate",
+    "name": "Can Reject Finance Production Rate",
+    "description": "Allows the user to  reject finance production rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanLoadFinanceSampleData",
+    "name": "Can Load Finance Sample Data",
+    "description": "Allows the user to  load finance sample data."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Companies",
+    "key": "CanResetFinancePracticeCompany",
+    "name": "Can Reset Finance Practice Company",
+    "description": "Allows the user to  reset finance practice company."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanViewFinancePostingRules",
+    "name": "Can View Finance Posting Rules",
+    "description": "Allows the user to  view finance posting rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanCreateFinancePostingRule",
+    "name": "Can Create Finance Posting Rule",
+    "description": "Allows the user to  create finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanApproveFinancePostingRule",
+    "name": "Can Approve Finance Posting Rule",
+    "description": "Allows the user to  approve finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Posting Rules",
+    "key": "CanRejectFinancePostingRule",
+    "name": "Can Reject Finance Posting Rule",
+    "description": "Allows the user to  reject finance posting rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanViewFinanceWaitingEvents",
+    "name": "Can View Finance Waiting Events",
+    "description": "Allows the user to  view finance waiting events."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanRetryFinanceWaitingEvent",
+    "name": "Can Retry Finance Waiting Event",
+    "description": "Allows the user to  retry finance waiting event."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Facts",
+    "key": "CanDismissFinanceWaitingEvent",
+    "name": "Can Dismiss Finance Waiting Event",
+    "description": "Allows the user to  dismiss finance waiting event."
+  },
+  {
+    "module": "Finance",
     "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",
