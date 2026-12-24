@@ -184,5 +184,6 @@ public partial class ApplicationDbContext
             line.HasIndex(item => new { item.MatchId, item.EntryLineId }).IsUnique();
             line.HasOne(item => item.EntryLine).WithMany().HasForeignKey(item => item.EntryLineId).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureFinanceBank(builder);
     }
 }

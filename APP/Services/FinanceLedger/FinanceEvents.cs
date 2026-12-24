@@ -35,8 +35,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         var stock = fact.Stock is null ? null : System.Text.Json.JsonSerializer.Serialize(fact.Stock, System.Text.Json.JsonSerializerOptions.Web);
         var settles = System.Text.Json.JsonSerializer.Serialize(fact.Settles, System.Text.Json.JsonSerializerOptions.Web);
         return await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
-            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
+            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "BankAccountId", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
+            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, {fact.BankAccountId}, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
             ON CONFLICT ("CompanyId", "SourceKey") DO NOTHING
             """) == 1;
     }
@@ -107,6 +107,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             return Error.Conflict("FinanceLedger.Settles", "This payment names the documents it is for, so ORYX works out what it settles. It cannot also carry a settled amount.");
 
         var accounts = await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Role != null).ToDictionaryAsync(item => item.Role!.Value);
+        // The money of a named bank account is on its own ledger account.
+        if (fact.BankAccountId is { } bank) accounts[FinanceAccountRole.Bank] = await db.FinanceBankAccounts.AsNoTracking().Where(item => item.Id == bank).Select(item => item.LedgerAccount).SingleAsync();
         var found = await Named(companyId, fact);
         if (found.IsFailure) return found.Error;
         var named = found.Value;
@@ -199,6 +201,13 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         foreach (var wanted in fact.Settles)
         {
             if (wanted.Amount <= 0) return Error.Conflict("FinanceLedger.Settles", "An amount it settles must be above zero.");
+            if (wanted.EntryLineId is { } line)
+            {
+                var item = await FinanceMatching.Items(db, companyId, [line]);
+                if (item.Count == 0) return Error.Conflict("FinanceLedger.Settles", "It is for an open item that does not exist.");
+                named.Add((wanted, item));
+                continue;
+            }
             var source = await db.FinanceEvents.AsNoTracking().Where(item => item.CompanyId == companyId && item.SourceKey == wanted.SourceKey)
                 .Select(item => new { item.EffectKey, item.Reference }).FirstOrDefaultAsync();
             var items = source is null ? [] : await FinanceMatching.States(db, companyId, lines => lines.Where(line => line.Entry.Event.CompanyId == companyId && line.Entry.Event.EffectKey == source.EffectKey));

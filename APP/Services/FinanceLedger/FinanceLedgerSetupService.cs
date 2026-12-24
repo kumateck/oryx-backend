@@ -177,6 +177,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var holder = await db.FinanceAccounts.Where(item => item.CompanyId == companyId && item.Id != id && item.Role != null && item.Role == request.Role)
                 .Select(item => item.Number + " " + item.Name).FirstOrDefaultAsync();
             if (holder is not null) return Error.Conflict("FinanceLedger.Role", $"{holder} already has this use. Clear it there first.");
+            if (request.Role is not (null or FinanceAccountRole.Bank) && await FinanceBankAccounts.Linked(db, id) is { } linked) return linked;
             var used = await db.FinanceEntryLines.AnyAsync(item => item.AccountId == id && item.Entry.Status != FinanceEntryStatus.Rejected);
             var control = FinanceMatching.Holds(request.Role) ? request.Role : used ? account.Control : null;
             if (used && account.Control is { } held && control != held)
@@ -192,6 +193,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     public Task<Result<Guid>> CloseAccount(Guid companyId, Guid id, CloseFinanceAccountRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanCloseFinanceAccount, companyId, id, request.Version, actor, async account =>
         {
+            if (await FinanceBankAccounts.Linked(db, id) is { } linked) return linked;
             var lines = db.FinanceEntryLines.Where(item => item.AccountId == id);
             if (await lines.AnyAsync(item => item.Entry.Status == FinanceEntryStatus.AwaitingApproval))
                 return Error.Conflict("FinanceLedger.AccountWaiting", "An entry waiting for approval uses this account. Decide it first.");

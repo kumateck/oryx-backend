@@ -31,6 +31,8 @@ public class FinanceEvent
     public List<FinanceEventSettles> Settles { get; set; } = [];
     /// <summary>The goods it is about. Empty when it is not about goods, or when it gives the amounts itself.</summary>
     public FinanceEventStock Stock { get; set; }
+    /// <summary>The bank account the money moved on. Empty uses the account that has the use "bank".</summary>
+    public Guid? BankAccountId { get; set; }
     public FinanceEventStatus Status { get; set; }
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -58,6 +60,8 @@ public class FinanceEventSettles
 {
     /// <summary>The <see cref="FinanceEvent.SourceKey"/> of the fact that brought the document in.</summary>
     public string SourceKey { get; set; }
+    /// <summary>The open item itself, for a document that no fact brought in. It is used instead of the source key.</summary>
+    public Guid? EntryLineId { get; set; }
     /// <summary>How much of it, in the currency of the document. Empty takes as much as is open and paid.</summary>
     public decimal? Amount { get; set; }
 }
@@ -68,6 +72,9 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    // Payments and bank.
+    SupplierPaymentReturned = 60, CreditorPaymentReturned = 61, CustomerPaymentReturned = 62, BankTransferSent = 63, BankTransferReceived = 64,
+    BankCharged = 65, BankInterestReceived = 66, BankInterestPaid = 67,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>
