@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, and 8): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, open items of customers and suppliers, the value of stock and the cost of each batch, and facts that ORYX posts by itself, and the month and year close. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -177,13 +177,47 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
 
+## Closing a month
+
+`close` lists the years and months, `close/{period}` shows one month with its tasks. Months close in order, and only the last closed one can open again.
+
+- Each task is **ready**, **to sign** or **blocked**. To sign needs a person who writes down what proves it, such as a statement number. Blocked must be put right
+  first; nobody can sign it away. A signature with the result "problem" also stops the close.
+- A signature keeps a mark of the figures the person saw. When they change, it stops counting and the task is signed again.
+- **Whoever signed a task cannot close that month.** The closing keeps every task as it stood, who signed it and the last entry number.
+- **Opening again** takes two people: one asks with a reason, another approves. Every task is then signed anew. The person who asked may only withdraw the request.
+- A fact dated in a closed month waits. The closed month shows how many do; open the month again, or set the fact aside.
+- A practice company may close a month before it is over, with a signature. Official books may not.
+- Closing takes the company's lock and then the month's row, which every post and match also takes. Nothing slips into a month that is closing.
+
+### Adding a check
+
+Write a class that implements `IFinanceCloseCheck` and register it once with `services.AddScoped<IFinanceCloseCheck, MyCheck>()`. The page, the signatures, the lock
+and the record of the closing need no further code. Return `Ready`, `ToSign` or `Blocked` with one or two sentences a bookkeeper can act on. A check only reads, looks at
+everything up to the last day of the month, and starts no transaction. For `ToSign` give a mark (`seen`) that changes when the figures behind it change. Never
+change a `Key`, because signatures keep it. The ledger's own checks use `Order` 10 to 200.
+
+### Revaluation
+
+Open items and money in other currencies are worked out at the newest approved rate for the last day of the month (`close/{period}/revaluation`). The difference is posted by
+the rule for `BalancesRevalued` on accounts of its own (uses `ReceivablesRevaluation`, `PayablesRevaluation`, `MoneyRevaluation` against `UnrealisedExchange`) and
+**taken back on the next day**, so documents keep their amount and ageing still equals its account. Done again, it posts only what changed. The last month of a
+year needs the next year to be open. An area whose accounts hold money, such as more banks or loans, registers an `IFinanceMoneyAccounts` that names them.
+
+### Year end
+
+`years/{year}` opens the next twelve months. When every month of a year is closed, `years/{year}/transfer` prepares the entry that moves its profit to the account used for
+`RetainedEarnings`. It is dated on the first day of the new year and another person approves it, so the old year's trial balance keeps its income and cost, and the profit and
+loss leaves the entry out. The first month of the new year cannot close before it. If the old year is opened and changed, prepare it again: only the
+difference moves. It cannot be reversed. Pack version 6 sets that use on 3100; a company from an older pack sets it on the accounts page.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
 entry is posted only when it balances, its period is open, its accounts and rates belong to its company and another person approved it; a reversal is
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
-more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -201,6 +235,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -212,6 +247,6 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-payment runs, revaluing open items at month end, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
-payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, closing a month,
+payment runs, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
+payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, a thirteenth month for audit entries,
 reopening an account, and a history of account names (the activity log records each rename).

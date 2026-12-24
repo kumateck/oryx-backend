@@ -194,7 +194,7 @@ public abstract class FinanceEventRules
         // What was already posted stays; later facts use the version of their own date.
         Assert.Equal((7m, 8m), (balances["Goods for resale"], balances["Cost of sales"]));
         var versions = Good(await Rule(r => r.List(id, Books.Maker))).Where(item => item.Type == FinanceEventType.GoodsReceived).ToList();
-        Assert.Equal([(2, (string)null), (1, "trading-v5")], versions.Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, (string)null), (1, "trading-v6")], versions.Select(item => (item.Version, item.Pack)));
     }
 
     protected async Task An_older_company_gets_its_rules_from_the_newer_pack_and_keeps_its_own()
@@ -354,12 +354,12 @@ public class FinanceEventPostgresTests(FinanceLedgerDatabase database) : Finance
         var reversal = Good(await Books.Ledger(l => l.Reverse(id, entry, new() { RequestId = Guid.NewGuid(), Date = new(2026, 3, 1), Reason = "Practice" }, Books.Maker)));
         Good(await Books.Ledger(l => l.Approve(id, reversal, Books.Checker)));
         var accounts = Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count;
-        await using (var db = database.Open()) await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {id} AND "Number" = 1""");
+        await FinanceLedgerDatabase.Close(database.Options, id, 1, Books.Maker);
 
         Good(await Practice(p => p.Reset(id, Books.Maker)));
         Assert.Empty(await Books.Balances(id, End));
         Assert.Empty(Good(await Fact(f => f.List(id, null, 1, 20, Books.Maker))).Data);
-        Assert.Equal((accounts, 20), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
+        Assert.Equal((accounts, 21), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
         Assert.Equal(before, await Books.Balances(other, End));
         // The story can be told again from the first number.
         Good(await Practice(p => p.LoadSample(id, new() { OtherCurrencyId = Books.Cedi }, Books.Maker))); await PostAll();
