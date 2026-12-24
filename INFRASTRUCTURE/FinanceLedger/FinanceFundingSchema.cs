@@ -10,7 +10,7 @@ public static class FinanceFundingSchema
         -- The names given with the trigger are the only columns that may change.
         CREATE FUNCTION finance_ledger_funding_fixed() RETURNS trigger LANGUAGE plpgsql AS $ledger$
         BEGIN
-            IF (to_jsonb(NEW) - coalesce(TG_ARGV[0:], '{}')) IS DISTINCT FROM (to_jsonb(OLD) - coalesce(TG_ARGV[0:], '{}')) THEN
+            IF (to_jsonb(NEW) - coalesce(TG_ARGV[0:], ARRAY[]::text[])) IS DISTINCT FROM (to_jsonb(OLD) - coalesce(TG_ARGV[0:], ARRAY[]::text[])) THEN
                 RAISE EXCEPTION 'A record of a loan or credit cannot change. Add new terms or reverse the entry.' USING ERRCODE = 'FL001';
             END IF;
             RETURN NEW;

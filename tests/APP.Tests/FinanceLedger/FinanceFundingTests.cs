@@ -133,11 +133,11 @@ public abstract class FinanceFundingStory : FinanceCloseRules
     private async Task<Dictionary<string, decimal>> Balances(DateOnly? on = null) => await Books.Balances(id, on ?? End);
 
     /// <summary>Goods that arrived and were billed. The daily facts do this; here it is one entry.</summary>
-    private async Task Billed(DateOnly date, decimal amount)
+    private async Task Billed(DateOnly date, decimal amount, string owed = "Suppliers", Guid? to = null)
     {
         var accounts = await AccountsOf(id);
         CreateFinanceEntryLineRequest Line(string name, FinanceSide side, Guid? party = null) => new() { AccountId = accounts[name], Side = side, Amount = amount, CurrencyId = Books.Dollar, PartyId = party };
-        var entry = Good(await Books.Ledger(l => l.Create(id, Request(date, Line("Stock in quarantine", FinanceSide.Debit), Line("Suppliers", FinanceSide.Credit, supplier)), Books.Maker)));
+        var entry = Good(await Books.Ledger(l => l.Create(id, Request(date, Line("Stock in quarantine", FinanceSide.Debit), Line(owed, FinanceSide.Credit, to ?? supplier)), Books.Maker)));
         Good(await Books.Ledger(l => l.Approve(id, entry, Books.Checker)));
     }
 
@@ -179,7 +179,7 @@ public abstract class FinanceFundingStory : FinanceCloseRules
 
         // The goods arrive and are billed by the daily facts, as they always are; the charge joins them from the import.
         await Billed(Day(2, 1), 48_000);
-        await Entry(id, Day(2, 1), "Stock in quarantine", "Other creditors", 500);
+        await Billed(Day(2, 1), 500, "Other creditors", bank);
 
         // TF2: more than the credit allows.
         Refused(await Fund(f => f.ReceiveDocuments(id, credit, new() { RequestId = Guid.NewGuid(), Reference = "X", Amount = 50_000.01m, ReceivedOn = Day(2, 2) }, Books.Maker)), "FinanceLedger.Drawing");
@@ -461,8 +461,9 @@ public abstract class FinanceFundingStory : FinanceCloseRules
         await using (var db = Books.Open())
         {
             var seller = new DOMAIN.Entities.Procurement.Suppliers.Supplier { Id = Guid.NewGuid(), Name = "Example Chemicals" };
-            db.Suppliers.Add(seller);
-            db.PurchaseOrders.Add(new PurchaseOrder { Id = order, Code = "PO-1", SupplierId = seller.Id, ExpectedDeliveryDate = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc) });
+            var asked = new DOMAIN.Entities.Requisitions.SourceRequisition { Id = Guid.NewGuid(), Code = "SR-1", SupplierId = seller.Id };
+            db.Suppliers.Add(seller); db.SourceRequisitions.Add(asked);
+            db.PurchaseOrders.Add(new PurchaseOrder { Id = order, Code = "PO-1", SupplierId = seller.Id, SourceRequisitionId = asked.Id, ExpectedDeliveryDate = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc) });
             await db.SaveChangesAsync();
         }
         var credit = await Issued(Ask(FinanceFundingKind.LetterOfCredit, "LC-1", 1_000, Day(1, 1), Day(6, 30), form => { form.BeneficiaryId = null; form.PurchaseOrderIds = [order]; }), Day(1, 2));
