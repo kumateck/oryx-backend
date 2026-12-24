@@ -16,11 +16,11 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.BalancesRevalued] = [.. FinanceRevaluation.Adjustments.SelectMany(role => new[] { Difference(role, true), Difference(role, false) })],
         [FinanceEventType.LoanDrawn] = ["loan", "importFinance", "received", "supplier", "feeToSpread", "fee"], [FinanceEventType.LoanInterestAccrued] = ["interest", "feeShare"],
         [FinanceEventType.LoanRepaid] = ["withinYear", "afterYear", "importFinance", "interest", "interestDifference", "charge", "feeShare", "paid"],
         [FinanceEventType.BankFeeCharged] = ["feeToSpread", "fee", "importCost", "paid"], [FinanceEventType.MarginMoved] = ["margin", "paid", "marginReturned", "received"],
         [FinanceEventType.ImportBillPaid] = ["supplier", "accepted", "margin", "importFinance", "paid"], [FinanceEventType.ImportBillAccepted] = ["value"],
-        [FinanceEventType.FundingRevalued] = ["loansAfterYear", "loansWithinYear", "interestPayable", "loanFeesToSpread", "marginDeposits", "acceptedBills", "importFinance"],
         [FinanceEventType.LoanSplitByDueDate] = ["toWithinYear", "toAfterYear"], [FinanceEventType.GuaranteeCalled] = ["called", "margin", "paid"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };

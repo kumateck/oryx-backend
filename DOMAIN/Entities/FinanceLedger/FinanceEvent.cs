@@ -68,9 +68,10 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    BalancesRevalued = 30,
     // Loans and trade finance.
     LoanDrawn = 90, LoanInterestAccrued = 91, LoanRepaid = 92, BankFeeCharged = 93, MarginMoved = 94, ImportBillPaid = 95, ImportBillAccepted = 96,
-    FundingRevalued = 97, LoanSplitByDueDate = 98, GuaranteeCalled = 99,
+    LoanSplitByDueDate = 98, GuaranteeCalled = 99,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

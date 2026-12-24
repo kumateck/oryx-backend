@@ -196,6 +196,8 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
             if (original is null) return NoEntry;
             if (original.Status != FinanceEntryStatus.Posted) return Error.Conflict("FinanceLedger.NotPosted", "Only a posted entry can be reversed.");
             if (original.ReversesEntryId is not null) return Error.Conflict("FinanceLedger.Reversal", "This entry is itself a reversal. Prepare a new entry instead.");
+            if (original.Kind == FinanceEntryKind.YearTransfer)
+                return Error.Conflict("FinanceLedger.YearTransfer", "The profit of a year is not moved back. When the year changes, prepare its transfer again: it takes only what changed.");
             if (request.Date < original.Date) return Error.Validation("FinanceLedger.ReversalDate", "The reversal cannot be dated before the entry it reverses.");
             if (await db.FinanceEntries.AnyAsync(item => item.ReversesEntryId == id && item.Status != FinanceEntryStatus.Rejected))
                 return Error.Conflict("FinanceLedger.Reversed", "This entry already has a reversal.");
@@ -273,7 +275,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         };
     }
 
-    private static FinanceEntry Prepare(Guid companyId, Guid requestId, DateOnly date, Guid periodId, string reason, Guid actor) => new()
+    internal static FinanceEntry Prepare(Guid companyId, Guid requestId, DateOnly date, Guid periodId, string reason, Guid actor) => new()
     {
         Id = Guid.NewGuid(), CompanyId = companyId, RequestId = requestId, Date = date, PeriodId = periodId, Reason = reason, CreatedAt = DateTime.UtcNow, CreatedById = actor,
     };

@@ -177,7 +177,7 @@ public class FinanceInstalment
 
 public enum FinanceFundingStepKind
 {
-    Drawn, InterestAccrued, Repaid, FeeCharged, MarginPaid, MarginReturned, Accepted, Paid, Revalued, SplitByDueDate, Called,
+    Drawn, InterestAccrued, Repaid, FeeCharged, MarginPaid, MarginReturned, Accepted, Paid, SplitByDueDate, Called,
 }
 
 /// <summary>
