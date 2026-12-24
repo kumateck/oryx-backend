@@ -82,7 +82,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// Removes every entry, match, batch, rate, closing and fact of a practice company, with the names the facts brought, and opens its months
     /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
@@ -92,6 +92,9 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinancePeriodClosings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCloseSignatures.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
