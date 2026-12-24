@@ -26,8 +26,6 @@ namespace INFRASTRUCTURE.Migrations
                     CompanyId = table.Column<Guid>(type: "uuid", nullable: false),
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     AccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ItemLimit = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
-                    MonthLimit = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     NeverCapitalise = table.Column<bool>(type: "boolean", nullable: false),
                     ClosedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     Version = table.Column<int>(type: "integer", nullable: false),
@@ -87,22 +85,34 @@ namespace INFRASTRUCTURE.Migrations
                 name: "FinanceExpenseSettings",
                 columns: table => new
                 {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
                     CompanyId = table.Column<Guid>(type: "uuid", nullable: false),
+                    BasedOnId = table.Column<Guid>(type: "uuid", nullable: true),
+                    FromDate = table.Column<DateOnly>(type: "date", nullable: false),
                     ReceiptFrom = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: false),
                     OldestDays = table.Column<int>(type: "integer", nullable: false),
                     AdvanceDays = table.Column<int>(type: "integer", nullable: false),
+                    LongestAdvanceDays = table.Column<int>(type: "integer", nullable: false),
                     AdvanceLimit = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     ReminderDays = table.Column<int>(type: "integer", nullable: false),
+                    LongestTripDays = table.Column<int>(type: "integer", nullable: false),
+                    LongestBillDays = table.Column<int>(type: "integer", nullable: false),
+                    MostSpreadMonths = table.Column<int>(type: "integer", nullable: false),
                     CashDifferenceAccountId = table.Column<Guid>(type: "uuid", nullable: true),
                     AdvanceRate = table.Column<int>(type: "integer", nullable: false),
                     AssetFrom = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
-                    Version = table.Column<int>(type: "integer", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    UpdatedById = table.Column<Guid>(type: "uuid", nullable: true)
+                    Limits = table.Column<string>(type: "jsonb", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    CreatedById = table.Column<Guid>(type: "uuid", nullable: false),
+                    Reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    DecidedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    DecidedById = table.Column<Guid>(type: "uuid", nullable: true),
+                    DecisionReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_FinanceExpenseSettings", x => x.CompanyId);
+                    table.PrimaryKey("PK_FinanceExpenseSettings", x => x.Id);
                     table.ForeignKey(
                         name: "FK_FinanceExpenseSettings_FinanceAccounts_CashDifferenceAccoun~",
                         column: x => x.CashDifferenceAccountId,
@@ -113,6 +123,24 @@ namespace INFRASTRUCTURE.Migrations
                         name: "FK_FinanceExpenseSettings_FinanceCompanies_CompanyId",
                         column: x => x.CompanyId,
                         principalTable: "FinanceCompanies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FinanceExpenseSettings_FinanceExpenseSettings_BasedOnId",
+                        column: x => x.BasedOnId,
+                        principalTable: "FinanceExpenseSettings",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FinanceExpenseSettings_users_CreatedById",
+                        column: x => x.CreatedById,
+                        principalTable: "users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FinanceExpenseSettings_users_DecidedById",
+                        column: x => x.DecidedById,
+                        principalTable: "users",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -126,7 +154,6 @@ namespace INFRASTRUCTURE.Migrations
                     Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     CurrencyId = table.Column<Guid>(type: "uuid", nullable: false),
                     FixedAmount = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: false),
-                    PaymentLimit = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: true),
                     KeeperId = table.Column<Guid>(type: "uuid", nullable: false),
                     ClosedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     Version = table.Column<int>(type: "integer", nullable: false),
@@ -208,6 +235,7 @@ namespace INFRASTRUCTURE.Migrations
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     CompanyId = table.Column<Guid>(type: "uuid", nullable: false),
                     Place = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Level = table.Column<int>(type: "integer", nullable: true),
                     CurrencyId = table.Column<Guid>(type: "uuid", nullable: false),
                     DailyAmount = table.Column<decimal>(type: "numeric(29,10)", precision: 29, scale: 10, nullable: false),
                     IsTaxed = table.Column<bool>(type: "boolean", nullable: false),
@@ -687,9 +715,36 @@ namespace INFRASTRUCTURE.Migrations
                 column: "CreatedById");
 
             migrationBuilder.CreateIndex(
+                name: "IX_FinanceExpenseSettings_BasedOnId",
+                table: "FinanceExpenseSettings",
+                column: "BasedOnId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_FinanceExpenseSettings_CashDifferenceAccountId",
                 table: "FinanceExpenseSettings",
                 column: "CashDifferenceAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinanceExpenseSettings_CompanyId_FromDate",
+                table: "FinanceExpenseSettings",
+                columns: new[] { "CompanyId", "FromDate" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinanceExpenseSettings_CreatedById",
+                table: "FinanceExpenseSettings",
+                column: "CreatedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinanceExpenseSettings_DecidedById",
+                table: "FinanceExpenseSettings",
+                column: "DecidedById");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FinanceExpenseSettings_OneWaiting",
+                table: "FinanceExpenseSettings",
+                column: "CompanyId",
+                unique: true,
+                filter: "\"Status\" = 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_FinancePettyCashBoxes_CompanyId_Name",
@@ -758,9 +813,10 @@ namespace INFRASTRUCTURE.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_FinanceTravelAllowances_OneLivePerDay",
                 table: "FinanceTravelAllowances",
-                columns: new[] { "CompanyId", "Place", "FromDate" },
+                columns: new[] { "CompanyId", "Place", "Level", "FromDate" },
                 unique: true,
-                filter: "\"Status\" <> 2");
+                filter: "\"Status\" <> 2")
+                .Annotation("Npgsql:NullsDistinct", false);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_FinanceExpenseDocuments_FinancePrepaidCosts_PrepaidId",

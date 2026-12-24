@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace INFRASTRUCTURE.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261224130747_AddFinanceExpenses")]
+    [Migration("20261224152411_AddFinanceExpenses")]
     partial class AddFinanceExpenses
     {
         /// <inheritdoc />
@@ -4850,14 +4850,6 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid>("CreatedById")
                         .HasColumnType("uuid");
 
-                    b.Property<decimal?>("ItemLimit")
-                        .HasPrecision(29, 10)
-                        .HasColumnType("numeric(29,10)");
-
-                    b.Property<decimal?>("MonthLimit")
-                        .HasPrecision(29, 10)
-                        .HasColumnType("numeric(29,10)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -5235,7 +5227,8 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceExpenseSettings", b =>
                 {
-                    b.Property<Guid>("CompanyId")
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<int>("AdvanceDays")
@@ -5252,11 +5245,56 @@ namespace INFRASTRUCTURE.Migrations
                         .HasPrecision(29, 10)
                         .HasColumnType("numeric(29,10)");
 
+                    b.Property<Guid?>("BasedOnId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CashDifferenceAccountId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Limits")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("LongestAdvanceDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LongestBillDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LongestTripDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MostSpreadMonths")
+                        .HasColumnType("integer");
+
                     b.Property<int>("OldestDays")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<decimal>("ReceiptFrom")
                         .HasPrecision(29, 10)
@@ -5265,19 +5303,25 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("ReminderDays")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("UpdatedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Version")
-                        .IsConcurrencyToken()
+                    b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.HasKey("CompanyId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("BasedOnId");
 
                     b.HasIndex("CashDifferenceAccountId");
+
+                    b.HasIndex("CompanyId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinanceExpenseSettings_OneWaiting")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("CompanyId", "FromDate");
 
                     b.ToTable("FinanceExpenseSettings");
                 });
@@ -5530,10 +5574,6 @@ namespace INFRASTRUCTURE.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
-
-                    b.Property<decimal?>("PaymentLimit")
-                        .HasPrecision(29, 10)
-                        .HasColumnType("numeric(29,10)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -5952,6 +5992,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<bool>("IsTaxed")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("Level")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Place")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -5968,10 +6011,12 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("DecidedById");
 
-                    b.HasIndex("CompanyId", "Place", "FromDate")
+                    b.HasIndex("CompanyId", "Place", "Level", "FromDate")
                         .IsUnique()
                         .HasDatabaseName("IX_FinanceTravelAllowances_OneLivePerDay")
                         .HasFilter("\"Status\" <> 2");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CompanyId", "Place", "Level", "FromDate"), false);
 
                     b.ToTable("FinanceTravelAllowances", t =>
                         {
@@ -39326,6 +39371,11 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceExpenseSettings", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceExpenseSettings", "BasedOn")
+                        .WithMany()
+                        .HasForeignKey("BasedOnId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceAccount", "CashDifferenceAccount")
                         .WithMany()
                         .HasForeignKey("CashDifferenceAccountId")
@@ -39337,9 +39387,26 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BasedOn");
+
                     b.Navigation("CashDifferenceAccount");
 
                     b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceLot", b =>
