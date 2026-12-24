@@ -1,0 +1,998 @@
+{
+  "key": "pharmaceutical",
+  "version": 6,
+  "kind": "Industry",
+  "name": "Pharmaceutical manufacturer",
+  "description": "For a company that buys materials, holds them in quarantine, makes batches and sells them.",
+  "notes": [
+    "Goods in quarantine are stock at cost, on their own account, until quality control decides.",
+    "Goods rejected through a supplier's fault become a claim on that supplier. A company's own failed batch is a loss.",
+    "Labour and overhead are collected in pools and moved into batches.",
+    "Every account has a place in the statements, using the profit and loss groups of IFRS 18. Loans and leases start as non-current; the part due within a year is not split out yet.",
+    "When a payment is matched with a document recorded at another exchange rate, the difference is posted to exchange gains and losses.",
+    "ORYX works out the cost of goods from the batches. A bill that arrives late follows the goods to where they are: in stock, sold or lost. Labour and overhead that no batch took is an expense of the month.",
+    "A rebate from a supplier lowers the cost of the goods it was given for, wherever they are now. It is not income. What the supplier gives less than was claimed goes back to the same goods."
+  ],
+  "sources": [
+    "ORYX working defaults WD05, WD09, WD10 and WD11, for the company's accountant to confirm",
+    "ORYX build plan FIN-PLAN-03, section 10, for the posting rules",
+    "IFRS 18, Presentation and Disclosure in Financial Statements, for the profit and loss groups, for the company's accountant to confirm",
+    "IAS 2, Inventories, for the average cost and the sharing of overhead on normal hours, for the company's accountant to confirm",
+    "IAS 2, Inventories, paragraph 11, for rebates as a lower cost of purchase, for the company's accountant to confirm"
+  ],
+  "accounts": [
+    {
+      "number": "1000",
+      "name": "Bank",
+      "type": "Asset",
+      "role": "Bank",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1050",
+      "name": "Cash on hand",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1100",
+      "name": "Customers",
+      "type": "Asset",
+      "role": "Customers",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1150",
+      "name": "Claims on suppliers",
+      "type": "Asset",
+      "role": "SupplierClaims",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1160",
+      "name": "Supplier rebates recorded, not claimed",
+      "type": "Asset",
+      "role": "SupplierRebates",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1170",
+      "name": "Rebate claims on suppliers",
+      "type": "Asset",
+      "role": "SupplierRebateClaims",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1200",
+      "name": "Stock in quarantine",
+      "type": "Asset",
+      "role": "QuarantineStock",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1210",
+      "name": "Raw and packaging materials",
+      "type": "Asset",
+      "role": "RawStock",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1220",
+      "name": "Work in progress",
+      "type": "Asset",
+      "role": "WorkInProgress",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1230",
+      "name": "Finished goods",
+      "type": "Asset",
+      "role": "FinishedStock",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1300",
+      "name": "Labour to be shared to batches",
+      "type": "Asset",
+      "role": "LabourPool",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1310",
+      "name": "Overhead to be shared to batches",
+      "type": "Asset",
+      "role": "OverheadPool",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1400",
+      "name": "Prepayments and deposits paid",
+      "type": "Asset",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1600",
+      "name": "Property, plant and equipment at cost",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "1650",
+      "name": "Accumulated depreciation",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "1700",
+      "name": "Intangible assets",
+      "type": "Asset",
+      "group": "NonCurrentAssets"
+    },
+    {
+      "number": "2000",
+      "name": "Suppliers",
+      "type": "Liability",
+      "role": "Suppliers",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2050",
+      "name": "Goods received, not invoiced",
+      "type": "Liability",
+      "role": "GoodsReceivedNotInvoiced",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2100",
+      "name": "Other creditors",
+      "type": "Liability",
+      "role": "OtherCreditors",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2150",
+      "name": "Accrued expenses",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2200",
+      "name": "Customer deposits",
+      "type": "Liability",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2500",
+      "name": "Loans",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "2550",
+      "name": "Lease liabilities",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "3000",
+      "name": "Owners' capital",
+      "type": "Equity",
+      "role": "Equity",
+      "group": "Equity"
+    },
+    {
+      "number": "3100",
+      "name": "Retained earnings",
+      "type": "Equity",
+      "group": "Equity"
+    },
+    {
+      "number": "4000",
+      "name": "Sales",
+      "type": "Income",
+      "role": "Revenue",
+      "group": "Revenue"
+    },
+    {
+      "number": "4100",
+      "name": "Exchange gains and losses",
+      "type": "Income",
+      "role": "ExchangeDifference",
+      "group": "OtherOperatingIncome"
+    },
+    {
+      "number": "4200",
+      "name": "Other income",
+      "type": "Income",
+      "group": "OtherOperatingIncome"
+    },
+    {
+      "number": "5000",
+      "name": "Cost of sales",
+      "type": "Expense",
+      "role": "CostOfSales",
+      "group": "CostOfSales"
+    },
+    {
+      "number": "5100",
+      "name": "Rejected and lost goods",
+      "type": "Expense",
+      "role": "QualityLoss",
+      "group": "CostOfSales"
+    },
+    {
+      "number": "5200",
+      "name": "Overhead not shared to batches",
+      "type": "Expense",
+      "role": "UnabsorbedOverhead",
+      "group": "CostOfSales"
+    },
+    {
+      "number": "6000",
+      "name": "Salaries and staff costs",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6100",
+      "name": "Selling and distribution",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6200",
+      "name": "Administration",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6300",
+      "name": "Research, development and registration",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6400",
+      "name": "Depreciation and amortisation",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6500",
+      "name": "Interest and finance costs",
+      "type": "Expense",
+      "group": "Financing"
+    },
+    {
+      "number": "6550",
+      "name": "Bank charges",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6600",
+      "name": "Expected losses on customer balances",
+      "type": "Expense",
+      "group": "OperatingExpenses"
+    }
+  ],
+  "rules": [
+    {
+      "type": "MoneyIntroduced",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Equity",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "GoodsReceived",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QuarantineStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "GoodsReceivedNotInvoiced",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "SupplierInvoiced",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "GoodsReceivedNotInvoiced",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Suppliers",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "QualityDecided",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "accepted"
+        },
+        {
+          "side": "Credit",
+          "role": "QuarantineStock",
+          "amount": "accepted"
+        },
+        {
+          "side": "Debit",
+          "role": "SupplierClaims",
+          "amount": "rejected"
+        },
+        {
+          "side": "Credit",
+          "role": "QuarantineStock",
+          "amount": "rejected"
+        }
+      ]
+    },
+    {
+      "type": "PurchaseCostAdded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "value"
+        },
+        {
+          "side": "Debit",
+          "role": "QuarantineStock",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "LabourCostIncurred",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "LabourPool",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "OverheadCostIncurred",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "OverheadPool",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "BatchCharged",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "material"
+        },
+        {
+          "side": "Credit",
+          "role": "RawStock",
+          "amount": "material"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "labour"
+        },
+        {
+          "side": "Credit",
+          "role": "LabourPool",
+          "amount": "labour"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "overhead"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "overhead"
+        }
+      ]
+    },
+    {
+      "type": "BatchCompleted",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "WorkInProgress",
+          "amount": "value"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "WorkInProgress",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "WorkInProgress",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "FinishedGoodsRejected",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "FinishedStock",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "GoodsDelivered",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Customers",
+          "amount": "sales"
+        },
+        {
+          "side": "Credit",
+          "role": "Revenue",
+          "amount": "sales"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "cost"
+        },
+        {
+          "side": "Credit",
+          "role": "FinishedStock",
+          "amount": "cost"
+        }
+      ]
+    },
+    {
+      "type": "OverheadNotShared",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "UnabsorbedOverhead",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "value"
+        },
+        {
+          "side": "Debit",
+          "role": "UnabsorbedOverhead",
+          "amount": "labour"
+        },
+        {
+          "side": "Credit",
+          "role": "LabourPool",
+          "amount": "labour"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "OverheadPool",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "LateCostAdded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QuarantineStock",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "SupplierPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "settled"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "SupplierCredited",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierClaims",
+          "amount": "value"
+        }
+      ],
+      "difference": "ExchangeDifference"
+    },
+    {
+      "type": "CreditorPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "OtherCreditors",
+          "amount": "settled"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "CustomerPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "received"
+        },
+        {
+          "side": "Credit",
+          "role": "Customers",
+          "amount": "settled"
+        }
+      ]
+    },
+    {
+      "type": "SettlementDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Customers",
+          "amount": "customersGain"
+        },
+        {
+          "side": "Credit",
+          "role": "ExchangeDifference",
+          "amount": "customersGain"
+        },
+        {
+          "side": "Debit",
+          "role": "ExchangeDifference",
+          "amount": "customersLoss"
+        },
+        {
+          "side": "Credit",
+          "role": "Customers",
+          "amount": "customersLoss"
+        },
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "suppliersGain"
+        },
+        {
+          "side": "Credit",
+          "role": "ExchangeDifference",
+          "amount": "suppliersGain"
+        },
+        {
+          "side": "Debit",
+          "role": "ExchangeDifference",
+          "amount": "suppliersLoss"
+        },
+        {
+          "side": "Credit",
+          "role": "Suppliers",
+          "amount": "suppliersLoss"
+        },
+        {
+          "side": "Debit",
+          "role": "OtherCreditors",
+          "amount": "otherCreditorsGain"
+        },
+        {
+          "side": "Credit",
+          "role": "ExchangeDifference",
+          "amount": "otherCreditorsGain"
+        },
+        {
+          "side": "Debit",
+          "role": "ExchangeDifference",
+          "amount": "otherCreditorsLoss"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "otherCreditorsLoss"
+        },
+        {
+          "side": "Debit",
+          "role": "SupplierClaims",
+          "amount": "supplierClaimsGain"
+        },
+        {
+          "side": "Credit",
+          "role": "ExchangeDifference",
+          "amount": "supplierClaimsGain"
+        },
+        {
+          "side": "Debit",
+          "role": "ExchangeDifference",
+          "amount": "supplierClaimsLoss"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierClaims",
+          "amount": "supplierClaimsLoss"
+        }
+      ]
+    },
+    {
+      "type": "MaterialReturned",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "material"
+        },
+        {
+          "side": "Credit",
+          "role": "WorkInProgress",
+          "amount": "material"
+        }
+      ]
+    },
+    {
+      "type": "StockWrittenOff",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Credit",
+          "role": "QuarantineStock",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Credit",
+          "role": "RawStock",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateRecorded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QuarantineStock",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateClaimed",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "SupplierRebateClaims",
+          "amount": "claimed"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "recorded"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateCredited",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebateClaims",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateReduced",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "SupplierRebates",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebateClaims",
+          "amount": "value"
+        }
+      ]
+    }
+  ]
+}
