@@ -1423,6 +1423,120 @@ public static class PermissionKeys
     public const string CanOpenFinanceYear = "CanOpenFinanceYear";
     /// <summary>Prepare the entry that moves the profit of a year to retained earnings.</summary>
     public const string CanPrepareFinanceYearTransfer = "CanPrepareFinanceYearTransfer";
+    /// <summary>See bank facilities, their limits and what uses them.</summary>
+    public const string CanViewFinanceFacilities = "CanViewFinanceFacilities";
+    /// <summary>Add a bank facility. Another person approves its limit.</summary>
+    public const string CanCreateFinanceFacility = "CanCreateFinanceFacility";
+    /// <summary>Prepare a new limit for a bank facility.</summary>
+    public const string CanEditFinanceFacilityLimit = "CanEditFinanceFacilityLimit";
+    /// <summary>Approve a facility limit another person prepared.</summary>
+    public const string CanApproveFinanceFacilityLimit = "CanApproveFinanceFacilityLimit";
+    /// <summary>Reject a facility limit.</summary>
+    public const string CanRejectFinanceFacilityLimit = "CanRejectFinanceFacilityLimit";
+    /// <summary>Close a bank facility nothing uses any more.</summary>
+    public const string CanCloseFinanceFacility = "CanCloseFinanceFacility";
+    /// <summary>See loans and what happened to them.</summary>
+    public const string CanViewFinanceLoans = "CanViewFinanceLoans";
+    /// <summary>Prepare a loan. Another person approves it.</summary>
+    public const string CanCreateFinanceLoan = "CanCreateFinanceLoan";
+    /// <summary>Approve a loan another person prepared.</summary>
+    public const string CanApproveFinanceLoan = "CanApproveFinanceLoan";
+    /// <summary>Reject a loan.</summary>
+    public const string CanRejectFinanceLoan = "CanRejectFinanceLoan";
+    /// <summary>Prepare new terms for a loan.</summary>
+    public const string CanEditFinanceLoanTerms = "CanEditFinanceLoanTerms";
+    /// <summary>Approve new terms of a loan another person prepared.</summary>
+    public const string CanApproveFinanceLoanTerms = "CanApproveFinanceLoanTerms";
+    /// <summary>Reject new terms of a loan.</summary>
+    public const string CanRejectFinanceLoanTerms = "CanRejectFinanceLoanTerms";
+    /// <summary>Close a loan with nothing left on it.</summary>
+    public const string CanCloseFinanceLoan = "CanCloseFinanceLoan";
+    /// <summary>Record money drawn from a loan.</summary>
+    public const string CanRecordFinanceLoanDrawing = "CanRecordFinanceLoanDrawing";
+    /// <summary>Enter a repayment the bank took. Another person approves it.</summary>
+    public const string CanCreateFinanceLoanRepayment = "CanCreateFinanceLoanRepayment";
+    /// <summary>Post interest of loans and split them by due date.</summary>
+    public const string CanPostFinanceLoanInterest = "CanPostFinanceLoanInterest";
+    /// <summary>See letter of credit or collections and what happened to them.</summary>
+    public const string CanViewFinanceTradeCredits = "CanViewFinanceTradeCredits";
+    /// <summary>Prepare a letter of credit or collection. Another person approves it.</summary>
+    public const string CanCreateFinanceTradeCredit = "CanCreateFinanceTradeCredit";
+    /// <summary>Approve a letter of credit or collection another person prepared.</summary>
+    public const string CanApproveFinanceTradeCredit = "CanApproveFinanceTradeCredit";
+    /// <summary>Reject a letter of credit or collection.</summary>
+    public const string CanRejectFinanceTradeCredit = "CanRejectFinanceTradeCredit";
+    /// <summary>Prepare new terms for a letter of credit or collection.</summary>
+    public const string CanEditFinanceTradeCreditTerms = "CanEditFinanceTradeCreditTerms";
+    /// <summary>Approve new terms of a letter of credit or collection another person prepared.</summary>
+    public const string CanApproveFinanceTradeCreditTerms = "CanApproveFinanceTradeCreditTerms";
+    /// <summary>Reject new terms of a letter of credit or collection.</summary>
+    public const string CanRejectFinanceTradeCreditTerms = "CanRejectFinanceTradeCreditTerms";
+    /// <summary>Close a letter of credit or collection with nothing left on it.</summary>
+    public const string CanCloseFinanceTradeCredit = "CanCloseFinanceTradeCredit";
+    /// <summary>Record that a bank received, issued or amended a letter of credit.</summary>
+    public const string CanRecordFinanceTradeCreditBankStep = "CanRecordFinanceTradeCreditBankStep";
+    /// <summary>Enter papers that arrived at the bank.</summary>
+    public const string CanReceiveFinanceTradeDocuments = "CanReceiveFinanceTradeDocuments";
+    /// <summary>Accept papers that agree with the credit.</summary>
+    public const string CanAcceptFinanceTradeDocuments = "CanAcceptFinanceTradeDocuments";
+    /// <summary>Accept papers that differ from the credit, which gives up a protection.</summary>
+    public const string CanAcceptFinanceTradeDocumentDifferences = "CanAcceptFinanceTradeDocumentDifferences";
+    /// <summary>Refuse papers.</summary>
+    public const string CanRefuseFinanceTradeDocuments = "CanRefuseFinanceTradeDocuments";
+    /// <summary>Enter the payment of accepted papers. Another person approves it.</summary>
+    public const string CanCreateFinanceTradeDocumentPayment = "CanCreateFinanceTradeDocumentPayment";
+    /// <summary>See guarantees and what happened to them.</summary>
+    public const string CanViewFinanceGuarantees = "CanViewFinanceGuarantees";
+    /// <summary>Prepare a guarantee. Another person approves it.</summary>
+    public const string CanCreateFinanceGuarantee = "CanCreateFinanceGuarantee";
+    /// <summary>Approve a guarantee another person prepared.</summary>
+    public const string CanApproveFinanceGuarantee = "CanApproveFinanceGuarantee";
+    /// <summary>Reject a guarantee.</summary>
+    public const string CanRejectFinanceGuarantee = "CanRejectFinanceGuarantee";
+    /// <summary>Prepare new terms for a guarantee.</summary>
+    public const string CanEditFinanceGuaranteeTerms = "CanEditFinanceGuaranteeTerms";
+    /// <summary>Approve new terms of a guarantee another person prepared.</summary>
+    public const string CanApproveFinanceGuaranteeTerms = "CanApproveFinanceGuaranteeTerms";
+    /// <summary>Reject new terms of a guarantee.</summary>
+    public const string CanRejectFinanceGuaranteeTerms = "CanRejectFinanceGuaranteeTerms";
+    /// <summary>Close a guarantee with nothing left on it.</summary>
+    public const string CanCloseFinanceGuarantee = "CanCloseFinanceGuarantee";
+    /// <summary>Record that a bank received, issued or amended a guarantee.</summary>
+    public const string CanRecordFinanceGuaranteeBankStep = "CanRecordFinanceGuaranteeBankStep";
+    /// <summary>Enter that a guarantee was called. Another person approves it.</summary>
+    public const string CanCreateFinanceGuaranteeCall = "CanCreateFinanceGuaranteeCall";
+    /// <summary>Enter a fee a bank took for a loan, credit, guarantee or facility. Another person approves it.</summary>
+    public const string CanCreateFinanceBankFee = "CanCreateFinanceBankFee";
+    /// <summary>Enter a deposit paid to a bank. Another person approves it.</summary>
+    public const string CanCreateFinanceMarginPayment = "CanCreateFinanceMarginPayment";
+    /// <summary>Record a deposit a bank gave back.</summary>
+    public const string CanRecordFinanceMarginReturn = "CanRecordFinanceMarginReturn";
+    /// <summary>See what banks took for loans and trade credit.</summary>
+    public const string CanViewFinanceFundingPayments = "CanViewFinanceFundingPayments";
+    /// <summary>Approve what a bank took, entered by another person.</summary>
+    public const string CanApproveFinanceFundingPayment = "CanApproveFinanceFundingPayment";
+    /// <summary>Reject what was entered as taken by a bank.</summary>
+    public const string CanRejectFinanceFundingPayment = "CanRejectFinanceFundingPayment";
+    /// <summary>See repayments, papers and end dates that are due soon.</summary>
+    public const string CanViewFinanceFundingDue = "CanViewFinanceFundingDue";
+    /// <summary>See that loans and trade credit equal their accounts.</summary>
+    public const string CanViewFinanceFundingProof = "CanViewFinanceFundingProof";
+    /// <summary>See promises to banks and their figures.</summary>
+    public const string CanViewFinanceCovenants = "CanViewFinanceCovenants";
+    /// <summary>Add a promise to a bank.</summary>
+    public const string CanCreateFinanceCovenant = "CanCreateFinanceCovenant";
+    /// <summary>Confirm the figure of a promise on its test day.</summary>
+    public const string CanConfirmFinanceCovenantTest = "CanConfirmFinanceCovenantTest";
+    /// <summary>End a promise to a bank.</summary>
+    public const string CanEndFinanceCovenant = "CanEndFinanceCovenant";
+    /// <summary>See the settings for loans and trade credit.</summary>
+    public const string CanViewFinanceFundingSettings = "CanViewFinanceFundingSettings";
+    /// <summary>Prepare new settings for loans and trade credit.</summary>
+    public const string CanEditFinanceFundingSettings = "CanEditFinanceFundingSettings";
+    /// <summary>Approve settings for loans and trade credit another person prepared.</summary>
+    public const string CanApproveFinanceFundingSettings = "CanApproveFinanceFundingSettings";
+    /// <summary>Reject settings for loans and trade credit.</summary>
+    public const string CanRejectFinanceFundingSettings = "CanRejectFinanceFundingSettings";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3045,6 +3159,63 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanRejectFinancePeriodReopening);
         addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanOpenFinanceYear);
         addPermission(PermissionModules.Finance, "Ledger Year End", PermissionKeys.CanPrepareFinanceYearTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanViewFinanceFacilities);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanCreateFinanceFacility);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanEditFinanceFacilityLimit);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanApproveFinanceFacilityLimit);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanRejectFinanceFacilityLimit);
+        addPermission(PermissionModules.Finance, "Ledger Bank Facilities", PermissionKeys.CanCloseFinanceFacility);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanViewFinanceLoans);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanCreateFinanceLoan);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanApproveFinanceLoan);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanRejectFinanceLoan);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanEditFinanceLoanTerms);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanApproveFinanceLoanTerms);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanRejectFinanceLoanTerms);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanCloseFinanceLoan);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanRecordFinanceLoanDrawing);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanCreateFinanceLoanRepayment);
+        addPermission(PermissionModules.Finance, "Ledger Loans", PermissionKeys.CanPostFinanceLoanInterest);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanViewFinanceTradeCredits);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanCreateFinanceTradeCredit);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanApproveFinanceTradeCredit);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanRejectFinanceTradeCredit);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanEditFinanceTradeCreditTerms);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanApproveFinanceTradeCreditTerms);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanRejectFinanceTradeCreditTerms);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanCloseFinanceTradeCredit);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanRecordFinanceTradeCreditBankStep);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanReceiveFinanceTradeDocuments);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanAcceptFinanceTradeDocuments);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanAcceptFinanceTradeDocumentDifferences);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanRefuseFinanceTradeDocuments);
+        addPermission(PermissionModules.Finance, "Ledger Trade Credit", PermissionKeys.CanCreateFinanceTradeDocumentPayment);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanViewFinanceGuarantees);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanCreateFinanceGuarantee);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanApproveFinanceGuarantee);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanRejectFinanceGuarantee);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanEditFinanceGuaranteeTerms);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanApproveFinanceGuaranteeTerms);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanRejectFinanceGuaranteeTerms);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanCloseFinanceGuarantee);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanRecordFinanceGuaranteeBankStep);
+        addPermission(PermissionModules.Finance, "Ledger Guarantees", PermissionKeys.CanCreateFinanceGuaranteeCall);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanCreateFinanceBankFee);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanCreateFinanceMarginPayment);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanRecordFinanceMarginReturn);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanViewFinanceFundingPayments);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanApproveFinanceFundingPayment);
+        addPermission(PermissionModules.Finance, "Ledger Funding Payments", PermissionKeys.CanRejectFinanceFundingPayment);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanViewFinanceFundingDue);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanViewFinanceFundingProof);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanViewFinanceCovenants);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanCreateFinanceCovenant);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanConfirmFinanceCovenantTest);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanEndFinanceCovenant);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanViewFinanceFundingSettings);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanEditFinanceFundingSettings);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanApproveFinanceFundingSettings);
+        addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanRejectFinanceFundingSettings);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

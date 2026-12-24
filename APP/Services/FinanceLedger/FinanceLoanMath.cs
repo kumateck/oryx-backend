@@ -86,4 +86,28 @@ public static class FinanceLoanMath
         var days = end.DayNumber - 1 - lastShared.DayNumber;
         return through.DayNumber - lastShared.DayNumber >= days ? left : Cents(left * (through.DayNumber - lastShared.DayNumber) / days);
     }
+
+    /// <summary>
+    /// What is still to be paid, day by day, at the rates known now. Principal that is late is taken as repaid today, so later interest is not
+    /// too high. The first row also holds the interest that is owed already.
+    /// </summary>
+    /// <param name="owedInterest">Interest in the books and not paid.</param>
+    /// <param name="booked">All interest put in the books so far.</param>
+    public static List<FinanceLoanScheduleRowDto> Schedule(List<FinanceInstalment> open, List<(DateOnly Day, decimal Amount)> changes, IReadOnlyCollection<(DateOnly From, decimal Percent)> rates, FinanceDayBasis basis,
+        IEnumerable<DateOnly> interestDays, decimal owedInterest, decimal booked, DateOnly today)
+    {
+        if (open.Count == 0) return [];
+        var left = open.Sum(item => item.Principal); var last = open.Max(item => item.DueOn);
+        var paid = open.Select(item => (Day: item.DueOn < today ? today : item.DueOn, Amount: -item.Principal)).ToList();
+        var days = open.Select(item => item.DueOn).Concat(interestDays.Where(day => day > today && day < last)).Distinct().Order().ToList();
+        var rows = new List<FinanceLoanScheduleRowDto>(); var before = booked - owedInterest;
+        foreach (var day in days)
+        {
+            var principal = open.Where(item => item.DueOn == day).Sum(item => item.Principal);
+            var all = Math.Max(before, Cents(Interest(changes.Concat(paid), rates, basis, (day < today ? today : day).AddDays(-1))));
+            rows.Add(new() { DueOn = day, Principal = principal, Interest = all - before, Left = left -= principal });
+            before = all;
+        }
+        return rows;
+    }
 }

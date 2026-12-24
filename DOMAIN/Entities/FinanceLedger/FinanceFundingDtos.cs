@@ -141,6 +141,8 @@ public abstract class FinanceBankStepRequest
     /// <summary>What moved on the bank account, when that was in another currency.</summary>
     public Guid? BankCurrencyId { get; set; }
     public decimal? BankAmount { get; set; }
+    /// <summary>The person saw that the bank's rate differs a lot from the approved one.</summary>
+    public bool ConfirmRate { get; set; }
 }
 
 public class DrawFinanceLoanRequest : FinanceBankStepRequest
@@ -173,7 +175,7 @@ public enum FinanceFeeUse { Expense, SpreadOverLoan, ImportCost }
 
 public class FinanceBankFeeRequest : FinanceBankStepRequest { public decimal Amount { get; set; } public FinanceFeeUse Use { get; set; } }
 
-public class FinanceMarginRequest : FinanceBankStepRequest { public decimal Amount { get; set; } public bool Returned { get; set; } }
+public class FinanceMarginRequest : FinanceBankStepRequest { public decimal Amount { get; set; } }
 
 public class FinanceGuaranteeCallRequest : FinanceBankStepRequest { public decimal Amount { get; set; } public decimal FromMargin { get; set; } }
 
@@ -251,11 +253,23 @@ public class FinanceFundingDto : FinanceFundingRowDto
     public DateOnly? InterestThrough { get; set; }
     public List<FinanceLoanScheduleRowDto> Schedule { get; set; } = [];
     public List<FinanceFundingStepDto> Steps { get; set; } = [];
+    /// <summary>What the bank took and still waits for approval, and what was decided.</summary>
+    public List<FinanceFundingPaymentDto> Payments { get; set; } = [];
+    /// <summary>To choose from when the bank account is in another currency.</summary>
+    public List<FinanceOptionDto> Currencies { get; set; } = [];
     public List<FinanceFundingDocumentsDto> Documents { get; set; } = [];
     public List<FinanceFundingOrderDto> Orders { get; set; } = [];
 }
 
-public class FinanceFundingLinkDto { public Guid Id { get; set; } public string Number { get; set; } public FinanceFundingStatus Status { get; set; } }
+public class FinanceFundingLinkDto
+{
+    public Guid Id { get; set; }
+    public string Number { get; set; }
+    public FinanceFundingKind Kind { get; set; }
+    public FinanceFundingStatus Status { get; set; }
+    /// <summary>What a loan can still pay.</summary>
+    public decimal Available { get; set; }
+}
 
 public class FinanceFundingTermsDto
 {
@@ -437,4 +451,85 @@ public class FinanceCovenantDto
 public class FinanceCovenantTestDto { public DateOnly TestedOn { get; set; } public decimal? Value { get; set; } public decimal Limit { get; set; } public bool Met { get; set; } public string Note { get; set; } public string ConfirmedBy { get; set; } }
 
 /// <summary>What bringing the loans up to a day changed.</summary>
-public class FinanceMonthEndDto { public int Interest { get; set; } public int Revalued { get; set; } public int Split { get; set; } }
+public class FinanceMonthEndDto { public int Interest { get; set; } public int Split { get; set; } }
+
+public class FinanceFundingPaymentDto
+{
+    public Guid Id { get; set; }
+    public FinanceFundingPaymentKind Kind { get; set; }
+    public Guid? FundingId { get; set; }
+    public FinanceFundingKind? FundingKind { get; set; }
+    public Guid? FacilityId { get; set; }
+    public Guid? DocumentsId { get; set; }
+    /// <summary>The number of the loan or credit, or the name of the facility.</summary>
+    public string For { get; set; }
+    public string Bank { get; set; }
+    public DateOnly Date { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; }
+    public decimal? BankAmount { get; set; }
+    public string BankCurrency { get; set; }
+    public string Reference { get; set; }
+    public string Note { get; set; }
+    /// <summary>What the amount is made of, by the name of each amount.</summary>
+    public List<FinanceFundingPartDto> Parts { get; set; } = [];
+    public FinanceDecision Status { get; set; }
+    public Guid CreatedById { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string DecidedBy { get; set; }
+    public string DecisionReason { get; set; }
+}
+
+public class FinanceFundingPartDto { public string Name { get; set; } public decimal Amount { get; set; } }
+
+public class FinanceFundingSettingRequest
+{
+    public int DueSoonDays { get; set; }
+    public decimal InterestCheckPercent { get; set; }
+    public decimal RateCheckPercent { get; set; }
+    public string Reason { get; set; }
+}
+
+public class FinanceFundingSettingsDto
+{
+    public int DueSoonDays { get; set; }
+    public decimal InterestCheckPercent { get; set; }
+    public decimal RateCheckPercent { get; set; }
+    public List<FinanceFundingSettingDto> Versions { get; set; } = [];
+}
+
+public class FinanceFundingSettingDto : FinanceFundingSettingRequest
+{
+    public Guid Id { get; set; }
+    public int Version { get; set; }
+    public FinanceDecision Status { get; set; }
+    public Guid CreatedById { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionReason { get; set; }
+}
+
+/// <summary>What a form for a facility, loan, credit or guarantee can choose from.</summary>
+public class FinanceFundingOptionsDto
+{
+    public List<FinanceNameDto> Names { get; set; } = [];
+    public List<FinanceOptionDto> Currencies { get; set; } = [];
+    public List<FinanceFundingFacilityOptionDto> Facilities { get; set; } = [];
+    /// <summary>Letters of credit and collections a trade loan can pay.</summary>
+    public List<FinanceFundingCreditOptionDto> Credits { get; set; } = [];
+}
+
+public class FinanceNameDto { public Guid Id { get; set; } public string Name { get; set; } }
+public class FinanceFundingFacilityOptionDto { public Guid Id { get; set; } public string Name { get; set; } public Guid BankId { get; set; } public Guid CurrencyId { get; set; } }
+public class FinanceFundingCreditOptionDto { public Guid Id { get; set; } public string Number { get; set; } public Guid CurrencyId { get; set; } }
+
+/// <summary>What a promise to a bank can be about, and who can look after it.</summary>
+public class FinanceCovenantOptionsDto
+{
+    public List<FinanceNameDto> People { get; set; } = [];
+    public List<FinanceNameDto> Facilities { get; set; } = [];
+    public List<FinanceNameDto> Loans { get; set; } = [];
+}

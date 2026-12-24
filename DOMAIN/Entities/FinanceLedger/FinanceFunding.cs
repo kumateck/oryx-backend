@@ -202,8 +202,9 @@ public class FinanceFundingStep
     /// <summary>The first and last day whose interest it holds.</summary>
     public DateOnly? InterestFrom { get; set; }
     public DateOnly? InterestTo { get; set; }
-    /// <summary>The part of a repayment that is principal, and whether it came before it was due.</summary>
+    /// <summary>The part of a repayment that is principal, or of a fee that is spread over the loan.</summary>
     public decimal Principal { get; set; }
+    /// <summary>A repayment that came before it was due.</summary>
     public bool Early { get; set; }
     /// <summary>The number of the bank's advice, so the same advice is not entered twice.</summary>
     [StringLength(100)] public string Reference { get; set; }
@@ -332,4 +333,64 @@ public class FinanceCovenantTest
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
     public User CreatedBy { get; set; }
+}
+
+/// <summary>Money the bank took. ORYX does not send it: it records it, and a second person always approves before it is posted.</summary>
+public enum FinanceFundingPaymentKind { Repayment, Fee, Margin, Papers, GuaranteeCall }
+
+/// <summary>What one person entered and another must approve. Approving posts it; nobody can switch the second person off.</summary>
+public class FinanceFundingPayment
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    public Guid RequestId { get; set; }
+    public FinanceFundingPaymentKind Kind { get; set; }
+    public Guid? FundingId { get; set; }
+    public FinanceFunding Funding { get; set; }
+    public Guid? FacilityId { get; set; }
+    public FinanceFacility Facility { get; set; }
+    public Guid? DocumentsId { get; set; }
+    public FinanceFundingDocuments Documents { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>What left the bank, in the currency of the loan, credit or facility.</summary>
+    public decimal Amount { get; set; }
+    [Required, StringLength(100)] public string Reference { get; set; }
+    /// <summary>The form as it was sent, so approving posts exactly what was entered.</summary>
+    [Required] public string Form { get; set; }
+    public FinanceDecision Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
+}
+
+/// <summary>What a company sets for itself about loans and trade credit. The newest approved version counts; a decided one never changes.</summary>
+public class FinanceFundingSetting
+{
+    /// <summary>What counts until a company approves its own.</summary>
+    public static readonly FinanceFundingSetting Default = new() { DueSoonDays = 30, InterestCheckPercent = 10, RateCheckPercent = 20 };
+
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public FinanceCompany Company { get; set; }
+    public int Version { get; set; }
+    /// <summary>Dates this many days ahead are shown as due soon.</summary>
+    public int DueSoonDays { get; set; }
+    /// <summary>Interest of the bank that differs by more than this from what ORYX worked out must be confirmed.</summary>
+    public decimal InterestCheckPercent { get; set; }
+    /// <summary>A payment in another currency that differs by more than this from the approved rate must be confirmed.</summary>
+    public decimal RateCheckPercent { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; }
+    public FinanceDecision Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
 }

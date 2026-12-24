@@ -135,7 +135,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             if (FinanceLedgerService.ReasonRefused(decision == FinanceDecision.Rejected, reason) is { } refused) return refused;
             if (await Load(db, companyId, id, group) is not { } funding) return NotFound(group);
             if (funding.Status != FinanceFundingStatus.AwaitingApproval) return Decided;
-            if (decision == FinanceDecision.Approved && funding.CreatedById == actor) return OwnWork;
+            if (decision == FinanceDecision.Approved && Another(Document(group), funding.CreatedById, actor) is { } own) return own;
             var terms = funding.Terms.Single();
             if (decision == FinanceDecision.Approved && funding.FacilityId is { } facility
                 && await facilities.Refused(companyId, facility, funding.StartDate, funding.PaysId is not null || funding.Kind == FinanceFundingKind.ImportCollection ? 0 : terms.Ceiling(), funding.CurrencyId) is { } full) return full;
@@ -145,8 +145,8 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             return id;
         });
 
-    private static bool Running(FinanceFunding funding) => funding.Status is FinanceFundingStatus.Approved or FinanceFundingStatus.Applied or FinanceFundingStatus.Issued;
-    private static readonly Error NotRunning = Error.Conflict("FinanceLedger.FundingStatus", "This is not approved yet, or it has ended.");
+    internal static bool Running(FinanceFunding funding) => funding.Status is FinanceFundingStatus.Approved or FinanceFundingStatus.Applied or FinanceFundingStatus.Issued;
+    internal static readonly Error NotRunning = Error.Conflict("FinanceLedger.FundingStatus", "This is not approved yet, or it has ended.");
 
     /// <summary>Prepares a rate change or an amendment. The old terms count until it is approved and, for a credit or guarantee, confirmed by the bank.</summary>
     public Task<Result<Guid>> ChangeTerms(Guid companyId, FinanceFundingGroup group, Guid id, FinanceFundingTermsRequest request, Guid actor) =>
@@ -184,7 +184,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             if (terms.Status != FinanceDecision.AwaitingApproval) return Decided;
             if (decision == FinanceDecision.Approved)
             {
-                if (terms.CreatedById == actor) return OwnWork;
+                if (Another(Document(group, terms: true), terms.CreatedById, actor) is { } own) return own;
                 if (!Running(funding)) return NotRunning;
                 if (TermsRefused(funding, terms.FromDate, terms.Amount) is { } wrong) return wrong;
                 var more = terms.Ceiling() - funding.Latest().Ceiling();
@@ -240,6 +240,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             if (await Load(db, companyId, id, group) is not { } funding) return NotFound(group);
             if (!Running(funding)) return NotRunning;
             if (!Day(request.Date) || funding.Steps.Max(item => (DateOnly?)item.Date) > request.Date || request.Date < (funding.IssuedOn ?? funding.AppliedOn ?? DateOnly.MinValue)) return Error.Validation("FinanceLedger.FundingDates", "Choose the day it ended, not before the last thing that happened.");
+            if (await db.FinanceFundingPayments.AnyAsync(item => item.FundingId == id && item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.PaymentWaiting", "A payment still waits for approval. Decide it first.");
             if (funding.Documents.Any(item => item.Status is FinanceDocumentsStatus.Waiting or FinanceDocumentsStatus.Accepted)) return Error.Conflict("FinanceLedger.FundingOpen", "Papers still wait for an answer or a payment.");
             if ((await FinanceFundingLedger.Balances(db, id)).FirstOrDefault(item => item.Value.Amount != 0 || item.Value.Ledger != 0) is { Value: var left, Key: var use } && (left.Amount != 0 || left.Ledger != 0))
                 return Error.Conflict("FinanceLedger.FundingOpen", $"There is still {Math.Abs(left.Amount):#,##0.00} of {FinanceEventTypes.Words(use)}. Settle it first.");
@@ -284,10 +285,12 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             var reason = Text(request.Reason);
             if (FinanceLedgerService.ReasonRefused(true, reason) is { } refused) return refused;
             if (await Load(db, companyId, id, FinanceFundingGroup.Credits) is not { } funding || funding.Documents.FirstOrDefault(item => item.Id == documentsId) is not { } papers) return NotFound(FinanceFundingGroup.Credits);
-            if (papers.Status != FinanceDocumentsStatus.Waiting) return Decided;
-            if (papers.CreatedById == actor) return OwnWork;
+            // Accepted at sight posts nothing, so it can be taken back until the bank paid.
+            if (papers.Status != FinanceDocumentsStatus.Waiting && !(papers.Status == FinanceDocumentsStatus.Accepted && funding.DeferredDays == 0)) return Decided;
+            if (await db.FinanceFundingPayments.AnyAsync(item => item.DocumentsId == documentsId && item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.PaymentWaiting", "The payment of these papers waits for approval. Reject it first.");
+            if (Another("trade-documents", papers.CreatedById, actor) is { } own) return own;
             if (request.Date < papers.ReceivedOn || !Day(request.Date)) return Error.Validation("FinanceLedger.FundingDates", "The answer cannot come before the papers.");
-            (papers.Status, papers.AnsweredOn, papers.AnsweredAt, papers.AnsweredById, papers.AnswerReason) = (FinanceDocumentsStatus.Refused, request.Date, DateTime.UtcNow, actor, reason);
+            (papers.Status, papers.AnsweredOn, papers.AnsweredAt, papers.AnsweredById, papers.AnswerReason, papers.DueOn) = (FinanceDocumentsStatus.Refused, request.Date, DateTime.UtcNow, actor, reason, null);
             await db.SaveChangesAsync();
             return papers.Id;
         });

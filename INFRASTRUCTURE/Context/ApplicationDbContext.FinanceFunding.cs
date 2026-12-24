@@ -65,6 +65,7 @@ public partial class ApplicationDbContext
             step.ToTable(table => table.HasCheckConstraint("CK_FinanceFundingSteps_Owner", "(\"FundingId\" IS NULL) <> (\"FacilityId\" IS NULL)"));
             step.HasIndex(item => new { item.FundingId, item.Order }).IsUnique().HasFilter("\"FundingId\" IS NOT NULL");
             step.HasIndex(item => new { item.CompanyId, item.RequestId });
+            step.HasIndex(item => item.EntryId);
             step.HasIndex(item => item.UndoesStepId).IsUnique();
             step.HasOne(item => item.Facility).WithMany().HasForeignKey(item => item.FacilityId).OnDelete(DeleteBehavior.Restrict);
             step.HasOne(item => item.Documents).WithMany().HasForeignKey(item => item.DocumentsId).OnDelete(DeleteBehavior.Restrict);
@@ -112,6 +113,29 @@ public partial class ApplicationDbContext
             test.Property(item => item.Limit).HasPrecision(29, 10);
             test.HasIndex(item => new { item.CovenantId, item.TestedOn }).IsUnique();
             test.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceFundingPayment>(payment =>
+        {
+            payment.Property(item => item.Amount).HasPrecision(29, 10);
+            payment.Property(item => item.Form).HasColumnType("jsonb");
+            payment.ToTable(table => table.HasCheckConstraint("CK_FinanceFundingPayments_Owner", "(\"FundingId\" IS NULL) <> (\"FacilityId\" IS NULL)"));
+            payment.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
+            payment.HasIndex(item => new { item.CompanyId, item.Status });
+            payment.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne(item => item.Funding).WithMany().HasForeignKey(item => item.FundingId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne(item => item.Facility).WithMany().HasForeignKey(item => item.FacilityId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne(item => item.Documents).WithMany().HasForeignKey(item => item.DocumentsId).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            payment.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceFundingSetting>(setting =>
+        {
+            setting.Property(item => item.InterestCheckPercent).HasPrecision(9, 4);
+            setting.Property(item => item.RateCheckPercent).HasPrecision(9, 4);
+            setting.HasIndex(item => new { item.CompanyId, item.Version }).IsUnique();
+            setting.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            setting.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            setting.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

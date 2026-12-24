@@ -10,7 +10,7 @@ namespace APP.Services.FinanceLedger;
 /// <summary>Bank facilities, their dated limits and what loans, credits and guarantees take of them.</summary>
 public sealed class FinanceFacilities(ApplicationDbContext db, FinanceLedgerService ledger)
 {
-    private static readonly Error NoFacility = Error.NotFound("FinanceLedger.Facility", "The facility was not found.");
+    internal static readonly Error NoFacility = Error.NotFound("FinanceLedger.Facility", "The facility was not found.");
 
     public async Task<Result<List<FinanceFacilityDto>>> List(Guid companyId, DateOnly asOf, Guid actor)
     {
@@ -84,7 +84,7 @@ public sealed class FinanceFacilities(ApplicationDbContext db, FinanceLedgerServ
             var limit = await db.FinanceFacilityLimits.FirstOrDefaultAsync(item => item.Id == limitId && item.Facility.CompanyId == companyId);
             if (limit is null) return NoFacility;
             if (limit.Status != FinanceDecision.AwaitingApproval) return Decided;
-            if (decision == FinanceDecision.Approved && limit.CreatedById == actor) return OwnWork;
+            if (decision == FinanceDecision.Approved && Another("facility-limit", limit.CreatedById, actor) is { } own) return own;
             (limit.Status, limit.DecidedAt, limit.DecidedById, limit.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
             await db.SaveChangesAsync();
             return limit.Id;
@@ -132,7 +132,7 @@ public sealed class FinanceFacilities(ApplicationDbContext db, FinanceLedgerServ
             else
             {
                 var left = open ? Math.Max(0, terms.Ceiling() - Sum(FinanceFundingStepKind.Paid) - Sum(FinanceFundingStepKind.Called)) : 0;
-                (used, reserved) = item.IssuedOn <= asOf ? (left, 0) : (0, left);
+                (used, reserved) = item.IssuedOn <= asOf ? (left, 0m) : (0m, left);
             }
             return (item.FacilityId, Use: new FinanceFacilityUseDto
             {

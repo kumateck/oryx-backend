@@ -82,6 +82,8 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Waiting facts | | A fact cannot be posted yet |
 | Places in the statements | | An account has no place yet; the check names up to five |
 | Production rates | | The company makes goods, but no labour or overhead rate is approved |
+| Interest of loans | | A running loan has no interest in the books up to the last month end. Shown once there is a loan |
+| Repayments and papers | | Something for a bank is past its day. Shown once there is a loan, credit or guarantee |
 
 ## Entries
 
@@ -211,6 +213,44 @@ year needs the next year to be open. An area whose accounts hold money, such as 
 loss leaves the entry out. The first month of the new year cannot close before it. If the old year is opened and changed, prepare it again: only the
 difference moves. It cannot be reversed. Pack version 6 sets that use on 3100; a company from an older pack sets it on the accounts page.
 
+## Loans and trade credit
+
+A **funding** (`FinanceFundings`) is one promise with one bank: a loan, a trade loan that pays a credit, a letter of credit, a collection of papers
+or a guarantee. A **facility** is the limit it may take room from. Terms (amount, end, rate, repayment dates) are versions with a first day; the
+version that counted on a day stays readable. For letters of credit and guarantees a new version counts only from the day the bank confirmed it.
+
+Only money and promises that are owed make entries. An approved loan, a letter of credit that was issued and a guarantee are **not** in the accounts.
+
+| Step | Fact | What it does |
+| --- | --- | --- |
+| Loan drawn | `LoanDrawn` | Bank or supplier against the loan; the fee the bank kept is a cost or is spread over the loan |
+| Interest and fee of the days up to a date | `LoanInterestAccrued` | One entry for each month; the days are recorded on the step |
+| Repaid | `LoanRepaid` | Principal, interest and charges against the bank |
+| Due within a year | `LoanSplitByDueDate` | Moves between the two loan accounts at the month end |
+| Fee of a bank | `BankFeeCharged` | A cost, a fee to spread, or a cost of the import |
+| Deposit paid or returned | `MarginMoved` | Own money the bank holds |
+| Papers accepted | `ImportBillAccepted` | The supplier's bill becomes a bill owed to the bank; papers paid at once skip this |
+| Papers paid | `ImportBillPaid` | From the bank account, the deposit, a trade loan, or all three |
+| Guarantee called | `GuaranteeCalled` | What the company must claim back |
+
+- **Money needs a second person, always.** What the bank took (repayment, fee, deposit, papers, a called guarantee) is a `FinanceFundingPayment` that
+  another person approves; approving checks everything again and posts it. A drawing, a returned deposit and interest post at once: nothing leaves the company.
+- **One advice counts once.** The same bank reference is refused for the same kind of step on the same loan. The same request gives the same record.
+- **Interest** is worked out for each day at the rate and the principal of that day, on 360, 365 or the real days of the year. The first day counts and
+  the day of repayment does not. The step keeps its first and last day, and neither the service nor the database lets a day be in the books twice.
+  The bank's advice decides what is paid; the difference is a cost of the day, and one above the company's limit must be confirmed.
+- **Other currencies.** Each loan and credit keeps its own value in the ledger currency. Repaying takes that value out and the difference goes to exchange
+  gains and losses. Month close values what is left through `IFinanceMoneyAccounts`; there is no second revaluation here.
+- **Undoing** is the ordinary reversal of the entry, newest first for each loan. It gives back the balance, the papers and the interest days.
+- **Purchase orders** linked to a letter of credit are compared with the terms (total, currency, supplier, delivery date). ORYX lists what changed and
+  asks for an amendment; it changes neither the order nor the credit.
+- **Promises to banks** (`FinanceCovenants`) are worked out from the posted entries on their test date, by kind of account. The bank's own definition
+  may differ, so a person confirms each test and says why a missed one is acceptable.
+- **Agreement.** `funding-proof` compares, for each account and any day, what the loans and credits add up to with the ledger. Entries made by hand are shown apart.
+- **Month close** gets three checks: no payment waits for approval (order 62), interest is booked to the last day (64), and the register agrees (105).
+- `FinanceFundingSettings` holds per company, with a second person: days ahead for the list of what is due (30), and how far the bank's interest (10%)
+  and rate (5%) may differ before a person must confirm.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
@@ -218,6 +258,8 @@ entry is posted only when it balances, its period is open, its accounts and rate
 the exact opposite; what a fact says and a decided rule never change; an automatic entry needs a waiting fact and an approved rule of its own company
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
 more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
+`FinanceFundingSchema` adds: funding steps and moves never change and belong to a posted entry that carries their amounts; what is owed never goes below zero on any day;
+an interest day is booked once; terms, limits, payments and settings never change after the decision and need a second person.
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 
 ## Permissions
@@ -236,6 +278,12 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
+| Ledger Bank Facilities | `CanViewFinanceFacilities`, `CanCreateFinanceFacility`, `CanEditFinanceFacilityLimit`, `CanApproveFinanceFacilityLimit`, `CanRejectFinanceFacilityLimit`, `CanCloseFinanceFacility` |
+| Ledger Loans | `CanViewFinanceLoans`, `CanCreateFinanceLoan`, `CanApproveFinanceLoan`, `CanRejectFinanceLoan`, `CanEditFinanceLoanTerms`, `CanApproveFinanceLoanTerms`, `CanRejectFinanceLoanTerms`, `CanCloseFinanceLoan`, `CanRecordFinanceLoanDrawing`, `CanCreateFinanceLoanRepayment`, `CanPostFinanceLoanInterest` |
+| Ledger Trade Credit | `CanViewFinanceTradeCredits`, `CanCreateFinanceTradeCredit`, `CanApproveFinanceTradeCredit`, `CanRejectFinanceTradeCredit`, `CanEditFinanceTradeCreditTerms`, `CanApproveFinanceTradeCreditTerms`, `CanRejectFinanceTradeCreditTerms`, `CanCloseFinanceTradeCredit`, `CanRecordFinanceTradeCreditBankStep`, `CanReceiveFinanceTradeDocuments`, `CanAcceptFinanceTradeDocuments`, `CanAcceptFinanceTradeDocumentDifferences`, `CanRefuseFinanceTradeDocuments`, `CanCreateFinanceTradeDocumentPayment` |
+| Ledger Guarantees | `CanViewFinanceGuarantees`, `CanCreateFinanceGuarantee`, `CanApproveFinanceGuarantee`, `CanRejectFinanceGuarantee`, `CanEditFinanceGuaranteeTerms`, `CanApproveFinanceGuaranteeTerms`, `CanRejectFinanceGuaranteeTerms`, `CanCloseFinanceGuarantee`, `CanRecordFinanceGuaranteeBankStep`, `CanCreateFinanceGuaranteeCall` |
+| Ledger Funding Payments | `CanCreateFinanceBankFee`, `CanCreateFinanceMarginPayment`, `CanRecordFinanceMarginReturn`, `CanViewFinanceFundingPayments`, `CanApproveFinanceFundingPayment`, `CanRejectFinanceFundingPayment` |
+| Ledger Funding Control | `CanViewFinanceFundingDue`, `CanViewFinanceFundingProof`, `CanViewFinanceCovenants`, `CanCreateFinanceCovenant`, `CanConfirmFinanceCovenantTest`, `CanEndFinanceCovenant`, `CanViewFinanceFundingSettings`, `CanEditFinanceFundingSettings`, `CanApproveFinanceFundingSettings`, `CanRejectFinanceFundingSettings` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -246,7 +294,7 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, statements to customers, reminders, credit limits,
 payment runs, items of goods received but not invoiced, a separate step that confirms the bank paid (with the daily
 payments), a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, a thirteenth month for audit entries,
-reopening an account, and a history of account names (the activity log records each rename).
+reopening an account, bills of exchange sold to a bank, interest capitalised into an asset, leases, and a history of account names (the activity log records each rename).

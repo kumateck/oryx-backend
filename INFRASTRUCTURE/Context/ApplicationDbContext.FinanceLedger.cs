@@ -39,6 +39,8 @@ public partial class ApplicationDbContext
     public DbSet<FinanceFundingOrder> FinanceFundingOrders => Set<FinanceFundingOrder>();
     public DbSet<FinanceCovenant> FinanceCovenants => Set<FinanceCovenant>();
     public DbSet<FinanceCovenantTest> FinanceCovenantTests => Set<FinanceCovenantTest>();
+    public DbSet<FinanceFundingPayment> FinanceFundingPayments => Set<FinanceFundingPayment>();
+    public DbSet<FinanceFundingSetting> FinanceFundingSettings => Set<FinanceFundingSetting>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>

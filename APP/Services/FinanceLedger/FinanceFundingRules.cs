@@ -26,6 +26,14 @@ internal static class FinanceFundingRules
     public const decimal Largest = 1_000_000_000_000m;
     public static readonly Error NoRequest = Error.Validation("FinanceLedger.Request", "The form is missing its request number. Open it again.");
     public static readonly Error OwnWork = Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve what you prepared.");
+
+    /// <summary>
+    /// The one place that asks for a second person, for: facility-limit, loan, trade-credit, guarantee, loan-terms, trade-credit-terms,
+    /// guarantee-terms and trade-documents. The shared switch of the company settings can replace it. Payments never pass here.
+    /// </summary>
+    public static Error Another(string document, Guid preparedBy, Guid actor) => preparedBy == actor ? OwnWork : null;
+    public static string Document(FinanceFundingGroup group, bool terms = false) => (group switch { FinanceFundingGroup.Loans => "loan", FinanceFundingGroup.Credits => "trade-credit", _ => "guarantee" }) + (terms ? "-terms" : "");
+
     public static readonly Error Decided = Error.Conflict("FinanceLedger.Decided", "This is already decided.");
     public static readonly FinanceAccountRole[] Principal = FinanceFundingLedger.Principal;
 
@@ -92,9 +100,10 @@ internal static class FinanceFundingRules
             live.Where(item => item.Kind == FinanceFundingStepKind.Repaid && !item.Early).Sum(item => item.Principal), live.Where(item => item.Kind == FinanceFundingStepKind.Repaid && item.Early).Sum(item => item.Principal));
     }
 
-    /// <summary>The first day interest has not been worked out for, or nothing when no money was drawn.</summary>
+    /// <summary>The first day whose interest and share of fees are not in the books, or nothing when no money was drawn and no fee is spread.</summary>
     public static DateOnly? NextInterestDay(List<FinanceFundingStep> live) =>
-        live.Where(item => item.InterestTo is not null).Max(item => item.InterestTo) is { } last ? last.AddDays(1) : live.Where(item => item.Kind == FinanceFundingStepKind.Drawn).Min(item => (DateOnly?)item.Date);
+        live.Max(item => item.InterestTo) is { } last ? last.AddDays(1)
+            : live.Where(item => item.Kind == FinanceFundingStepKind.Drawn || item.Kind == FinanceFundingStepKind.FeeCharged && item.Principal != 0).Min(item => (DateOnly?)item.Date);
 
     public static Task<FinanceFunding> Load(ApplicationDbContext db, Guid companyId, Guid id, FinanceFundingGroup? group = null)
     {
