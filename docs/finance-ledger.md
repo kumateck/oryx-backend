@@ -1,6 +1,6 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slice 1): companies, accounts, exchange rates,
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 and 2): companies, their setup, accounts, exchange rates,
 entries, reversals and the trial balance. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
@@ -14,7 +14,36 @@ every address under `/api/v1/finance-ledger` answers 404 with `FinanceLedger.Off
 - A company has a legal name, a ledger currency, twelve monthly periods and a list of people. Kind and ledger currency never change.
 - Only **practice** companies can be created. Official books come with a later part.
 - A permission key says what a person may do; the people list says in which company. Someone outside a company gets "not found".
+- Legal name, address, tax number, invoice and tax currencies, and how long a rate stays usable can change in the settings.
 - Daily ORYX records do not name a company, so a practice company never shows real ones.
+
+## Setup packs
+
+A pack is a data file in `APP/Services/FinanceLedger/Packs`. A new company can start from one country pack and one industry pack, so it needs no code
+and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer and Trading company.
+
+- A pack holds accounts, what each is used for, notes, sources and the adviser who reviewed it. **Nobody has reviewed version 1**, and the readiness
+  check says so. The Ghana pack holds tax accounts only: no tax rates, and it calculates no tax.
+- Applying a pack to an existing company only **adds** accounts. An account number or use the company already has is skipped, with the reason. The
+  person sees the list first; if the settings or the pack changed since, nothing is applied.
+- A released pack file never changes. To correct one, add the next version (`ghana-v2.json`) and pin its hash in `FinancePackTests`. Companies keep the
+  version they used and are told that a newer one exists.
+- A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
+
+## Readiness check
+
+`GET companies/{id}/readiness` reads only and stops nothing. Each check is ready, needs attention or missing; a company is ready when nothing is missing.
+
+| Check | Missing when | Attention when |
+| --- | --- | --- |
+| Details | No address or tax number | |
+| Currencies | No invoice or tax currency | |
+| Country and industry pack | | None used, not reviewed, or a newer version exists |
+| Account uses | A use in the industry pack has no account | No industry pack |
+| Open month | | Today is outside the open months |
+| People for entries and rates | Nobody can prepare or approve, or one person alone does both | Someone can do both |
+| Rates | No usable approved rate for the invoice or tax currency | |
+| First entry | | Nothing is posted |
 
 ## Entries
 
@@ -41,11 +70,11 @@ SQLSTATE `FL001`; the service returns it as a conflict. A database owner can sti
 
 ## Permissions
 
-All under Finance in the role editor. The migration grants them to **no role**; an administrator assigns them.
+All under Finance in the role editor. The migrations grant them to **no role**; an administrator assigns them.
 
 | Submodule | Keys |
 | --- | --- |
-| Ledger Companies | `CanViewFinanceCompanies`, `CanCreateFinanceCompany`, `CanAssignFinanceCompanyAccess` |
+| Ledger Companies | `CanViewFinanceCompanies`, `CanCreateFinanceCompany`, `CanEditFinanceCompanySettings`, `CanAssignFinanceCompanyAccess` |
 | Ledger Accounts | `CanViewFinanceAccounts`, `CanCreateFinanceAccount`, `CanEditFinanceAccount`, `CanCloseFinanceAccount`, `CanEditFinanceAccountRoles` |
 | Ledger Exchange Rates | `CanViewFinanceRates`, `CanCreateFinanceRate`, `CanApproveFinanceRate`, `CanRejectFinanceRate` |
 | Ledger Entries | `CanViewFinanceEntries`, `CanCreateFinanceEntry`, `CanApproveFinanceEntry`, `CanRejectFinanceEntry`, `CanReverseFinanceEntry` |
@@ -58,5 +87,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Setup steps and country packs, sample data, statements beyond the trial balance, open items, stock value, posting from daily work, closing a month,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, sample data, statements beyond the trial balance, open items, stock value, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

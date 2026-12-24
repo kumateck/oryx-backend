@@ -10,6 +10,15 @@ public class FinanceCompanyDto
     public FinanceOptionDto LedgerCurrency { get; set; }
     public int LedgerDecimals { get; set; }
     public int RateMaxAgeDays { get; set; }
+    public string Address { get; set; }
+    public string TaxNumber { get; set; }
+    public FinanceOptionDto InvoiceCurrency { get; set; }
+    public FinanceOptionDto TaxCurrency { get; set; }
+    public string CountryPack { get; set; }
+    public int? CountryPackVersion { get; set; }
+    public string IndustryPack { get; set; }
+    public int? IndustryPackVersion { get; set; }
+    public int Version { get; set; }
     public DateOnly FirstDate { get; set; }
     public DateOnly LastDate { get; set; }
     public List<FinancePeriodDto> Periods { get; set; } = [];
@@ -32,7 +41,75 @@ public class CreateFinanceCompanyRequest
     public FinanceCompanyKind Kind { get; set; }
     /// <summary>First day of the first financial year. Twelve monthly periods are made from it.</summary>
     public DateOnly YearStart { get; set; }
+    /// <summary>Keys of the setup packs to start from. Leave one out to begin without its accounts.</summary>
+    public string CountryPack { get; set; }
+    public string IndustryPack { get; set; }
 }
+
+public class EditFinanceCompanySettingsRequest
+{
+    public string LegalName { get; set; }
+    public string Address { get; set; }
+    public string TaxNumber { get; set; }
+    public Guid? InvoiceCurrencyId { get; set; }
+    public Guid? TaxCurrencyId { get; set; }
+    public int RateMaxAgeDays { get; set; }
+    public int Version { get; set; }
+}
+
+public enum FinancePackKind { Country, Industry }
+
+/// <summary>A setup pack: a data file that never changes after release. A correction is a new version.</summary>
+public class FinancePackDto
+{
+    public string Key { get; set; }
+    public int Version { get; set; }
+    public FinancePackKind Kind { get; set; }
+    public string Name { get; set; }
+    public string Description { get; set; }
+    public List<string> Notes { get; set; } = [];
+    public List<string> Sources { get; set; } = [];
+    /// <summary>The adviser who checked this version. Empty means nobody has.</summary>
+    public string ReviewedBy { get; set; }
+    public List<FinancePackAccountDto> Accounts { get; set; } = [];
+}
+
+public class FinancePackAccountDto
+{
+    public string Number { get; set; }
+    public string Name { get; set; }
+    public FinanceAccountType Type { get; set; }
+    public FinanceAccountRole? Role { get; set; }
+}
+
+public class ApplyFinancePackRequest { public string Key { get; set; } public int PackVersion { get; set; } public int Version { get; set; } }
+
+/// <summary>What applying a pack would do. It adds accounts and changes none.</summary>
+public class FinancePackChangeDto
+{
+    public List<FinancePackAccountDto> Added { get; set; } = [];
+    public List<FinancePackSkippedDto> Skipped { get; set; } = [];
+}
+
+public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
+
+public enum FinanceCheckState { Ready, Attention, Missing }
+
+public class FinanceReadinessDto
+{
+    /// <summary>Nothing is missing. Points that only need attention do not stop the start.</summary>
+    public bool Ready { get; set; }
+    public List<FinanceCheckDto> Checks { get; set; } = [];
+}
+
+public class FinanceCheckDto
+{
+    public FinanceCheckCode Code { get; set; }
+    public FinanceCheckState State { get; set; }
+    public string Detail { get; set; }
+}
+
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 

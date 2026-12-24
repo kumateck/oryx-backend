@@ -1,4 +1,5 @@
 using APP.Utils;
+using DOMAIN.Entities.Currencies;
 using DOMAIN.Entities.FinanceLedger;
 using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
@@ -15,11 +16,14 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     public async Task<List<FinanceCompanyDto>> Companies(Guid actor)
     {
         var companies = await db.FinanceCompanies.AsNoTracking().Where(item => item.Members.Any(member => member.UserId == actor))
-            .Include(item => item.LedgerCurrency).Include(item => item.Periods).OrderBy(item => item.LegalName).ToListAsync();
+            .Include(item => item.LedgerCurrency).Include(item => item.InvoiceCurrency).Include(item => item.TaxCurrency).Include(item => item.Periods)
+            .OrderBy(item => item.LegalName).ToListAsync();
         return companies.Select(item => new FinanceCompanyDto
         {
             Id = item.Id, LegalName = item.LegalName, Kind = item.Kind, LedgerDecimals = item.LedgerDecimals, RateMaxAgeDays = item.RateMaxAgeDays,
-            LedgerCurrency = new() { Id = item.LedgerCurrency.Id, Name = item.LedgerCurrency.Name, Symbol = item.LedgerCurrency.Symbol },
+            LedgerCurrency = Option(item.LedgerCurrency), InvoiceCurrency = Option(item.InvoiceCurrency), TaxCurrency = Option(item.TaxCurrency),
+            Address = item.Address, TaxNumber = item.TaxNumber, CountryPack = item.CountryPack, CountryPackVersion = item.CountryPackVersion,
+            IndustryPack = item.IndustryPack, IndustryPackVersion = item.IndustryPackVersion, Version = item.Version,
             FirstDate = item.Periods.Min(period => period.StartDate), LastDate = item.Periods.Max(period => period.EndDate),
             Periods = item.Periods.OrderBy(period => period.StartDate).Select(period => new FinancePeriodDto
             {
@@ -27,6 +31,9 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             }).ToList(),
         }).ToList();
     }
+
+    private static FinanceOptionDto Option(Currency currency) =>
+        currency is null ? null : new() { Id = currency.Id, Name = currency.Name, Symbol = currency.Symbol };
 
     public Task<List<FinanceOptionDto>> Currencies() => db.Currencies.AsNoTracking().OrderBy(item => item.Name)
         .Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name, Symbol = item.Symbol }).ToListAsync();
@@ -45,6 +52,13 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 return Error.Validation("FinanceLedger.Currency", "Choose the currency the books are kept in.");
             if (await db.FinanceCompanies.AnyAsync(item => item.LegalName == name))
                 return Error.Conflict("FinanceLedger.CompanyName", "A company with this name already exists.");
+            var packs = new List<FinancePackDto>();
+            foreach (var (key, kind) in new[] { (request.CountryPack, FinancePackKind.Country), (request.IndustryPack, FinancePackKind.Industry) })
+            {
+                if (string.IsNullOrEmpty(key)) continue;
+                if (FinancePacks.Latest(key) is not { } pack || pack.Kind != kind) return FinancePacks.Unknown;
+                packs.Add(pack);
+            }
             var now = DateTime.UtcNow;
             var company = new FinanceCompany
             {
@@ -60,6 +74,11 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 });
             }
             db.FinanceCompanies.Add(company);
+            foreach (var pack in packs)
+            {
+                FinancePacks.Record(company, pack);
+                db.FinanceAccounts.AddRange(pack.Accounts.Select(item => FinancePacks.Account(company.Id, item, actor)));
+            }
             await db.SaveChangesAsync();
             return company.Id;
         });

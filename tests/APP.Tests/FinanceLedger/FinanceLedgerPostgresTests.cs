@@ -47,8 +47,9 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     public static async Task Migrate(ApplicationDbContext db, bool up)
     {
         var migrations = db.Database.GetMigrations().ToList();
-        var target = migrations.Single(id => id.EndsWith("_AddFinanceLedger"));
-        var before = migrations[migrations.IndexOf(target) - 1];
+        // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
+        var target = migrations.Single(id => id.EndsWith("_AddFinanceCompanySetup"));
+        var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
         var migrator = db.GetService<IMigrator>();
         await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));
     }

@@ -4447,10 +4447,31 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("CountryPack")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("CountryPackVersion")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IndustryPack")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("IndustryPackVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("InvoiceCurrencyId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Kind")
@@ -4473,14 +4494,34 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<int>("RateMaxAgeDays")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("TaxCurrencyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("InvoiceCurrencyId");
 
                     b.HasIndex("LedgerCurrencyId");
 
                     b.HasIndex("LegalName")
                         .IsUnique();
+
+                    b.HasIndex("TaxCurrencyId");
 
                     b.ToTable("FinanceCompanies");
                 });
@@ -37699,15 +37740,29 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.Currencies.Currency", "InvoiceCurrency")
+                        .WithMany()
+                        .HasForeignKey("InvoiceCurrencyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Currencies.Currency", "LedgerCurrency")
                         .WithMany()
                         .HasForeignKey("LedgerCurrencyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.Currencies.Currency", "TaxCurrency")
+                        .WithMany()
+                        .HasForeignKey("TaxCurrencyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("CreatedBy");
 
+                    b.Navigation("InvoiceCurrency");
+
                     b.Navigation("LedgerCurrency");
+
+                    b.Navigation("TaxCurrency");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceCompanyMember", b =>

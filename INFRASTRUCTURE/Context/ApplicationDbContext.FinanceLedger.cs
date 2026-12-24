@@ -19,6 +19,8 @@ public partial class ApplicationDbContext
         {
             company.HasIndex(item => item.LegalName).IsUnique();
             company.HasOne(item => item.LedgerCurrency).WithMany().HasForeignKey(item => item.LedgerCurrencyId).OnDelete(DeleteBehavior.Restrict);
+            company.HasOne(item => item.InvoiceCurrency).WithMany().HasForeignKey(item => item.InvoiceCurrencyId).OnDelete(DeleteBehavior.Restrict);
+            company.HasOne(item => item.TaxCurrency).WithMany().HasForeignKey(item => item.TaxCurrencyId).OnDelete(DeleteBehavior.Restrict);
             company.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceCompanyMember>(member =>
