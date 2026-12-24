@@ -71,7 +71,8 @@ public sealed class FinanceExpenseViews(ApplicationDbContext db, FinanceLedgerSe
     {
         var sources = documents.Where(item => item.Kind is FinanceExpenseKind.Claim or FinanceExpenseKind.Advance && item.Status == FinanceExpenseStatus.Approved).ToDictionary(item => FinanceExpenseDocument.Source(item.Id));
         if (sources.Count == 0) return [];
-        var entries = await db.FinanceEntries.Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && sources.Keys.Contains(entry.Event.SourceKey)).Select(entry => new { entry.Id, entry.Event.SourceKey }).ToListAsync();
+        var keys = sources.Keys.ToList();
+        var entries = await db.FinanceEntries.Where(entry => entry.CompanyId == companyId && entry.Status == FinanceEntryStatus.Posted && keys.Contains(entry.Event.SourceKey)).Select(entry => new { entry.Id, entry.Event.SourceKey }).ToListAsync();
         var ids = entries.Select(entry => entry.Id).ToList();
         // A claim that an advance paid for has a line on the account of advances too, which owes nobody anything.
         var states = (await FinanceMatching.States(db, companyId, lines => lines.Where(line => ids.Contains(line.EntryId) && (line.Account.Control == FinanceAccountRole.StaffClaims || line.Debit > 0)))).ToLookup(state => state.EntryId);
