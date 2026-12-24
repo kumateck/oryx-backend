@@ -86,6 +86,7 @@ public partial class ApplicationDbContext
             dealing.HasOne(item => item.ClaimCompany).WithMany().HasForeignKey(item => item.ClaimCompanyId).OnDelete(DeleteBehavior.Restrict);
             dealing.HasOne(item => item.DebtCompany).WithMany().HasForeignKey(item => item.DebtCompanyId).OnDelete(DeleteBehavior.Restrict);
             dealing.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            dealing.HasOne(item => item.CostAccount).WithMany().HasForeignKey(item => item.CostAccountId).OnDelete(DeleteBehavior.Restrict);
             dealing.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             dealing.HasOne(item => item.ApprovedBy).WithMany().HasForeignKey(item => item.ApprovedById).OnDelete(DeleteBehavior.Restrict);
             dealing.HasOne(item => item.AcceptedBy).WithMany().HasForeignKey(item => item.AcceptedById).OnDelete(DeleteBehavior.Restrict);

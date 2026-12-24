@@ -502,6 +502,52 @@ sales, quality loss and unabsorbed overhead, what batches carry and what stands 
 
 The [demonstration script](finance-demonstration.md) shows these pages on the sample story.
 
+## Group companies
+
+A group is a parent and the companies it controls. Each keeps its own books. The group has its own accounts, rates and entries, and never changes the books of a company. A company alone never sees any of this.
+
+**Who sees what.** Belonging to a group shows combined figures and opens no company. Belonging to a company shows that company and nothing of the group. Everything a person asks for goes through one place (`FinanceGroupReports.ForReader`): companies the person may not open become one column with their sum, their accounts, names and ids are left out, and adjustments that concern them are added up by kind. Published versions are filtered the same way, by what the reader may open today.
+
+### Dealings between companies
+
+- Kinds: goods, services, a loan, interest, a cost paid for the other, a dividend to the parent, a payment, and a set-off.
+- One company prepares a dealing and another of its people approves it. The other company then accepts it, or disputes it with a reason. Only when it is accepted ORYX posts it, in both books in one transaction with one reference (`IC-0001`), or in neither.
+- The accounts *Owed by group companies* and *Owed to group companies* move only with a dealing. Entries by hand, reversals by hand and rules for other facts are refused, by the service and by the database, so the two sides always agree.
+- Goods: the seller prepares the sale from its own batches and says how the price was set. The buyer gets its own batch with the same number, in the place its rule for bought goods names; in the pharmaceutical pack that is quarantine. The key of that batch is `group:{id of the seller's batch}`.
+- A payment or a set-off names the accepted dealings it settles, in the same currency, and never more than is open. One on its way keeps its part. Each part leaves at the amount it was recorded at, and the last one takes all that is left.
+- A cost paid for another company goes to a cost account the one that owes chooses. It stays a cost of the group, because an outside company was paid.
+- To cancel, one company asks and another person of the other company agrees. Both entries are reversed at once. A dealing that was settled, or whose goods moved on, cannot be cancelled before that is undone.
+- The month close waits until no dealing dated in the month needs an answer (`group-dealings`). Balances in another currency are revalued with all other money.
+
+### Shares
+
+A share has a date and counts from the start of that day. One person enters it, another approves it, and it never changes, so earlier reports stay the same. ORYX combines companies the group controls: more than 50%. A share of 0 is a sale. ORYX can post the purchase or sale in the books of the parent; a smaller share must be posted by ORYX, because the group replaces the result the parent recorded.
+
+### Combined statements
+
+Inside, debits are above zero. The figures of each company add up to zero and so do the lines of each adjustment, so every figure is the sum of the companies plus the listed adjustments, and the balance sheet balances by itself.
+
+| Step | How |
+|---|---|
+| Accounts | Each account is matched to a group account of the same type. A used account without a match stops the figures and is named. |
+| Another currency | Balances at the rate of the last day. Income, costs and movements in equity at the average of their month. What the group bought at the rate of that day. The rest is the translation reserve (IAS 21). |
+| Purchase | The equity on the day of purchase and the cost of the shares go. What is left is goodwill, at the outside owners' part of the net assets, or a gain when the price was lower. Goodwill follows the currency of the company bought. |
+| More or fewer shares | While control stays, the difference between the price and the part of the net assets is equity, not profit. |
+| Sale | The group gives up its part of the net assets and the goodwill. The result the parent recorded is corrected, and the translation reserve of the company goes to profit. |
+| Outside owners | Their part of the net assets, of the profit, and of the profit left in stock of a seller they own a part of. |
+| Balances | What two companies owe each other goes, with the revaluation of the month close when it was posted that day. What the rates leave is an exchange result of the group (IAS 21.45). |
+| Dealings | Sales, services, interest and dividends inside the group go. |
+| Profit left in stock | The seller's price less the cost in its books, for the part of each batch that is still in the group. ORYX follows the batch through quality control, into batches made from it, and to a third company. Late cost of the seller follows it too. It returns to the result when the goods leave the group, and a loss is counted at the group's cost. |
+| Group entries | An entry in the group's own book, such as a fair value. One person prepares it, another approves it. When it names a company, the outside owners of that company take their part. |
+
+**What stands in the way** is listed. An account without a match, a missing group rate and very high inflation (IAS 29) stop the figures. A dealing not accepted by both, balances that differ, shares in the books that differ from the recorded purchases, a currency nobody judged for inflation, and books that end earlier stop publishing. Entries and facts that wait are only mentioned.
+
+One person saves a version and another publishes it. If the figures changed in between, publishing is refused and a new version is needed. A version never changes.
+
+A practice group can be removed. Its companies can be reset only after that.
+
+Not covered: associates and joint ventures, taking a sold company back, deferred tax on the profit left in stock, books of an official group, and a company outside ORYX that sends its figures in a file.
+
 ## What the database enforces
 
 - An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
@@ -558,6 +604,12 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Lease Interest | `CanViewFinanceLeaseInterest`, `CanPrepareFinanceLeaseInterest`, `CanApproveFinanceLeaseInterest`, `CanRejectFinanceLeaseInterest` |
 | Ledger Lease Reports | `CanViewFinanceLeaseReport` |
 | Ledger Payroll | `CanViewFinancePayroll`, `CanImportFinancePayrollRun`, `CanUploadFinancePayrollSheet`, `CanApproveFinancePayroll`, `CanRejectFinancePayroll`, `CanViewFinancePayrollDebts`, `CanViewFinancePayrollMapping`, `CanEditFinancePayrollMapping`, `CanEditFinancePayrollPrivacy`, `CanApproveFinancePayrollPrivacy`, `CanRejectFinancePayrollPrivacy`, `CanViewFinanceStaffProvisions`, `CanCreateFinanceStaffProvision`, `CanApproveFinanceStaffProvision`, `CanRejectFinanceStaffProvision`, `CanViewFinanceLabourCost` |
+| Ledger Groups | `CanViewFinanceGroups`, `CanCreateFinanceGroup`, `CanEditFinanceGroupSettings`, `CanAssignFinanceGroupAccess`, `CanAddFinanceGroupCompany`, `CanDeleteFinancePracticeGroup`, `CanCreateFinanceGroupOwnership`, `CanApproveFinanceGroupOwnership`, `CanRejectFinanceGroupOwnership` |
+| Ledger Group Rates | `CanViewFinanceGroupRates`, `CanCreateFinanceGroupRate`, `CanApproveFinanceGroupRate`, `CanRejectFinanceGroupRate`, `CanDecideFinanceGroupInflation` |
+| Ledger Group Accounts | `CanViewFinanceGroupAccounts`, `CanCreateFinanceGroupAccount`, `CanEditFinanceGroupAccount`, `CanEditFinanceGroupAccountMatches` |
+| Ledger Group Dealings | `CanViewFinanceGroupDealings`, `CanCreateFinanceGroupDealing`, `CanApproveFinanceGroupDealing`, `CanAcceptFinanceGroupDealing`, `CanDisputeFinanceGroupDealing`, `CanWithdrawFinanceGroupDealing`, `CanRequestFinanceGroupDealingCancellation`, `CanAcceptFinanceGroupDealingCancellation`, `CanViewFinanceGroupBalances` |
+| Ledger Group Entries | `CanViewFinanceGroupEntries`, `CanCreateFinanceGroupEntry`, `CanApproveFinanceGroupEntry`, `CanRejectFinanceGroupEntry` |
+| Ledger Group Statements | `CanViewFinanceGroupStatements`, `CanPrepareFinanceGroupReport`, `CanPublishFinanceGroupReport`, `CanRejectFinanceGroupReport`, `CanExportFinanceGroupStatements` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
 | Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
@@ -574,11 +626,14 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 `FinanceAssetTests` checks after each story that the register and every lease schedule equal the ledger, on each month end. The lease example and the tax
 allowance example give their exact amounts. On PostgreSQL ten people prepare, approve and sell at once, and direct SQL is refused.
 
+`FinanceGroupTests` works the examples of the group paper to the cent, sends a person who belongs to none or one of the companies through every way in, and lets random dealings of three companies in two
+currencies run for four months, comparing the combined figures with sums taken straight from the entry lines. On PostgreSQL many people accept and settle at once, and direct SQL is refused.
+
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
-cost centres and budgets, loans and trade credit, rebates, groups of companies,
+cost centres and budgets, loans and trade credit, rebates,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;

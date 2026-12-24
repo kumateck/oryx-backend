@@ -167,6 +167,8 @@ public class FinanceDealingDto : FinanceDealingSummaryDto
 {
     public FinanceDealingPriceBasis PriceBasis { get; set; }
     public string Agreement { get; set; }
+    /// <summary>The account this company chose for a cost the other paid.</summary>
+    public string CostAccount { get; set; }
     public string CreatedBy { get; set; }
     public string ApprovedBy { get; set; }
     public string AcceptedBy { get; set; }
@@ -186,7 +188,7 @@ public class FinanceDealingDto : FinanceDealingSummaryDto
 
 public class FinanceDealingLotDto { public string Number { get; set; } public string ItemName { get; set; } public string Unit { get; set; } public decimal Quantity { get; set; } public decimal Amount { get; set; } }
 
-public class FinanceDealingPartDto { public Guid DealingId { get; set; } public int Number { get; set; } public DateOnly Date { get; set; } public decimal Amount { get; set; } }
+public class FinanceDealingPartDto { public Guid DealingId { get; set; } public int Number { get; set; } public FinanceDealingKind Kind { get; set; } public bool IsClaim { get; set; } public DateOnly Date { get; set; } public decimal Amount { get; set; } }
 
 /// <summary>A batch a company can sell inside the group.</summary>
 public class FinanceDealingStockDto { public Guid LotId { get; set; } public string Number { get; set; } public string ItemName { get; set; } public string Unit { get; set; } public decimal Quantity { get; set; } }
@@ -207,6 +209,8 @@ public class CreateFinanceDealingRequest
     public decimal Amount { get; set; }
     public FinanceDealingPriceBasis PriceBasis { get; set; }
     public string Agreement { get; set; }
+    /// <summary>For a cost the other company paid, when the one that owes prepares it.</summary>
+    public Guid? CostAccountId { get; set; }
     public List<FinanceDealingLotRequest> Lots { get; set; } = [];
     public List<FinanceDealingPartRequest> Parts { get; set; } = [];
 }
@@ -215,6 +219,14 @@ public class FinanceDealingLotRequest { public Guid LotId { get; set; } public d
 public class FinanceDealingPartRequest { public Guid DealingId { get; set; } public decimal Amount { get; set; } }
 
 public class FinanceDealingStepRequest { public int Version { get; set; } public string Reason { get; set; } }
+public class AcceptFinanceDealingRequest
+{
+    public int Version { get; set; }
+    /// <summary>For a cost the other company paid: the account of this company it belongs to.</summary>
+    public Guid? CostAccountId { get; set; }
+}
+/// <summary>Agrees to a cancellation, or refuses it with a reason.</summary>
+public class AnswerFinanceDealingCancellationRequest { public int Version { get; set; } public bool Agree { get; set; } public string Reason { get; set; } }
 public class CancelFinanceDealingRequest { public int Version { get; set; } public DateOnly Date { get; set; } public string Reason { get; set; } }
 
 /// <summary>What two companies owe each other in one currency, read from the books of each. The two sides must be the same.</summary>

@@ -41,7 +41,7 @@ public static partial class FinanceEventTypes
         [FinanceEventType.StaffProvisionSet] = ["leave", "endOfService"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
         [FinanceEventType.GroupGoodsSold] = ["sales", "cost"], [FinanceEventType.GroupGoodsBought] = ["value"],
-        [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "money", "dividend"],
+        [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "paidCosts", "money", "dividend"],
         [FinanceEventType.GroupMoneyReceived] = ["received", "settled"], [FinanceEventType.GroupMoneyPaid] = ["settled", "paid"], [FinanceEventType.GroupSetOff] = ["claim", "debt"],
         [FinanceEventType.GroupCompanyBought] = ["value"], [FinanceEventType.GroupCompanySold] = ["received", "cost"],
     };

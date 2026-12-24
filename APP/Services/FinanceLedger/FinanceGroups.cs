@@ -172,7 +172,7 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
                 var (before, cost) = (FinanceGroupAccess.ShareOn(earlier, change.Date), earlier.Sum(item => item.Cost));
                 // A smaller share takes its part of the cost out of the parent's books; the last one takes all that is left.
                 change.Cost = change.Share >= before ? change.Price : change.Share == 0 ? -cost : -Math.Round(cost * (before - change.Share) / before, parent.LedgerDecimals, MidpointRounding.AwayFromZero);
-                if (change.PostInBooks)
+                if (change.PostInBooks && (change.Price != 0 || change.Cost != 0))
                 {
                     await FinanceGroupAccess.Lock(db, parent.Id);
                     var posted = await PostChange(change, parent, change.Share < before, change.CreatedById);
@@ -195,6 +195,8 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
         if (change.CompanyId == group.ParentCompanyId) return Error.Validation("FinanceLedger.Share", "The share of the parent is always 100%.");
         if (change.PostInBooks && !await FinanceLedgerWork.IsMember(db, group.ParentCompanyId, actor)) return Error.Forbidden("FinanceLedger.Permission", "Posting it in the books of the parent needs access to the parent.");
         if (change.Share is < 0 or > 100 || decimal.Round(change.Share, 4) != change.Share) return Error.Validation("FinanceLedger.Share", "Enter the share the group owns, from 0 to 100 percent with at most 4 decimals.");
+        // Without control a company is an associate, whose figures are not added line by line. ORYX does not combine those yet.
+        if (change.Share is > 0 and <= 50) return Error.Validation("FinanceLedger.Share", "ORYX combines companies the group controls, so the share must be more than 50 percent, or 0 for a sale.");
         if (change.Price < 0 || change.Price > 1_000_000_000_000_000m || decimal.Round(change.Price, group.ParentCompany.LedgerDecimals) != change.Price)
             return Error.Validation("FinanceLedger.Price", $"Enter what was paid or received, zero or more with at most {group.ParentCompany.LedgerDecimals} decimals.");
         if (await BooksRefused(change.CompanyId, change.Date) is { } outside) return outside;
@@ -206,6 +208,8 @@ public sealed class FinanceGroups(ApplicationDbContext db, FinanceEvents events)
         if (change.Date <= last.Date) return Error.Validation("FinanceLedger.OwnershipDate", $"The share already changed on {last.Date:d MMMM yyyy}. Choose a later day, so earlier reports stay the same.");
         if (last.Share == 0) return Error.Conflict("FinanceLedger.Share", "This company was sold. ORYX cannot take it back into the group yet.");
         if (last.Share == change.Share && change.Price == 0) return Error.Validation("FinanceLedger.Share", "Enter another share, or the capital the parent paid in for the same share.");
+        // The result the parent recorded on a sale is taken out of the group's profit, so ORYX must know the entry.
+        if (change.Share < last.Share && !change.PostInBooks) return Error.Validation("FinanceLedger.Share", "Let ORYX post a smaller share in the books of the parent, so the group can work out its own result.");
         // Dealings after a sale would no longer be inside the group.
         if (change.Share == 0 && await db.FinanceDealings.AnyAsync(item => (item.ClaimCompanyId == change.CompanyId || item.DebtCompanyId == change.CompanyId) && item.Date >= change.Date
                 && item.Kind != FinanceDealingKind.Payment && item.Kind != FinanceDealingKind.SetOff && item.Status != FinanceDealingStatus.Withdrawn && item.Status != FinanceDealingStatus.Cancelled))

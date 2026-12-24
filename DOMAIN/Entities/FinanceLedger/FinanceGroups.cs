@@ -215,6 +215,9 @@ public class FinanceDealing
     /// <summary>The agreement the price or the set-off rests on.</summary>
     [StringLength(300)] public string Agreement { get; set; }
     public List<FinanceDealingLot> Lots { get; set; } = [];
+    /// <summary>For a cost paid for the other: where the one that owes records it. Only that company sees it.</summary>
+    public Guid? CostAccountId { get; set; }
+    public FinanceAccount CostAccount { get; set; }
     /// <summary>What each side recorded in its own ledger currency, and the rate it used. Set when both sides are posted.</summary>
     public decimal ClaimLedger { get; set; }
     public decimal DebtLedger { get; set; }

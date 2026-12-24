@@ -94,6 +94,9 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         {
             var company = await db.FinanceCompanies.Include(item => item.Periods).SingleAsync(item => item.Id == companyId);
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
+            // The books of the other company would keep their side, and the two would no longer agree.
+            if (await db.FinanceDealings.AnyAsync(item => item.ClaimCompanyId == companyId || item.DebtCompanyId == companyId) || await db.FinanceOwnershipChanges.AnyAsync(item => item.EntryId != null && item.Entry.CompanyId == companyId))
+                return Error.Conflict("FinanceLedger.InGroup", "This company has dealings or shares in its group. Remove the practice group first.");
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
             await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
