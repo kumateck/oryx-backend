@@ -8,7 +8,7 @@ using SHARED;
 namespace APP.Services.FinanceLedger;
 
 /// <summary>An invented story for one kind of business: facts, not finished entries, so it goes through the same rules as real work.</summary>
-public sealed record FinanceSample(string Industry, List<FinanceSampleRate> Rates, List<FinanceSampleEvent> Events)
+public sealed record FinanceSample(string Industry, List<FinanceSampleRate> Rates, List<FinanceSampleEvent> Events, List<FinanceSampleProductionRate> ProductionRates = null)
 {
     public static readonly IReadOnlyDictionary<string, FinanceSample> All = Read();
 
@@ -26,7 +26,9 @@ public sealed record FinanceSample(string Industry, List<FinanceSampleRate> Rate
 /// <summary>Months count from the company's first period. One of the two rates is given.</summary>
 public sealed record FinanceSampleRate(int Month, int Day, decimal? OtherForOneLedger = null, decimal? LedgerForOneOther = null);
 public sealed record FinanceSampleEvent(FinanceEventType Type, int Month, int Day, string Reference, string Description, List<FinanceSampleAmount> Amounts,
-    string Party = null, int? DueInDays = null, List<string> Settles = null);
+    string Party = null, int? DueInDays = null, List<string> Settles = null, FinanceEventStock Stock = null);
+/// <summary>In the ledger currency, from the company's first day.</summary>
+public sealed record FinanceSampleProductionRate(FinanceProductionCost Kind, string WorkCentre, decimal MonthlyCost, decimal NormalHours);
 public sealed record FinanceSampleAmount(string Name, decimal Amount, bool InOther = false);
 
 /// <summary>Fills a practice company with its sample story, and empties one again. Neither can touch an official company.</summary>
@@ -43,7 +45,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
                 return Error.Conflict("FinanceLedger.Sample", "There is a sample only for a company that uses an industry pack.");
             if (!await db.FinancePostingRules.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved))
                 return Error.Conflict("FinanceLedger.Sample", "This company has no posting rules yet. Apply the newest industry pack first.");
-            if (await db.FinanceEvents.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceEntries.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceRates.AnyAsync(item => item.CompanyId == companyId))
+            if (await db.FinanceEvents.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceEntries.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceRates.AnyAsync(item => item.CompanyId == companyId) || await db.FinanceProductionRates.AnyAsync(item => item.CompanyId == companyId))
                 return Error.Conflict("FinanceLedger.Sample", "The sample needs an empty company. Reset this one first, or create another.");
             var other = request.OtherCurrencyId;
             if (other == company.LedgerCurrencyId || !await db.Currencies.AnyAsync(item => item.Id == other))
@@ -57,6 +59,11 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
                 BaseCurrencyId = item.LedgerForOneOther is null ? company.LedgerCurrencyId : other, QuoteCurrencyId = item.LedgerForOneOther is null ? other : company.LedgerCurrencyId,
                 Rate = item.LedgerForOneOther ?? item.OtherForOneLedger!.Value, Status = FinanceDecision.Approved, CreatedAt = now, CreatedById = actor, DecidedAt = now,
             }));
+            db.FinanceProductionRates.AddRange((sample.ProductionRates ?? []).Select(item => new FinanceProductionRate
+            {
+                Id = Guid.NewGuid(), CompanyId = companyId, Kind = item.Kind, WorkCentre = item.WorkCentre, MonthlyCost = item.MonthlyCost, NormalHours = item.NormalHours, FromDate = first,
+                IsSample = true, Status = FinanceDecision.Approved, CreatedAt = now, CreatedById = actor, DecidedAt = now,
+            }));
             await db.SaveChangesAsync();
             for (var i = 0; i < sample.Events.Count; i++)
             {
@@ -67,14 +74,15 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
                     Reference = item.Reference, Description = item.Description, CreatedAt = now.AddMilliseconds(i), NextAttemptAt = now, CreatedById = actor,
                     PartyKey = item.Party is null ? null : $"sample:{item.Party}", PartyName = item.Party, DueDate = item.DueInDays is { } days ? Day(item.Month, item.Day).AddDays(days) : null,
                     Settles = (item.Settles ?? []).Select(reference => new FinanceEventSettles { SourceKey = $"sample:{reference}" }).ToList(),
-                    Amounts = item.Amounts.Select(amount => new FinanceEventAmount { Name = amount.Name, Amount = amount.Amount, CurrencyId = amount.InOther ? other : company.LedgerCurrencyId }).ToList(),
+                    Stock = item.Stock,
+                    Amounts = (item.Amounts ?? []).Select(amount => new FinanceEventAmount { Name = amount.Name, Amount = amount.Amount, CurrencyId = amount.InOther ? other : company.LedgerCurrencyId }).ToList(),
                 });
             }
             return sample.Events.Count;
         });
 
     /// <summary>
-    /// Removes every entry, match, rate and fact of a practice company, with the names the facts brought, and opens its months
+    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
     /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
@@ -84,6 +92,9 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
+            await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

@@ -77,6 +77,26 @@ public sealed class FinancePostingRules(ApplicationDbContext db)
         return FromPack(companyId, pack, from, actor).Where(rule => !known.Contains(rule.Type)).ToList();
     }
 
+    /// <summary>
+    /// The next version of rules that came from an earlier version of this pack, where the pack changed them. A rule a person
+    /// prepared, or one with a version waiting for approval, stays as it is. Entries already posted keep their rule.
+    /// </summary>
+    internal static async Task<List<FinancePostingRule>> Newer(ApplicationDbContext db, Guid companyId, FinancePackDto pack, DateOnly from, Guid actor)
+    {
+        var latest = (await db.FinancePostingRules.AsNoTracking().Where(item => item.CompanyId == companyId).ToListAsync()).GroupBy(item => item.Type).ToDictionary(group => group.Key, group => group.ToList());
+        var newer = new List<FinancePostingRule>();
+        foreach (var rule in FromPack(companyId, pack, from, actor))
+        {
+            if (!latest.TryGetValue(rule.Type, out var versions) || versions.Any(item => item.Status == FinanceDecision.AwaitingApproval)) continue;
+            var used = versions.Where(item => item.Status == FinanceDecision.Approved).MaxBy(item => item.Version);
+            if (used?.Pack is not { } source || source == rule.Pack || !source.StartsWith($"{pack.Key}-v") || used.DifferenceRole == rule.DifferenceRole
+                && used.Lines.Select(line => (line.Side, line.Role, line.Amount)).SequenceEqual(rule.Lines.Select(line => (line.Side, line.Role, line.Amount)))) continue;
+            rule.Version = versions.Max(item => item.Version) + 1;
+            newer.Add(rule);
+        }
+        return newer;
+    }
+
     internal static IEnumerable<FinancePostingRule> FromPack(Guid companyId, FinancePackDto pack, DateOnly from, Guid actor) => pack.Rules.Select(rule => new FinancePostingRule
     {
         Id = Guid.NewGuid(), CompanyId = companyId, Type = rule.Type, Version = 1, FromDate = from, Lines = rule.Lines, DifferenceRole = rule.Difference,

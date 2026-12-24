@@ -32,10 +32,11 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             db.FinanceEvents.Add(fact); await db.SaveChangesAsync(); return true;
         }
         var amounts = System.Text.Json.JsonSerializer.Serialize(fact.Amounts, System.Text.Json.JsonSerializerOptions.Web);
+        var stock = fact.Stock is null ? null : System.Text.Json.JsonSerializer.Serialize(fact.Stock, System.Text.Json.JsonSerializerOptions.Web);
         var settles = System.Text.Json.JsonSerializer.Serialize(fact.Settles, System.Text.Json.JsonSerializerOptions.Web);
         return await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
-            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
+            INSERT INTO "FinanceEvents" ("Id", "CompanyId", "Type", "SourceKey", "EffectKey", "Date", "Reference", "Description", "Amounts", "PartyKey", "PartyName", "DueDate", "Settles", "Stock", "Status", "Attempts", "NextAttemptAt", "CreatedAt", "CreatedById")
+            VALUES ({fact.Id}, {fact.CompanyId}, {(int)fact.Type}, {fact.SourceKey}, {fact.EffectKey}, {fact.Date}, {fact.Reference}, {fact.Description}, {amounts}::jsonb, {fact.PartyKey}, {fact.PartyName}, {fact.DueDate}, {settles}::jsonb, {stock}::jsonb, 0, 0, {fact.NextAttemptAt}, {fact.CreatedAt}, {fact.CreatedById})
             ON CONFLICT ("CompanyId", "SourceKey") DO NOTHING
             """) == 1;
     }
@@ -89,6 +90,14 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             .OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefaultAsync();
         if (rule is null) return Error.Conflict("FinanceLedger.Rule", $"There is no approved posting rule for {what} on {fact.Date:d MMMM yyyy}.");
         var amounts = fact.Amounts.Where(item => item.Amount != 0).ToList();
+        var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
+        List<FinanceStockMove> moves = [];
+        if (fact.Stock is not null)
+        {
+            var costed = await Costed(company, fact, rule, amounts);
+            if (costed.IsFailure) return costed.Error;
+            (amounts, moves) = costed.Value;
+        }
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
 
@@ -102,7 +111,6 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         if (found.IsFailure) return found.Error;
         var named = found.Value;
         var who = await Party(companyId, fact, named.SelectMany(item => item.Items).FirstOrDefault()?.PartyId);
-        var decimals = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => item.LedgerDecimals).SingleAsync();
         var lines = new List<CreateFinanceEntryLineRequest>();
         foreach (var line in rule.Lines)
             foreach (var amount in amounts.Where(item => item.Name == line.Amount))
@@ -112,12 +120,19 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                 var left = amount.Amount;
                 if (holds && named.Count > 0)
                 {
-                    var settled = Settle(named, account.Id, line.Side, amount, decimals);
+                    var settled = Settle(named, account.Id, line.Side, amount, company.LedgerDecimals);
                     if (settled.IsFailure) return settled.Error;
                     lines.AddRange(settled.Value.Lines);
                     left = settled.Value.Left;
                 }
-                if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left });
+                if (amount is FinanceCostedAmount known)
+                    // What takes cost away from a place goes on the other side of the rule.
+                    lines.Add(new FinanceSettledLine
+                    {
+                        AccountId = account.Id, Side = known.Amount > 0 ? line.Side : line.Side == FinanceSide.Debit ? FinanceSide.Credit : FinanceSide.Debit,
+                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId,
+                    });
+                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left });
                 foreach (var item in lines.Where(item => holds && item.AccountId == account.Id)) (item.PartyId, item.Document, item.DueDate) = (who, fact.Reference, fact.DueDate);
             }
         if (named.SelectMany(item => item.Items).Any(item => item.PartyId != who))
@@ -132,16 +147,18 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
         if (composed.IsFailure) return composed.Error;
         var entry = composed.Value;
         (entry.EventId, entry.RuleId) = (fact.Id, rule.Id);
-        var settles = lines.Select((line, index) => (Line: line as FinanceSettledLine, Written: entry.Lines[index])).Where(item => item.Line is not null).ToList();
+        var settles = lines.Select((line, index) => (Line: line as FinanceSettledLine, Written: entry.Lines[index])).Where(item => item.Line?.Item is not null).ToList();
         OneItemEach(entry, settles.Select(item => item.Written).Concat(entry.Lines.Skip(lines.Count)).ToHashSet(), accounts.Values.Where(item => item.Control is not null).Select(item => item.Id).ToHashSet());
+        if (moves.Count > 0 && await FinanceStockLedger.Refused(db, company, entry, moves) is { } misfit) return misfit;
         db.FinanceEntries.Add(entry);
         // The database accepts a new entry only as waiting, then checks everything when it becomes posted.
         await db.SaveChangesAsync();
-        var company = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
-        (entry.Number, entry.Status, entry.DecidedAt) = (++company.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow);
+        var counter = await db.FinanceCompanies.SingleAsync(item => item.Id == companyId);
+        (entry.Number, entry.Status, entry.DecidedAt) = (++counter.LastEntryNumber, FinanceEntryStatus.Posted, DateTime.UtcNow);
         await db.SaveChangesAsync();
         (fact.Status, fact.WaitReason) = (FinanceEventStatus.Posted, null);
         await db.SaveChangesAsync();
+        await FinanceStockLedger.Save(db, entry, moves);
         foreach (var (line, written) in settles)
         {
             var took = written.Debit - written.Credit;
@@ -153,6 +170,26 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             if (await FinanceMatching.Save(db, match, [new(written.Id, took, currency), new(line.Item.Id, -took, -currency)]) is { } refused) return refused;
         }
         return true;
+    }
+
+    /// <summary>Works out what the goods of a fact are worth. The fact gives at most one amount: the bill, the receipt or the sale.</summary>
+    private async Task<Result<(List<FinanceEventAmount>, List<FinanceStockMove>)>> Costed(FinanceCompany company, FinanceEvent fact, FinancePostingRule rule, List<FinanceEventAmount> given)
+    {
+        if (given.Count > 1 || given.Any(item => item.Name != (fact.Type == FinanceEventType.GoodsDelivered ? "sales" : "value")))
+            return Error.Conflict("FinanceLedger.Stock", "This fact names its goods, so ORYX works out their cost. It cannot also carry amounts of cost.");
+        FinanceCostedAmount total = null;
+        if (given.SingleOrDefault() is { } amount)
+        {
+            var rate = await ledger.RateOn(company, amount.CurrencyId, fact.Date);
+            if (rate.IsFailure) return rate.Error;
+            total = new()
+            {
+                Name = amount.Name, CurrencyId = amount.CurrencyId, Amount = amount.Amount, RateId = rate.Value.Rate?.Id,
+                Ledger = FinanceLedgerService.InLedger(amount.Amount, amount.CurrencyId, rate.Value.Rate, company.LedgerDecimals),
+            };
+        }
+        var costed = await new FinanceStockCosting(db, company).Cost(fact, rule, total);
+        return costed.IsFailure ? costed.Error : (costed.Value.Amounts, costed.Value.Moves);
     }
 
     /// <summary>The open items a fact names, or why it must wait for one.</summary>

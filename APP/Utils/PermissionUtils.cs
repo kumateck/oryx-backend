@@ -1395,6 +1395,16 @@ public static class PermissionKeys
     public const string CanCreateFinanceParty = "CanCreateFinanceParty";
     /// <summary>Change the name or payment days of a customer or supplier in a company's books.</summary>
     public const string CanEditFinanceParty = "CanEditFinanceParty";
+    /// <summary>See what stock is worth and what each batch cost.</summary>
+    public const string CanViewFinanceStockValue = "CanViewFinanceStockValue";
+    /// <summary>See the labour and overhead rates of a company's books.</summary>
+    public const string CanViewFinanceProductionRates = "CanViewFinanceProductionRates";
+    /// <summary>Enter a labour or overhead rate. Another person approves it.</summary>
+    public const string CanCreateFinanceProductionRate = "CanCreateFinanceProductionRate";
+    /// <summary>Approve a labour or overhead rate another person entered.</summary>
+    public const string CanApproveFinanceProductionRate = "CanApproveFinanceProductionRate";
+    /// <summary>Reject a labour or overhead rate.</summary>
+    public const string CanRejectFinanceProductionRate = "CanRejectFinanceProductionRate";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3003,6 +3013,11 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanViewFinanceParties);
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanCreateFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanEditFinanceParty);
+        addPermission(PermissionModules.Finance, "Ledger Stock Value", PermissionKeys.CanViewFinanceStockValue);
+        addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanViewFinanceProductionRates);
+        addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanRejectFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

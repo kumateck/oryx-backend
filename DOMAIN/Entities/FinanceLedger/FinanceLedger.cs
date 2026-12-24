@@ -19,6 +19,8 @@ public class FinanceCompany
     public int LedgerDecimals { get; set; } = 2;
     /// <summary>How many days an approved exchange rate may be used after its date.</summary>
     public int RateMaxAgeDays { get; set; } = 7;
+    /// <summary>How the books value stock that leaves. It is fixed once goods have moved.</summary>
+    public FinanceStockCostMethod StockCostMethod { get; set; }
     /// <summary>The number the last posted entry took.</summary>
     public int LastEntryNumber { get; set; }
     [StringLength(500)] public string Address { get; set; }
@@ -91,6 +93,8 @@ public class FinanceAccount
     /// earlier day still agrees with the account.
     /// </summary>
     public FinanceAccountRole? Control { get; set; }
+    /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Stock { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }

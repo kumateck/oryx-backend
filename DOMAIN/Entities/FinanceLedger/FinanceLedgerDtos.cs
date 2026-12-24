@@ -10,6 +10,9 @@ public class FinanceCompanyDto
     public FinanceOptionDto LedgerCurrency { get; set; }
     public int LedgerDecimals { get; set; }
     public int RateMaxAgeDays { get; set; }
+    public FinanceStockCostMethod StockCostMethod { get; set; }
+    /// <summary>Goods have moved, so the cost method can no longer change.</summary>
+    public bool StockCostMethodFixed { get; set; }
     public string Address { get; set; }
     public string TaxNumber { get; set; }
     public FinanceOptionDto InvoiceCurrency { get; set; }
@@ -54,6 +57,8 @@ public class EditFinanceCompanySettingsRequest
     public Guid? InvoiceCurrencyId { get; set; }
     public Guid? TaxCurrencyId { get; set; }
     public int RateMaxAgeDays { get; set; }
+    /// <summary>Empty leaves it as it is.</summary>
+    public FinanceStockCostMethod? StockCostMethod { get; set; }
     public int Version { get; set; }
 }
 
@@ -93,6 +98,8 @@ public class FinancePackChangeDto
     public List<FinancePackSkippedDto> Skipped { get; set; } = [];
     /// <summary>Kinds of fact that get their first posting rule. A kind the company already has a rule for keeps it.</summary>
     public List<FinanceEventType> RulesAdded { get; set; } = [];
+    /// <summary>Kinds of fact whose rule came from an earlier version of this pack and gets the newer one.</summary>
+    public List<FinanceEventType> RulesUpdated { get; set; } = [];
     /// <summary>Accounts the company has under the same number and type, without a place in the statements, that get the one of the pack.</summary>
     public List<FinancePackAccountDto> Grouped { get; set; } = [];
 }
@@ -115,7 +122,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 
@@ -205,6 +212,8 @@ public class FinanceEntryDto : FinanceEntrySummaryDto
     /// <summary>Set when ORYX wrote the entry from a fact.</summary>
     public FinanceEntrySourceDto Source { get; set; }
     public List<FinanceEntryLineDto> Lines { get; set; } = [];
+    /// <summary>The batches behind the stock lines.</summary>
+    public List<FinanceStockMoveDto> Stock { get; set; } = [];
 }
 
 public class FinanceEntryLinkDto { public Guid Id { get; set; } public int? Number { get; set; } public FinanceEntryStatus Status { get; set; } }

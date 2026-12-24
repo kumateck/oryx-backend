@@ -29,6 +29,8 @@ public class FinanceEvent
     public DateOnly? DueDate { get; set; }
     /// <summary>The documents a payment or a credit is for. What they do not take stays open on the account.</summary>
     public List<FinanceEventSettles> Settles { get; set; } = [];
+    /// <summary>The goods it is about. Empty when it is not about goods, or when it gives the amounts itself.</summary>
+    public FinanceEventStock Stock { get; set; }
     public FinanceEventStatus Status { get; set; }
     public int Attempts { get; set; }
     public DateTime NextAttemptAt { get; set; }
@@ -65,7 +67,7 @@ public enum FinanceEventType
 {
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
-    SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference,
+    SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

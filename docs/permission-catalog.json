@@ -2311,6 +2311,41 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Stock Value",
+    "key": "CanViewFinanceStockValue",
+    "name": "Can View Finance Stock Value",
+    "description": "Allows the user to  view finance stock value."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanViewFinanceProductionRates",
+    "name": "Can View Finance Production Rates",
+    "description": "Allows the user to  view finance production rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanCreateFinanceProductionRate",
+    "name": "Can Create Finance Production Rate",
+    "description": "Allows the user to  create finance production rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanApproveFinanceProductionRate",
+    "name": "Can Approve Finance Production Rate",
+    "description": "Allows the user to  approve finance production rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Production Rates",
+    "key": "CanRejectFinanceProductionRate",
+    "name": "Can Reject Finance Production Rate",
+    "description": "Allows the user to  reject finance production rate."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",

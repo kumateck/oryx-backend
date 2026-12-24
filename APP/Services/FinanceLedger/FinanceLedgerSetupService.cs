@@ -27,9 +27,12 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
         var companies = await db.FinanceCompanies.AsNoTracking().Where(item => item.Members.Any(member => member.UserId == actor))
             .Include(item => item.LedgerCurrency).Include(item => item.InvoiceCurrency).Include(item => item.TaxCurrency).Include(item => item.Periods)
             .OrderBy(item => item.LegalName).ToListAsync();
+        var ids = companies.Select(item => item.Id).ToList();
+        var moved = await db.FinanceCompanies.Where(item => ids.Contains(item.Id) && db.FinanceStockMoves.Any(move => move.CompanyId == item.Id)).Select(item => item.Id).ToListAsync();
         return companies.Select(item => new FinanceCompanyDto
         {
             Id = item.Id, LegalName = item.LegalName, Kind = item.Kind, LedgerDecimals = item.LedgerDecimals, RateMaxAgeDays = item.RateMaxAgeDays,
+            StockCostMethod = item.StockCostMethod, StockCostMethodFixed = moved.Contains(item.Id),
             LedgerCurrency = Option(item.LedgerCurrency), InvoiceCurrency = Option(item.InvoiceCurrency), TaxCurrency = Option(item.TaxCurrency),
             Address = item.Address, TaxNumber = item.TaxNumber, CountryPack = item.CountryPack, CountryPackVersion = item.CountryPackVersion,
             IndustryPack = item.IndustryPack, IndustryPackVersion = item.IndustryPackVersion, Version = item.Version,
@@ -178,7 +181,10 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var control = FinanceMatching.Holds(request.Role) ? request.Role : used ? account.Control : null;
             if (used && account.Control is { } held && control != held)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds balances of {FinanceEventTypes.Words(held)}. Choose or create another account for this use.");
-            (account.Role, account.Control) = (request.Role, control);
+            var stock = FinanceStockCosting.Holds(request.Role) ? request.Role : used ? account.Stock : null;
+            if (used && account.Stock is { } kept && stock != kept)
+                return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(kept)}. Choose or create another account for this use.");
+            (account.Role, account.Control, account.Stock) = (request.Role, control, stock);
             return null;
         });
 

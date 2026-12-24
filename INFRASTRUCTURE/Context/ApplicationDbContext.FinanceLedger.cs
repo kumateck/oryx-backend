@@ -22,6 +22,9 @@ public partial class ApplicationDbContext
     public DbSet<FinanceParty> FinanceParties => Set<FinanceParty>();
     public DbSet<FinanceMatch> FinanceMatches => Set<FinanceMatch>();
     public DbSet<FinanceMatchLine> FinanceMatchLines => Set<FinanceMatchLine>();
+    public DbSet<FinanceLot> FinanceLots => Set<FinanceLot>();
+    public DbSet<FinanceStockMove> FinanceStockMoves => Set<FinanceStockMove>();
+    public DbSet<FinanceProductionRate> FinanceProductionRates => Set<FinanceProductionRate>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -37,6 +40,10 @@ public partial class ApplicationDbContext
             KeepAsJson(fact, item => item.Amounts);
             KeepAsJson(fact, item => item.Settles);
             fact.Property(item => item.Settles).IsRequired();
+            fact.Property(item => item.Stock).HasColumnType("jsonb").HasConversion(
+                item => JsonSerializer.Serialize(item, JsonSerializerOptions.Web), text => JsonSerializer.Deserialize<FinanceEventStock>(text, JsonSerializerOptions.Web),
+                new ValueComparer<FinanceEventStock>((left, right) => JsonSerializer.Serialize(left, JsonSerializerOptions.Web) == JsonSerializer.Serialize(right, JsonSerializerOptions.Web),
+                    item => JsonSerializer.Serialize(item, JsonSerializerOptions.Web).GetHashCode(), item => item));
             fact.HasIndex(item => new { item.CompanyId, item.SourceKey }).IsUnique();
             fact.HasIndex(item => new { item.CompanyId, item.EffectKey }).IsUnique().HasFilter("\"Status\" = 1").HasDatabaseName("IX_FinanceEvents_OnePostedEffect");
             fact.HasIndex(item => item.NextAttemptAt).HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceEvents_Due");
@@ -122,6 +129,35 @@ public partial class ApplicationDbContext
             line.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Rate).WithMany().HasForeignKey(item => item.RateId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Party).WithMany().HasForeignKey(item => item.PartyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceLot>(lot =>
+        {
+            lot.HasIndex(item => new { item.CompanyId, item.Key }).IsUnique();
+            lot.HasIndex(item => new { item.CompanyId, item.ItemKey });
+            lot.HasIndex(item => new { item.CompanyId, item.Number });
+            lot.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceStockMove>(move =>
+        {
+            foreach (var amount in new[] { nameof(FinanceStockMove.Quantity), nameof(FinanceStockMove.Value), nameof(FinanceStockMove.ActualCost), nameof(FinanceStockMove.FromQuantity) })
+                move.Property<decimal>(amount).HasPrecision(29, 10);
+            move.HasIndex(item => new { item.EntryId, item.Order }).IsUnique();
+            move.HasIndex(item => new { item.LotId, item.Place });
+            move.HasIndex(item => new { item.CompanyId, item.Place });
+            move.HasOne(item => item.Entry).WithMany().HasForeignKey(item => item.EntryId).OnDelete(DeleteBehavior.Restrict);
+            move.HasOne(item => item.Lot).WithMany().HasForeignKey(item => item.LotId).OnDelete(DeleteBehavior.Restrict);
+            move.HasOne(item => item.FromLot).WithMany().HasForeignKey(item => item.FromLotId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceProductionRate>(rate =>
+        {
+            rate.Property(item => item.MonthlyCost).HasPrecision(29, 10);
+            rate.Property(item => item.NormalHours).HasPrecision(29, 10);
+            rate.ToTable(table => table.HasCheckConstraint("CK_FinanceProductionRates_Amounts", "\"MonthlyCost\" > 0 AND \"NormalHours\" > 0"));
+            rate.HasIndex(item => new { item.CompanyId, item.Kind, item.WorkCentre, item.FromDate }).IsUnique()
+                .HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceProductionRates_OneLivePerDay");
+            rate.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            rate.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            rate.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceParty>(party =>
         {
