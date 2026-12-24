@@ -189,8 +189,8 @@ public class FinanceLedgerTests
             [PermissionKeys.CanRejectFinanceEntry] = async who => await books.Ledger(l => l.Reject(company, waiting, new() { Reason = "X" }, who)),
             [PermissionKeys.CanReverseFinanceEntry] = async who => await books.Ledger(l => l.Reverse(company, posted, new() { RequestId = Guid.NewGuid(), Date = Day, Reason = "X" }, who)),
         };
-        // The keys for facts, rules and practice companies are covered in FinanceEventTests; taking a statement out writes nothing.
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction" }.Any(key.Contains)).Order(), writes.Keys.Order());
+        // The keys for facts, rules and practice companies are covered in FinanceEventTests, those for assets and leases in FinanceAssetTests; taking a statement out writes nothing.
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && !key.StartsWith("CanExport") && !new[] { "Waiting", "Posting", "Sample", "Practice", "FinancePayment", "FinanceAllocation", "FinanceParty", "FinanceProduction", "FinanceAsset", "FinanceDepreciation", "FinanceLease" }.Any(key.Contains)).Order(), writes.Keys.Order());
         foreach (var (key, write) in writes)
         {
             var person = await books.Person(Keys.Where(other => other != key).ToArray());

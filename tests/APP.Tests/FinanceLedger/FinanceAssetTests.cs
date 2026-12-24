@@ -60,7 +60,7 @@ public class FinanceAssetMathTests
     }
 }
 
-public abstract class FinanceAssetRules : FinanceEventRules
+public abstract class FinanceAssetCases : FinanceEventRules
 {
     private protected static DateOnly Day(int month, int day) => new(2026, month, day);
     private protected static DateOnly Last(int month) => new DateOnly(2026, month, 1).AddMonths(1).AddDays(-1);
@@ -391,7 +391,7 @@ public abstract class FinanceAssetRules : FinanceEventRules
         await Agrees(id, 3_000);
         var request = Machine(type, Day(2, 1), 2_999, name: "Mixer"); (request.Details.EntryId, request.Details.Paid, request.Details.ReadyOn) = (built, false, null);
         Refused(await Changes(async c => await c.Approve(id, (await TryBuy(id, request)).Value, Books.Checker)), "FinanceLedger.AssetRule");
-        await using (var db = Books.Open()) Good(await Changes(async c => await c.Reject(id, await db.FinanceAssetChanges.Where(item => item.Status == FinanceAssetChangeStatus.AwaitingApproval).Select(item => item.Id).SingleAsync(), new() { Reason = "Wrong amount" }, Books.Maker)));
+        await using (var db = Books.Open()) Good(await Changes(async c => await c.Reject(id, await db.FinanceAssetChanges.Where(item => item.CompanyId == id && item.Status == FinanceAssetChangeStatus.AwaitingApproval).Select(item => item.Id).SingleAsync(), new() { Reason = "Wrong amount" }, Books.Maker)));
         (request.RequestId, request.Details.Costs[0].Amount) = (Guid.NewGuid(), 3_000);
         var mixer = await Buy(id, request);
         await Agrees(id);
@@ -633,7 +633,7 @@ public abstract class FinanceAssetRules : FinanceEventRules
     }
 }
 
-public class FinanceAssetTests : FinanceAssetRules, IAsyncLifetime
+public class FinanceAssetTests : FinanceAssetCases, IAsyncLifetime
 {
     private readonly DbContextOptions<ApplicationDbContext> options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
     public Task InitializeAsync() { Books = new(options); return Books.Start(); }
@@ -657,7 +657,7 @@ public class FinanceAssetTests : FinanceAssetRules, IAsyncLifetime
 }
 
 /// <summary>The same rules on real PostgreSQL, and those only a real database can show.</summary>
-public class FinanceAssetPostgresTests(FinanceLedgerDatabase database) : FinanceAssetRules, IClassFixture<FinanceLedgerDatabase>
+public class FinanceAssetPostgresTests(FinanceLedgerDatabase database) : FinanceAssetCases, IClassFixture<FinanceLedgerDatabase>
 {
     private async Task Run(Func<Task> rule) { Books = new(database.Options); await Books.Start(); await rule(); }
 

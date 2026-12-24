@@ -2346,6 +2346,377 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanViewFinanceAssets",
+    "name": "Can View Finance Assets",
+    "description": "Allows the user to  view finance assets."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanCreateFinanceAsset",
+    "name": "Can Create Finance Asset",
+    "description": "Allows the user to  create finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanTakeOnFinanceAsset",
+    "name": "Can Take On Finance Asset",
+    "description": "Allows the user to  take on finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanEditFinanceAssetDetails",
+    "name": "Can Edit Finance Asset Details",
+    "description": "Allows the user to  edit finance asset details."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanAddFinanceAssetCost",
+    "name": "Can Add Finance Asset Cost",
+    "description": "Allows the user to  add finance asset cost."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanPutFinanceAssetInUse",
+    "name": "Can Put Finance Asset In Use",
+    "description": "Allows the user to  put finance asset in use."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanChangeFinanceAssetLife",
+    "name": "Can Change Finance Asset Life",
+    "description": "Allows the user to  change finance asset life."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanRevalueFinanceAsset",
+    "name": "Can Revalue Finance Asset",
+    "description": "Allows the user to  revalue finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanImpairFinanceAsset",
+    "name": "Can Impair Finance Asset",
+    "description": "Allows the user to  impair finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanRestoreFinanceAssetValue",
+    "name": "Can Restore Finance Asset Value",
+    "description": "Allows the user to  restore finance asset value."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanDisposeFinanceAsset",
+    "name": "Can Dispose Finance Asset",
+    "description": "Allows the user to  dispose finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanMoveFinanceAsset",
+    "name": "Can Move Finance Asset",
+    "description": "Allows the user to  move finance asset."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanApproveFinanceAssetChange",
+    "name": "Can Approve Finance Asset Change",
+    "description": "Allows the user to  approve finance asset change."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Assets",
+    "key": "CanRejectFinanceAssetChange",
+    "name": "Can Reject Finance Asset Change",
+    "description": "Allows the user to  reject finance asset change."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanViewFinanceAssetClasses",
+    "name": "Can View Finance Asset Classes",
+    "description": "Allows the user to  view finance asset classes."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanCreateFinanceAssetClass",
+    "name": "Can Create Finance Asset Class",
+    "description": "Allows the user to  create finance asset class."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanEditFinanceAssetClass",
+    "name": "Can Edit Finance Asset Class",
+    "description": "Allows the user to  edit finance asset class."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanChangeFinanceAssetClassRules",
+    "name": "Can Change Finance Asset Class Rules",
+    "description": "Allows the user to  change finance asset class rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanApproveFinanceAssetClassRules",
+    "name": "Can Approve Finance Asset Class Rules",
+    "description": "Allows the user to  approve finance asset class rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Classes",
+    "key": "CanRejectFinanceAssetClassRules",
+    "name": "Can Reject Finance Asset Class Rules",
+    "description": "Allows the user to  reject finance asset class rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Reports",
+    "key": "CanViewFinanceAssetReport",
+    "name": "Can View Finance Asset Report",
+    "description": "Allows the user to  view finance asset report."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Depreciation",
+    "key": "CanViewFinanceDepreciation",
+    "name": "Can View Finance Depreciation",
+    "description": "Allows the user to  view finance depreciation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Depreciation",
+    "key": "CanPrepareFinanceDepreciation",
+    "name": "Can Prepare Finance Depreciation",
+    "description": "Allows the user to  prepare finance depreciation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Depreciation",
+    "key": "CanApproveFinanceDepreciation",
+    "name": "Can Approve Finance Depreciation",
+    "description": "Allows the user to  approve finance depreciation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Depreciation",
+    "key": "CanRejectFinanceDepreciation",
+    "name": "Can Reject Finance Depreciation",
+    "description": "Allows the user to  reject finance depreciation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanViewFinanceAssetTaxBook",
+    "name": "Can View Finance Asset Tax Book",
+    "description": "Allows the user to  view finance asset tax book."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanAddFinanceAssetTaxOpening",
+    "name": "Can Add Finance Asset Tax Opening",
+    "description": "Allows the user to  add finance asset tax opening."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanRemoveFinanceAssetTaxOpening",
+    "name": "Can Remove Finance Asset Tax Opening",
+    "description": "Allows the user to  remove finance asset tax opening."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanPrepareFinanceAssetTaxYear",
+    "name": "Can Prepare Finance Asset Tax Year",
+    "description": "Allows the user to  prepare finance asset tax year."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanApproveFinanceAssetTaxYear",
+    "name": "Can Approve Finance Asset Tax Year",
+    "description": "Allows the user to  approve finance asset tax year."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Tax Book",
+    "key": "CanRejectFinanceAssetTaxYear",
+    "name": "Can Reject Finance Asset Tax Year",
+    "description": "Allows the user to  reject finance asset tax year."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Counts",
+    "key": "CanViewFinanceAssetCounts",
+    "name": "Can View Finance Asset Counts",
+    "description": "Allows the user to  view finance asset counts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Counts",
+    "key": "CanStartFinanceAssetCount",
+    "name": "Can Start Finance Asset Count",
+    "description": "Allows the user to  start finance asset count."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Counts",
+    "key": "CanCountFinanceAssets",
+    "name": "Can Count Finance Assets",
+    "description": "Allows the user to  count finance assets."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Asset Counts",
+    "key": "CanApproveFinanceAssetCount",
+    "name": "Can Approve Finance Asset Count",
+    "description": "Allows the user to  approve finance asset count."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanViewFinanceLeases",
+    "name": "Can View Finance Leases",
+    "description": "Allows the user to  view finance leases."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanCreateFinanceLease",
+    "name": "Can Create Finance Lease",
+    "description": "Allows the user to  create finance lease."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanApproveFinanceLease",
+    "name": "Can Approve Finance Lease",
+    "description": "Allows the user to  approve finance lease."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanRejectFinanceLease",
+    "name": "Can Reject Finance Lease",
+    "description": "Allows the user to  reject finance lease."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanRecordFinanceLeasePayment",
+    "name": "Can Record Finance Lease Payment",
+    "description": "Allows the user to  record finance lease payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanChangeFinanceLease",
+    "name": "Can Change Finance Lease",
+    "description": "Allows the user to  change finance lease."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanEndFinanceLease",
+    "name": "Can End Finance Lease",
+    "description": "Allows the user to  end finance lease."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanViewFinanceLeaseRules",
+    "name": "Can View Finance Lease Rules",
+    "description": "Allows the user to  view finance lease rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanChangeFinanceLeaseRules",
+    "name": "Can Change Finance Lease Rules",
+    "description": "Allows the user to  change finance lease rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanApproveFinanceLeaseRules",
+    "name": "Can Approve Finance Lease Rules",
+    "description": "Allows the user to  approve finance lease rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanRejectFinanceLeaseRules",
+    "name": "Can Reject Finance Lease Rules",
+    "description": "Allows the user to  reject finance lease rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanApproveFinanceLeaseChange",
+    "name": "Can Approve Finance Lease Change",
+    "description": "Allows the user to  approve finance lease change."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Leases",
+    "key": "CanRejectFinanceLeaseChange",
+    "name": "Can Reject Finance Lease Change",
+    "description": "Allows the user to  reject finance lease change."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Lease Interest",
+    "key": "CanViewFinanceLeaseInterest",
+    "name": "Can View Finance Lease Interest",
+    "description": "Allows the user to  view finance lease interest."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Lease Interest",
+    "key": "CanPrepareFinanceLeaseInterest",
+    "name": "Can Prepare Finance Lease Interest",
+    "description": "Allows the user to  prepare finance lease interest."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Lease Interest",
+    "key": "CanApproveFinanceLeaseInterest",
+    "name": "Can Approve Finance Lease Interest",
+    "description": "Allows the user to  approve finance lease interest."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Lease Interest",
+    "key": "CanRejectFinanceLeaseInterest",
+    "name": "Can Reject Finance Lease Interest",
+    "description": "Allows the user to  reject finance lease interest."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Lease Reports",
+    "key": "CanViewFinanceLeaseReport",
+    "name": "Can View Finance Lease Report",
+    "description": "Allows the user to  view finance lease report."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",
