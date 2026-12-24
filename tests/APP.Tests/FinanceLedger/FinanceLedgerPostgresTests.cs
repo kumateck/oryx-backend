@@ -192,7 +192,8 @@ public class FinanceLedgerPostgresTests(FinanceLedgerDatabase database) : IClass
             var closeFirst = month % 2 == 0;
             async Task<int> Close()
             {
-                if (!closeFirst) await Task.Delay(month * 2);
+                // Posting checks a lot before it takes its lock, so the later months give it a clear head start and the first ones overlap.
+                if (!closeFirst) await Task.Delay(month * 25);
                 await using var db = database.Open(); await using var transaction = await db.Database.BeginTransactionAsync();
                 await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {books.Company} AND "Number" = {month}""");
                 var counted = await db.FinanceEntries.CountAsync(item => item.CompanyId == books.Company && item.Period.Number == month && item.Status == FinanceEntryStatus.Posted);
