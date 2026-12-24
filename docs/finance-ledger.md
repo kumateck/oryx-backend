@@ -192,7 +192,7 @@ ORYX **prepares payment files and keeps records. It never connects to a bank.** 
   is reserved until the bank paid or refused it: no other payment and no match by hand can take it too. Limits, holds and bank details are looked at when the run is prepared, approved and sent.
 - **Hold** (`payment-holds`): stops payment of one bill or of everything to a supplier, with a reason, until somebody releases it.
 - **Bank file** (`payment-runs/{id}/bank-file`): CSV or ISO 20022 (`pain.001.001.03`). A run has one file. Taking it again gives the same bytes, and ORYX keeps its SHA-256. `check` compares
-  a file with it, so a changed account number is found before the upload. Cheques and cash are sent without a file; a cheque needs its number.
+  a file with it, so a changed account number is found before the upload. Cheques go out without a file and each needs its number.
 - **Nothing is in the ledger until the bank paid.** Confirming posts the fact `SupplierPaid`, `CreditorPaid` or `CustomerPaid` on the day the bank took it, and matches the bills. A payment in another currency
   needs the amount that really left the bank. It is refused when that is more than 20% away from the approved rate, because a slip would become a large exchange difference.
 - **Failed:** the bank never paid. Nothing is posted and the bills can be paid again. **Returned:** the bank paid and the money came back. ORYX takes the matches back, posts the opposite and the
