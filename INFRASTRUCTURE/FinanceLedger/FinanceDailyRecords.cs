@@ -9,6 +9,7 @@ using DOMAIN.Entities.Payments;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.Shipping;
+using ShipmentStatus = DOMAIN.Entities.Shipping.ShipmentStatus;
 
 namespace INFRASTRUCTURE.FinanceLedger;
 
