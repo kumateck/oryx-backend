@@ -51,6 +51,9 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             .ToListAsync();
 
         var mappings = new List<ProductSpecificationMappingDto>();
+        var created = new List<ProductSpecification>();
+        var taken = await StageTaken(request.ProductIds, request.TestStage);
+        if (taken is not null) return taken;
 
         foreach (var product in products)
         {
@@ -68,6 +71,7 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             productSpec.Reference = SpecificationReferenceHelper.FormatReference(request.Reference);
             productSpec.ProductId = product.Id;
             await context.ProductSpecifications.AddAsync(productSpec);
+            created.Add(productSpec);
             mappings.Add(
                 new ProductSpecificationMappingDto
                 {
@@ -77,6 +81,7 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             );
         }
 
+        await ArdSpecificationLink.Adopt(context, created);
         await context.SaveChangesAsync();
         return mappings;
     }
@@ -284,33 +289,27 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             && await MicrobialArdUsesForm(productSpec.SpecificationNumber, productSpec.MicrobialFormId.Value))
             return Error.Conflict("ProductSpecification.MicrobialFormInUse",
                 "A microbial ARD uses the current microbial template. Change that ARD first, then change the template.");
+        // Products share a specification by number within one stage; the same number at another stage is a different one.
+        var stage = productSpec.TestStage;
         var specsToUpdate = await context
-            .ProductSpecifications.Where(ps => ps.SpecificationNumber == specificationNumber)
+            .ProductSpecifications.Where(ps => ps.SpecificationNumber == specificationNumber && ps.TestStage == stage)
             .ToListAsync();
+
+        var restaged = specsToUpdate.Where(spec => spec.TestStage != request.TestStage).ToList();
+        if (restaged.Count > 0)
+        {
+            var restagedIds = restaged.Select(spec => spec.Id).ToList();
+            if (await context.ProductAnalyticalRawData.AnyAsync(ard => ard.ProductSpecificationId.HasValue && restagedIds.Contains(ard.ProductSpecificationId.Value)))
+                return Error.Conflict("ProductSpecification.StageInUse",
+                    "Analytical raw data uses this specification, so its test stage cannot change.");
+            var taken = await StageTaken(restaged.Select(spec => spec.ProductId).ToList(), request.TestStage);
+            if (taken is not null) return taken;
+        }
 
         foreach (var spec in specsToUpdate)
         {
-            var oldSpecNumber = spec.SpecificationNumber;
-            var oldStage = spec.TestStage;
             mapper.Map(request, spec);
             spec.Reference = SpecificationReferenceHelper.FormatReference(request.Reference);
-
-            if (oldSpecNumber != spec.SpecificationNumber)
-            {
-                // Each stage has its own specification: only the worksheets that carried the old number follow it.
-                var ards = await context
-                    .ProductAnalyticalRawData.Where(ad =>
-                        ad.ProductStandardTestProcedure.ProductId == spec.ProductId
-                        && ad.Stage == oldStage && ad.SpecNumber == oldSpecNumber
-                    )
-                    .ToListAsync();
-
-                foreach (var ard in ards)
-                {
-                    ard.SpecNumber = spec.SpecificationNumber;
-                }
-                context.ProductAnalyticalRawData.UpdateRange(ards);
-            }
         }
 
         context.ProductSpecifications.UpdateRange(specsToUpdate);
@@ -354,9 +353,7 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             foreach (var spec in specsToRemove)
             {
                 var linkedArd = await context.ProductAnalyticalRawData.AnyAsync(ard =>
-                    ard.SpecNumber == spec.SpecificationNumber
-                    && ard.ProductStandardTestProcedure.ProductId == spec.ProductId
-                    && ard.DeletedAt == null
+                    ard.ProductSpecificationId == spec.Id
                 );
 
                 if (linkedArd)
@@ -384,6 +381,10 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             if (productsToAdd.Count != request.ProductIdsToAdd.Count)
                 return Error.Validation("Invalid.Product", "One or more products are invalid.");
 
+            var taken = await StageTaken(
+                request.ProductIdsToAdd.Except(existingSpecs.Select(ps => ps.ProductId)).ToList(), templateSpec.TestStage);
+            if (taken is not null) return taken;
+            var added = new List<ProductSpecification>();
             foreach (
                 var spec in from product in productsToAdd
                 where existingSpecs.All(ps => ps.ProductId != product.Id)
@@ -407,7 +408,9 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             {
                 await context.ProductSpecifications.AddAsync(spec);
                 existingSpecs.Add(spec);
+                added.Add(spec);
             }
+            await ArdSpecificationLink.Adopt(context, added);
         }
 
         await context.SaveChangesAsync();
@@ -437,9 +440,7 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
         var linkedArd = await context
             .ProductAnalyticalRawData.Include(ard => ard.ProductStandardTestProcedure.Product)
             .FirstOrDefaultAsync(ard =>
-                ard.SpecNumber == productSpec.SpecificationNumber
-                && ard.ProductStandardTestProcedure.ProductId == productSpec.ProductId
-                && ard.DeletedAt == null
+                ard.ProductSpecificationId == productSpec.Id
             );
 
         if (linkedArd is not null)
@@ -458,10 +459,18 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
         return Result.Success();
     }
 
+    /// <summary>A product stage has one specification, so its worksheets always know which one they belong to.</summary>
+    private async Task<Error> StageTaken(List<Guid> productIds, DOMAIN.Entities.AnalyticalTestRequests.TestStage stage)
+    {
+        var existing = await context.ProductSpecifications.AsNoTracking().Include(spec => spec.Product)
+            .Where(spec => productIds.Contains(spec.ProductId) && spec.TestStage == stage).FirstOrDefaultAsync();
+        return existing is null ? null : Error.Conflict("ProductSpecification.StageExists",
+            $"Product '{existing.Product?.Name}' already has specification '{existing.SpecificationNumber}' for the {stage.ToString().ToLowerInvariant()} stage. Revise that one instead.");
+    }
+
     private Task<bool> MicrobialArdUsesForm(string specificationNumber, Guid formId) =>
         context.ProductAnalyticalRawData.AnyAsync(ard => ard.DeletedAt == null
             && ard.AnalysisType == DOMAIN.Entities.QualityRoutines.AnalysisType.Microbial
             && ard.FormId == formId
-            && context.ProductSpecifications.Any(spec => spec.SpecificationNumber == specificationNumber
-                && spec.ProductId == ard.ProductStandardTestProcedure.ProductId));
+            && ard.ProductSpecification.SpecificationNumber == specificationNumber);
 }
