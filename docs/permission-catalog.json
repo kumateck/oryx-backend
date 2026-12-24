@@ -2409,6 +2409,97 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanViewFinanceRebates",
+    "name": "Can View Finance Rebates",
+    "description": "Allows the user to  view finance rebates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanCreateFinanceRebateAgreement",
+    "name": "Can Create Finance Rebate Agreement",
+    "description": "Allows the user to  create finance rebate agreement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanApproveFinanceRebateAgreement",
+    "name": "Can Approve Finance Rebate Agreement",
+    "description": "Allows the user to  approve finance rebate agreement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanRejectFinanceRebateAgreement",
+    "name": "Can Reject Finance Rebate Agreement",
+    "description": "Allows the user to  reject finance rebate agreement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanEndFinanceRebateAgreement",
+    "name": "Can End Finance Rebate Agreement",
+    "description": "Allows the user to  end finance rebate agreement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanCreateFinanceRebateAccrual",
+    "name": "Can Create Finance Rebate Accrual",
+    "description": "Allows the user to  create finance rebate accrual."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanApproveFinanceRebateAccrual",
+    "name": "Can Approve Finance Rebate Accrual",
+    "description": "Allows the user to  approve finance rebate accrual."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanRejectFinanceRebateAccrual",
+    "name": "Can Reject Finance Rebate Accrual",
+    "description": "Allows the user to  reject finance rebate accrual."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanCreateFinanceRebateClaim",
+    "name": "Can Create Finance Rebate Claim",
+    "description": "Allows the user to  create finance rebate claim."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanCreateFinanceRebateCredit",
+    "name": "Can Create Finance Rebate Credit",
+    "description": "Allows the user to  create finance rebate credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanCreateFinanceRebateDifference",
+    "name": "Can Create Finance Rebate Difference",
+    "description": "Allows the user to  create finance rebate difference."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanApproveFinanceRebateDifference",
+    "name": "Can Approve Finance Rebate Difference",
+    "description": "Allows the user to  approve finance rebate difference."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Supplier Rebates",
+    "key": "CanRejectFinanceRebateDifference",
+    "name": "Can Reject Finance Rebate Difference",
+    "description": "Allows the user to  reject finance rebate difference."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",
