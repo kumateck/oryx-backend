@@ -51,10 +51,13 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     {
         var migrations = db.Database.GetMigrations().ToList();
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
-        var target = migrations.Single(id => id.EndsWith("_AddFinanceMonthClose"));
-        var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
+        // Migrations of other modules between them are left out: the model this database was made from already has them.
+        var first = migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger"));
+        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceMonthClose"));
+        var steps = Enumerable.Range(first, last - first + 1).Where(index => migrations[index].Contains("_AddFinance"));
         var migrator = db.GetService<IMigrator>();
-        await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));
+        foreach (var index in up ? steps : steps.Reverse())
+            await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1]));
     }
 
     /// <summary>Closes the month straight in the database, with the record the database asks for and without the checks of the close page.</summary>
