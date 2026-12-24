@@ -83,6 +83,23 @@ public static class FinanceExpenseSchema
         END;
         $ledger$;
 
+        CREATE FUNCTION finance_ledger_expense_settings_guard() RETURNS trigger LANGUAGE plpgsql AS $ledger$
+        DECLARE decided text[] := ARRAY['Status', 'DecidedAt', 'DecidedById', 'DecisionReason', 'FromDate'];
+        BEGIN
+            IF TG_OP = 'INSERT' THEN
+                IF NEW."Status" <> 0 THEN RAISE EXCEPTION 'New expense rules must wait for approval.' USING ERRCODE = 'FL001'; END IF;
+                RETURN NEW;
+            END IF;
+            IF OLD."Status" <> 0 OR NEW."FromDate" < OLD."FromDate" OR (to_jsonb(NEW) - decided) IS DISTINCT FROM (to_jsonb(OLD) - decided) THEN
+                RAISE EXCEPTION 'Expense rules cannot change. Ask for new ones.' USING ERRCODE = 'FL001';
+            END IF;
+            IF NEW."Status" = 1 AND (NEW."DecidedById" IS NULL OR NEW."DecidedById" = NEW."CreatedById") THEN
+                RAISE EXCEPTION 'Another person must approve expense rules.' USING ERRCODE = 'FL001';
+            END IF;
+            RETURN NEW;
+        END;
+        $ledger$;
+
         CREATE FUNCTION finance_ledger_box_guard() RETURNS trigger LANGUAGE plpgsql AS $ledger$
         BEGIN
             IF (NEW."CurrencyId", NEW."CompanyId") IS DISTINCT FROM (OLD."CurrencyId", OLD."CompanyId") THEN
@@ -144,6 +161,7 @@ public static class FinanceExpenseSchema
         CREATE TRIGGER finance_expense_line_guard BEFORE INSERT OR UPDATE OR DELETE ON "FinanceExpenseLines" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_line_guard();
         CREATE TRIGGER finance_expense_line_keep BEFORE TRUNCATE ON "FinanceExpenseLines" FOR EACH STATEMENT EXECUTE FUNCTION finance_ledger_refuse();
         CREATE TRIGGER finance_allowance_guard BEFORE INSERT OR UPDATE ON "FinanceTravelAllowances" FOR EACH ROW EXECUTE FUNCTION finance_ledger_allowance_guard();
+        CREATE TRIGGER finance_expense_settings_guard BEFORE INSERT OR UPDATE ON "FinanceExpenseSettings" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_settings_guard();
         CREATE TRIGGER finance_box_guard BEFORE UPDATE ON "FinancePettyCashBoxes" FOR EACH ROW EXECUTE FUNCTION finance_ledger_box_guard();
         CREATE TRIGGER finance_receipt_fixed BEFORE UPDATE ON "FinanceExpenseReceipts" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
         CREATE TRIGGER finance_prepaid_fixed BEFORE UPDATE ON "FinancePrepaidCosts" FOR EACH ROW EXECUTE FUNCTION finance_ledger_expense_fixed();
@@ -165,6 +183,7 @@ public static class FinanceExpenseSchema
         DROP FUNCTION finance_ledger_expense_line_guard();
         DROP FUNCTION finance_ledger_expense_fixed();
         DROP FUNCTION finance_ledger_allowance_guard();
+        DROP FUNCTION finance_ledger_expense_settings_guard();
         DROP FUNCTION finance_ledger_box_guard();
         """;
 }

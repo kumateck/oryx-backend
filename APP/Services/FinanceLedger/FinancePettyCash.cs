@@ -34,29 +34,29 @@ public sealed class FinancePettyCash(ApplicationDbContext db)
         return (await moves.SumAsync(move => move.CurrencyAmount), await moves.SumAsync(move => move.Amount), waiting);
     }
 
-    public async Task<Result<List<FinancePettyCashBoxDto>>> List(Guid companyId, Guid actor)
+    public async Task<Result<List<FinancePettyCashBoxDto>>> List(Guid companyId, DateOnly today, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
         var boxes = await db.FinancePettyCashBoxes.AsNoTracking().Include(item => item.Currency).Include(item => item.Keeper).Where(item => item.CompanyId == companyId)
             .OrderBy(item => item.ClosedAt != null).ThenBy(item => item.Name).ToListAsync();
         var rows = new List<FinancePettyCashBoxDto>();
-        foreach (var box in boxes) rows.Add(await Row(box));
+        foreach (var box in boxes) rows.Add(await Row(box, today));
         return rows;
     }
 
-    public async Task<Result<FinancePettyCashBoxDto>> Box(Guid companyId, Guid id, Guid actor)
+    public async Task<Result<FinancePettyCashBoxDto>> Box(Guid companyId, Guid id, DateOnly today, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
         var box = await db.FinancePettyCashBoxes.AsNoTracking().Include(item => item.Currency).Include(item => item.Keeper).FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
-        return box is null ? NoBox : await Row(box);
+        return box is null ? NoBox : await Row(box, today);
     }
 
-    private async Task<FinancePettyCashBoxDto> Row(FinancePettyCashBox box)
+    private async Task<FinancePettyCashBoxDto> Row(FinancePettyCashBox box, DateOnly today)
     {
         var (books, ledger, waiting) = await State(db, box.Id);
         return new FinancePettyCashBoxDto
         {
-            Id = box.Id, Name = box.Name, Currency = new() { Id = box.Currency.Id, Name = box.Currency.Name, Symbol = box.Currency.Symbol }, FixedAmount = box.FixedAmount, PaymentLimit = box.PaymentLimit,
+            Id = box.Id, Name = box.Name, Currency = new() { Id = box.Currency.Id, Name = box.Currency.Name, Symbol = box.Currency.Symbol }, FixedAmount = box.FixedAmount, PaymentLimit = (await FinanceExpenseSetup.SettingsOf(db, box.CompanyId, today)).LimitOf(box.Id)?.One,
             KeeperId = box.KeeperId, Keeper = $"{box.Keeper.FirstName} {box.Keeper.LastName}", IsClosed = box.ClosedAt is not null, Version = box.Version,
             InBooks = books, Ledger = ledger, NotInBooks = waiting, InBox = books + waiting,
             LastCount = await db.FinanceExpenseDocuments.Where(item => item.BoxId == box.Id && item.Kind == FinanceExpenseKind.PettyCashCount && item.Status == FinanceExpenseStatus.Approved).MaxAsync(item => (DateOnly?)item.Date),
@@ -80,7 +80,6 @@ public sealed class FinancePettyCash(ApplicationDbContext db)
             if (await db.FinancePettyCashBoxes.AnyAsync(item => item.CompanyId == companyId && item.Id != id && item.Name.ToLower() == name.ToLower()))
                 return Error.Conflict("FinanceLedger.PettyCash", $"{name} is already on the list.");
             if (FinanceExpenseSetup.Limit(request.FixedAmount) is not null) return Error.Validation("FinanceLedger.PettyCash", "Enter the fixed amount of the box, above zero with at most 2 decimals.");
-            if (FinanceExpenseSetup.Limit(request.PaymentLimit) is { } wrong) return wrong;
             var box = id is null ? new FinancePettyCashBox { Id = Guid.NewGuid(), CompanyId = companyId, CurrencyId = request.CurrencyId, CreatedAt = DateTime.UtcNow, CreatedById = actor }
                 : await db.FinancePettyCashBoxes.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (box is null) return NoBox;
@@ -96,7 +95,7 @@ public sealed class FinancePettyCash(ApplicationDbContext db)
                 var (books, _, waiting) = await State(db, box.Id);
                 if (books != 0 || waiting != 0 || await Undecided(box.Id)) return Error.Conflict("FinanceLedger.PettyCash", "Only an empty box can be closed. Take the cash to the bank and decide what waits first.");
             }
-            (box.Name, box.FixedAmount, box.PaymentLimit, box.KeeperId) = (name, request.FixedAmount, request.PaymentLimit, request.KeeperId);
+            (box.Name, box.FixedAmount, box.KeeperId) = (name, request.FixedAmount, request.KeeperId);
             box.ClosedAt = request.IsClosed ? box.ClosedAt ?? DateTime.UtcNow : null;
             if (id is null) db.FinancePettyCashBoxes.Add(box);
             else { box.Version++; (box.UpdatedAt, box.UpdatedById) = (DateTime.UtcNow, actor); }

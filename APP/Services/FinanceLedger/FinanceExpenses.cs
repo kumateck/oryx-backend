@@ -46,10 +46,6 @@ public sealed partial class FinanceExpenses(ApplicationDbContext db, FinanceLedg
         _ => null,
     };
 
-    /// <summary>Whoever made a document, gets its money or keeps its cash may not approve it.</summary>
-    internal static bool IsOwnWork(FinanceExpenseDocument document, Guid actor) =>
-        document.CreatedById == actor || document.Employee?.UserId == actor || document.Box?.KeeperId == actor;
-
     private IQueryable<FinanceExpenseDocument> Whole(Guid companyId) => db.FinanceExpenseDocuments.IgnoreAutoIncludes().Where(item => item.CompanyId == companyId)
         .Include(item => item.Lines.OrderBy(line => line.Order)).ThenInclude(line => line.Category).Include(item => item.Lines).ThenInclude(line => line.Project).Include(item => item.Lines).ThenInclude(line => line.Receipt)
         .Include(item => item.Employee).Include(item => item.Box).Include(item => item.Project).Include(item => item.Receipt).Include(item => item.Advance).AsSplitQuery();
@@ -129,7 +125,7 @@ public sealed partial class FinanceExpenses(ApplicationDbContext db, FinanceLedg
         {
             var document = await Whole(companyId).FirstAsync(item => item.Id == id);
             if (document.Status != FinanceExpenseStatus.Submitted) return NotOpen;
-            if (IsOwnWork(document, actor)) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve this. You made it, it is your own money, or you keep the box.");
+            if (FinanceExpenseApproval.Refused(document, actor) is { } own) return own;
             var reason = request?.Reason?.Trim();
             if (FinanceLedgerService.ReasonRefused(false, reason) is { } wrong) return wrong;
             var date = document.Date;
@@ -154,7 +150,7 @@ public sealed partial class FinanceExpenses(ApplicationDbContext db, FinanceLedg
                 if (string.IsNullOrEmpty(reason)) return Error.Validation("FinanceLedger.Reason", "Say why you approve it in spite of the warnings.");
             }
 
-            var difference = kind == FinanceExpenseKind.PettyCashCount ? (await FinanceExpenseSetup.SettingsOf(db, companyId)).CashDifferenceAccountId : null;
+            var difference = kind == FinanceExpenseKind.PettyCashCount ? (await FinanceExpenseSetup.SettingsOf(db, companyId, document.Date)).CashDifferenceAccountId : null;
             if (kind == FinanceExpenseKind.PettyCashCount && difference is null) return Error.Conflict("FinanceLedger.PettyCash", "Choose the account for cash differences in the expense setup first.");
             // The lines are fixed first: once the document is approved the database lets nothing change.
             foreach (var line in document.Lines) line.AccountId = AccountFor(line);

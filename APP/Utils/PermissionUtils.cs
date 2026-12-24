@@ -1523,6 +1523,10 @@ public static class PermissionKeys
     public const string CanEditFinanceExpenseCategory = "CanEditFinanceExpenseCategory";
     /// <summary>Change the rules for receipts, advances and cash differences.</summary>
     public const string CanEditFinanceExpenseSettings = "CanEditFinanceExpenseSettings";
+    /// <summary>Approve a change of the expense rules and limits that another person asked for.</summary>
+    public const string CanApproveFinanceExpenseSettings = "CanApproveFinanceExpenseSettings";
+    /// <summary>Reject a change of the expense rules and limits.</summary>
+    public const string CanRejectFinanceExpenseSettings = "CanRejectFinanceExpenseSettings";
     /// <summary>Enter a travel allowance.</summary>
     public const string CanCreateFinanceTravelAllowance = "CanCreateFinanceTravelAllowance";
     /// <summary>Approve a travel allowance.</summary>
@@ -3185,6 +3189,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanCreateFinanceExpenseCategory);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanEditFinanceExpenseCategory);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanEditFinanceExpenseSettings);
+        addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanApproveFinanceExpenseSettings);
+        addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanRejectFinanceExpenseSettings);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanCreateFinanceTravelAllowance);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanApproveFinanceTravelAllowance);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanRejectFinanceTravelAllowance);

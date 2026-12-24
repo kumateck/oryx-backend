@@ -48,8 +48,8 @@ public abstract partial class FinanceExpenseRules : FinanceOpenItemRules
         var id = await Company("pharmaceutical", currency ?? Books.Dollar);
         Assert.Equal(17, Good(await Rules(s => s.AddUsual(id, Books.Maker))));
         var accounts = Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).ToDictionary(item => item.Name, item => item.Id);
-        Good(await Rules(s => s.EditSettings(id, new() { OldestDays = 730, AdvanceDays = 30, ReminderDays = 7, CashDifferenceAccountId = accounts["Administration"] }, Books.Maker)));
-        var types = Good(await Rules(s => s.Categories(id, Books.Maker))).ToDictionary(item => item.Name, item => item.Id);
+        Good(await Decide(id, s => { s.OldestDays = 730; s.CashDifferenceAccountId = accounts["Administration"]; }));
+        var types = Good(await Rules(s => s.Categories(id, Now, Books.Maker))).ToDictionary(item => item.Name, item => item.Id);
         counted = id;
         return new(id, accounts, types, await Worker("Maker", Books.Maker));
     }
@@ -92,7 +92,7 @@ public abstract partial class FinanceExpenseRules : FinanceOpenItemRules
 
     private protected async Task<Guid> Box(Site site, decimal fixedAmount, Guid currency, string name = "Front desk", Guid? keeper = null) =>
         Good(await Boxes(b => b.Save(site.Id, null, new() { Name = name, CurrencyId = currency, FixedAmount = fixedAmount, KeeperId = keeper ?? Books.Maker }, Books.Maker)));
-    private protected async Task<FinancePettyCashBoxDto> Look(Site site, Guid box) => Good(await Boxes(b => b.Box(site.Id, box, Books.Maker)));
+    private protected async Task<FinancePettyCashBoxDto> Look(Site site, Guid box) => Good(await Boxes(b => b.Box(site.Id, box, Now, Books.Maker)));
     private protected static SaveFinanceExpenseRequest Money(DateOnly date, decimal amount, Guid? box = null, Guid? advance = null) => new() { RequestId = Guid.NewGuid(), Date = date, Amount = amount, BoxId = box, AdvanceId = advance };
     private protected static SaveFinanceExpenseRequest In(SaveFinanceExpenseRequest request, Guid box) { request.BoxId = box; return request; }
 

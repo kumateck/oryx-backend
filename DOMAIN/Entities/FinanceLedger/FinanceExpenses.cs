@@ -153,9 +153,6 @@ public class FinanceExpenseCategory
     [Required, StringLength(100)] public string Name { get; set; }
     public Guid AccountId { get; set; }
     public FinanceAccount Account { get; set; }
-    public decimal? ItemLimit { get; set; }
-    /// <summary>For one person in one calendar month.</summary>
-    public decimal? MonthLimit { get; set; }
     /// <summary>Such as training: always an expense, also in a project whose costs are an asset.</summary>
     public bool NeverCapitalise { get; set; }
     public DateTime? ClosedAt { get; set; }
@@ -169,30 +166,68 @@ public class FinanceExpenseCategory
 /// <summary>The rate for costs paid from an advance: the one the advance was paid at, or the one of the day the claim counts, with an exchange gain or loss.</summary>
 public enum FinanceAdvanceRate { OfAdvance, OfClaim }
 
-/// <summary>The rules for staff money in one company. Without a record the values here count.</summary>
+/// <summary>
+/// The rules for staff money in one company, from a day on. A row never changes: another answer is a new row that a second person approves, so what
+/// counted on an earlier day stays known. Before the first row the values here count.
+/// </summary>
 public class FinanceExpenseSettings
 {
-    [Key] public Guid CompanyId { get; set; }
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
     public FinanceCompany Company { get; set; }
+    /// <summary>The rules this change started from, which say what it changed. Empty for the first.</summary>
+    public Guid? BasedOnId { get; set; }
+    public FinanceExpenseSettings BasedOn { get; set; }
+    /// <summary>The first day these rules count.</summary>
+    public DateOnly FromDate { get; set; }
     /// <summary>From this amount, in the ledger currency, a cost without a receipt is a warning for the approver.</summary>
     public decimal ReceiptFrom { get; set; }
     /// <summary>A cost claimed after more days than this is a warning.</summary>
     public int OldestDays { get; set; } = 90;
-    /// <summary>How long a person has to account for an advance.</summary>
+    /// <summary>How long a person has to account for an advance, when the advance names no day.</summary>
     public int AdvanceDays { get; set; } = 30;
+    /// <summary>The longest time anybody can be given to account for an advance.</summary>
+    public int LongestAdvanceDays { get; set; } = 366;
+    /// <summary>One advance above this is a warning. Empty is no limit.</summary>
     public decimal? AdvanceLimit { get; set; }
     /// <summary>How often a person is reminded of an advance that is late.</summary>
     public int ReminderDays { get; set; } = 7;
+    /// <summary>The longest trip one allowance can cover, both days counted.</summary>
+    public int LongestTripDays { get; set; } = 366;
+    /// <summary>How long after its day a bill can be due.</summary>
+    public int LongestBillDays { get; set; } = 730;
+    /// <summary>Over how many months a cost paid ahead can be spread.</summary>
+    public int MostSpreadMonths { get; set; } = 120;
     /// <summary>Takes what a count of petty cash finds too much or too little.</summary>
     public Guid? CashDifferenceAccountId { get; set; }
+    public FinanceAccount CashDifferenceAccount { get; set; }
     /// <summary>What costs paid from an advance in another currency are worth in the books.</summary>
     public FinanceAdvanceRate AdvanceRate { get; set; }
-    /// <summary>A project that cost less than this, in the ledger currency, is not expected to become an asset. The approver is warned.</summary>
+    /// <summary>What costs less than this, in the ledger currency, is not expected to become an asset. The approver is warned. Empty is no smallest amount.</summary>
     public decimal? AssetFrom { get; set; }
-    public FinanceAccount CashDifferenceAccount { get; set; }
-    public int Version { get; set; }
-    public DateTime? UpdatedAt { get; set; }
-    public Guid? UpdatedById { get; set; }
+    /// <summary>Limits for types of expense and boxes. One that is not listed has no limit.</summary>
+    public List<FinanceExpenseLimit> Limits { get; set; } = [];
+    public FinanceDecision Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public Guid CreatedById { get; set; }
+    public User CreatedBy { get; set; }
+    [StringLength(500)] public string Reason { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
+
+    public FinanceExpenseLimit LimitOf(Guid of) => Limits.Find(item => item.Of == of);
+}
+
+/// <summary>The most for a type of expense (one cost, and one person in a month, in the ledger currency) or for one payment from a box, in its currency.</summary>
+public class FinanceExpenseLimit
+{
+    /// <summary>The type of expense or the petty cash box.</summary>
+    public Guid Of { get; set; }
+    public decimal? One { get; set; }
+    /// <summary>Only for a type of expense.</summary>
+    public decimal? Month { get; set; }
 }
 
 /// <summary>What a person may claim for a day in a place, without receipts. One person enters it and another approves it.</summary>
@@ -202,6 +237,8 @@ public class FinanceTravelAllowance
     public Guid CompanyId { get; set; }
     public FinanceCompany Company { get; set; }
     [Required, StringLength(100)] public string Place { get; set; }
+    /// <summary>The staff level it is for. Empty is for everybody whose level has no amount of its own.</summary>
+    public EmployeeLevel? Level { get; set; }
     public Guid CurrencyId { get; set; }
     public Currency Currency { get; set; }
     public decimal DailyAmount { get; set; }
@@ -245,8 +282,6 @@ public class FinancePettyCashBox
     public Guid CurrencyId { get; set; }
     public Currency Currency { get; set; }
     public decimal FixedAmount { get; set; }
-    /// <summary>One payment above this is a warning for the approver.</summary>
-    public decimal? PaymentLimit { get; set; }
     public Guid KeeperId { get; set; }
     public User Keeper { get; set; }
     public DateTime? ClosedAt { get; set; }

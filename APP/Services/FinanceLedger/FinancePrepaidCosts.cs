@@ -79,7 +79,7 @@ public sealed class FinancePrepaidCosts(ApplicationDbContext db, FinanceEvents e
         foreach (var advance in late)
         {
             if (await FinanceExpensePosting.Advance(db, advance.CompanyId, advance.Id) is not { Open: not 0 } open) continue;
-            var every = (await FinanceExpenseSetup.SettingsOf(db, advance.CompanyId)).ReminderDays;
+            var every = (await FinanceExpenseSetup.SettingsOf(db, advance.CompanyId, today)).ReminderDays;
             var key = $"staff-advance:{advance.Id}:{(today.DayNumber - advance.DueDate!.Value.DayNumber - 1) / every}";
             if (await db.Set<AlertDispatchRequest>().AnyAsync(item => item.SourceKey == key)) continue;
             var number = FinanceExpenseDocument.NumberOf(advance.Kind, advance.Number);

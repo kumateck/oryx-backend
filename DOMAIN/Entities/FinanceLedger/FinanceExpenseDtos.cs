@@ -1,3 +1,5 @@
+using DOMAIN.Entities.Employees;
+
 namespace DOMAIN.Entities.FinanceLedger;
 
 /// <summary>A document of one kind. Only the fields of that kind are read. A new claim is a draft; every other kind goes straight to the approver.</summary>
@@ -192,31 +194,65 @@ public class SaveFinanceExpenseCategoryRequest
 {
     public string Name { get; set; }
     public Guid AccountId { get; set; }
-    public decimal? ItemLimit { get; set; }
-    public decimal? MonthLimit { get; set; }
     public bool NeverCapitalise { get; set; }
     /// <summary>A closed type cannot be chosen any more.</summary>
     public bool IsClosed { get; set; }
     public int Version { get; set; }
 }
 
+/// <summary>The rules of a company from a day on. An empty limit is no limit.</summary>
 public class FinanceExpenseSettingsDto
 {
+    public DateOnly FromDate { get; set; }
     public decimal ReceiptFrom { get; set; }
     public int OldestDays { get; set; }
     public int AdvanceDays { get; set; }
+    public int LongestAdvanceDays { get; set; }
     public decimal? AdvanceLimit { get; set; }
     public int ReminderDays { get; set; }
+    public int LongestTripDays { get; set; }
+    public int LongestBillDays { get; set; }
+    public int MostSpreadMonths { get; set; }
     public Guid? CashDifferenceAccountId { get; set; }
+    /// <summary>Its number and name, in an answer only.</summary>
+    public string CashDifferenceAccount { get; set; }
     public FinanceAdvanceRate AdvanceRate { get; set; }
     public decimal? AssetFrom { get; set; }
-    public int Version { get; set; }
+    public List<FinanceExpenseLimit> Limits { get; set; } = [];
+    /// <summary>Why the rules change.</summary>
+    public string Reason { get; set; }
+    /// <summary>In a request: the newest approved rules the change starts from, so nobody undoes a change they have not seen.</summary>
+    public Guid? BasedOn { get; set; }
+}
+
+public class FinanceExpenseSettingsChangeDto : FinanceExpenseSettingsDto
+{
+    public Guid Id { get; set; }
+    public FinanceDecision Status { get; set; }
+    public Guid CreatedById { get; set; }
+    public string CreatedBy { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionReason { get; set; }
+    /// <summary>The rules before this change, so everybody sees what it changes.</summary>
+    public FinanceExpenseSettingsDto Before { get; set; }
+}
+
+/// <summary>The rules that count today, the newest approved ones when they start later, and the change that waits for approval.</summary>
+public class FinanceExpenseRulesDto
+{
+    public FinanceExpenseSettingsChangeDto InUse { get; set; }
+    public FinanceExpenseSettingsChangeDto Next { get; set; }
+    public FinanceExpenseSettingsChangeDto Waiting { get; set; }
 }
 
 public class FinanceTravelAllowanceDto
 {
     public Guid Id { get; set; }
     public string Place { get; set; }
+    /// <summary>Empty is for everybody whose level has no amount of its own.</summary>
+    public EmployeeLevel? Level { get; set; }
     public FinanceOptionDto Currency { get; set; }
     public decimal DailyAmount { get; set; }
     public bool IsTaxed { get; set; }
@@ -231,6 +267,8 @@ public class FinanceTravelAllowanceDto
 public class CreateFinanceTravelAllowanceRequest
 {
     public string Place { get; set; }
+    /// <summary>Empty is for everybody whose level has no amount of its own.</summary>
+    public EmployeeLevel? Level { get; set; }
     public Guid CurrencyId { get; set; }
     public decimal DailyAmount { get; set; }
     public bool IsTaxed { get; set; }
@@ -247,6 +285,8 @@ public class FinanceExpenseChoicesDto
     public List<FinanceOptionDto> Projects { get; set; } = [];
     /// <summary>The employee record of the person signed in. Empty when there is none.</summary>
     public FinanceOptionDto Me { get; set; }
+    public EmployeeLevel? MyLevel { get; set; }
+    public int MostSpreadMonths { get; set; }
     public decimal ReceiptFrom { get; set; }
 }
 
@@ -277,7 +317,6 @@ public class SaveFinancePettyCashBoxRequest
     /// <summary>Cannot change later.</summary>
     public Guid CurrencyId { get; set; }
     public decimal FixedAmount { get; set; }
-    public decimal? PaymentLimit { get; set; }
     public Guid KeeperId { get; set; }
     /// <summary>Only an empty box can be closed.</summary>
     public bool IsClosed { get; set; }

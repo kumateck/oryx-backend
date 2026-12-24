@@ -29,13 +29,13 @@ public class FinancePettyCashController(FinancePettyCash boxes, FinanceExpenses 
     [Authorize(PermissionKeys.CanViewFinancePettyCash)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<FinancePettyCashBoxDto>))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetFinancePettyCashBoxes(Guid companyId) => Answer(await boxes.List(companyId, Actor));
+    public async Task<IResult> GetFinancePettyCashBoxes(Guid companyId) => Answer(await boxes.List(companyId, Today, Actor));
 
     [HttpGet("companies/{companyId:guid}/petty-cash/{id:guid}")]
     [Authorize(PermissionKeys.CanViewFinancePettyCash)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinancePettyCashBoxDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetFinancePettyCashBox(Guid companyId, Guid id) => Answer(await boxes.Box(companyId, id, Actor));
+    public async Task<IResult> GetFinancePettyCashBox(Guid companyId, Guid id) => Answer(await boxes.Box(companyId, id, Today, Actor));
 
     [HttpGet("companies/{companyId:guid}/petty-cash/{id:guid}/history")]
     [Authorize(PermissionKeys.CanViewFinancePettyCash)]

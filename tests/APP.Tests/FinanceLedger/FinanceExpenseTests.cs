@@ -48,6 +48,9 @@ public class FinanceExpenseTests : FinanceExpenseRules, IAsyncLifetime
     [Fact] public Task Never_an_asset() => A_company_chooses_which_costs_are_never_part_of_an_asset();
     [Fact] public Task Open_project() => A_project_that_was_already_open_brings_what_it_cost_before();
     [Fact] public Task Taxed_allowance() => An_allowance_says_whether_it_is_taxed_from_its_day();
+    [Fact] public Task Rules_change() => Rules_change_with_a_second_person_and_count_from_their_day();
+    [Fact] public Task Longest_times() => A_company_sets_its_longest_times();
+    [Fact] public Task Allowance_by_level() => An_allowance_can_differ_by_staff_level();
     [Fact] public Task Keys_and_membership() => Each_action_needs_its_own_key_and_membership();
     [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4)] public Task Any_order(int seed) => Any_order_of_work_equals_the_ledger_every_day(seed);
 
@@ -77,7 +80,7 @@ public class FinanceExpenseTests : FinanceExpenseRules, IAsyncLifetime
     [Fact]
     public void Every_key_of_this_part_is_registered_once_and_guards_an_address()
     {
-        Assert.Equal(54, Mine.Length);
+        Assert.Equal(56, Mine.Length);
         var known = PermissionUtils.GeneratePermissions().Select(item => item.Key).ToList();
         Assert.All(Mine, key => Assert.Single(known, item => item == key));
         var guards = new[] { typeof(FinanceExpensesController), typeof(FinancePettyCashController), typeof(FinanceServiceBillsController), typeof(FinanceProjectsController), typeof(FinanceExpenseSetupController) }
@@ -195,6 +198,9 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
     [FinanceLedgerPostgresFact] public Task Never_an_asset() => Run(A_company_chooses_which_costs_are_never_part_of_an_asset);
     [FinanceLedgerPostgresFact] public Task Open_project() => Run(A_project_that_was_already_open_brings_what_it_cost_before);
     [FinanceLedgerPostgresFact] public Task Taxed_allowance() => Run(An_allowance_says_whether_it_is_taxed_from_its_day);
+    [FinanceLedgerPostgresFact] public Task Rules_change() => Run(Rules_change_with_a_second_person_and_count_from_their_day);
+    [FinanceLedgerPostgresFact] public Task Longest_times() => Run(A_company_sets_its_longest_times);
+    [FinanceLedgerPostgresFact] public Task Allowance_by_level() => Run(An_allowance_can_differ_by_staff_level);
     [FinanceLedgerPostgresFact] public Task Keys_and_membership() => Run(Each_action_needs_its_own_key_and_membership);
     [FinanceLedgerPostgresFact] public Task Any_order() => Run(() => Any_order_of_work_equals_the_ledger_every_day(20_260_109));
 
@@ -289,6 +295,11 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
         await Stopped($"""UPDATE "FinancePrepaidCosts" SET "Months" = 1 WHERE "Id" = '{item}'"""); await Stopped($"""UPDATE "FinancePettyCashBoxes" SET "CurrencyId" = '{Books.Cedi}' WHERE "Id" = '{box}'""");
         await Stopped($"""UPDATE "FinanceExpenseMoves" SET "Amount" = 1 WHERE "EntryId" = '{entry}'"""); await Stopped($"""UPDATE "FinanceExpenseReceipts" SET "Fingerprint" = 'x' WHERE "CompanyId" = '{site.Id}'""");
         await Stopped($"""UPDATE "FinanceTravelAllowances" SET "DailyAmount" = 2 WHERE "Id" = '{allowance}'"""); await Stopped($"""UPDATE "FinanceTravelAllowances" SET "Status" = 1, "DecidedById" = '{Books.Maker}' WHERE "Id" = '{allowance}'""");
+        Guid rules; await using (var db = Books.Open()) rules = await db.FinanceExpenseSettings.Where(item => item.CompanyId == site.Id).Select(item => item.Id).SingleAsync();
+        await Stopped($"""UPDATE "FinanceExpenseSettings" SET "OldestDays" = 1 WHERE "Id" = '{rules}'""");
+        await using (var db = Books.Open()) rules = Good(await new FinanceExpenseSetup(db).AskForSettings(site.Id, new() { FromDate = Now, OldestDays = 9, AdvanceDays = 9, LongestAdvanceDays = 9, ReminderDays = 9, LongestTripDays = 9, LongestBillDays = 9, MostSpreadMonths = 9, BasedOn = rules }, Now, Books.Maker));
+        await Stopped($"""UPDATE "FinanceExpenseSettings" SET "Status" = 1, "DecidedById" = '{Books.Maker}' WHERE "Id" = '{rules}'""");
+        await Stopped($"""UPDATE "FinanceExpenseSettings" SET "Status" = 1, "DecidedById" = '{Books.Checker}', "OldestDays" = 1 WHERE "Id" = '{rules}'""");
         foreach (var table in new[] { "FinanceExpenseMoves", "FinancePrepaidCosts", "FinanceExpenseLines", "FinanceExpenseDocuments", "FinanceExpenseReceipts", "FinancePettyCashBoxes", "FinanceProjects", "FinanceTravelAllowances", "FinanceExpenseSettings", "FinanceExpenseCategories" })
         {
             await Stopped($"""DELETE FROM "{table}" WHERE "CompanyId" = '{site.Id}'"""); await Stopped($"""TRUNCATE "{table}" CASCADE""");
@@ -313,9 +324,9 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
         }
         var (site, other) = (await Used(), await Used());
         Good(await Practice(p => p.Reset(site.Id, Books.Maker)));
-        Assert.Empty(await Books.Balances(site.Id, End)); Assert.Empty(await Ahead(site)); Assert.Empty(Good(await Boxes(b => b.List(site.Id, Books.Maker))));
+        Assert.Empty(await Books.Balances(site.Id, End)); Assert.Empty(await Ahead(site)); Assert.Empty(Good(await Boxes(b => b.List(site.Id, Now, Books.Maker))));
         Assert.Empty(Good(await Views(v => v.List(site.Id, Every, null, null, null, null, 1, 20, Books.Maker))).Data);
-        Assert.Equal(17, Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Count);
+        Assert.Equal(17, Good(await Rules(s => s.Categories(site.Id, Now, Books.Maker))).Count);
         Assert.Equal(5, Good(await Views(v => v.List(other.Id, Every, null, null, null, null, 1, 20, Books.Maker))).Data.Count);
         await Proof(site, End); await Proof(other, Day(3, 1), Day(3, 2), Day(3, 31), Day(4, 1));
         await Advance(site, 5, Books.Dollar, Day(3, 1)); await Proof(site, Day(3, 1));

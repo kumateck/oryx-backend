@@ -196,17 +196,20 @@ money it is, or who keeps the box. ORYX works out the amounts under the company'
 
 - **Accounts:** a rule line on the use `NamedAccount` takes the account from the amount itself (`FinanceEventAmount.AccountId`). A document can name only an open account without open items,
   stock, a register or a use of its own; the pools for labour and overhead are allowed. The account of each line is fixed at approval.
-- **Everything a company may decide differently is its own setting** (`expense-settings`): from which amount a receipt is needed, how old a cost may be, the largest advance and the days to
-  account for it, the days between reminders, the account for petty cash differences, the exchange rate of costs paid from an advance (`AdvanceRate`: that of the advance, or that of the
-  claim, which books the difference as a gain or loss), and the smallest asset a project may make (`AssetFrom`). Limits for types of expense stand on the type, for a cash payment on the box.
-  An empty limit is no limit.
-- **Types of expense** carry the account, limits for one cost and for a person's month, and whether training-like costs are never part of an asset.
+- **Everything a company may decide differently is its own setting** (`expense-settings`), with a usual value until it sets its own: receipt needed from (0), oldest cost (90 days), longest trip (366 days),
+  most for one advance (no limit), days to account for an advance (30) and the longest anybody can be given (366), days between reminders (7), latest due day of a bill (730 days), longest spreading (120 months), the account for cash
+  differences, the exchange rate of costs paid from an advance (that of the advance, or that of the day of the claim, which books the difference as a gain or loss), the smallest asset a project may make (`AssetFrom`, no smallest amount),
+  and the limits of each type of expense and each cash box. An empty limit is no limit.
+- **Changing these rules** needs a second person. A change is a whole new row that counts from a day on and is never edited, so `expense-settings/history` shows who asked, who decided, when, and the values before and after. Only the first
+  rules of a company may start in the past; a later change that waited past its day counts from the day it is approved. One change waits at a time. A document is measured by the rules of the day it was sent, or of its own date for its longest times.
+- **Types of expense** carry the account and whether training-like costs are never part of an asset. The limits that count today are read with them.
 - **Warnings** for the approver: a receipt, receipt number, or day and amount used before by anybody; no receipt; limits; old costs; overlapping allowances; an open or late advance; the agreed
   price of a service memo; the budget of a project. Approving in spite of one needs `CanApproveFinanceExpenseException` and a reason. The approver names the warnings they saw, so a new one
   stops the approval. A warning never accuses anybody.
 - **Claims** are the only kind with a draft. The approver chooses the day in the books, from the last cost to today. What an advance covers is taken at the rate the company chose; the rest is owed.
 - **Paying a claim** is not done here. A payment records `StaffClaimPaid` (103) with the amount `paid`, the party `employee:{id}` and `Settles` = `expense:{claim id}`.
-- **Travel allowance:** one person enters an amount for a day in a place, another approves it. The amount that counts on the first day is used, for whole or half days.
+- **Travel allowance:** one person enters an amount for a day in a place, for everybody or for one staff level, another approves it. The amount for the level of the traveller that counts on the first day is used, else the one for everybody, for whole or half days.
+- **Who may not approve** is decided in one place, `FinanceExpenseApproval`, by the name of the document: whoever prepared it, gets its money or keeps its cash.
 - **Petty cash:** a box has one keeper, one currency and a fixed amount. A top-up never brings it above that. On no day may the books show less than nothing in it. A count says what
   the box should hold; when it agrees nobody needs to decide, otherwise a second person approves the difference with a reason. Only an empty box can close.
 - **Service bills:** a supplier's number is accepted once. A line can be spread over 2 to 120 months.
@@ -255,7 +258,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Service Bills | `CanViewFinanceServiceBills`, `CanCreateFinanceServiceBill`, `CanApproveFinanceServiceBill`, `CanRejectFinanceServiceBill` |
 | Ledger Prepaid Costs | `CanViewFinancePrepaidCosts`, `CanCreateFinancePrepaidEnd`, `CanApproveFinancePrepaidEnd`, `CanRejectFinancePrepaidEnd` |
 | Ledger Projects | `CanViewFinanceProjects`, `CanCreateFinanceProject`, `CanEditFinanceProject`, `CanCreateFinanceProjectTreatment`, `CanApproveFinanceProjectTreatment`, `CanRejectFinanceProjectTreatment` |
-| Ledger Expense Setup | `CanViewFinanceExpenseSetup`, `CanCreateFinanceExpenseCategory`, `CanEditFinanceExpenseCategory`, `CanEditFinanceExpenseSettings`, `CanCreateFinanceTravelAllowance`, `CanApproveFinanceTravelAllowance`, `CanRejectFinanceTravelAllowance`, `CanViewFinanceExpenseBalances` |
+| Ledger Expense Setup | `CanViewFinanceExpenseSetup`, `CanCreateFinanceExpenseCategory`, `CanEditFinanceExpenseCategory`, `CanEditFinanceExpenseSettings`, `CanApproveFinanceExpenseSettings`, `CanRejectFinanceExpenseSettings`, `CanCreateFinanceTravelAllowance`, `CanApproveFinanceTravelAllowance`, `CanRejectFinanceTravelAllowance`, `CanViewFinanceExpenseBalances` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 

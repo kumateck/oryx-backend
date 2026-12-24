@@ -62,26 +62,31 @@ public partial class ApplicationDbContext
         builder.Entity<FinanceExpenseCategory>(category =>
         {
             category.Property(item => item.Version).IsConcurrencyToken();
-            category.Property(item => item.ItemLimit).HasPrecision(29, 10);
-            category.Property(item => item.MonthLimit).HasPrecision(29, 10);
             category.HasIndex(item => new { item.CompanyId, item.Name }).IsUnique();
             category.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             category.HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceExpenseSettings>(settings =>
         {
-            settings.Property(item => item.Version).IsConcurrencyToken();
+            KeepAsJson(settings, item => item.Limits);
+            settings.Property(item => item.Limits).IsRequired();
+            // One change at a time waits, so nobody approves rules that were made from older ones.
+            settings.HasIndex(item => item.CompanyId).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceExpenseSettings_OneWaiting");
+            settings.HasIndex(item => new { item.CompanyId, item.FromDate });
             settings.Property(item => item.ReceiptFrom).HasPrecision(29, 10);
             settings.Property(item => item.AdvanceLimit).HasPrecision(29, 10);
             settings.Property(item => item.AssetFrom).HasPrecision(29, 10);
             settings.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            settings.HasOne(item => item.BasedOn).WithMany().HasForeignKey(item => item.BasedOnId).OnDelete(DeleteBehavior.Restrict);
             settings.HasOne(item => item.CashDifferenceAccount).WithMany().HasForeignKey(item => item.CashDifferenceAccountId).OnDelete(DeleteBehavior.Restrict);
+            settings.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            settings.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceTravelAllowance>(allowance =>
         {
             allowance.Property(item => item.DailyAmount).HasPrecision(29, 10);
             allowance.ToTable(table => table.HasCheckConstraint("CK_FinanceTravelAllowances_Amount", "\"DailyAmount\" > 0"));
-            allowance.HasIndex(item => new { item.CompanyId, item.Place, item.FromDate }).IsUnique().HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceTravelAllowances_OneLivePerDay");
+            allowance.HasIndex(item => new { item.CompanyId, item.Place, item.Level, item.FromDate }).IsUnique().AreNullsDistinct(false).HasFilter("\"Status\" <> 2").HasDatabaseName("IX_FinanceTravelAllowances_OneLivePerDay");
             allowance.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             allowance.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             allowance.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
@@ -97,7 +102,6 @@ public partial class ApplicationDbContext
         {
             box.Property(item => item.Version).IsConcurrencyToken();
             box.Property(item => item.FixedAmount).HasPrecision(29, 10);
-            box.Property(item => item.PaymentLimit).HasPrecision(29, 10);
             box.HasIndex(item => new { item.CompanyId, item.Name }).IsUnique();
             box.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
             box.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);

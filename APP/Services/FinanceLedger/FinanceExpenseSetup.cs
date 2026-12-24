@@ -24,13 +24,20 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             .Select(item => new FinanceExpenseAccountDto { Id = item.Id, Name = $"{item.Number} {item.Name}", Type = item.Type }).ToList();
     }
 
-    public async Task<Result<List<FinanceExpenseCategoryDto>>> Categories(Guid companyId, Guid actor) =>
-        await FinanceLedgerWork.IsMember(db, companyId, actor) ? await Rows(companyId).ToListAsync() : FinanceLedgerWork.NoCompany;
+    public async Task<Result<List<FinanceExpenseCategoryDto>>> Categories(Guid companyId, DateOnly today, Guid actor) =>
+        await FinanceLedgerWork.IsMember(db, companyId, actor) ? await Rows(companyId, await SettingsOf(db, companyId, today)) : FinanceLedgerWork.NoCompany;
+
+    private async Task<List<FinanceExpenseCategoryDto>> Rows(Guid companyId, FinanceExpenseSettings rules)
+    {
+        var rows = await Rows(companyId).ToListAsync();
+        foreach (var row in rows) (row.ItemLimit, row.MonthLimit) = (rules.LimitOf(row.Id)?.One, rules.LimitOf(row.Id)?.Month);
+        return rows;
+    }
 
     private IQueryable<FinanceExpenseCategoryDto> Rows(Guid companyId) => db.FinanceExpenseCategories.AsNoTracking().Where(item => item.CompanyId == companyId).OrderBy(item => item.Name)
         .Select(item => new FinanceExpenseCategoryDto
         {
-            Id = item.Id, Name = item.Name, AccountId = item.AccountId, Account = item.Account.Number + " " + item.Account.Name, ItemLimit = item.ItemLimit, MonthLimit = item.MonthLimit,
+            Id = item.Id, Name = item.Name, AccountId = item.AccountId, Account = item.Account.Number + " " + item.Account.Name,
             NeverCapitalise = item.NeverCapitalise, IsClosed = item.ClosedAt != null, Version = item.Version,
         });
 
@@ -42,8 +49,6 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             if (string.IsNullOrEmpty(name) || name.Length > 100) return Error.Validation("FinanceLedger.ExpenseType", "Name the type of expense, within 100 characters.");
             if (await db.FinanceExpenseCategories.AnyAsync(item => item.CompanyId == companyId && item.Id != id && item.Name.ToLower() == name.ToLower()))
                 return Error.Conflict("FinanceLedger.ExpenseType", $"{name} is already on the list.");
-            if (Limit(request.ItemLimit) is { } item1) return item1;
-            if (Limit(request.MonthLimit) is { } month) return month;
             var category = id is null ? new FinanceExpenseCategory { Id = Guid.NewGuid(), CompanyId = companyId, CreatedAt = DateTime.UtcNow, CreatedById = actor }
                 : await db.FinanceExpenseCategories.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (category is null) return Error.NotFound("FinanceLedger.ExpenseType", "The type of expense was not found.");
@@ -52,7 +57,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             if ((!request.IsClosed || category.AccountId != request.AccountId) && !await db.FinanceAccounts.Where(CanBeNamed(companyId))
                     .AnyAsync(item => item.Id == request.AccountId && (item.Type == FinanceAccountType.Expense || item.Role != null)))
                 return Error.Validation("FinanceLedger.Account", "Choose an open expense account that has no use of its own.");
-            (category.Name, category.AccountId, category.ItemLimit, category.MonthLimit, category.NeverCapitalise) = (name, request.AccountId, request.ItemLimit, request.MonthLimit, request.NeverCapitalise);
+            (category.Name, category.AccountId, category.NeverCapitalise) = (name, request.AccountId, request.NeverCapitalise);
             category.ClosedAt = request.IsClosed ? category.ClosedAt ?? DateTime.UtcNow : null;
             if (id is null) db.FinanceExpenseCategories.Add(category);
             else { category.Version++; (category.UpdatedAt, category.UpdatedById) = (DateTime.UtcNow, actor); }
@@ -86,41 +91,117 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             return added.Count;
         });
 
-    /// <summary>The rules of a company, or the usual ones when it has set none.</summary>
-    internal static async Task<FinanceExpenseSettings> SettingsOf(ApplicationDbContext db, Guid companyId) =>
-        await db.FinanceExpenseSettings.AsNoTracking().FirstOrDefaultAsync(item => item.CompanyId == companyId) ?? new FinanceExpenseSettings { CompanyId = companyId };
+    private static IQueryable<FinanceExpenseSettings> Approved(ApplicationDbContext db, Guid companyId) => db.FinanceExpenseSettings.AsNoTracking()
+        .Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved).OrderByDescending(item => item.FromDate).ThenByDescending(item => item.DecidedAt);
 
-    public async Task<Result<FinanceExpenseSettingsDto>> Settings(Guid companyId, Guid actor)
+    /// <summary>The rules of a company on a day, or the usual ones when it had set none.</summary>
+    internal static async Task<FinanceExpenseSettings> SettingsOf(ApplicationDbContext db, Guid companyId, DateOnly day) =>
+        await Approved(db, companyId).FirstOrDefaultAsync(item => item.FromDate <= day) ?? new FinanceExpenseSettings { CompanyId = companyId };
+
+    public async Task<Result<FinanceExpenseRulesDto>> Settings(Guid companyId, DateOnly today, Guid actor)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
-        var kept = await SettingsOf(db, companyId);
-        return new FinanceExpenseSettingsDto
+        var all = Changes(companyId);
+        var approved = all.Where(item => item.Status == FinanceDecision.Approved).OrderByDescending(item => item.FromDate).ThenByDescending(item => item.DecidedAt);
+        var inUse = await approved.FirstOrDefaultAsync(item => item.FromDate <= today);
+        var newest = await approved.FirstOrDefaultAsync();
+        return new FinanceExpenseRulesDto
         {
-            ReceiptFrom = kept.ReceiptFrom, OldestDays = kept.OldestDays, AdvanceDays = kept.AdvanceDays, AdvanceLimit = kept.AdvanceLimit, ReminderDays = kept.ReminderDays,
-            CashDifferenceAccountId = kept.CashDifferenceAccountId, AdvanceRate = kept.AdvanceRate, AssetFrom = kept.AssetFrom, Version = kept.Version,
+            InUse = Row(inUse ?? new() { CompanyId = companyId, Status = FinanceDecision.Approved }), Next = newest?.Id == inUse?.Id ? null : Row(newest),
+            Waiting = await all.FirstOrDefaultAsync(item => item.Status == FinanceDecision.AwaitingApproval) is { } waiting ? Row(waiting) : null,
         };
     }
 
-    public Task<Result<Guid>> EditSettings(Guid companyId, FinanceExpenseSettingsDto request, Guid actor) =>
+    /// <summary>Every change of the rules, newest first: who asked, who decided, when, and what the rules were.</summary>
+    public async Task<Result<Paginateable<List<FinanceExpenseSettingsChangeDto>>>> SettingsHistory(Guid companyId, int page, int pageSize, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        var rows = await FinanceLedgerPages.Of(Changes(companyId).OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id), page, pageSize);
+        return new Paginateable<List<FinanceExpenseSettingsChangeDto>>
+        {
+            Data = rows.Data.Select(Row).ToList(), PageIndex = rows.PageIndex, PageCount = rows.PageCount, TotalRecordCount = rows.TotalRecordCount, NumberOfPagesToShow = rows.NumberOfPagesToShow,
+            StartPageIndex = rows.StartPageIndex, StopPageIndex = rows.StopPageIndex,
+        };
+    }
+
+    private IQueryable<FinanceExpenseSettings> Changes(Guid companyId) => db.FinanceExpenseSettings.AsNoTracking().Where(item => item.CompanyId == companyId)
+        .Include(item => item.CashDifferenceAccount).Include(item => item.CreatedBy).Include(item => item.DecidedBy).Include(item => item.BasedOn).ThenInclude(item => item.CashDifferenceAccount);
+
+    private static FinanceExpenseSettingsChangeDto Row(FinanceExpenseSettings item)
+    {
+        var row = Rules(new FinanceExpenseSettingsChangeDto(), item);
+        (row.Id, row.Status, row.CreatedById, row.CreatedAt, row.DecidedAt, row.DecisionReason, row.BasedOn) = (item.Id, item.Status, item.CreatedById, item.CreatedAt, item.DecidedAt, item.DecisionReason, item.BasedOnId);
+        row.CreatedBy = item.CreatedBy is { } maker ? $"{maker.FirstName} {maker.LastName}" : null;
+        row.DecidedBy = item.DecidedBy is { } decider ? $"{decider.FirstName} {decider.LastName}" : null;
+        // The first change started from the usual rules.
+        row.Before = item.Id == Guid.Empty ? null : Rules(new FinanceExpenseSettingsDto(), item.BasedOn ?? new());
+        return row;
+    }
+
+    private static T Rules<T>(T row, FinanceExpenseSettings item) where T : FinanceExpenseSettingsDto
+    {
+        (row.FromDate, row.ReceiptFrom, row.OldestDays, row.AdvanceDays, row.LongestAdvanceDays, row.AdvanceLimit, row.ReminderDays) = (item.FromDate, item.ReceiptFrom, item.OldestDays, item.AdvanceDays, item.LongestAdvanceDays, item.AdvanceLimit, item.ReminderDays);
+        (row.LongestTripDays, row.LongestBillDays, row.MostSpreadMonths, row.AdvanceRate, row.AssetFrom, row.Limits, row.Reason) = (item.LongestTripDays, item.LongestBillDays, item.MostSpreadMonths, item.AdvanceRate, item.AssetFrom, item.Limits, item.Reason);
+        (row.CashDifferenceAccountId, row.CashDifferenceAccount) = (item.CashDifferenceAccountId, item.CashDifferenceAccount is { } account ? $"{account.Number} {account.Name}" : null);
+        return row;
+    }
+
+    /// <summary>Asks for other rules from a day on. They count once another person approves them.</summary>
+    public Task<Result<Guid>> AskForSettings(Guid companyId, FinanceExpenseSettingsDto request, DateOnly today, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanEditFinanceExpenseSettings, actor, companyId, async () =>
         {
-            if (request.ReceiptFrom < 0 || request.ReceiptFrom > Largest) return Error.Validation("FinanceLedger.Limit", "Enter from which amount a receipt is needed, zero or more.");
+            if (request.ReceiptFrom < 0 || request.ReceiptFrom > Largest || decimal.Round(request.ReceiptFrom, 2) != request.ReceiptFrom) return Error.Validation("FinanceLedger.Limit", "Enter from which amount a receipt is needed, zero or more.");
             if ((Limit(request.AdvanceLimit) ?? Limit(request.AssetFrom)) is { } wrong) return wrong;
             if (!Enum.IsDefined(request.AdvanceRate)) return Error.Validation("FinanceLedger.AdvanceRate", "Choose the exchange rate for costs paid from an advance.");
-            if (request.OldestDays is < 1 or > 730 || request.AdvanceDays is < 1 or > 365 || request.ReminderDays is < 1 or > 90)
-                return Error.Validation("FinanceLedger.Days", "Enter 1 to 730 days for old costs, 1 to 365 for advances and 1 to 90 between reminders.");
+            foreach (var (days, most, what) in new[] { (request.OldestDays, Longest, "days for old costs"), (request.LongestAdvanceDays, Longest, "days as the longest time to account for an advance"), (request.AdvanceDays, request.LongestAdvanceDays, "days to account for an advance"),
+                (request.ReminderDays, 366, "days between reminders"), (request.LongestTripDays, Longest, "days for the longest trip"), (request.LongestBillDays, Longest, "days until a bill is due at the latest") })
+                if (days < 1 || days > most) return Error.Validation("FinanceLedger.Days", $"Enter 1 to {most} {what}.");
+            if (request.MostSpreadMonths is < 2 or > 600) return Error.Validation("FinanceLedger.Days", "Enter 2 to 600 months for a cost paid ahead.");
             if (request.CashDifferenceAccountId is { } account && !await db.FinanceAccounts.Where(CanBeNamed(companyId))
                     .AnyAsync(item => item.Id == account && (item.Type == FinanceAccountType.Expense || item.Type == FinanceAccountType.Income)))
                 return Error.Validation("FinanceLedger.Account", "Choose an open income or expense account that has no use of its own.");
-            var kept = await db.FinanceExpenseSettings.FirstOrDefaultAsync(item => item.CompanyId == companyId);
-            if ((kept?.Version ?? 0) != request.Version) return Changed;
-            if (kept is null) db.FinanceExpenseSettings.Add(kept = new() { CompanyId = companyId });
-            (kept.ReceiptFrom, kept.OldestDays, kept.AdvanceDays, kept.AdvanceLimit, kept.ReminderDays) = (request.ReceiptFrom, request.OldestDays, request.AdvanceDays, request.AdvanceLimit, request.ReminderDays);
-            (kept.AdvanceRate, kept.AssetFrom) = (request.AdvanceRate, request.AssetFrom);
-            (kept.CashDifferenceAccountId, kept.UpdatedAt, kept.UpdatedById) = (request.CashDifferenceAccountId, DateTime.UtcNow, actor);
-            kept.Version++;
+            var limits = (request.Limits ?? []).Where(item => item.One is not null || item.Month is not null).ToList();
+            if (limits.Select(item => Limit(item.One) ?? Limit(item.Month)).FirstOrDefault(item => item is not null) is { } bad) return bad;
+            var types = await db.FinanceExpenseCategories.Where(item => item.CompanyId == companyId).Select(item => item.Id).ToListAsync();
+            var boxes = await db.FinancePettyCashBoxes.Where(item => item.CompanyId == companyId).Select(item => item.Id).ToListAsync();
+            var newest = await Approved(db, companyId).FirstOrDefaultAsync();
+            // A practice company that was emptied has lost its boxes. Their limits go too.
+            limits.RemoveAll(item => !types.Contains(item.Of) && !boxes.Contains(item.Of) && newest?.LimitOf(item.Of) is not null);
+            if (limits.DistinctBy(item => item.Of).Count() != limits.Count || limits.Any(item => !types.Contains(item.Of) && (item.Month is not null || !boxes.Contains(item.Of))))
+                return Error.Validation("FinanceLedger.Limit", "Each limit is for one type of expense or one petty cash box of this company.");
+            var reason = request.Reason?.Trim();
+            if (reason?.Length > 500) return Error.Validation("FinanceLedger.Reason", "Give the reason within 500 characters.");
+            if (await db.FinanceExpenseSettings.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.AwaitingApproval))
+                return Error.Conflict("FinanceLedger.Rules", "A change of these rules already waits for approval. It must be decided first.");
+            if (newest?.Id != request.BasedOn) return Changed;
+            // Only the first rules of a company may count from an earlier day: later ones would change what was already approved by.
+            var first = newest is null ? new DateOnly(2000, 1, 1) : newest.FromDate > today ? newest.FromDate : today;
+            if (request.FromDate < first || request.FromDate.Year > 2100) return Error.Validation("FinanceLedger.Date", $"Choose the day the rules start, from {first:d MMMM yyyy}.");
+            var settings = new FinanceExpenseSettings
+            {
+                Id = Guid.NewGuid(), CompanyId = companyId, BasedOnId = newest?.Id, FromDate = request.FromDate, ReceiptFrom = request.ReceiptFrom, OldestDays = request.OldestDays, AdvanceDays = request.AdvanceDays, LongestAdvanceDays = request.LongestAdvanceDays,
+                AdvanceLimit = request.AdvanceLimit, ReminderDays = request.ReminderDays, LongestTripDays = request.LongestTripDays, LongestBillDays = request.LongestBillDays, MostSpreadMonths = request.MostSpreadMonths,
+                CashDifferenceAccountId = request.CashDifferenceAccountId, AdvanceRate = request.AdvanceRate, AssetFrom = request.AssetFrom, Limits = limits, Reason = string.IsNullOrEmpty(reason) ? null : reason, CreatedAt = DateTime.UtcNow, CreatedById = actor,
+            };
+            db.FinanceExpenseSettings.Add(settings);
             await db.SaveChangesAsync();
-            return companyId;
+            return settings.Id;
+        });
+
+    public Task<Result<Guid>> DecideSettings(Guid companyId, Guid id, FinanceDecision decision, FinanceDecisionRequest request, DateOnly today, Guid actor) =>
+        FinanceLedgerWork.Write<Guid>(db, decision == FinanceDecision.Approved ? PermissionKeys.CanApproveFinanceExpenseSettings : PermissionKeys.CanRejectFinanceExpenseSettings, actor, companyId, async () =>
+        {
+            var reason = request?.Reason?.Trim();
+            if (FinanceLedgerService.ReasonRefused(decision == FinanceDecision.Rejected, reason) is { } refused) return refused;
+            var settings = await db.FinanceExpenseSettings.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
+            if (settings is null) return Error.NotFound("FinanceLedger.Rules", "The change of the rules was not found.");
+            if (settings.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This change is already decided.");
+            if (decision == FinanceDecision.Approved && FinanceExpenseApproval.Refused(FinanceExpenseApproval.Settings, actor, settings.CreatedById) is { } own) return own;
+            // A change that waited past its day counts from today, except the first rules, which change nothing that was decided before.
+            if (decision == FinanceDecision.Approved && settings.FromDate < today && await Approved(db, companyId).AnyAsync()) settings.FromDate = today;
+            (settings.Status, settings.DecidedAt, settings.DecidedById, settings.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
+            await db.SaveChangesAsync();
+            return settings.Id;
         });
 
     public async Task<Result<Paginateable<List<FinanceTravelAllowanceDto>>>> Allowances(Guid companyId, FinanceDecision? status, int page, int pageSize, Guid actor)
@@ -132,7 +213,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
 
     private static IQueryable<FinanceTravelAllowanceDto> Rows(IQueryable<FinanceTravelAllowance> items) => items.AsNoTracking().Select(item => new FinanceTravelAllowanceDto
     {
-        Id = item.Id, Place = item.Place, Currency = new FinanceOptionDto { Id = item.Currency.Id, Name = item.Currency.Name, Symbol = item.Currency.Symbol }, DailyAmount = item.DailyAmount,
+        Id = item.Id, Place = item.Place, Level = item.Level, Currency = new FinanceOptionDto { Id = item.Currency.Id, Name = item.Currency.Name, Symbol = item.Currency.Symbol }, DailyAmount = item.DailyAmount,
         IsTaxed = item.IsTaxed, FromDate = item.FromDate, Status = item.Status, CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
         DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecisionReason = item.DecisionReason,
     });
@@ -146,13 +227,14 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
                 return Error.Validation("FinanceLedger.Amount", "Enter the amount for a day, above zero with at most 2 decimals.");
             if (request.FromDate.Year is < 2000 or > 2100) return Error.Validation("FinanceLedger.Date", "Choose the day the allowance starts.");
             if (!await db.Currencies.AnyAsync(item => item.Id == request.CurrencyId)) return Error.Validation("FinanceLedger.Currency", "Choose a currency from the list.");
+            if (request.Level is { } level && !Enum.IsDefined(level)) return Error.Validation("FinanceLedger.Place", "Choose the staff level from the list, or leave it empty for everybody.");
             // One spelling for each place, so a trip always finds the newest amount.
             var known = await db.FinanceTravelAllowances.Where(item => item.CompanyId == companyId && item.Place.ToLower() == place.ToLower()).Select(item => item.Place).FirstOrDefaultAsync() ?? place;
-            if (await db.FinanceTravelAllowances.AnyAsync(item => item.CompanyId == companyId && item.Place == known && item.FromDate == request.FromDate && item.Status != FinanceDecision.Rejected))
-                return Error.Conflict("FinanceLedger.Place", $"{known} already has an allowance from that day.");
+            if (await db.FinanceTravelAllowances.AnyAsync(item => item.CompanyId == companyId && item.Place == known && item.Level == request.Level && item.FromDate == request.FromDate && item.Status != FinanceDecision.Rejected))
+                return Error.Conflict("FinanceLedger.Place", $"{known} already has an allowance from that day for the same staff.");
             var allowance = new FinanceTravelAllowance
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, Place = known, CurrencyId = request.CurrencyId, DailyAmount = request.DailyAmount, IsTaxed = request.IsTaxed, FromDate = request.FromDate, CreatedAt = DateTime.UtcNow, CreatedById = actor,
+                Id = Guid.NewGuid(), CompanyId = companyId, Place = known, Level = request.Level, CurrencyId = request.CurrencyId, DailyAmount = request.DailyAmount, IsTaxed = request.IsTaxed, FromDate = request.FromDate, CreatedAt = DateTime.UtcNow, CreatedById = actor,
             };
             db.FinanceTravelAllowances.Add(allowance);
             await db.SaveChangesAsync();
@@ -167,7 +249,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             var allowance = await db.FinanceTravelAllowances.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (allowance is null) return Error.NotFound("FinanceLedger.Allowance", "The travel allowance was not found.");
             if (allowance.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This allowance is already decided.");
-            if (decision == FinanceDecision.Approved && allowance.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve an allowance you entered.");
+            if (decision == FinanceDecision.Approved && FinanceExpenseApproval.Refused(FinanceExpenseApproval.Allowance, actor, allowance.CreatedById) is { } own) return own;
             (allowance.Status, allowance.DecidedAt, allowance.DecidedById, allowance.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
             await db.SaveChangesAsync();
             return allowance.Id;
@@ -178,17 +260,19 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
         var allowances = await Rows(db.FinanceTravelAllowances.Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.FromDate <= today)).ToListAsync();
+        var rules = await SettingsOf(db, companyId, today);
         return new FinanceExpenseChoicesDto
         {
             LedgerCurrency = await db.FinanceCompanies.Where(item => item.Id == companyId)
                 .Select(item => new FinanceOptionDto { Id = item.LedgerCurrency.Id, Name = item.LedgerCurrency.Name, Symbol = item.LedgerCurrency.Symbol }).SingleAsync(),
             Currencies = await db.Currencies.AsNoTracking().OrderBy(item => item.Name).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name, Symbol = item.Symbol }).ToListAsync(),
-            Categories = (await Rows(companyId).ToListAsync()).Where(item => !item.IsClosed).ToList(),
-            Allowances = allowances.GroupBy(item => item.Place).Select(group => group.MaxBy(item => item.FromDate)).OrderBy(item => item.Place).ToList(),
+            Categories = (await Rows(companyId, rules)).Where(item => !item.IsClosed).ToList(),
+            Allowances = allowances.GroupBy(item => (item.Place, item.Level)).Select(group => group.MaxBy(item => item.FromDate)).OrderBy(item => item.Place).ThenBy(item => item.Level).ToList(),
             Projects = await db.FinanceProjects.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).OrderBy(item => item.Code)
                 .Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Code + " " + item.Name }).ToListAsync(),
             Me = await db.Employees.AsNoTracking().IgnoreAutoIncludes().Where(item => item.UserId == actor).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.FirstName + " " + item.LastName }).FirstOrDefaultAsync(),
-            ReceiptFrom = (await SettingsOf(db, companyId)).ReceiptFrom,
+            MyLevel = await db.Employees.Where(item => item.UserId == actor).Select(item => item.Level).FirstOrDefaultAsync(),
+            ReceiptFrom = rules.ReceiptFrom, MostSpreadMonths = rules.MostSpreadMonths,
         };
     }
 
@@ -209,7 +293,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
         var open = db.FinanceExpenseCategories.Where(item => item.CompanyId == companyId && item.ClosedAt == null);
         var usable = db.FinanceAccounts.Where(CanBeNamed(companyId)).Select(item => item.Id);
         var broken = await open.Where(item => !usable.Contains(item.AccountId)).OrderBy(item => item.Name).Select(item => item.Name).Take(5).ToListAsync();
-        var settings = await SettingsOf(db, companyId);
+        var settings = await SettingsOf(db, companyId, today);
         var problem = !await open.AnyAsync() ? "There are no types of expense yet, so nobody can enter a claim or a bill. Add the usual ones, or your own."
             : broken.Count > 0 ? $"Choose another account for these types of expense, because theirs is closed or has a use of its own: {string.Join(", ", broken)}."
             : settings.CashDifferenceAccountId is null && await db.FinancePettyCashBoxes.AnyAsync(item => item.CompanyId == companyId && item.ClosedAt == null) ? "Choose the account for petty cash that is over or short." : null;
@@ -239,6 +323,8 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
         await db.FinanceProjects.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
     }
 
+    /// <summary>Ten years. A longer time is a typing error.</summary>
+    private const int Longest = 3_660;
     private const decimal Largest = 1_000_000_000_000m;
     internal static readonly Error Changed = Error.Conflict("FinanceLedger.Changed", "Someone changed this while you were working. Refresh and try again.");
 

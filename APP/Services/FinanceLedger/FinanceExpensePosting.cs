@@ -63,7 +63,7 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             advance = await Advance(used);
             if (advance is null) return Wait("The advance it uses is not in the books yet.");
         }
-        var ofClaim = advance is not null && (await FinanceExpenseSetup.SettingsOf(db, company.Id)).AdvanceRate == FinanceAdvanceRate.OfClaim;
+        var ofClaim = advance is not null && (await FinanceExpenseSetup.SettingsOf(db, company.Id, date)).AdvanceRate == FinanceAdvanceRate.OfClaim;
         foreach (var lines in document.Lines.GroupBy(line => line.CurrencyId))
         {
             var total = lines.Sum(line => line.Amount);

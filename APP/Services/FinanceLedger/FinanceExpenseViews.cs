@@ -92,7 +92,7 @@ public sealed class FinanceExpenseViews(ApplicationDbContext db, FinanceLedgerSe
         var source = FinanceExpenseDocument.Source(id);
         var fact = await db.FinanceEvents.AsNoTracking().Where(row => row.CompanyId == companyId && row.SourceKey == source).Select(row => new { row.Id, row.Status, row.WaitReason, row.DismissReason }).FirstOrDefaultAsync();
         var detail = Fill(new FinanceExpenseDetailDto(), item, (await StaffItems(companyId, [item])).GetValueOrDefault(id));
-        (detail.Version, detail.LedgerCurrency, detail.EmployeeId, detail.IsOwnWork, detail.IsMine) = (item.Version, Option(company.LedgerCurrency), item.EmployeeId, FinanceExpenses.IsOwnWork(item, actor), item.Employee?.UserId == actor);
+        (detail.Version, detail.LedgerCurrency, detail.EmployeeId, detail.IsOwnWork, detail.IsMine) = (item.Version, Option(company.LedgerCurrency), item.EmployeeId, FinanceExpenseApproval.IsOwn(item, actor), item.Employee?.UserId == actor);
         (detail.Document, detail.ServiceMemoId, detail.ServiceMemo, detail.BoxId, detail.Box) = (item.Document, item.ServiceMemoId, item.ServiceMemo?.MemoNumber, item.BoxId, item.Box?.Name);
         (detail.AdvanceId, detail.Advance, detail.PrepaidId) = (item.AdvanceId, item.Advance is null ? null : FinanceExpenseDocument.NumberOf(item.Advance.Kind, item.Advance.Number), item.PrepaidId);
         (detail.ProjectId, detail.Project, detail.Account) = (item.ProjectId, item.Project is null ? null : $"{item.Project.Code} {item.Project.Name}", Name(item.Account));

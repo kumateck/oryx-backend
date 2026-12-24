@@ -52,8 +52,9 @@ public sealed partial class FinanceExpenses
         if (document.Title is null) return Wrong("Say what the advance is for.");
         if (await Person(document, request.EmployeeId, actor) is { } person) return person;
         if (await Money(document, request) is { } money) return money;
-        document.DueDate = request.DueDate ?? document.Date.AddDays((await FinanceExpenseSetup.SettingsOf(db, document.CompanyId)).AdvanceDays);
-        return document.DueDate < document.Date || document.DueDate > document.Date.AddDays(366) ? Wrong("The person must account for the advance within a year.") : null;
+        var rules = await FinanceExpenseSetup.SettingsOf(db, document.CompanyId, document.Date);
+        document.DueDate = request.DueDate ?? document.Date.AddDays(rules.AdvanceDays);
+        return document.DueDate < document.Date || document.DueDate > document.Date.AddDays(rules.LongestAdvanceDays) ? Wrong($"The person must account for the advance within {rules.LongestAdvanceDays} days.") : null;
     }
 
     private async Task<Error> FillReturn(FinanceExpenseDocument document, SaveFinanceExpenseRequest request)
@@ -126,8 +127,9 @@ public sealed partial class FinanceExpenses
             if (party is null || party.Key.StartsWith("employee:")) return Wrong("Choose the supplier who sent the bill.");
             (document.PartyKey, document.PartyName, days) = (party.Key, party.Name, party.PaymentDays);
         }
+        var longest = (await FinanceExpenseSetup.SettingsOf(db, document.CompanyId, document.Date)).LongestBillDays;
         document.DueDate = request.DueDate ?? document.Date.AddDays(days);
-        if (document.DueDate < document.Date || document.DueDate > document.Date.AddDays(730)) return Wrong("The bill is due on its own day or up to two years later.");
+        if (document.DueDate < document.Date || document.DueDate > document.Date.AddDays(longest)) return Wrong($"The bill is due on its own day or up to {longest} days later.");
         if (await BillTwice(document) is { } twice) return twice;
         if (request.CurrencyId is not { } currency) return Wrong("Choose the currency of the bill.");
         return await FillLines(document, request, currency, today, actor);
@@ -168,6 +170,7 @@ public sealed partial class FinanceExpenses
         var given = request.Lines ?? [];
         if (given.Count is < 1 or > 100) return Wrong("Enter from 1 to 100 costs.");
         var companyId = document.CompanyId;
+        var rules = await FinanceExpenseSetup.SettingsOf(db, companyId, document.Date);
         var categories = await db.FinanceExpenseCategories.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).Select(item => item.Id).ToListAsync();
         var projects = await db.FinanceProjects.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).Select(item => item.Id).ToListAsync();
         var currencies = await db.Currencies.Select(item => item.Id).ToListAsync();
@@ -186,14 +189,14 @@ public sealed partial class FinanceExpenses
             };
             if (line.Description is null || line.Description.Length > 300) return Line("say what it was, within 300 characters.");
             if (line.Merchant?.Length > 200 || line.ReceiptNumber?.Length > 100 || line.NoReceiptReason?.Length > 300) return Line("the shop, the receipt number or the reason is too long.");
-            if (item.AllowanceId is not null && await FillAllowance(document, line, item, today) is { } wrong) return Line(wrong);
+            if (item.AllowanceId is not null && await FillAllowance(document, line, item, rules, today) is { } wrong) return Line(wrong);
             if (!currencies.Contains(line.CurrencyId)) return Line("choose the currency.");
             if (!IsAmount(line.Amount)) return Line("enter an amount above zero with at most 2 decimals.");
             if (await ReceiptRefused(companyId, line.ReceiptId, actor, kept) is { } receipt) return receipt;
             if (item.SpreadMonths is { } months)
             {
                 if (document.Kind != FinanceExpenseKind.ServiceBill) return Line("only a bill can be spread over months.");
-                if (months is < 2 or > 120) return Line("spread it over 2 to 120 months.");
+                if (months < 2 || months > rules.MostSpreadMonths) return Line($"spread it over 2 to {rules.MostSpreadMonths} months.");
                 var from = item.SpreadFrom ?? date;
                 if (from < date.AddYears(-1) || from > date.AddYears(2)) return Line("the first month is at most a year before the bill or two years after it.");
                 (line.SpreadMonths, line.SpreadFrom) = (months, new DateOnly(from.Year, from.Month, 1));
@@ -203,16 +206,17 @@ public sealed partial class FinanceExpenses
         return null;
     }
 
-    /// <summary>Takes the allowance of the place that counts on the first day, and works out the amount.</summary>
-    private async Task<string> FillAllowance(FinanceExpenseDocument document, FinanceExpenseLine line, SaveFinanceExpenseLineRequest item, DateOnly today)
+    /// <summary>Takes the allowance of the place and the level of the person that counts on the first day, or the one for everybody, and works out the amount.</summary>
+    private async Task<string> FillAllowance(FinanceExpenseDocument document, FinanceExpenseLine line, SaveFinanceExpenseLineRequest item, FinanceExpenseSettings rules, DateOnly today)
     {
         if (document.Kind != FinanceExpenseKind.Claim) return "an allowance is for a claim only.";
         var place = await db.FinanceTravelAllowances.Where(rate => rate.Id == item.AllowanceId && rate.CompanyId == document.CompanyId).Select(rate => rate.Place).FirstOrDefaultAsync();
-        var allowance = place is null ? null : await db.FinanceTravelAllowances.AsNoTracking().Where(rate => rate.CompanyId == document.CompanyId && rate.Place == place && rate.Status == FinanceDecision.Approved && rate.FromDate <= line.Date)
-            .OrderByDescending(rate => rate.FromDate).FirstOrDefaultAsync();
-        if (allowance is null) return "there is no approved allowance for this place on that day.";
+        var level = await db.Employees.Where(person => person.Id == document.EmployeeId).Select(person => person.Level).FirstOrDefaultAsync();
+        var allowance = place is null ? null : await db.FinanceTravelAllowances.AsNoTracking().Where(rate => rate.CompanyId == document.CompanyId && rate.Place == place && rate.Status == FinanceDecision.Approved && rate.FromDate <= line.Date && (rate.Level == null || rate.Level == level))
+            .OrderBy(rate => rate.Level == null).ThenByDescending(rate => rate.FromDate).FirstOrDefaultAsync();
+        if (allowance is null) return "there is no approved allowance for this place and this person on that day.";
         var to = item.ToDate ?? line.Date;
-        if (to < line.Date || to > today || to.DayNumber - line.Date.DayNumber > 365) return "the last day is from the first day to today.";
+        if (to < line.Date || to > today || to.DayNumber - line.Date.DayNumber >= rules.LongestTripDays) return $"the last day is from the first day to today, and a trip is at most {rules.LongestTripDays} days.";
         var most = to.DayNumber - line.Date.DayNumber + 1;
         var days = item.Days ?? most;
         if (days <= 0 || days > most || days * 2 != decimal.Truncate(days * 2)) return $"enter whole or half days, at most {most}.";

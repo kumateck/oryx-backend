@@ -126,11 +126,12 @@ public abstract partial class FinanceExpenseRules
     protected async Task Limits_old_costs_and_advances_warn_the_approver()
     {
         var site = await Ready(); await Books.Rate(10m, Day(3, 1), site.Id);
-        var hotel = Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Single(item => item.Name == "Hotel");
-        SaveFinanceExpenseCategoryRequest limits = new() { Name = "Hotel", AccountId = hotel.AccountId, ItemLimit = 50, MonthLimit = 100, Version = hotel.Version };
+        var hotel = Good(await Rules(s => s.Categories(site.Id, Now, Books.Maker))).Single(item => item.Name == "Hotel");
+        SaveFinanceExpenseCategoryRequest limits = new() { Name = "Hotel", AccountId = hotel.AccountId, Version = hotel.Version };
         Good(await Rules(s => s.SaveCategory(site.Id, hotel.Id, limits, Books.Maker)));
         Refused(await Rules(s => s.SaveCategory(site.Id, hotel.Id, limits, Books.Maker)), "FinanceLedger.Changed");
         Refused(await Rules(s => s.SaveCategory(site.Id, null, limits, Books.Maker)), "FinanceLedger.ExpenseType");
+        Good(await Decide(site.Id, s => s.Limits = [new() { Of = hotel.Id, One = 50, Month = 100 }]));
         foreach (var account in new[] { "Petty cash", "Suppliers", "Raw and packaging materials", "Cost of sales", "Property, plant and equipment at cost" })
             Refused(await Rules(s => s.SaveCategory(site.Id, null, new() { Name = account, AccountId = site.Accounts[account] }, Books.Maker)), "FinanceLedger.Account");
         async Task<List<(Warning, int?)>> Warns(Guid document) => (await See(site, document)).Warnings.Select(item => (item.Code, item.Line)).Where(item => item.Code is not (Warning.NoReceipt or Warning.OldCost)).ToList();
@@ -140,7 +141,7 @@ public abstract partial class FinanceExpenseRules
         Assert.Equal([(Warning.LimitNotChecked, 1)], await Warns(await Claim(site, Ask(null, Cost(site, "Hotel", 1_000, Day(5, 1), Books.Cedi)))));
         Assert.Empty(await Warns(await Claim(site, Ask(null, Cost(site, "Hotel", 50, Day(4, 1), Books.Dollar)))));
 
-        Good(await Rules(async s => await s.EditSettings(site.Id, new() { ReceiptFrom = 20, OldestDays = 1, AdvanceDays = 10, AdvanceLimit = 200, ReminderDays = 7, Version = Good(await s.Settings(site.Id, Books.Maker)).Version }, Books.Maker)));
+        Good(await Decide(site.Id, s => (s.ReceiptFrom, s.OldestDays, s.AdvanceDays, s.AdvanceLimit) = (20, 1, 10, 200)));
         var old = (await See(site, await Claim(site, Ask(null, Cost(site, "Training", 19.99m, Day(3, 2), Books.Dollar), Cost(site, "Training", 20, Day(3, 4), Books.Dollar))))).Warnings;
         Assert.Equal([Warning.NoReceipt, Warning.OldCost, Warning.OldCost], old.Select(item => item.Code)); Assert.Equal(2, old[0].Line);
         var first = Good(await Send(site, Kind.Advance, new() { RequestId = Guid.NewGuid(), Title = "Trip", Date = Day(3, 1), Amount = 2_000.10m, CurrencyId = Books.Cedi }));
@@ -344,11 +345,102 @@ public abstract partial class FinanceExpenseRules
 
     // ---- What a company decides itself ----
 
-    private Task<Result<Guid>> Decide(Site site, Action<FinanceExpenseSettingsDto> change) => Rules(async s =>
+    /// <summary>Changes the rules that count from a day on, or from the start of the year, and has the other person approve them.</summary>
+    private protected async Task<Result<Guid>> Decide(Guid company, Action<FinanceExpenseSettingsDto> change, DateOnly? from = null)
     {
-        var kept = Good(await s.Settings(site.Id, Books.Maker)); change(kept);
-        return await s.EditSettings(site.Id, kept, Books.Maker);
+        var asked = await Wish(company, change, from ?? Day(1, 1));
+        return asked.IsFailure ? asked : await Rules(s => s.DecideSettings(company, asked.Value, FinanceDecision.Approved, null, from ?? Day(1, 1), Books.Checker));
+    }
+
+    private Task<Result<Guid>> Wish(Guid company, Action<FinanceExpenseSettingsDto> change, DateOnly from, DateOnly? today = null) => Rules(async s =>
+    {
+        var rules = Good(await s.Settings(company, EndOfTime, Books.Maker)); var kept = rules.InUse;
+        (kept.BasedOn, kept.FromDate) = (kept.Id == Guid.Empty ? null : kept.Id, from); change(kept);
+        return await s.AskForSettings(company, kept, today ?? from, Books.Maker);
     });
+
+    private static readonly DateOnly EndOfTime = new(2100, 12, 31);
+
+    protected async Task Rules_change_with_a_second_person_and_count_from_their_day()
+    {
+        var site = await Ready(); var hotel = site.Types["Hotel"]; var box = await Box(site, 100, Books.Dollar);
+        async Task<FinanceExpenseRulesDto> Seen(DateOnly day) => Good(await Rules(s => s.Settings(site.Id, day, Books.Checker)));
+        Task<Result<Guid>> Say(Guid id, FinanceDecision decision, Guid who, DateOnly? today = null) => Rules(s => s.DecideSettings(site.Id, id, decision, new() { Reason = "Decided" }, today ?? Day(3, 1), who));
+        // Asked for from March: until another person approves it, and before March, nothing changes.
+        var asked = Good(await Wish(site.Id, s => { s.Limits = [new() { Of = hotel, One = 50 }, new() { Of = box, One = 20 }]; s.Reason = "New policy"; }, Day(3, 1), Day(2, 1)));
+        Assert.Equal((asked, "New policy", FinanceDecision.AwaitingApproval), ((await Seen(Day(3, 5))).Waiting.Id, (await Seen(Day(3, 5))).Waiting.Reason, (await Seen(Day(3, 5))).Waiting.Status));
+        Assert.Empty((await Seen(Day(3, 5))).InUse.Limits);
+        Refused(await Wish(site.Id, _ => { }, Day(3, 1)), "FinanceLedger.Rules");
+        Refused(await Say(asked, FinanceDecision.Approved, Books.Maker), "FinanceLedger.OwnWork");
+        Good(await Say(asked, FinanceDecision.Approved, Books.Checker, Day(2, 1)));
+        Refused(await Say(asked, FinanceDecision.Rejected, Books.Checker), "FinanceLedger.Decided");
+        Assert.Empty((await Seen(Day(2, 28))).InUse.Limits); Assert.Equal(asked, (await Seen(Day(2, 28))).Next.Id);
+        Assert.Equal(2, (await Seen(Day(3, 1))).InUse.Limits.Count); Assert.Null((await Seen(Day(3, 1))).Next);
+        decimal? LimitOf(List<FinanceExpenseCategoryDto> rows) => rows.Single(item => item.Id == hotel).ItemLimit;
+        Assert.Null(LimitOf(Good(await Rules(s => s.Categories(site.Id, Day(2, 28), Books.Maker))))); Assert.Equal(50m, LimitOf(Good(await Rules(s => s.Categories(site.Id, Day(3, 1), Books.Maker)))));
+        Assert.Null(Good(await Boxes(b => b.Box(site.Id, box, Day(2, 28), Books.Maker))).PaymentLimit); Assert.Equal(20m, Good(await Boxes(b => b.Box(site.Id, box, Day(3, 1), Books.Maker))).PaymentLimit);
+
+        // Later rules never start in the past, and nobody can undo a change they have not seen.
+        Refused(await Wish(site.Id, s => s.OldestDays = 10, Day(3, 4), Day(3, 5)), "FinanceLedger.Date");
+        Refused(await Wish(site.Id, s => s.BasedOn = null, Day(3, 5)), "FinanceLedger.Changed");
+        // One that waited past its day counts from the day it is approved.
+        var late = Good(await Wish(site.Id, s => s.OldestDays = 10, Day(3, 5))); Good(await Say(late, FinanceDecision.Approved, Books.Checker, Day(3, 9)));
+        Assert.NotEqual(10, (await Seen(Day(3, 8))).InUse.OldestDays); Assert.Equal(10, (await Seen(Day(3, 9))).InUse.OldestDays);
+        var no = Good(await Wish(site.Id, s => s.OldestDays = 1, Day(3, 9))); Good(await Say(no, FinanceDecision.Rejected, Books.Checker)); Assert.Equal(10, (await Seen(Day(3, 10))).InUse.OldestDays);
+        // Every change stays on the list.
+        var history = Good(await Rules(s => s.SettingsHistory(site.Id, 1, 20, Books.Checker)));
+        Assert.Equal(4, history.TotalRecordCount); Assert.Equal([(no, FinanceDecision.Rejected), (late, FinanceDecision.Approved), (asked, FinanceDecision.Approved)], history.Data.Take(3).Select(item => (item.Id, item.Status)));
+
+        Assert.Equal((10, 730), (history.Data[1].OldestDays, history.Data[1].Before.OldestDays)); Assert.Equal(90, history.Data[3].Before.OldestDays);
+
+        foreach (var (change, code) in new (Action<FinanceExpenseSettingsDto>, string)[]
+        {
+            (s => s.Limits = [new() { Of = Guid.NewGuid(), One = 1 }], "FinanceLedger.Limit"), (s => s.Limits = [new() { Of = hotel, One = 1 }, new() { Of = hotel, Month = 1 }], "FinanceLedger.Limit"), (s => s.Limits = [new() { Of = box, Month = 1 }], "FinanceLedger.Limit"),
+            (s => s.Limits = [new() { Of = hotel, One = 0 }], "FinanceLedger.Limit"), (s => s.LongestAdvanceDays = 29, "FinanceLedger.Days"), (s => s.LongestTripDays = 0, "FinanceLedger.Days"), (s => s.LongestBillDays = 3_661, "FinanceLedger.Days"), (s => s.MostSpreadMonths = 1, "FinanceLedger.Days"),
+        }) Refused(await Wish(site.Id, change, Day(3, 10)), code);
+    }
+
+    protected async Task A_company_sets_its_longest_times()
+    {
+        var site = await Ready(); var usual = Good(await Rules(s => s.Settings(site.Id, Day(1, 1), Books.Maker))).InUse;
+        Assert.Equal((366, 366, 730, 120), (usual.LongestAdvanceDays, usual.LongestTripDays, usual.LongestBillDays, usual.MostSpreadMonths));
+        Good(await Decide(site.Id, s => (s.AdvanceDays, s.LongestAdvanceDays, s.LongestTripDays, s.LongestBillDays, s.MostSpreadMonths) = (5, 10, 3, 40, 6)));
+        SaveFinanceExpenseRequest Trip(int days) => new() { RequestId = Guid.NewGuid(), Title = "Trip", Date = Day(3, 1), DueDate = Day(3, 1).AddDays(days), Amount = 5, CurrencyId = Books.Dollar };
+        Good(await Send(site, Kind.Advance, Trip(10))); Refused(await Send(site, Kind.Advance, Trip(11)), "FinanceLedger.Expense");
+        async Task<SaveFinanceExpenseRequest> Bill40(string number, int days, int months)
+        {
+            var bill = await Bill(site, number, Day(3, 1), Books.Dollar, Cost(site, "Insurance", 30, Day(3, 1), Books.Dollar)); (bill.DueDate, bill.Lines[0].SpreadMonths) = (Day(3, 1).AddDays(days), months);
+            return bill;
+        }
+        Good(await Send(site, Kind.ServiceBill, await Bill40("L-1", 40, 6))); Refused(await Send(site, Kind.ServiceBill, await Bill40("L-2", 41, 6)), "FinanceLedger.Expense"); Refused(await Send(site, Kind.ServiceBill, await Bill40("L-3", 40, 7)), "FinanceLedger.Expense");
+        var place = Good(await Rules(s => s.CreateAllowance(site.Id, new() { Place = "Hill Town", CurrencyId = Books.Dollar, DailyAmount = 10, FromDate = Day(1, 1) }, Books.Maker)));
+        Good(await Rules(s => s.DecideAllowance(site.Id, place, FinanceDecision.Approved, null, Books.Checker)));
+        SaveFinanceExpenseRequest Away(int days) { var line = Cost(site, "Travel allowance", 0, Day(3, 1), Books.Dollar); (line.AllowanceId, line.ToDate) = (place, Day(3, days)); return Ask(null, line); }
+        await Claim(site, Away(3)); Refused(await Send(site, Kind.Claim, Away(4)), "FinanceLedger.Expense");
+    }
+
+    /// <summary>The amount of the level of the person counts before the one for everybody, also when that one is newer.</summary>
+    protected async Task An_allowance_can_differ_by_staff_level()
+    {
+        var site = await Ready(); var ids = new List<Guid>();
+        foreach (var (level, amount, from) in new (EmployeeLevel?, decimal, DateOnly)[] { (null, 10, Day(1, 1)), (EmployeeLevel.SeniorStaff, 25, Day(1, 1)), (null, 12, Day(3, 1)) })
+        {
+            CreateFinanceTravelAllowanceRequest asked = new() { Place = "Harbour Town", Level = level, CurrencyId = Books.Dollar, DailyAmount = amount, FromDate = from };
+            ids.Add(Good(await Rules(s => s.CreateAllowance(site.Id, asked, Books.Maker)))); Refused(await Rules(s => s.CreateAllowance(site.Id, asked, Books.Maker)), "FinanceLedger.Place");
+            Good(await Rules(s => s.DecideAllowance(site.Id, ids[^1], FinanceDecision.Approved, null, Books.Checker)));
+        }
+        Refused(await Rules(s => s.CreateAllowance(site.Id, new() { Place = "B", Level = (EmployeeLevel)9, CurrencyId = Books.Dollar, DailyAmount = 1, FromDate = Day(1, 1) }, Books.Maker)), "FinanceLedger.Place");
+        async Task<decimal> Paid(EmployeeLevel? level, Guid named)
+        {
+            await using (var db = Books.Open()) { (await db.Employees.SingleAsync(item => item.Id == site.Me)).Level = level; await db.SaveChangesAsync(); }
+            var line = Cost(site, "Travel allowance", 0, Day(3, 2), Books.Dollar); line.AllowanceId = named;
+            return (await See(site, await Claim(site, Ask(null, line)))).Lines[0].Amount;
+        }
+        // Whatever the form named, the server takes the amount for this person.
+        Assert.Equal(12m, await Paid(null, ids[1])); Assert.Equal(12m, await Paid(EmployeeLevel.JuniorStaff, ids[0])); Assert.Equal(25m, await Paid(EmployeeLevel.SeniorStaff, ids[0]));
+        var offered = Good(await Rules(s => s.Choices(site.Id, Now, Books.Maker))); Assert.Equal(EmployeeLevel.SeniorStaff, offered.MyLevel);
+        Assert.Equal([(null, 12m), (EmployeeLevel.SeniorStaff, 25m)], offered.Allowances.Select(item => (item.Level, item.DailyAmount)).OrderBy(item => item.DailyAmount));
+    }
 
     /// <summary>The same advance and claim with each rate: 5,400 cedis are 450 dollars when they were given and 432 when they are claimed.</summary>
     protected async Task A_company_chooses_the_rate_for_costs_from_an_advance()
@@ -356,7 +448,7 @@ public abstract partial class FinanceExpenseRules
         foreach (var (choice, cost, exchange) in new[] { (FinanceAdvanceRate.OfAdvance, 450m, 0m), (FinanceAdvanceRate.OfClaim, 432m, 18m) })
         {
             var site = await Ready(); await Books.Rate(12m, Day(1, 5), site.Id); await Books.Rate(12.5m, Day(1, 20), site.Id);
-            Good(await Decide(site, s => s.AdvanceRate = choice));
+            Good(await Decide(site.Id, s => s.AdvanceRate = choice));
             var advance = await Advance(site, 5_400, Books.Cedi, Day(1, 6));
             var request = Ask(null, Cost(site, "Hotel", 5_400, Day(1, 19), Books.Cedi)); request.AdvanceId = advance;
             var claim = await Book(site, Kind.Claim, request, Day(1, 20));
@@ -371,13 +463,13 @@ public abstract partial class FinanceExpenseRules
             Assert.Equal(450m, await Balance(site, "Advances to staff for expenses")); await Proof(site, Day(1, 21));
         }
         var other = await Ready();
-        Refused(await Decide(other, s => s.AdvanceRate = (FinanceAdvanceRate)9), "FinanceLedger.AdvanceRate"); Refused(await Decide(other, s => s.AssetFrom = -1), "FinanceLedger.Limit");
+        Refused(await Decide(other.Id, s => s.AdvanceRate = (FinanceAdvanceRate)9), "FinanceLedger.AdvanceRate"); Refused(await Decide(other.Id, s => s.AssetFrom = -1), "FinanceLedger.Limit");
     }
 
     protected async Task A_company_chooses_from_what_amount_it_keeps_an_asset()
     {
-        var site = await Ready(); Good(await Decide(site, s => s.AssetFrom = 500));
-        Assert.Equal(500m, Good(await Rules(s => s.Settings(site.Id, Books.Maker))).AssetFrom);
+        var site = await Ready(); Good(await Decide(site.Id, s => s.AssetFrom = 500));
+        Assert.Equal(500m, Good(await Rules(s => s.Settings(site.Id, Now, Books.Maker))).InUse.AssetFrom);
         async Task<List<Warning>> End(string code, decimal cost, string account)
         {
             var project = Good(await Projects(p => p.Save(site.Id, null, new() { Code = code, Name = code }, Books.Maker)));
@@ -399,7 +491,7 @@ public abstract partial class FinanceExpenseRules
     {
         foreach (var never in new[] { false, true })
         {
-            var site = await Ready(); var type = Good(await Rules(s => s.Categories(site.Id, Books.Maker))).Single(item => item.Name == "Validation and qualification");
+            var site = await Ready(); var type = Good(await Rules(s => s.Categories(site.Id, Now, Books.Maker))).Single(item => item.Name == "Validation and qualification");
             Assert.False(type.NeverCapitalise);
             Good(await Rules(s => s.SaveCategory(site.Id, type.Id, new() { Name = type.Name, AccountId = type.AccountId, NeverCapitalise = never, Version = type.Version }, Books.Maker)));
             var project = Good(await Projects(p => p.Save(site.Id, null, new() { Code = "V", Name = "V" }, Books.Maker)));
@@ -487,7 +579,8 @@ public abstract partial class FinanceExpenseRules
             [PermissionKeys.CanCreateFinancePettyCashBox] = async who => await Boxes(b => b.Save(site.Id, null, new(), who)), [PermissionKeys.CanEditFinancePettyCashBox] = async who => await Boxes(b => b.Save(site.Id, box, new(), who)),
             [PermissionKeys.CanCreateFinanceProject] = async who => await Projects(p => p.Save(site.Id, null, new(), who)), [PermissionKeys.CanEditFinanceProject] = async who => await Projects(p => p.Save(site.Id, project, new(), who)),
             [PermissionKeys.CanCreateFinanceExpenseCategory] = async who => await Rules(s => s.AddUsual(site.Id, who)), [PermissionKeys.CanEditFinanceExpenseCategory] = async who => await Rules(s => s.SaveCategory(site.Id, site.Types["Hotel"], new(), who)),
-            [PermissionKeys.CanEditFinanceExpenseSettings] = async who => await Rules(s => s.EditSettings(site.Id, new(), who)), [PermissionKeys.CanCreateFinanceTravelAllowance] = async who => await Rules(s => s.CreateAllowance(site.Id, new(), who)),
+            [PermissionKeys.CanEditFinanceExpenseSettings] = async who => await Rules(s => s.AskForSettings(site.Id, new(), Now, who)),
+            [PermissionKeys.CanApproveFinanceExpenseSettings] = async who => await Rules(s => s.DecideSettings(site.Id, none, FinanceDecision.Approved, null, Now, who)), [PermissionKeys.CanRejectFinanceExpenseSettings] = async who => await Rules(s => s.DecideSettings(site.Id, none, FinanceDecision.Rejected, new() { Reason = "X" }, Now, who)), [PermissionKeys.CanCreateFinanceTravelAllowance] = async who => await Rules(s => s.CreateAllowance(site.Id, new(), who)),
             [PermissionKeys.CanApproveFinanceTravelAllowance] = async who => await Rules(s => s.DecideAllowance(site.Id, allowance, FinanceDecision.Approved, null, who)), [PermissionKeys.CanRejectFinanceTravelAllowance] = async who => await Rules(s => s.DecideAllowance(site.Id, allowance, FinanceDecision.Rejected, new() { Reason = "X" }, who)),
             [PermissionKeys.CanUploadFinanceExpenseReceipt] = async who => { await using var db = Books.Open(); return await new FinanceExpenseReceipts(db, null!).Add(site.Id, FinanceExpenseReceiptTests.File("%PDF-1"), who); },
         };
@@ -514,9 +607,9 @@ public abstract partial class FinanceExpenseRules
         foreach (var look in new Func<Guid, Task<Result>>[]
         {
             async who => await Views(v => v.List(site.Id, Every, null, null, null, null, 1, 20, who)), async who => await Views(v => v.Document(site.Id, paid, Every, null, Now, who)), async who => await Views(v => v.Balances(site.Id, End, who)), async who => await Views(v => v.Memos(site.Id, null, who)),
-            async who => await Views(v => v.History(site.Id, FinanceExpenseRegister.PettyCash, box, 1, 20, who)), async who => await Boxes(b => b.List(site.Id, who)), async who => await Boxes(b => b.Box(site.Id, box, who)), async who => await Boxes(b => b.Keepers(site.Id, who)),
+            async who => await Views(v => v.History(site.Id, FinanceExpenseRegister.PettyCash, box, 1, 20, who)), async who => await Boxes(b => b.List(site.Id, Now, who)), async who => await Boxes(b => b.Box(site.Id, box, Now, who)), async who => await Boxes(b => b.Keepers(site.Id, who)),
             async who => await Projects(p => p.List(site.Id, null, null, 1, 20, who)), async who => await Projects(p => p.Project(site.Id, project, who)), async who => await Projects(p => p.Research(site.Id, who)), async who => await Prepaid(p => p.List(site.Id, End, true, 1, 20, who)),
-            async who => await Rules(s => s.Accounts(site.Id, who)), async who => await Rules(s => s.Categories(site.Id, who)), async who => await Rules(s => s.Settings(site.Id, who)), async who => await Rules(s => s.Allowances(site.Id, null, 1, 20, who)), async who => await Rules(s => s.Choices(site.Id, Now, who)), async who => await Rules(s => s.Employees(site.Id, null, who)),
+            async who => await Rules(s => s.Accounts(site.Id, who)), async who => await Rules(s => s.Categories(site.Id, Now, who)), async who => await Rules(s => s.Settings(site.Id, Now, who)), async who => await Rules(s => s.SettingsHistory(site.Id, 1, 20, who)), async who => await Rules(s => s.Allowances(site.Id, null, 1, 20, who)), async who => await Rules(s => s.Choices(site.Id, Now, who)), async who => await Rules(s => s.Employees(site.Id, null, who)),
         })
         {
             Assert.True((await look(Books.Maker)).IsSuccess); var refused = await look(outsider); Assert.True(refused.IsFailure); Assert.Equal("FinanceLedger.Company", refused.Errors[0].Code);

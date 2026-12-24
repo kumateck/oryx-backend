@@ -39,7 +39,7 @@ public class FinanceExpenseSetupController(FinanceExpenseSetup setup, FinanceExp
     [Authorize(PermissionKeys.CanViewFinanceExpenseSetup)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<FinanceExpenseCategoryDto>))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetFinanceExpenseCategories(Guid companyId) => Answer(await setup.Categories(companyId, Actor));
+    public async Task<IResult> GetFinanceExpenseCategories(Guid companyId) => Answer(await setup.Categories(companyId, Today, Actor));
 
     [HttpPost("companies/{companyId:guid}/expense-categories")]
     [Authorize(PermissionKeys.CanCreateFinanceExpenseCategory)]
@@ -68,20 +68,46 @@ public class FinanceExpenseSetupController(FinanceExpenseSetup setup, FinanceExp
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> EditFinanceExpenseCategory(Guid companyId, Guid id, [FromBody] SaveFinanceExpenseCategoryRequest request) => Answer(await setup.SaveCategory(companyId, id, request, Actor));
 
+    /// <summary>The rules that count today, the ones approved for a later day, and the change that waits.</summary>
     [HttpGet("companies/{companyId:guid}/expense-settings")]
     [Authorize(PermissionKeys.CanViewFinanceExpenseSetup)]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinanceExpenseSettingsDto))]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinanceExpenseRulesDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IResult> GetFinanceExpenseSettings(Guid companyId) => Answer(await setup.Settings(companyId, Actor));
+    public async Task<IResult> GetFinanceExpenseSettings(Guid companyId) => Answer(await setup.Settings(companyId, Today, Actor));
 
-    [HttpPut("companies/{companyId:guid}/expense-settings")]
+    [HttpGet("companies/{companyId:guid}/expense-settings/history")]
+    [Authorize(PermissionKeys.CanViewFinanceExpenseSetup)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<List<FinanceExpenseSettingsChangeDto>>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetFinanceExpenseSettingsHistory(Guid companyId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => Answer(await setup.SettingsHistory(companyId, page, pageSize, Actor));
+
+    /// <summary>Asks for other rules from a day on. Another person approves them.</summary>
+    [HttpPost("companies/{companyId:guid}/expense-settings")]
     [Authorize(PermissionKeys.CanEditFinanceExpenseSettings)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IResult> EditFinanceExpenseSettings(Guid companyId, [FromBody] FinanceExpenseSettingsDto request) => Answer(await setup.EditSettings(companyId, request, Actor));
+    public async Task<IResult> AskForFinanceExpenseSettings(Guid companyId, [FromBody] FinanceExpenseSettingsDto request) => Answer(await setup.AskForSettings(companyId, request, Today, Actor));
+
+    [HttpPost("companies/{companyId:guid}/expense-settings/{id:guid}/approve")]
+    [Authorize(PermissionKeys.CanApproveFinanceExpenseSettings)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ApproveFinanceExpenseSettings(Guid companyId, Guid id) => Answer(await setup.DecideSettings(companyId, id, FinanceDecision.Approved, null, Today, Actor));
+
+    [HttpPost("companies/{companyId:guid}/expense-settings/{id:guid}/reject")]
+    [Authorize(PermissionKeys.CanRejectFinanceExpenseSettings)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RejectFinanceExpenseSettings(Guid companyId, Guid id, [FromBody] FinanceDecisionRequest request) => Answer(await setup.DecideSettings(companyId, id, FinanceDecision.Rejected, request, Today, Actor));
 
     [HttpGet("companies/{companyId:guid}/travel-allowances")]
     [Authorize(PermissionKeys.CanViewFinanceExpenseSetup)]

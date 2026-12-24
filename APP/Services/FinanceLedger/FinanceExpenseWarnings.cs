@@ -15,14 +15,15 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
     /// <param name="document">With its lines, their types, projects and receipts, and with its box.</param>
     public async Task<List<FinanceExpenseWarningDto>> Of(FinanceExpenseDocument document, DateOnly today)
     {
-        var rules = await FinanceExpenseSetup.SettingsOf(db, company.Id);
         var day = document.SubmittedAt is { } sent ? DateOnly.FromDateTime(sent) : today;
+        // The rules of the day it was sent: nobody is measured by rules that came later.
+        var rules = await FinanceExpenseSetup.SettingsOf(db, company.Id, day < today ? day : today);
         switch (document.Kind)
         {
             case FinanceExpenseKind.Claim:
                 await Twice(document);
                 await Receipts(document, rules, today);
-                await Limits(document, today);
+                await Limits(document, rules, today);
                 foreach (var line in document.Lines.Where(line => day.DayNumber - line.Date.DayNumber > rules.OldestDays))
                     Add(FinanceExpenseWarningCode.OldCost, line.Order, $"This cost is {day.DayNumber - line.Date.DayNumber} days old. The rule is at most {rules.OldestDays} days.");
                 await Overlaps(document);
@@ -30,9 +31,9 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
             case FinanceExpenseKind.PettyCashVoucher:
                 await Twice(document);
                 await Receipts(document, rules, today);
-                await Limits(document, today);
+                await Limits(document, rules, today);
                 var total = document.Lines.Sum(line => line.Amount);
-                if (document.Box.PaymentLimit is { } limit && total > limit) Add(FinanceExpenseWarningCode.AbovePaymentLimit, null, $"This payment is {total:#,##0.00}. One payment from {document.Box.Name} may be at most {limit:#,##0.00}.");
+                if (rules.LimitOf(document.Box.Id)?.One is { } limit && total > limit) Add(FinanceExpenseWarningCode.AbovePaymentLimit, null, $"This payment is {total:#,##0.00}. One payment from {document.Box.Name} may be at most {limit:#,##0.00}.");
                 break;
             case FinanceExpenseKind.ServiceBill:
                 await Twice(document);
@@ -89,16 +90,16 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
                 Add(FinanceExpenseWarningCode.NoReceipt, line.Order, $"No receipt. Reason given: {line.NoReceiptReason ?? "none"}.");
     }
 
-    private async Task Limits(FinanceExpenseDocument document, DateOnly today)
+    private async Task Limits(FinanceExpenseDocument document, FinanceExpenseSettings rules, DateOnly today)
     {
-        foreach (var line in document.Lines.Where(line => line.Category.ItemLimit is not null || line.Category.MonthLimit is not null))
+        foreach (var line in document.Lines.Where(line => rules.LimitOf(line.CategoryId) is not null))
         {
             if (await Worth(line.Amount, line.CurrencyId, line.Date, today) is not { } worth) { Unchecked(line.Order); continue; }
-            if (line.Category.ItemLimit is { } item && worth > item)
+            if (rules.LimitOf(line.CategoryId)!.One is { } item && worth > item)
                 Add(FinanceExpenseWarningCode.AboveItemLimit, line.Order, $"{line.Category.Name} is at most {item:#,##0.00} each. This is {worth:#,##0.00}, both in the ledger currency.");
         }
         if (document.EmployeeId is not { } person) return;
-        foreach (var group in document.Lines.Where(line => line.Category.MonthLimit is not null).GroupBy(line => (line.CategoryId, line.Date.Year, line.Date.Month)))
+        foreach (var group in document.Lines.Where(line => rules.LimitOf(line.CategoryId)?.Month is not null).GroupBy(line => (line.CategoryId, line.Date.Year, line.Date.Month)))
         {
             var first = new DateOnly(group.Key.Year, group.Key.Month, 1);
             var end = first.AddMonths(1);
@@ -106,7 +107,8 @@ internal sealed class FinanceExpenseWarnings(ApplicationDbContext db, FinanceLed
             var sum = 0m;
             foreach (var line in before.Concat(group)) sum += await Worth(line.Amount, line.CurrencyId, line.Date, today) ?? 0;
             var category = group.First().Category;
-            if (sum > category.MonthLimit) Add(FinanceExpenseWarningCode.AboveMonthLimit, null, $"{category.Name} is at most {category.MonthLimit:#,##0.00} a month for one person. {first:MMMM yyyy} comes to {sum:#,##0.00}, both in the ledger currency.", $"{category.Id}:{first:yyyyMM}");
+            var most = rules.LimitOf(category.Id)!.Month;
+            if (sum > most) Add(FinanceExpenseWarningCode.AboveMonthLimit, null, $"{category.Name} is at most {most:#,##0.00} a month for one person. {first:MMMM yyyy} comes to {sum:#,##0.00}, both in the ledger currency.", $"{category.Id}:{first:yyyyMM}");
         }
     }
 
