@@ -25,11 +25,13 @@ public class FinancePackTests
             ["pharmaceutical-v3"] = "071208EE0D103F43",
             ["pharmaceutical-v4"] = "4E3BDBA9DA2C859A",
             ["pharmaceutical-v5"] = "0B82B6F72589EA6C",
+            ["pharmaceutical-v6"] = "468F9694D482FC07",
             ["trading-v1"] = "22BFAD1E04A8953A",
             ["trading-v2"] = "D87AF10D0B488EF2",
             ["trading-v3"] = "E7ADD91B5DD116C5",
             ["trading-v4"] = "DBB2D5761A3654FF",
             ["trading-v5"] = "8B262C6AC2BF801F",
+            ["trading-v6"] = "C31B2580043ED9B6",
         };
         var assembly = typeof(FinancePacks).Assembly;
         var files = assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinancePacks/")).ToDictionary(name => name["FinancePacks/".Length..], name =>
