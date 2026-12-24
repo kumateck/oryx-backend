@@ -22,6 +22,8 @@ public sealed class FinanceLedgerPostgresFactAttribute : FactAttribute
 /// <summary>One disposable database: the whole model, with the ledger tables made by the real migration.</summary>
 public sealed class FinanceLedgerDatabase : IAsyncLifetime
 {
+    /// <summary>Making the whole model locks thousands of objects. Several at once run a server with default settings out of locks.</summary>
+    private static readonly SemaphoreSlim OneAtATime = new(1);
     private readonly string admin = Environment.GetEnvironmentVariable(FinanceLedgerPostgresFactAttribute.Variable);
     private readonly string name = "oryx_ledger_" + Guid.NewGuid().ToString("N");
     public string Connection { get; private set; }
@@ -36,7 +38,8 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         Connection = new NpgsqlConnectionStringBuilder(admin) { Database = name, MaxPoolSize = 40 }.ConnectionString;
         Options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(Connection).Options;
         await using var db = Open();
-        await db.Database.EnsureCreatedAsync();
+        await OneAtATime.WaitAsync();
+        try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
             DROP TABLE "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceCompanies";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
@@ -48,7 +51,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     {
         var migrations = db.Database.GetMigrations().ToList();
         // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
-        var target = migrations.Single(id => id.EndsWith("_AddFinanceEvents"));
+        var target = migrations.Single(id => id.EndsWith("_AddFinanceStatementGroups"));
         var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
         var migrator = db.GetService<IMigrator>();
         await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));

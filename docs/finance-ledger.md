@@ -1,7 +1,7 @@
 # Finance ledger
 
-The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 3): companies, their setup, accounts, exchange rates,
-entries, reversals, the trial balance, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+The first part of the finance module ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 4): companies, their setup, accounts, exchange rates,
+entries, reversals, the trial balance, the profit and loss, the balance sheet, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -24,9 +24,11 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
 
 - A pack holds accounts, what each is used for, notes, sources and the adviser who reviewed it. **Nobody has reviewed version 1**, and the readiness
   check says so. The Ghana pack holds tax accounts only: no tax rates, and it calculates no tax.
-- Applying a pack to an existing company only **adds** accounts. An account number or use the company already has is skipped, with the reason. The
+- Applying a pack to an existing company **adds** accounts. An account number or use the company already has is skipped, with the reason. The
   person sees the list first; if the settings or the pack changed since, nothing is applied.
-- A released pack file never changes. To correct one, add the next version (`ghana-v2.json`) and pin its hash in `FinancePackTests`. Companies keep the
+- It also gives a place in the statements to an account with the same number and type that has none. A place someone chose stays. The newest
+  packs (Ghana 2, Pharmaceutical manufacturer 3, Trading company 3) place all their accounts; older versions place none.
+- A released pack file never changes. To correct one, add the next version (`ghana-v3.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
 
@@ -48,7 +50,7 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 - An automatic entry has no approver: the approved rule stands in for the second person. The entry names the fact and the rule version.
 - A decided rule never changes. A correction is the next version, prepared by one person, approved by another, and used for facts dated from its first
   day. What is already posted stays. A rule must balance by its shape, or name the use that takes the difference, such as exchange differences.
-- Pack version 2 (Pharmaceutical manufacturer, Trading company) carries the first rules. A company that started from version 1 gets them by applying
+- The industry packs carry rules from version 2. A company that started from version 1 gets them by applying
   the newer version; a kind of fact it already has a rule for is left alone. In a practice company these rules need no approver. **No accountant has
   checked them.**
 
@@ -76,6 +78,7 @@ settings and people stay. The database allows these deletions only for a practic
 | First entry | | Nothing is posted |
 | Posting rules | A rule uses a use that has no account | There are no rules |
 | Waiting facts | | A fact cannot be posted yet |
+| Places in the statements | | An account has no place yet; the check names up to five |
 
 ## Entries
 
@@ -92,6 +95,35 @@ The client sends a `requestId` with each new entry, so a form sent twice makes o
 - An entry uses the newest approved rate dated on or before it, at most seven days old (`RateMaxAgeDays`, a working assumption for the accountant to
   confirm). Without one the entry is refused; there is no fallback to 1.
 - A debt settled at another rate is entered in the ledger currency at the amount it was first recorded, with the difference on an exchange account.
+
+## Statements
+
+The trial balance, the profit and loss and the balance sheet read posted entries only. All figures of one statement come from one query, so they are
+from the same moment, and they agree with the trial balance on any date. Each can show a comparison column. An account at zero in every column is left out.
+
+- **Profit and loss** (`statements/profit-and-loss`), from one day to another: income above zero, cost below, in the groups of IFRS 18. Its result lines
+  are gross profit, operating profit, profit before financing and income tax, profit before income tax, and profit for the period.
+- **Balance sheet** (`statements/balance-sheet`), on a day. Total assets always equal total equity and liabilities. No closing entry is needed: the profit
+  of the financial year up to the day, and profit of earlier years that nobody moved to retained earnings, are rows of their own under equity. A day
+  after the last financial period belongs to the last financial year.
+- **Lines behind an account** (`accounts/{id}/movements`): every posted line by date, entry number and line order, with the balance after it, and the fact
+  behind the entry when ORYX wrote it. From there a person opens the entry.
+- **Export** (`statements/export`) gives one statement or the trial balance with the company, the notice "Preview, not official books", the time and the
+  person. It needs its own key.
+
+Every account has a **place** (`FinanceStatementGroup`) that must fit its type:
+
+| Type | Places |
+| --- | --- |
+| Asset | Non-current assets, current assets |
+| Liability | Non-current liabilities, current liabilities |
+| Equity | Equity, given by itself |
+| Income | Revenue, other operating income, investing, financing, income tax |
+| Expense | Cost of sales, operating expenses, investing, financing, income tax |
+
+The place is chosen when an account is made or edited (`CanEditFinanceAccount`), or comes from a pack. An account without one is still counted: the
+statements show it under "Not placed yet", for a profit and loss inside operating profit. The place of a closed account can still change; its name cannot.
+**No accountant has checked the places in the packs.**
 
 ## What the database enforces
 
@@ -111,7 +143,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Accounts | `CanViewFinanceAccounts`, `CanCreateFinanceAccount`, `CanEditFinanceAccount`, `CanCloseFinanceAccount`, `CanEditFinanceAccountRoles` |
 | Ledger Exchange Rates | `CanViewFinanceRates`, `CanCreateFinanceRate`, `CanApproveFinanceRate`, `CanRejectFinanceRate` |
 | Ledger Entries | `CanViewFinanceEntries`, `CanCreateFinanceEntry`, `CanApproveFinanceEntry`, `CanRejectFinanceEntry`, `CanReverseFinanceEntry` |
-| Ledger Statements | `CanViewFinanceStatements` |
+| Ledger Statements | `CanViewFinanceStatements`, `CanExportFinanceStatements` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |
 
@@ -122,5 +154,5 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, statements beyond the trial balance, open items, stock value, posting from daily work, closing a month,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, tax rates, cash flow and changes in equity, the part of loans due within a year, open items, stock value, posting from daily work, closing a month,
 reopening an account, and a history of account names (the activity log records each rename).

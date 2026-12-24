@@ -83,6 +83,8 @@ public class FinanceAccount
     public FinanceAccountType Type { get; set; }
     /// <summary>What the account is for, so posting rules never name an account number. One account per role.</summary>
     public FinanceAccountRole? Role { get; set; }
+    /// <summary>Where the account appears in the statements. Empty means nobody chose yet; the statements then show it apart.</summary>
+    public FinanceStatementGroup? Group { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -93,6 +95,13 @@ public class FinanceAccount
 }
 
 public enum FinanceAccountType { Asset, Liability, Equity, Income, Expense }
+
+/// <summary>The parts of the balance sheet, then of the profit and loss in the groups of IFRS 18.</summary>
+public enum FinanceStatementGroup
+{
+    NonCurrentAssets, CurrentAssets, Equity, NonCurrentLiabilities, CurrentLiabilities,
+    Revenue, CostOfSales, OtherOperatingIncome, OperatingExpenses, Investing, Financing, IncomeTax,
+}
 
 public enum FinanceAccountRole
 {

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using APP.Utils;
 using DOMAIN.Entities.Currencies;
 using DOMAIN.Entities.FinanceLedger;
@@ -10,8 +11,16 @@ namespace APP.Services.FinanceLedger;
 /// <summary>Companies, the people allowed into them, accounts and exchange rates. See docs/finance-ledger.md.</summary>
 public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
 {
-    private static readonly Error NoAccount = Error.NotFound("FinanceLedger.Account", "The account was not found.");
+    internal static readonly Error NoAccount = Error.NotFound("FinanceLedger.Account", "The account was not found.");
+    private static readonly Error AccountClosed = Error.Conflict("FinanceLedger.AccountClosed", "This account is closed.");
     private static readonly Error AccountChanged = Error.Conflict("FinanceLedger.Changed", "This account changed while you were working. Refresh and try again.");
+
+    /// <summary>An account as people see it. Equity has only one place in the statements, so an older account shows it too.</summary>
+    internal static readonly Expression<Func<FinanceAccount, FinanceAccountDto>> AccountRow = item => new FinanceAccountDto
+    {
+        Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, IsClosed = item.ClosedAt != null, Version = item.Version,
+        Group = item.Type == FinanceAccountType.Equity ? FinanceStatementGroup.Equity : item.Group,
+    };
 
     public async Task<List<FinanceCompanyDto>> Companies(Guid actor)
     {
@@ -123,10 +132,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
     {
         if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
         return await db.FinanceAccounts.AsNoTracking().Where(item => item.CompanyId == companyId).OrderBy(item => item.Number)
-            .Select(item => new FinanceAccountDto
-            {
-                Id = item.Id, Number = item.Number, Name = item.Name, Type = item.Type, Role = item.Role, IsClosed = item.ClosedAt != null, Version = item.Version,
-            }).ToListAsync();
+            .Select(AccountRow).ToListAsync();
     }
 
     public Task<Result<Guid>> CreateAccount(Guid companyId, CreateFinanceAccountRequest request, Guid actor) =>
@@ -137,24 +143,29 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 return Error.Validation("FinanceLedger.AccountNumber", "Enter an account number of up to 20 letters, digits, dots or dashes.");
             if (!AccountName(request.Name, out var name)) return NameNeeded;
             if (!Enum.IsDefined(request.Type)) return Error.Validation("FinanceLedger.AccountType", "Choose the account type.");
+            var place = request.Group ?? (request.Type == FinanceAccountType.Equity ? FinanceStatementGroup.Equity : null);
+            if (FinanceStatementGroups.Refused(request.Type, place) is { } refused) return refused;
             if (await db.FinanceAccounts.AnyAsync(item => item.CompanyId == companyId && item.Number == number))
                 return Error.Conflict("FinanceLedger.AccountNumber", $"Account {number} already exists.");
             var account = new FinanceAccount
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, Number = number, Name = name, Type = request.Type, CreatedAt = DateTime.UtcNow, CreatedById = actor,
+                Id = Guid.NewGuid(), CompanyId = companyId, Number = number, Name = name, Type = request.Type, Group = place, CreatedAt = DateTime.UtcNow, CreatedById = actor,
             };
             db.FinanceAccounts.Add(account);
             await db.SaveChangesAsync();
             return account.Id;
         });
 
+    /// <summary>Changes the name and, when one is given, the place in the statements. A closed account keeps its name, but its history can still be placed.</summary>
     public Task<Result<Guid>> RenameAccount(Guid companyId, Guid id, EditFinanceAccountRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanEditFinanceAccount, companyId, id, request.Version, actor, account =>
         {
             if (!AccountName(request.Name, out var name)) return Task.FromResult(NameNeeded);
-            account.Name = name;
+            if (account.ClosedAt is not null && name != account.Name) return Task.FromResult(AccountClosed);
+            if (FinanceStatementGroups.Refused(account.Type, request.Group) is { } refused) return Task.FromResult(refused);
+            (account.Name, account.Group) = (name, request.Group ?? account.Group);
             return Task.FromResult<Error>(null);
-        });
+        }, closedToo: true);
 
     public Task<Result<Guid>> SetAccountRole(Guid companyId, Guid id, SetFinanceAccountRoleRequest request, Guid actor) =>
         ChangeAccount(PermissionKeys.CanEditFinanceAccountRoles, companyId, id, request.Version, actor, async account =>
@@ -188,13 +199,13 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
         return !string.IsNullOrEmpty(name) && name.Length <= 200;
     }
 
-    private Task<Result<Guid>> ChangeAccount(string key, Guid companyId, Guid id, int version, Guid actor, Func<FinanceAccount, Task<Error>> change) =>
+    private Task<Result<Guid>> ChangeAccount(string key, Guid companyId, Guid id, int version, Guid actor, Func<FinanceAccount, Task<Error>> change, bool closedToo = false) =>
         FinanceLedgerWork.Write<Guid>(db, key, actor, companyId, async () =>
         {
             var account = await db.FinanceAccounts.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (account is null) return NoAccount;
             if (account.Version != version) return AccountChanged;
-            if (account.ClosedAt is not null) return Error.Conflict("FinanceLedger.AccountClosed", "This account is closed.");
+            if (account.ClosedAt is not null && !closedToo) return AccountClosed;
             var refused = await change(account);
             if (refused is not null) return refused;
             account.Version++; account.UpdatedAt = DateTime.UtcNow; account.UpdatedById = actor;

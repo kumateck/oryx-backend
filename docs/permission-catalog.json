@@ -2255,6 +2255,13 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Statements",
+    "key": "CanExportFinanceStatements",
+    "name": "Can Export Finance Statements",
+    "description": "Allows the user to  export finance statements."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",

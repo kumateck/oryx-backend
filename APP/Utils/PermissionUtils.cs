@@ -1377,8 +1377,10 @@ public static class PermissionKeys
     public const string CanRejectFinanceEntry = "CanRejectFinanceEntry";
     /// <summary>Prepare the reversal of a posted ledger entry.</summary>
     public const string CanReverseFinanceEntry = "CanReverseFinanceEntry";
-    /// <summary>See the trial balance.</summary>
+    /// <summary>See the trial balance, the profit and loss and the balance sheet.</summary>
     public const string CanViewFinanceStatements = "CanViewFinanceStatements";
+    /// <summary>Take a trial balance, a profit and loss or a balance sheet out of ORYX.</summary>
+    public const string CanExportFinanceStatements = "CanExportFinanceStatements";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -2979,6 +2981,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanRejectFinanceEntry);
         addPermission(PermissionModules.Finance, "Ledger Entries", PermissionKeys.CanReverseFinanceEntry);
         addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanViewFinanceStatements);
+        addPermission(PermissionModules.Finance, "Ledger Statements", PermissionKeys.CanExportFinanceStatements);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);
