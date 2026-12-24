@@ -618,7 +618,7 @@ public class FinanceStockPostgresTests(FinanceLedgerDatabase database) : Finance
             await Say(Received(id, "OLD", 40, date: Day(1, 6)));
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>(); var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinanceMonthClose")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinanceSettings")));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before)); await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             Assert.Equal((40m, 40m, true), (Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.WithoutBatch, Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.Ledger, Good(await Stock(s => s.Value(id, End, Books.Maker))).Agrees));
             await Say(Arrive(id, "A", Day(1, 7), 10, 100)); await Agrees(id, Day(1, 5), Day(1, 6), Day(1, 7));

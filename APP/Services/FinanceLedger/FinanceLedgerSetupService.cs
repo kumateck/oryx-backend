@@ -234,6 +234,8 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 Id = item.Id, Rate = item.Rate, Date = item.Date, Source = item.Source, Status = item.Status, CreatedById = item.CreatedById,
                 BaseCurrency = new FinanceOptionDto { Id = item.BaseCurrency.Id, Name = item.BaseCurrency.Name, Symbol = item.BaseCurrency.Symbol },
                 QuoteCurrency = new FinanceOptionDto { Id = item.QuoteCurrency.Id, Name = item.QuoteCurrency.Name, Symbol = item.QuoteCurrency.Symbol },
+                OwnMayApprove = db.FinanceSettingChanges.Where(change => change.CompanyId == companyId && change.Key == FinanceSecondPerson.Rate && change.Status == FinanceDecision.Approved && change.DecidedAt <= item.CreatedAt)
+                    .OrderByDescending(change => change.DecidedAt).Select(change => change.Value).FirstOrDefault() == FinanceSetting.Off,
                 CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, DecisionReason = item.DecisionReason,
                 DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName,
             });
@@ -277,8 +279,7 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
                 var rate = await db.FinanceRates.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
                 if (rate is null) return Error.NotFound("FinanceLedger.Rate", "The rate was not found.");
                 if (rate.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "This rate is already decided.");
-                if (decision == FinanceDecision.Approved && rate.CreatedById == actor)
-                    return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve a rate you entered.");
+                if (decision == FinanceDecision.Approved && await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.Rate, rate.CreatedById, actor, rate.CreatedAt, "Another person must approve a rate you entered.") is { } own) return own;
                 (rate.Status, rate.DecidedAt, rate.DecidedById, rate.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
                 await db.SaveChangesAsync();
                 if (decision == FinanceDecision.Approved) await FinanceEvents.TryWaitingNow(db, companyId);

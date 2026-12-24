@@ -71,6 +71,8 @@ public class FinanceCloseTaskDto
     /// <summary>The finance ledger page where it is put right, such as "waiting". Empty when there is none.</summary>
     public string Page { get; set; }
     public bool CanSign { get; set; }
+    /// <summary>The only person who may sign it, or null for everyone with the right to sign.</summary>
+    public Guid? SignerId { get; set; }
     /// <summary>Send it back with the signature, so nobody signs for figures they did not see.</summary>
     public string Seen { get; set; }
     /// <summary>It was signed, but the books changed since.</summary>
@@ -85,6 +87,8 @@ public class FinancePeriodClosingDto { public string ClosedBy { get; set; } publ
 
 public class FinancePeriodReopeningDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public string Reason { get; set; }
     public FinanceDecision Status { get; set; }

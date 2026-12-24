@@ -29,6 +29,7 @@ public partial class ApplicationDbContext
     public DbSet<FinanceCloseSignature> FinanceCloseSignatures => Set<FinanceCloseSignature>();
     public DbSet<FinancePeriodClosing> FinancePeriodClosings => Set<FinancePeriodClosing>();
     public DbSet<FinancePeriodReopening> FinancePeriodReopenings => Set<FinancePeriodReopening>();
+    public DbSet<FinanceSettingChange> FinanceSettingChanges => Set<FinanceSettingChange>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -186,6 +187,14 @@ public partial class ApplicationDbContext
             reopening.HasOne(item => item.Period).WithMany().HasForeignKey(item => item.PeriodId).OnDelete(DeleteBehavior.Restrict);
             reopening.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
             reopening.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceSettingChange>(change =>
+        {
+            change.HasIndex(item => new { item.CompanyId, item.Key }).IsUnique().HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceSettingChanges_OneWaiting");
+            change.HasIndex(item => new { item.CompanyId, item.Key, item.Status, item.DecidedAt });
+            change.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            change.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceParty>(party =>
         {

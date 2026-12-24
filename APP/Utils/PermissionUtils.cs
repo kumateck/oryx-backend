@@ -1405,6 +1405,14 @@ public static class PermissionKeys
     public const string CanApproveFinanceProductionRate = "CanApproveFinanceProductionRate";
     /// <summary>Reject a labour or overhead rate.</summary>
     public const string CanRejectFinanceProductionRate = "CanRejectFinanceProductionRate";
+    /// <summary>See the finance settings of a company and their history.</summary>
+    public const string CanViewFinanceSettings = "CanViewFinanceSettings";
+    /// <summary>Ask to change a finance setting or a close task of a company. Another person approves it.</summary>
+    public const string CanChangeFinanceSettings = "CanChangeFinanceSettings";
+    /// <summary>Approve a change of a finance setting another person asked for.</summary>
+    public const string CanApproveFinanceSettings = "CanApproveFinanceSettings";
+    /// <summary>Reject a change of a finance setting.</summary>
+    public const string CanRejectFinanceSettings = "CanRejectFinanceSettings";
     /// <summary>See the checks, signatures and history of the month close.</summary>
     public const string CanViewFinanceClose = "CanViewFinanceClose";
     /// <summary>Sign a task of the month close with its evidence.</summary>
@@ -3036,6 +3044,10 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanCreateFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanApproveFinanceProductionRate);
         addPermission(PermissionModules.Finance, "Ledger Production Rates", PermissionKeys.CanRejectFinanceProductionRate);
+        addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanViewFinanceSettings);
+        addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanChangeFinanceSettings);
+        addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanApproveFinanceSettings);
+        addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanRejectFinanceSettings);
         addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanViewFinanceClose);
         addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanSignFinanceCloseTask);
         addPermission(PermissionModules.Finance, "Ledger Month Close", PermissionKeys.CanPostFinanceRevaluation);

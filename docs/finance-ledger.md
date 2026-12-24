@@ -211,6 +211,22 @@ year needs the next year to be open. An area whose accounts hold money, such as 
 loss leaves the entry out. The first month of the new year cannot close before it. If the old year is opened and changed, prepare it again: only the
 difference moves. It cannot be reversed. Pack version 6 sets that use on 3100; a company from an older pack sets it on the accounts page.
 
+## Settings of a company
+`settings` returns what a company decides for itself, described by the server: group, name, explanation, the values it takes, the value in use and the usual one. The page draws itself from that.
+
+- **Second person** (`approval.<document>`), on by default: ledger entries, exchange rates, posting rules, labour and overhead rates, closing a month and opening one again. Off means the person who prepared the
+  document may approve it. Approving stays its own step with its own key, and the record shows both names. The value that counted **when the document was made** decides, so a waiting document keeps its rule.
+- **Bank payments, bank accounts of the company and bank details of suppliers have no switch.** They always need two people.
+- **Month close** (`close.<check>`): the month cannot close, a person may sign it with a reason, or not checked. A check that returns `AlwaysRight` is not offered: the month is over, earlier months, the moved profit and entries that wait.
+- **Own close tasks** come after the checks. Each may name the person who signs it. Stopping one leaves closed months as they were.
+- **Changing** one asks for a reason and another person. That rule has no switch. The person who asked may only withdraw. One change of a setting waits at a time.
+
+`FinanceSettingChanges` only grows: old value, new value, who asked, who decided and when. The value in use is the last approved one, else the default in code.
+
+### Adding a setting
+Implement `IFinanceSettingSource` and register it with `services.AddScoped<IFinanceSettingSource, MySettings>()`. Read it with `FinanceSettings.Value(db, companyId, key, standard, moment)`. For the second person of a
+document, add its key to `FinanceSecondPerson`, ask `FinanceSecondPerson.Refused` in the service, use `finance_ledger_second_person(company, key, moment)` in the database rule, and send `OwnMayApprove` with the document. A key never changes.
+
 ## What the database enforces
 
 `FinanceLedgerSchema` adds triggers, so these hold for any code or direct SQL: decided entries, lines and rates never change; nothing is deleted; an
@@ -219,6 +235,7 @@ the exact opposite; what a fact says and a decided rule never change; an automat
 and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, joins posted items of one name on one account in an open month, never takes
 more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
+`FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
 
 ## Permissions
 
@@ -235,6 +252,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
+| Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Facts | `CanViewFinanceWaitingEvents`, `CanRetryFinanceWaitingEvent`, `CanDismissFinanceWaitingEvent` |

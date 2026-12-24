@@ -164,6 +164,8 @@ public class CloseFinanceAccountRequest { public int Version { get; set; } }
 
 public class FinanceRateDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public FinanceOptionDto BaseCurrency { get; set; }
     public FinanceOptionDto QuoteCurrency { get; set; }
@@ -203,6 +205,8 @@ public class FinanceEntrySummaryDto
 
 public class FinanceEntryDto : FinanceEntrySummaryDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public string DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string DecisionReason { get; set; }
