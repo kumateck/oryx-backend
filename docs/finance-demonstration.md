@@ -7,7 +7,7 @@ All names and figures are invented. Say at the start: this is a preview, not off
 
 | Scene | State |
 | --- | --- |
-| 1 to 4, 6 to 9 | Run on a practice company with the sample story. No spreadsheet |
+| 1 to 4, 6 to 9 | **Rehearsed** on the real screens and API, on a new practice company with the sample story. No spreadsheet. Every figure below was read from the pages |
 | 5. Month closed | **Not rehearsed.** Month close is a separate part. Leave the scene out until it is delivered |
 | 1, 2 and 4 from the daily screens | **Not rehearsed.** The connection to daily work is a separate part. Until then the sample story stands in for the store, quality and dispatch screens |
 
@@ -15,11 +15,11 @@ All names and figures are invented. Say at the start: this is a preview, not off
 
 1. Use a demonstration database, never the customer's. Start the API with `FinanceLedger__Enabled=true`.
 2. The presenter needs the view keys of the finance ledger, `CanCreateFinanceCompany`, `CanLoadFinanceSampleData` and `CanResetFinancePracticeCompany`.
-3. **Ledger companies**, New company: a name, Ghana, Pharmaceutical manufacturer, US dollar, a financial year that starts in January of this year or the last.
-4. **Company setup**, Practice: load the sample story. Wait until **Waiting facts** is empty.
-5. Open **Financial statements**, trial balance, at 28 February. Bank must be 14,336.00. If not, reset and load again.
+3. **Ledger companies**, New practice company: a name, Ghana, Pharmaceutical manufacturer, US dollar, a financial year that starts in January of this year or the last.
+4. **Company setup**, Practice, Add the sample story: choose Ghanaian Cedi as the other currency. Wait until **Waiting facts** says that nothing is waiting.
+5. Open **Financial statements**, trial balance, at 28 February. Bank must be 14,336.00. If not, start over.
 
-To start over: Company setup, Practice, Reset, then load again.
+To start over: Company setup, Practice, Reset company, then add the sample story again.
 
 ## The scenes
 
