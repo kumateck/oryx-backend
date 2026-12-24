@@ -2409,6 +2409,405 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanViewFinanceFacilities",
+    "name": "Can View Finance Facilities",
+    "description": "Allows the user to  view finance facilities."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanCreateFinanceFacility",
+    "name": "Can Create Finance Facility",
+    "description": "Allows the user to  create finance facility."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanEditFinanceFacilityLimit",
+    "name": "Can Edit Finance Facility Limit",
+    "description": "Allows the user to  edit finance facility limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanApproveFinanceFacilityLimit",
+    "name": "Can Approve Finance Facility Limit",
+    "description": "Allows the user to  approve finance facility limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanRejectFinanceFacilityLimit",
+    "name": "Can Reject Finance Facility Limit",
+    "description": "Allows the user to  reject finance facility limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Bank Facilities",
+    "key": "CanCloseFinanceFacility",
+    "name": "Can Close Finance Facility",
+    "description": "Allows the user to  close finance facility."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanViewFinanceLoans",
+    "name": "Can View Finance Loans",
+    "description": "Allows the user to  view finance loans."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanCreateFinanceLoan",
+    "name": "Can Create Finance Loan",
+    "description": "Allows the user to  create finance loan."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanApproveFinanceLoan",
+    "name": "Can Approve Finance Loan",
+    "description": "Allows the user to  approve finance loan."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanRejectFinanceLoan",
+    "name": "Can Reject Finance Loan",
+    "description": "Allows the user to  reject finance loan."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanEditFinanceLoanTerms",
+    "name": "Can Edit Finance Loan Terms",
+    "description": "Allows the user to  edit finance loan terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanApproveFinanceLoanTerms",
+    "name": "Can Approve Finance Loan Terms",
+    "description": "Allows the user to  approve finance loan terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanRejectFinanceLoanTerms",
+    "name": "Can Reject Finance Loan Terms",
+    "description": "Allows the user to  reject finance loan terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanCloseFinanceLoan",
+    "name": "Can Close Finance Loan",
+    "description": "Allows the user to  close finance loan."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanRecordFinanceLoanDrawing",
+    "name": "Can Record Finance Loan Drawing",
+    "description": "Allows the user to  record finance loan drawing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanCreateFinanceLoanRepayment",
+    "name": "Can Create Finance Loan Repayment",
+    "description": "Allows the user to  create finance loan repayment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Loans",
+    "key": "CanPostFinanceLoanInterest",
+    "name": "Can Post Finance Loan Interest",
+    "description": "Allows the user to  post finance loan interest."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanViewFinanceTradeCredits",
+    "name": "Can View Finance Trade Credits",
+    "description": "Allows the user to  view finance trade credits."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanCreateFinanceTradeCredit",
+    "name": "Can Create Finance Trade Credit",
+    "description": "Allows the user to  create finance trade credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanApproveFinanceTradeCredit",
+    "name": "Can Approve Finance Trade Credit",
+    "description": "Allows the user to  approve finance trade credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanRejectFinanceTradeCredit",
+    "name": "Can Reject Finance Trade Credit",
+    "description": "Allows the user to  reject finance trade credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanEditFinanceTradeCreditTerms",
+    "name": "Can Edit Finance Trade Credit Terms",
+    "description": "Allows the user to  edit finance trade credit terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanApproveFinanceTradeCreditTerms",
+    "name": "Can Approve Finance Trade Credit Terms",
+    "description": "Allows the user to  approve finance trade credit terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanRejectFinanceTradeCreditTerms",
+    "name": "Can Reject Finance Trade Credit Terms",
+    "description": "Allows the user to  reject finance trade credit terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanCloseFinanceTradeCredit",
+    "name": "Can Close Finance Trade Credit",
+    "description": "Allows the user to  close finance trade credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanRecordFinanceTradeCreditBankStep",
+    "name": "Can Record Finance Trade Credit Bank Step",
+    "description": "Allows the user to  record finance trade credit bank step."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanReceiveFinanceTradeDocuments",
+    "name": "Can Receive Finance Trade Documents",
+    "description": "Allows the user to  receive finance trade documents."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanAcceptFinanceTradeDocuments",
+    "name": "Can Accept Finance Trade Documents",
+    "description": "Allows the user to  accept finance trade documents."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanAcceptFinanceTradeDocumentDifferences",
+    "name": "Can Accept Finance Trade Document Differences",
+    "description": "Allows the user to  accept finance trade document differences."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanRefuseFinanceTradeDocuments",
+    "name": "Can Refuse Finance Trade Documents",
+    "description": "Allows the user to  refuse finance trade documents."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Trade Credit",
+    "key": "CanCreateFinanceTradeDocumentPayment",
+    "name": "Can Create Finance Trade Document Payment",
+    "description": "Allows the user to  create finance trade document payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanViewFinanceGuarantees",
+    "name": "Can View Finance Guarantees",
+    "description": "Allows the user to  view finance guarantees."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanCreateFinanceGuarantee",
+    "name": "Can Create Finance Guarantee",
+    "description": "Allows the user to  create finance guarantee."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanApproveFinanceGuarantee",
+    "name": "Can Approve Finance Guarantee",
+    "description": "Allows the user to  approve finance guarantee."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanRejectFinanceGuarantee",
+    "name": "Can Reject Finance Guarantee",
+    "description": "Allows the user to  reject finance guarantee."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanEditFinanceGuaranteeTerms",
+    "name": "Can Edit Finance Guarantee Terms",
+    "description": "Allows the user to  edit finance guarantee terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanApproveFinanceGuaranteeTerms",
+    "name": "Can Approve Finance Guarantee Terms",
+    "description": "Allows the user to  approve finance guarantee terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanRejectFinanceGuaranteeTerms",
+    "name": "Can Reject Finance Guarantee Terms",
+    "description": "Allows the user to  reject finance guarantee terms."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanCloseFinanceGuarantee",
+    "name": "Can Close Finance Guarantee",
+    "description": "Allows the user to  close finance guarantee."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanRecordFinanceGuaranteeBankStep",
+    "name": "Can Record Finance Guarantee Bank Step",
+    "description": "Allows the user to  record finance guarantee bank step."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Guarantees",
+    "key": "CanCreateFinanceGuaranteeCall",
+    "name": "Can Create Finance Guarantee Call",
+    "description": "Allows the user to  create finance guarantee call."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanCreateFinanceBankFee",
+    "name": "Can Create Finance Bank Fee",
+    "description": "Allows the user to  create finance bank fee."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanCreateFinanceMarginPayment",
+    "name": "Can Create Finance Margin Payment",
+    "description": "Allows the user to  create finance margin payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanRecordFinanceMarginReturn",
+    "name": "Can Record Finance Margin Return",
+    "description": "Allows the user to  record finance margin return."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanViewFinanceFundingPayments",
+    "name": "Can View Finance Funding Payments",
+    "description": "Allows the user to  view finance funding payments."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanApproveFinanceFundingPayment",
+    "name": "Can Approve Finance Funding Payment",
+    "description": "Allows the user to  approve finance funding payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Payments",
+    "key": "CanRejectFinanceFundingPayment",
+    "name": "Can Reject Finance Funding Payment",
+    "description": "Allows the user to  reject finance funding payment."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanViewFinanceFundingDue",
+    "name": "Can View Finance Funding Due",
+    "description": "Allows the user to  view finance funding due."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanViewFinanceFundingProof",
+    "name": "Can View Finance Funding Proof",
+    "description": "Allows the user to  view finance funding proof."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanViewFinanceCovenants",
+    "name": "Can View Finance Covenants",
+    "description": "Allows the user to  view finance covenants."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanCreateFinanceCovenant",
+    "name": "Can Create Finance Covenant",
+    "description": "Allows the user to  create finance covenant."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanConfirmFinanceCovenantTest",
+    "name": "Can Confirm Finance Covenant Test",
+    "description": "Allows the user to  confirm finance covenant test."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanEndFinanceCovenant",
+    "name": "Can End Finance Covenant",
+    "description": "Allows the user to  end finance covenant."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanViewFinanceFundingSettings",
+    "name": "Can View Finance Funding Settings",
+    "description": "Allows the user to  view finance funding settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanEditFinanceFundingSettings",
+    "name": "Can Edit Finance Funding Settings",
+    "description": "Allows the user to  edit finance funding settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanApproveFinanceFundingSettings",
+    "name": "Can Approve Finance Funding Settings",
+    "description": "Allows the user to  approve finance funding settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Funding Control",
+    "key": "CanRejectFinanceFundingSettings",
+    "name": "Can Reject Finance Funding Settings",
+    "description": "Allows the user to  reject finance funding settings."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Companies",
     "key": "CanLoadFinanceSampleData",
     "name": "Can Load Finance Sample Data",
