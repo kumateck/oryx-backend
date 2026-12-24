@@ -26,6 +26,8 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     private static readonly SemaphoreSlim OneAtATime = new(1);
     private readonly string admin = Environment.GetEnvironmentVariable(FinanceLedgerPostgresFactAttribute.Variable);
     private readonly string name = "oryx_ledger_" + Guid.NewGuid().ToString("N");
+    /// <summary>The newest migration of the ledger. Change it here only, when a migration touches the ledger tables again; its name must contain "_AddFinance".</summary>
+    public const string Newest = "_AddFinanceBudgets";
     public string Connection { get; private set; }
     public DbContextOptions<ApplicationDbContext> Options { get; private set; }
 
@@ -41,7 +43,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         await OneAtATime.WaitAsync();
         try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
-            DROP TABLE "FinancePayrolls", "FinancePayItems", "FinancePayDepartments", "FinancePayrollGroupChanges", "FinanceStaffProvisions", "FinanceAssetRules", "FinanceAssetClasses", "FinanceAssets", "FinanceAssetTerms", "FinanceAssetChanges", "FinanceAssetMoves", "FinanceAssetRuns", "FinanceAssetTaxItems", "FinanceAssetTaxYears", "FinanceAssetCounts", "FinanceAssetCountLines", "FinanceLeases", "FinanceLeaseTerms", "FinanceLeaseChanges", "FinanceLeaseMoves", "FinanceExpenseMoves", "FinancePrepaidCosts", "FinanceExpenseLines", "FinanceExpenseDocuments", "FinanceExpenseReceipts", "FinancePettyCashBoxes", "FinanceProjects", "FinanceTravelAllowances", "FinanceExpenseSettings", "FinanceExpenseCategories", "FinanceMoneyRequests", "FinancePaymentFileSetups", "FinancePaymentSettings", "FinanceBankReconciliations", "FinanceBankMatchLines", "FinanceBankMatches", "FinanceBankStatementLines", "FinanceBankStatements", "FinanceReceipts", "FinancePaymentItems", "FinancePayments", "FinancePaymentRuns", "FinancePaymentHolds", "FinancePartyBankDetails", "FinanceBankAccounts", "FinanceTaxReturnLines", "FinanceTaxPayments", "FinanceTaxReturns", "FinanceIncomeTaxPapers", "FinanceTaxLines", "FinanceTaxCodes", "FinanceTaxParties", "FinanceTaxAccountLabels", "FinanceSettingChanges", "FinanceCloseSignatures", "FinancePeriodClosings", "FinancePeriodReopenings", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
+            DROP TABLE "FinanceCommitments", "FinanceBudgetRules", "FinanceBudgetLines", "FinanceBudgets", "FinancePayrolls", "FinancePayItems", "FinancePayDepartments", "FinancePayrollGroupChanges", "FinanceStaffProvisions", "FinanceAssetRules", "FinanceAssetClasses", "FinanceAssets", "FinanceAssetTerms", "FinanceAssetChanges", "FinanceAssetMoves", "FinanceAssetRuns", "FinanceAssetTaxItems", "FinanceAssetTaxYears", "FinanceAssetCounts", "FinanceAssetCountLines", "FinanceLeases", "FinanceLeaseTerms", "FinanceLeaseChanges", "FinanceLeaseMoves", "FinanceExpenseMoves", "FinancePrepaidCosts", "FinanceExpenseLines", "FinanceExpenseDocuments", "FinanceExpenseReceipts", "FinancePettyCashBoxes", "FinanceProjects", "FinanceTravelAllowances", "FinanceExpenseSettings", "FinanceExpenseCategories", "FinanceMoneyRequests", "FinancePaymentFileSetups", "FinancePaymentSettings", "FinanceBankReconciliations", "FinanceBankMatchLines", "FinanceBankMatches", "FinanceBankStatementLines", "FinanceBankStatements", "FinanceReceipts", "FinancePaymentItems", "FinancePayments", "FinancePaymentRuns", "FinancePaymentHolds", "FinancePartyBankDetails", "FinanceBankAccounts", "FinanceTaxReturnLines", "FinanceTaxPayments", "FinanceTaxReturns", "FinanceIncomeTaxPapers", "FinanceTaxLines", "FinanceTaxCodes", "FinanceTaxParties", "FinanceTaxAccountLabels", "FinanceSettingChanges", "FinanceCloseSignatures", "FinancePeriodClosings", "FinancePeriodReopenings", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceCostCentres", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
             """);
         await Migrate(db, up: true);
@@ -50,10 +52,10 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     public static async Task Migrate(ApplicationDbContext db, bool up)
     {
         var migrations = db.Database.GetMigrations().ToList();
-        // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
+        // From the first ledger migration to the newest one.
         // Migrations of other modules between them are left out: the model this database was made from already has them.
         var first = migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger"));
-        var last = migrations.FindIndex(id => id.EndsWith("_AddFinanceTaxBankAndOperations"));
+        var last = migrations.FindIndex(id => id.EndsWith(Newest));
         var steps = Enumerable.Range(first, last - first + 1).Where(index => migrations[index].Contains("_AddFinance"));
         var migrator = db.GetService<IMigrator>();
         foreach (var index in up ? steps : steps.Reverse())
