@@ -90,9 +90,16 @@ public class FinanceBudgetRule
     public FinanceBudgetBasis Basis { get; set; }
     /// <summary>How far over the budget is still accepted.</summary>
     public decimal TolerancePercent { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; }
+    /// <summary>Only an approved rule counts.</summary>
+    public FinanceDecision Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid CreatedById { get; set; }
     public User CreatedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public Guid? DecidedById { get; set; }
+    public User DecidedBy { get; set; }
+    [StringLength(500)] public string DecisionReason { get; set; }
 }
 
 public enum FinanceBudgetAction { Nothing, Warn, Stop }

@@ -120,6 +120,8 @@ public sealed partial class FinanceBankMatching(ApplicationDbContext db, Finance
             if (line.Order == 0) return Error.Validation("FinanceLedger.BankLine", "This is the balance before the first statement. Match it with the entry that brought the bank balance into the ledger.");
             if (line.Amount > 0 != (request.Kind == FinanceBankCostKind.InterestReceived))
                 return Error.Validation("FinanceLedger.BankCost", line.Amount > 0 ? "Money came in on this line, so it can only be interest received." : "Money went out on this line, so it is a charge or interest paid.");
+            if (request.CostCentreId is { } centre && !await db.FinanceCostCentres.AnyAsync(item => item.Id == centre && item.CompanyId == companyId && item.ClosedAt == null))
+                return Error.Validation("FinanceLedger.CostCentre", "Choose an open cost centre of this company.");
             var type = request.Kind switch { FinanceBankCostKind.Charge => FinanceEventType.BankCharged, FinanceBankCostKind.InterestReceived => FinanceEventType.BankInterestReceived, _ => FinanceEventType.BankInterestPaid };
             // When an earlier entry of this line was reversed, the line can be posted again; the number keeps the two facts apart.
             var start = $"bankline:{lineId}";
@@ -128,7 +130,7 @@ public sealed partial class FinanceBankMatching(ApplicationDbContext db, Finance
             {
                 CompanyId = companyId, Type = type, SourceKey = turn == 0 ? start : $"{start}:{turn + 1}", EffectKey = turn == 0 ? start : $"{start}:{turn + 1}", Date = line.Date, CreatedById = actor, Reference = line.Reference?.Length > 100 ? line.Reference[..100] : line.Reference,
                 Description = $"{(request.Kind switch { FinanceBankCostKind.Charge => "Bank charge", FinanceBankCostKind.InterestReceived => "Interest received", _ => "Interest paid" })}, {bank.Name}", BankAccountId = bank.Id,
-                Amounts = [new() { Name = "value", Amount = Math.Abs(line.Amount), CurrencyId = bank.CurrencyId }],
+                Amounts = [new() { Name = "value", Amount = Math.Abs(line.Amount), CurrencyId = bank.CurrencyId, CostCentreId = request.CostCentreId }],
             };
             if (await FinancePayments.Posted(events, fact) is { } refused) return refused;
             return await FinanceBankBooks.MatchPosted(db, bank, lineId, [fact.Id], actor) is { } unmatched ? unmatched : fact.Id;

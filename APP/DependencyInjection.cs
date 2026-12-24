@@ -122,6 +122,10 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceStockValues>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceProductionRates>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceCostCentres>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgets>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgetFigures>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgetControl>();
+        services.AddScoped<APP.Services.FinanceLedger.IFinanceSettingSource, APP.Services.FinanceLedger.FinanceBudgetSettings>();
         APP.Services.FinanceLedger.FinanceCloseChecks.Add(services);
         services.AddScoped<APP.Services.FinanceLedger.FinanceTaxCodes>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceTaxes>();

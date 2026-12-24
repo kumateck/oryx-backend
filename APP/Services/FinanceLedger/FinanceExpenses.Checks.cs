@@ -174,6 +174,7 @@ public sealed partial class FinanceExpenses
         var categories = await db.FinanceExpenseCategories.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).Select(item => item.Id).ToListAsync();
         var projects = await db.FinanceProjects.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).Select(item => item.Id).ToListAsync();
         var currencies = await db.Currencies.Select(item => item.Id).ToListAsync();
+        var centres = await db.FinanceCostCentres.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).Select(item => item.Id).ToListAsync();
         foreach (var item in given)
         {
             var order = document.Lines.Count + 1;
@@ -182,9 +183,10 @@ public sealed partial class FinanceExpenses
             if (date > today || date.Year < 2000) return Line("choose the day of the cost, not after today.");
             if (!categories.Contains(item.CategoryId)) return Line("choose the type of expense.");
             if (item.ProjectId is { } project && !projects.Contains(project)) return Line("choose an open project.");
+            if (item.CostCentreId is { } centre && !centres.Contains(centre)) return Line("choose an open cost centre.");
             var line = new FinanceExpenseLine
             {
-                Id = Guid.NewGuid(), CompanyId = companyId, DocumentId = document.Id, Order = order, Date = date, CategoryId = item.CategoryId, ProjectId = item.ProjectId, Description = Text(item.Description),
+                Id = Guid.NewGuid(), CompanyId = companyId, DocumentId = document.Id, Order = order, Date = date, CategoryId = item.CategoryId, ProjectId = item.ProjectId, CostCentreId = item.CostCentreId, Description = Text(item.Description),
                 CurrencyId = currency ?? item.CurrencyId ?? Guid.Empty, Amount = item.Amount, Merchant = Text(item.Merchant), ReceiptNumber = Text(item.ReceiptNumber), ReceiptId = item.ReceiptId, NoReceiptReason = item.ReceiptId is null ? Text(item.NoReceiptReason) : null,
             };
             if (line.Description is null || line.Description.Length > 300) return Line("say what it was, within 300 characters.");

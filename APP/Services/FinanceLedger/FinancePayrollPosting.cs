@@ -33,7 +33,7 @@ internal sealed class FinancePayrollPosting(ApplicationDbContext db, FinanceLedg
         return amounts.Select((item, index) => (FinanceEventAmount)new FinanceCostedAmount
         {
             Name = item.Name, CurrencyId = item.CurrencyId, Amount = item.Amount, Ledger = worth[index], RateId = rate.Value.Rate?.Id, AccountId = item.AccountId, PartyKey = item.PartyKey, PartyName = item.PartyName,
-            DueDate = item.DueDate, Note = item.Note,
+            DueDate = item.DueDate, Note = item.Note, CostCentreId = item.CostCentreId,
         }).Where(item => ((FinanceCostedAmount)item).Ledger != 0).ToList();
     }
 

@@ -311,7 +311,11 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         Good(await Matching(m => m.Match(id, bank, new() { RequestId = Guid.NewGuid(), StatementLineIds = [free[0].Line.Id], EntryLineIds = free[0].Candidates[0].Ids }, Books.Maker)));
         Assert.Contains("must still be matched", (await Report(id, bank, Ago(2))).Blocked);
         Refused(await Matching(m => m.PostCost(id, free[1].Line.Id, new() { Kind = FinanceBankCostKind.InterestReceived }, Books.Maker)), "FinanceLedger.BankCost");
-        Good(await Matching(m => m.PostCost(id, free[1].Line.Id, new() { Kind = FinanceBankCostKind.Charge }, Books.Maker)));
+        Guid centre, foreign;
+        await using (var db = Books.Open()) (centre, foreign) = (Good(await new FinanceCostCentres(db).Create(id, new() { Code = "FIN", Name = "Finance" }, Books.Maker)), Good(await new FinanceCostCentres(db).Create(Books.Company, new() { Code = "FIN", Name = "Finance" }, Books.Maker)));
+        Refused(await Matching(m => m.PostCost(id, free[1].Line.Id, new() { Kind = FinanceBankCostKind.Charge, CostCentreId = foreign }, Books.Maker)), "FinanceLedger.CostCentre");
+        var charge = Good(await Matching(m => m.PostCost(id, free[1].Line.Id, new() { Kind = FinanceBankCostKind.Charge, CostCentreId = centre }, Books.Maker)));
+        await using (var db = Books.Open()) Assert.Equal([5m], await db.FinanceEntryLines.Where(line => line.Entry.EventId == charge && line.CostCentreId == centre && line.Account.Type == FinanceAccountType.Expense).Select(line => line.Debit).ToListAsync());
         Good(await Matching(m => m.PostCost(id, free[3].Line.Id, new() { Kind = FinanceBankCostKind.InterestReceived }, Books.Maker)));
         Assert.Empty(await Free(id, bank));
 

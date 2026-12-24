@@ -223,11 +223,13 @@ public sealed class FinancePayrolls(ApplicationDbContext db, FinanceEvents event
     private async Task<Guid> Post(FinancePayroll payroll, Guid actor)
     {
         var key = $"payroll:{payroll.Id}";
+        var departments = payroll.Costs.Select(cost => cost.DepartmentId).OfType<Guid>().Distinct().ToList();
+        var centres = await db.FinanceCostCentres.Where(item => item.CompanyId == payroll.CompanyId && item.ClosedAt == null && item.DepartmentId != null && departments.Contains(item.DepartmentId.Value)).ToDictionaryAsync(item => item.DepartmentId!.Value, item => item.Id);
         var fact = new FinanceEvent
         {
             Id = Guid.NewGuid(), CompanyId = payroll.CompanyId, Type = FinanceEventType.PayrollApproved, SourceKey = key, EffectKey = key, Date = payroll.Date, Reference = payroll.Reference, CreatedById = actor,
             Description = $"Payroll {payroll.Reference}, {payroll.StaffGroup}, {payroll.PeriodStart:d MMMM yyyy} to {payroll.PeriodEnd:d MMMM yyyy}",
-            Amounts = payroll.Costs.Select(cost => new FinanceEventAmount { Name = FinancePayrollPosting.Cost, CurrencyId = payroll.CurrencyId, Amount = cost.Amount, AccountId = cost.AccountId, Note = Note(cost) })
+            Amounts = payroll.Costs.Select(cost => new FinanceEventAmount { Name = FinancePayrollPosting.Cost, CurrencyId = payroll.CurrencyId, Amount = cost.Amount, AccountId = cost.AccountId, Note = Note(cost), CostCentreId = cost.DepartmentId is { } department && centres.TryGetValue(department, out var centre) ? centre : null })
                 .Concat(payroll.Debts.Select(debt => new FinanceEventAmount
                 {
                     Name = FinanceEventTypes.PayrollDebts[debt.Use], CurrencyId = payroll.CurrencyId, Amount = debt.Amount, PartyKey = FinancePayrollPosting.PartyKey(debt.Use, debt.Body), PartyName = debt.Body, DueDate = debt.DueDate,

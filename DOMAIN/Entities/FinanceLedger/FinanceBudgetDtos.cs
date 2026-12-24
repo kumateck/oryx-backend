@@ -34,6 +34,8 @@ public class FinanceBudgetDto : FinanceBudgetSummaryDto
     /// <summary>The version it changes, whose totals stand beside the lines.</summary>
     public FinanceBudgetLinkDto BasedOn { get; set; }
     public List<FinanceBudgetLineDto> Lines { get; set; } = [];
+    /// <summary>Lines of the version it changes that this one no longer has.</summary>
+    public List<FinanceBudgetLineDto> Removed { get; set; } = [];
     public List<FinanceBudgetMoveDto> Moves { get; set; } = [];
 }
 
@@ -218,8 +220,16 @@ public class FinanceBudgetRuleDto
     public FinanceBudgetAction Action { get; set; }
     public FinanceBudgetBasis Basis { get; set; }
     public decimal TolerancePercent { get; set; }
+    public string Reason { get; set; }
+    public FinanceDecision Status { get; set; }
+    public Guid CreatedById { get; set; }
     public string CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>The company switched the second person off for these rules.</summary>
+    public bool OwnMayApprove { get; set; }
+    public string DecidedBy { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionReason { get; set; }
 }
 
 public class SetFinanceBudgetRuleRequest
@@ -229,6 +239,8 @@ public class SetFinanceBudgetRuleRequest
     public FinanceBudgetAction Action { get; set; }
     public FinanceBudgetBasis Basis { get; set; }
     public decimal TolerancePercent { get; set; }
+    /// <summary>Why the rule changes. Always needed.</summary>
+    public string Reason { get; set; }
 }
 
 public class FinanceCommitmentDto

@@ -2367,6 +2367,174 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Cost Centres",
+    "key": "CanViewFinanceCostCentres",
+    "name": "Can View Finance Cost Centres",
+    "description": "Allows the user to  view finance cost centres."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Cost Centres",
+    "key": "CanCreateFinanceCostCentre",
+    "name": "Can Create Finance Cost Centre",
+    "description": "Allows the user to  create finance cost centre."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Cost Centres",
+    "key": "CanEditFinanceCostCentre",
+    "name": "Can Edit Finance Cost Centre",
+    "description": "Allows the user to  edit finance cost centre."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanViewFinanceBudgets",
+    "name": "Can View Finance Budgets",
+    "description": "Allows the user to  view finance budgets."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanViewFinanceOwnBudget",
+    "name": "Can View Finance Own Budget",
+    "description": "Allows the user to  view finance own budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanCreateFinanceBudget",
+    "name": "Can Create Finance Budget",
+    "description": "Allows the user to  create finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanEditFinanceBudget",
+    "name": "Can Edit Finance Budget",
+    "description": "Allows the user to  edit finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanImportFinanceBudget",
+    "name": "Can Import Finance Budget",
+    "description": "Allows the user to  import finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanExportFinanceBudget",
+    "name": "Can Export Finance Budget",
+    "description": "Allows the user to  export finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanSubmitFinanceBudget",
+    "name": "Can Submit Finance Budget",
+    "description": "Allows the user to  submit finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanApproveFinanceBudget",
+    "name": "Can Approve Finance Budget",
+    "description": "Allows the user to  approve finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanRejectFinanceBudget",
+    "name": "Can Reject Finance Budget",
+    "description": "Allows the user to  reject finance budget."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanCreateFinanceBudgetTransfer",
+    "name": "Can Create Finance Budget Transfer",
+    "description": "Allows the user to  create finance budget transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanApproveFinanceBudgetTransfer",
+    "name": "Can Approve Finance Budget Transfer",
+    "description": "Allows the user to  approve finance budget transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanRejectFinanceBudgetTransfer",
+    "name": "Can Reject Finance Budget Transfer",
+    "description": "Allows the user to  reject finance budget transfer."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanCreateFinanceForecast",
+    "name": "Can Create Finance Forecast",
+    "description": "Allows the user to  create finance forecast."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanEditFinanceForecast",
+    "name": "Can Edit Finance Forecast",
+    "description": "Allows the user to  edit finance forecast."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanSubmitFinanceForecast",
+    "name": "Can Submit Finance Forecast",
+    "description": "Allows the user to  submit finance forecast."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanApproveFinanceForecast",
+    "name": "Can Approve Finance Forecast",
+    "description": "Allows the user to  approve finance forecast."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanRejectFinanceForecast",
+    "name": "Can Reject Finance Forecast",
+    "description": "Allows the user to  reject finance forecast."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanEditFinanceBudgetRules",
+    "name": "Can Edit Finance Budget Rules",
+    "description": "Allows the user to  edit finance budget rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanApproveFinanceBudgetRules",
+    "name": "Can Approve Finance Budget Rules",
+    "description": "Allows the user to  approve finance budget rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanRejectFinanceBudgetRules",
+    "name": "Can Reject Finance Budget Rules",
+    "description": "Allows the user to  reject finance budget rules."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Budgets",
+    "key": "CanApproveFinanceOverBudget",
+    "name": "Can Approve Finance Over Budget",
+    "description": "Allows the user to  approve finance over budget."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Settings",
     "key": "CanViewFinanceSettings",
     "name": "Can View Finance Settings",

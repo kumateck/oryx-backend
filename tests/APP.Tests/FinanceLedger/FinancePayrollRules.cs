@@ -285,6 +285,19 @@ public abstract class FinancePayrollRules : FinancePayrollBase
         await Agrees(id, MonthEnd, End);
     }
 
+    /// <summary>The cost of one department names its cost centre. A joined group names none, because it is more than one.</summary>
+    protected async Task The_cost_of_a_department_goes_to_its_cost_centre()
+    {
+        var (id, run, places, _) = await ReadyRun();
+        await using (var db = Books.Open()) Good(await new FinanceCostCentres(db).Create(id, new() { Code = "QC", Name = "Quality", DepartmentId = places[1] }, Books.Maker));
+        var made = await Approve(id, Good(await Payrolls(p => p.ImportRun(id, Import(run), Books.Maker))));
+        var lines = Good(await Books.Ledger(l => l.Entry(id, made.Entry.Id, Books.Maker))).Lines;
+        var own = made.Costs.SingleOrDefault(item => item.Department == Quality);
+        Assert.Equal(own is null ? [] : new[] { "QC Quality" }, lines.Where(line => line.CostCentre is not null).Select(line => line.CostCentre));
+        if (own is not null) Assert.Equal(own.Amount, lines.Single(line => line.CostCentre is not null).CurrencyAmount);
+        await Agrees(id, MonthEnd, End);
+    }
+
     /// <summary>PY4, for a run, a sheet and a form sent twice.</summary>
     protected async Task The_same_payroll_never_posts_twice()
     {

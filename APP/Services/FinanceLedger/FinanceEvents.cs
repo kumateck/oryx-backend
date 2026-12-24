@@ -172,7 +172,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                     lines.Add(new FinanceSettledLine
                     {
                         AccountId = account.Id, Side = known.Amount > 0 ? line.Side : line.Side == FinanceSide.Debit ? FinanceSide.Credit : FinanceSide.Debit,
-                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note,
+                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note, CostCentreId = holds ? null : known.CostCentreId,
                     });
                 else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left, Note = amount.Note, CostCentreId = holds ? null : amount.CostCentreId });
                 foreach (var item in lines.Skip(from).Where(_ => holds)) (item.PartyId, item.Document, item.DueDate) = (partyId, fact.Reference, amount.DueDate ?? fact.DueDate);

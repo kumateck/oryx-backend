@@ -33,6 +33,8 @@ public class SaveFinanceExpenseLineRequest
     public DateOnly Date { get; set; }
     public Guid CategoryId { get; set; }
     public Guid? ProjectId { get; set; }
+    /// <summary>The part of the company it is for. Empty takes the one of the person's department.</summary>
+    public Guid? CostCentreId { get; set; }
     public string Description { get; set; }
     public Guid? CurrencyId { get; set; }
     /// <summary>Not read for an allowance: ORYX works it out from the days.</summary>
@@ -154,6 +156,8 @@ public class FinanceExpenseLineDto
     public string Category { get; set; }
     public Guid? ProjectId { get; set; }
     public string Project { get; set; }
+    public Guid? CostCentreId { get; set; }
+    public string CostCentre { get; set; }
     public string Description { get; set; }
     public FinanceOptionDto Currency { get; set; }
     public decimal Amount { get; set; }
@@ -283,6 +287,7 @@ public class FinanceExpenseChoicesDto
     public List<FinanceExpenseCategoryDto> Categories { get; set; } = [];
     public List<FinanceTravelAllowanceDto> Allowances { get; set; } = [];
     public List<FinanceOptionDto> Projects { get; set; } = [];
+    public List<FinanceOptionDto> CostCentres { get; set; } = [];
     /// <summary>The employee record of the person signed in. Empty when there is none.</summary>
     public FinanceOptionDto Me { get; set; }
     public EmployeeLevel? MyLevel { get; set; }

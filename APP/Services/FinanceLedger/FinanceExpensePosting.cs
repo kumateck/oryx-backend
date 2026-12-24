@@ -20,6 +20,9 @@ internal sealed record FinanceExpensePlan(List<FinanceEventAmount> Amounts, List
 /// </summary>
 internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedgerService ledger, FinanceCompany company)
 {
+    /// <summary>The cost centre of the department of the person a document is for. A line without its own takes it.</summary>
+    private Guid? home;
+
     /// <summary>The kinds whose documents ORYX values itself.</summary>
     public static bool Handles(FinanceEventType type) => type is >= FinanceEventType.StaffClaimApproved and <= FinanceEventType.ProjectFinished and not FinanceEventType.StaffClaimPaid;
 
@@ -33,9 +36,10 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             return await Used(prepaid, number);
         if (fact.SourceKey.Split(':') is not ["expense", var key] || !Guid.TryParse(key, out var id)) return FinanceExpensePlan.None;
         var document = await db.FinanceExpenseDocuments.AsNoTracking().Include(row => row.Lines.OrderBy(line => line.Order)).ThenInclude(line => line.Category)
-            .Include(row => row.Box).Include(row => row.Project).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
+            .Include(row => row.Box).Include(row => row.Project).Include(row => row.Employee).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
         if (document is null) return FinanceExpensePlan.None;
         if (document.Status != FinanceExpenseStatus.Approved) return Wait("The document behind it is not approved.");
+        home = await FinanceCostCentres.OfDepartment(db, company.Id, document.Employee?.DepartmentId);
         return document.Kind switch
         {
             FinanceExpenseKind.Claim => await Claim(document, fact.Date),
@@ -176,7 +180,7 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
     /// <summary>Makes a month of a prepaid cost an expense, or without a month all that is left. The parts of all months add up to the last cent.</summary>
     private async Task<Result<FinanceExpensePlan>> Used(Guid id, int? month)
     {
-        var item = await db.FinancePrepaidCosts.AsNoTracking().Include(row => row.Line).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
+        var item = await db.FinancePrepaidCosts.AsNoTracking().Include(row => row.Line).ThenInclude(line => line.Document).ThenInclude(document => document.Employee).FirstOrDefaultAsync(row => row.Id == id && row.CompanyId == company.Id);
         if (item is null) return Wait("The prepaid cost it is for was not found.");
         // What is left can still be ended by a document after a month was taken back, so nothing stays behind for ever.
         if (month is not null && item.StoppedAt is not null) return Wait("This prepaid cost was ended or corrected, so no month follows. Set this fact aside.");
@@ -185,7 +189,8 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
         if (month > 1 && used < PrepaidDue(total, item.Months, month.Value - 1, company.LedgerDecimals)) return Wait("An earlier month of this cost is not in the books yet.");
         var amount = month is { } number ? PrepaidDue(total, item.Months, number, company.LedgerDecimals) - used : left;
         if (amount <= 0) return Wait("Nothing is left of this prepaid cost. Set this fact aside.");
-        var plan = new FinanceExpensePlan([Known("value", company.LedgerCurrencyId, amount, amount, null, item.Line.AccountId, item.Line.Description)], []);
+        var plan = new FinanceExpensePlan([Known("value", company.LedgerCurrencyId, amount, amount, null, item.Line.AccountId, item.Line.Description,
+            item.Line.CostCentreId ?? await FinanceCostCentres.OfDepartment(db, company.Id, item.Line.Document.Employee?.DepartmentId))], []);
         Add(plan, PrepaidCost, item.Id, company.LedgerCurrencyId, -amount, -amount, item.LineId);
         if (item.Line.ProjectId is { } project) Add(plan, FinanceExpenseRegister.Project, project, company.LedgerCurrencyId, amount, amount, item.LineId, item.Line.AccountId);
         return plan;
@@ -217,7 +222,7 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
             if (share <= 0) continue;
             var spread = line.SpreadMonths > 0;
             var words = line.Description.Length > 300 ? line.Description[..300] : line.Description;
-            plan.Amounts.Add(Known(spread ? "prepaid" : "cost", line.CurrencyId, line.Amount, share, rateId, spread ? null : line.AccountId, words));
+            plan.Amounts.Add(Known(spread ? "prepaid" : "cost", line.CurrencyId, line.Amount, share, rateId, spread ? null : line.AccountId, words, spread ? null : line.CostCentreId ?? home));
             if (spread)
             {
                 var item = new FinancePrepaidCost { Id = Guid.NewGuid(), CompanyId = company.Id, LineId = line.Id, FirstMonth = line.SpreadFrom!.Value.AddDays(1 - line.SpreadFrom.Value.Day), Months = line.SpreadMonths!.Value };
@@ -264,8 +269,8 @@ internal sealed class FinanceExpensePosting(ApplicationDbContext db, FinanceLedg
 
     private decimal Round(decimal amount) => Math.Round(amount, company.LedgerDecimals, MidpointRounding.AwayFromZero);
 
-    private static FinanceCostedAmount Known(string name, Guid currency, decimal amount, decimal worth, Guid? rateId, Guid? accountId = null, string note = null) =>
-        new() { Name = name, CurrencyId = currency, Amount = amount, Ledger = worth, RateId = rateId, AccountId = accountId, Note = note };
+    private static FinanceCostedAmount Known(string name, Guid currency, decimal amount, decimal worth, Guid? rateId, Guid? accountId = null, string note = null, Guid? costCentreId = null) =>
+        new() { Name = name, CurrencyId = currency, Amount = amount, Ledger = worth, RateId = rateId, AccountId = accountId, Note = note, CostCentreId = costCentreId };
 
     private void Add(FinanceExpensePlan plan, FinanceExpenseRegister register, Guid item, Guid currency, decimal amount, decimal worth, Guid? line = null, Guid? account = null) => plan.Moves.Add(new()
     {

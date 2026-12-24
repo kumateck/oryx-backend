@@ -38,6 +38,7 @@ public class FinanceExpenseTests : FinanceExpenseRules, IAsyncLifetime
     [Fact] public Task Petty_cash() => A_petty_cash_box_never_holds_less_than_nothing_and_every_difference_is_explained();
     [Fact] public Task Cash_by_day() => Cash_must_be_in_the_box_on_the_day_it_is_spent();
     [Fact] public Task Bill_once() => A_bill_is_entered_once_and_owed_to_its_supplier();
+    [Fact] public Task Cost_centres() => Each_cost_brings_its_cost_centre_to_the_ledger();
     [Fact] public Task Paid_ahead() => A_cost_paid_ahead_becomes_an_expense_month_by_month_to_the_last_cent();
     [Fact] public Task Undo_an_end() => Undoing_the_end_of_a_prepaid_cost_starts_its_months_again();
     [Fact] public Task Undo_a_month() => A_month_that_is_taken_back_stops_the_plan_and_the_rest_can_be_ended();
@@ -188,6 +189,7 @@ public class FinanceExpensePostgresTests(FinanceLedgerDatabase database) : Finan
     [FinanceLedgerPostgresFact] public Task Petty_cash() => Run(A_petty_cash_box_never_holds_less_than_nothing_and_every_difference_is_explained);
     [FinanceLedgerPostgresFact] public Task Cash_by_day() => Run(Cash_must_be_in_the_box_on_the_day_it_is_spent);
     [FinanceLedgerPostgresFact] public Task Bill_once() => Run(A_bill_is_entered_once_and_owed_to_its_supplier);
+    [FinanceLedgerPostgresFact] public Task Cost_centres() => Run(Each_cost_brings_its_cost_centre_to_the_ledger);
     [FinanceLedgerPostgresFact] public Task Paid_ahead() => Run(A_cost_paid_ahead_becomes_an_expense_month_by_month_to_the_last_cent);
     [FinanceLedgerPostgresFact] public Task Undo_an_end() => Run(Undoing_the_end_of_a_prepaid_cost_starts_its_months_again);
     [FinanceLedgerPostgresFact] public Task Undo_a_month() => Run(A_month_that_is_taken_back_stops_the_plan_and_the_rest_can_be_ended);

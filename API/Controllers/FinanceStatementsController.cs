@@ -54,6 +54,6 @@ public class FinanceStatementsController(FinanceStatements statements) : Control
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetFinanceAccountMovements(Guid companyId, Guid id, [FromQuery, BindRequired] DateOnly to, [FromQuery] DateOnly? from = null,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? costCentreId = null, [FromQuery] bool withoutCostCentre = false) =>
-        Answer(await statements.Movements(companyId, id, from, to, page, pageSize, Actor, costCentreId, withoutCostCentre));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] Guid? costCentreId = null, [FromQuery] bool withoutCostCentre = false, [FromQuery] bool withoutYearTransfer = false) =>
+        Answer(await statements.Movements(companyId, id, from, to, page, pageSize, Actor, costCentreId, withoutCostCentre, withoutYearTransfer));
 }

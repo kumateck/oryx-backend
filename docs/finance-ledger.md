@@ -2,7 +2,7 @@
 
 The finance module so far ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, 8, 9 and 11): companies and their setup and settings, accounts, exchange rates, entries, reversals,
 the trial balance, the profit and loss, the balance sheet, open items, the value of stock and the cost of each batch, tax, payments, receipts and the bank, staff expenses, petty cash, service bills and projects,
-assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, cost centres and budgets, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -68,7 +68,7 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 practice company and the worker posts them. The pharmaceutical story is example 1 of the plan and must end in its exact balances.
 
 `POST companies/{id}/reset` removes every entry, match, batch, rate and fact of one practice company, and the names those facts brought, reopens its months and starts its
-numbers again. Accounts, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
+numbers again. Its budgets and held money go too. Accounts, cost centres, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
 
 ## Readiness check
 
@@ -93,6 +93,7 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Months of depreciation and of lease interest | | A month that is over has something to charge and is not posted |
 | Payroll setup | A pay item or department goes to a use without an account, or to a closed account | No pay items or departments yet |
 | Payroll debts | | A debt is past its day, or a posted ORYX run was cancelled |
+| Budget | | No budget is approved for this year. A budget is optional |
 
 ## Entries
 
@@ -480,6 +481,48 @@ the ledger holds a name, a staff number or the pay of one person.
 - **Labour cost** (`payroll/labour-cost`) puts what payrolls cost in each work centre beside what batches took at the approved production rates. It changes no rate and no batch.
   The labour account keeps the difference until it becomes an expense, so labour is recorded here **or** by a labour cost fact, never both for the same wages.
 
+## Cost centres
+
+A cost centre is a part of a company that income and costs are counted for, usually a department. It is **optional**: a line without one posts as before.
+
+- It has a code that never changes, a name, at most one ORYX department and a manager, who may see its budget. A department has one cost centre in a company.
+- An entry line and an amount of a fact can name one (`CostCentreId`). It goes on every line made from that amount except on accounts of customers and suppliers, whose balances belong to the whole company.
+- An account can ask for one (`NeedsCostCentre`). Then an entry made by hand must name it; a fact without one still posts, so daily work never stops.
+- A closed cost centre takes nothing new. A fact that names it waits, and goes through when it is opened again. It cannot close while an entry waiting for approval uses it.
+- A reversal keeps the cost centres of the entry it reverses. `FinanceCostCentres.OfDepartment` finds the one of a department for facts that only know the department.
+- **Who names it now:** each cost of an expense claim, petty cash voucher or service bill can, and otherwise takes the one of the person's department when it is posted; a month of a prepaid cost follows its bill. A payroll cost
+  takes the one of its department; a joined group names none, because it is more than one. A bank charge or interest can name one. Other areas leave it empty.
+
+## Budgets
+
+A budget plans the income and cost accounts of one financial year, month by month, in the ledger currency, for the whole company or by cost centre.
+
+- **Versions.** A year has one original. A revision or a move makes the next version, with a reason. An approved version never changes, so the original, every change and who approved it stay. If another version is approved while one is
+  prepared, the late one cannot be sent: it would undo that change without anyone seeing it.
+- **Where the lines come from.** Empty, last year (its first months as posted, the rest from its budget) with a percentage, another version, or a file. A total is spread evenly or as last year ran, and the months add up to it to the last cent.
+- **File.** The screen reads the sheet and sends its rows as words (`POST budgets/{id}/import`). One bad row loads nothing, and every bad row is named. An export carries the notice, the company, the person and the time.
+- **Moves** (`budget-transfers`) take from one cost line and give to another in the same months. The total stays. The line must have the amount when it is approved, not only when it was asked for.
+- **Forecasts** stand beside the budget: posted months and the budget for the rest, changed by a person. A forecast never allows spending.
+- **Comparison** (`budget-comparison`): original, budget, posted, held and difference for some months, and the budget and forecast of the year. Above zero is better than planned. The posted figures are the posted lines of the ledger and nothing else.
+  The entry that moves the profit of a year is left out, because it is neither income nor cost of the next one; `movements?withoutYearTransfer=true` shows the same lines. Managers have an address of their own (`budget-comparison/own`) that
+  answers only for the cost centres they manage.
+
+### The check before money is spent
+
+`FinanceBudgetControl` answers for a request or an order: within budget, warning, stopped, or **cannot check** with the reason (no cost account, no price, no rate, no line in the budget). "Cannot check" is never shown as within budget and is listed. **No daily screen calls it yet.**
+
+- `Check` only answers. `Hold` checks and holds the money in one go, under the lock of the company, so two people cannot use the same money. Inside a transaction of the caller it is saved or lost with it. `Release` gives money back, or only what is open.
+- Free = budget - posted - ordered - requested. When a request becomes an order, `Replaces` gives the old hold back in the same step. `StepKey` names the action; sent twice it counts once.
+- A warning needs a reason before it holds. A stop needs a reason and another person with `CanApproveFinanceOverBudget`; an automatic approval can never be that person.
+- What is held is a management record. It is not in the ledger. Bills are never refused for a budget.
+- A line for the cost centre counts first. A budget line for the whole company counts only when no cost centre has a line for that account.
+
+### What a company chooses
+
+- **Over budget** (`budget-rules`), from a day, for the company or for one account: do nothing, warn or stop; the months compared (year to date, the month, the quarter, the whole year); and how many percent over is accepted. Every change has a
+  reason and another person approves it. Without a rule ORYX warns, on the year to date, from the first cent. Earlier rules stay and keep counting for earlier days.
+- The second person for budgets, moves, forecasts and these rules (`approval.budget`, `approval.budget-transfer`, `approval.forecast`, `approval.budget-rule`), and how many years ahead a budget can be made (`budget.years-ahead`, 5), are in the settings of the company.
+
 ## Trace, recall value and batch profit
 
 Three pages that read what is already posted. They save nothing and keep no figures of their own.
@@ -513,6 +556,8 @@ and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, 
 more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. `FinanceExpenseSchema` adds: a document waits for a second person, and after it was sent only the decision, the payment of an advance and a reversal change it; its lines, receipts, moves and approved allowances never change; moves belong to a posted entry and a record of the same company, and add up to its lines for petty cash and prepaid costs; a box never holds less than nothing on any day and no more of a prepaid cost is used than was paid; a reversal gives everything back. `FinanceAssetSchema` adds: moves and terms of assets and leases never change and add up to the lines of their entry on the six accounts behind the register; an entry about an asset or a lease needs them; no asset is worth less than nothing on any day; a request needs a second person and never changes once decided; a month has one live run; a reversal gives back exactly what was changed; those accounts keep their use. `FinancePayrollSchema` adds: a payroll, an amount for leave or end of service and a change of the smallest group need a second person, never change once decided and are never deleted; an approved one has its fact; a payroll run is live in one company at most. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 `FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
+`FinanceCostCentreSchema` adds: a cost centre keeps its code, belongs to the company of the entry, and a reversal keeps it. `FinanceBudgetSchema` adds: a decided budget and its lines never change, its approver did not prepare it, held money is only added to, and a
+budget rule is decided once by another person.
 
 ## Permissions
 
@@ -557,6 +602,8 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Leases | `CanViewFinanceLeases`, `CanCreateFinanceLease`, `CanApproveFinanceLease`, `CanRejectFinanceLease`, `CanRecordFinanceLeasePayment`, `CanChangeFinanceLease`, `CanEndFinanceLease`, `CanViewFinanceLeaseRules`, `CanChangeFinanceLeaseRules`, `CanApproveFinanceLeaseRules`, `CanRejectFinanceLeaseRules`, `CanApproveFinanceLeaseChange`, `CanRejectFinanceLeaseChange` |
 | Ledger Lease Interest | `CanViewFinanceLeaseInterest`, `CanPrepareFinanceLeaseInterest`, `CanApproveFinanceLeaseInterest`, `CanRejectFinanceLeaseInterest` |
 | Ledger Lease Reports | `CanViewFinanceLeaseReport` |
+| Ledger Cost Centres | `CanViewFinanceCostCentres`, `CanCreateFinanceCostCentre`, `CanEditFinanceCostCentre` |
+| Ledger Budgets | `CanViewFinanceBudgets`, `CanViewFinanceOwnBudget`, `CanCreateFinanceBudget`, `CanEditFinanceBudget`, `CanImportFinanceBudget`, `CanExportFinanceBudget`, `CanSubmitFinanceBudget`, `CanApproveFinanceBudget`, `CanRejectFinanceBudget`, and create, approve and reject for `FinanceBudgetTransfer`; create, edit, submit, approve and reject for `FinanceForecast`; edit, approve and reject for `FinanceBudgetRules`; `CanApproveFinanceOverBudget` |
 | Ledger Payroll | `CanViewFinancePayroll`, `CanImportFinancePayrollRun`, `CanUploadFinancePayrollSheet`, `CanApproveFinancePayroll`, `CanRejectFinancePayroll`, `CanViewFinancePayrollDebts`, `CanViewFinancePayrollMapping`, `CanEditFinancePayrollMapping`, `CanEditFinancePayrollPrivacy`, `CanApproveFinancePayrollPrivacy`, `CanRejectFinancePayrollPrivacy`, `CanViewFinanceStaffProvisions`, `CanCreateFinanceStaffProvision`, `CanApproveFinanceStaffProvision`, `CanRejectFinanceStaffProvision`, `CanViewFinanceLabourCost` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
@@ -578,11 +625,12 @@ allowance example give their exact amounts. On PostgreSQL ten people prepare, ap
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
 items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
-cost centres and budgets, loans and trade credit, rebates, groups of companies,
+loans and trade credit, rebates, groups of companies,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;
 - payroll: the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff;
 - assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
+- budgets: buying assets, materials bought into stock, a budget in another currency, a budget worked out from planned batches, carrying open orders into the next year, purchase requests and orders calling the check;
 - a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
 - reopening an account, and a history of account names (the activity log records each rename).

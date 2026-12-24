@@ -1731,6 +1731,48 @@ public static class PermissionKeys
     public const string CanRejectFinanceStaffProvision = "CanRejectFinanceStaffProvision";
     /// <summary>Compare the actual cost of production labour with the approved rates.</summary>
     public const string CanViewFinanceLabourCost = "CanViewFinanceLabourCost";
+    /// <summary>See every budget, forecast and comparison with the ledger.</summary>
+    public const string CanViewFinanceBudgets = "CanViewFinanceBudgets";
+    /// <summary>See the budget and spending of the cost centres the person manages, and no others.</summary>
+    public const string CanViewFinanceOwnBudget = "CanViewFinanceOwnBudget";
+    /// <summary>Start a budget or a revision of one.</summary>
+    public const string CanCreateFinanceBudget = "CanCreateFinanceBudget";
+    /// <summary>Change or discard a draft budget.</summary>
+    public const string CanEditFinanceBudget = "CanEditFinanceBudget";
+    /// <summary>Load the lines of a draft budget from a file.</summary>
+    public const string CanImportFinanceBudget = "CanImportFinanceBudget";
+    /// <summary>Take a budget out as a file.</summary>
+    public const string CanExportFinanceBudget = "CanExportFinanceBudget";
+    /// <summary>Send a draft budget for approval.</summary>
+    public const string CanSubmitFinanceBudget = "CanSubmitFinanceBudget";
+    /// <summary>Approve a budget another person prepared.</summary>
+    public const string CanApproveFinanceBudget = "CanApproveFinanceBudget";
+    /// <summary>Reject a budget.</summary>
+    public const string CanRejectFinanceBudget = "CanRejectFinanceBudget";
+    /// <summary>Ask to move budget between accounts or cost centres.</summary>
+    public const string CanCreateFinanceBudgetTransfer = "CanCreateFinanceBudgetTransfer";
+    /// <summary>Approve a move of budget another person asked for.</summary>
+    public const string CanApproveFinanceBudgetTransfer = "CanApproveFinanceBudgetTransfer";
+    /// <summary>Reject a move of budget.</summary>
+    public const string CanRejectFinanceBudgetTransfer = "CanRejectFinanceBudgetTransfer";
+    /// <summary>Start a forecast.</summary>
+    public const string CanCreateFinanceForecast = "CanCreateFinanceForecast";
+    /// <summary>Change or discard a draft forecast.</summary>
+    public const string CanEditFinanceForecast = "CanEditFinanceForecast";
+    /// <summary>Send a draft forecast for approval.</summary>
+    public const string CanSubmitFinanceForecast = "CanSubmitFinanceForecast";
+    /// <summary>Approve a forecast another person prepared.</summary>
+    public const string CanApproveFinanceForecast = "CanApproveFinanceForecast";
+    /// <summary>Reject a forecast.</summary>
+    public const string CanRejectFinanceForecast = "CanRejectFinanceForecast";
+    /// <summary>Ask for a rule about what happens when a request or an order is over budget.</summary>
+    public const string CanEditFinanceBudgetRules = "CanEditFinanceBudgetRules";
+    /// <summary>Approve a rule for going over budget another person asked for.</summary>
+    public const string CanApproveFinanceBudgetRules = "CanApproveFinanceBudgetRules";
+    /// <summary>Reject a rule for going over budget.</summary>
+    public const string CanRejectFinanceBudgetRules = "CanRejectFinanceBudgetRules";
+    /// <summary>Let another person's request or order go over a budget that stops it.</summary>
+    public const string CanApproveFinanceOverBudget = "CanApproveFinanceOverBudget";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3462,6 +3504,27 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanViewFinanceCostCentres);
         addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanCreateFinanceCostCentre);
         addPermission(PermissionModules.Finance, "Ledger Cost Centres", PermissionKeys.CanEditFinanceCostCentre);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanViewFinanceBudgets);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanViewFinanceOwnBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanCreateFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanEditFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanImportFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanExportFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanSubmitFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanApproveFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanRejectFinanceBudget);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanCreateFinanceBudgetTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanApproveFinanceBudgetTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanRejectFinanceBudgetTransfer);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanCreateFinanceForecast);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanEditFinanceForecast);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanSubmitFinanceForecast);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanApproveFinanceForecast);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanRejectFinanceForecast);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanEditFinanceBudgetRules);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanApproveFinanceBudgetRules);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanRejectFinanceBudgetRules);
+        addPermission(PermissionModules.Finance, "Ledger Budgets", PermissionKeys.CanApproveFinanceOverBudget);
         addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanViewFinanceSettings);
         addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanChangeFinanceSettings);
         addPermission(PermissionModules.Finance, "Ledger Settings", PermissionKeys.CanApproveFinanceSettings);
