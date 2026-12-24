@@ -4793,6 +4793,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("Stock")
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Taxes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
 
@@ -4821,6 +4827,72 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("CompanyId", "Status", "Date");
 
                     b.ToTable("FinanceEvents");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceIncomeTaxPaper", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Input")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("EntryId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("FinanceIncomeTaxPapers");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceLot", b =>
@@ -5293,6 +5365,475 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("LotId", "Place");
 
                     b.ToTable("FinanceStockMoves");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxAccountLabel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Label")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("FinanceTaxAccountLabels");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Pack")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Parts")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Recovery")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Return")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly>("SourceDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Treatment")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("YearlyThreshold")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("CompanyId", "Code", "Version")
+                        .IsUnique();
+
+                    b.ToTable("FinanceTaxCodes");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("Base")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<bool>("Claimable")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("CodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CurrencyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Document")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EntryLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Evidence")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("EvidenceById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("EvidenceDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("LedgerAmount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("LedgerBase")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<string>("Part")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Rate")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("numeric(9,4)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ReversesLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("TaxBase")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodeId");
+
+                    b.HasIndex("EntryId");
+
+                    b.HasIndex("EntryLineId")
+                        .IsUnique();
+
+                    b.HasIndex("EvidenceById");
+
+                    b.HasIndex("PartyId");
+
+                    b.HasIndex("ReversesLineId")
+                        .HasFilter("\"ReversesLineId\" IS NOT NULL");
+
+                    b.HasIndex("CompanyId", "DocumentId");
+
+                    b.ToTable("FinanceTaxLines");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxParty", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ExemptUntil")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ExemptionReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("PartyId")
+                        .IsUnique();
+
+                    b.ToTable("FinanceTaxParties");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("LedgerAmount")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ReturnId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("EntryId")
+                        .IsUnique();
+
+                    b.HasIndex("ReturnId");
+
+                    b.ToTable("FinanceTaxPayments");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxReturn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AllSales")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("Charged")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<decimal>("Claimed")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Due")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Expired")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<Guid?>("FiledById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("FiledOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FiledReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LineCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Lost")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Return")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TaxableSales")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<DateOnly>("ToDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Withheld")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DecidedById");
+
+                    b.HasIndex("EntryId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "Return", "FromDate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinanceTaxReturns_OneLivePerMonth")
+                        .HasFilter("\"Status\" <> 2");
+
+                    b.ToTable("FinanceTaxReturns");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxReturnLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PaperId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReturnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TaxLineId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaperId");
+
+                    b.HasIndex("ReturnId");
+
+                    b.HasIndex("TaxLineId")
+                        .IsUnique();
+
+                    b.ToTable("FinanceTaxReturnLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinanceTaxReturnLines_OneOwner", "(\"ReturnId\" IS NULL) <> (\"PaperId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.CustomerStockTransfer", b =>
@@ -38418,6 +38959,39 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("DismissedBy");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceIncomeTaxPaper", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEntry", "Entry")
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("Entry");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceLot", b =>
                 {
                     b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
@@ -38628,6 +39202,170 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("FromLot");
 
                     b.Navigation("Lot");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxAccountLabel", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceAccount", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxCode", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxLine", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceTaxCode", "Code")
+                        .WithMany()
+                        .HasForeignKey("CodeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEntry", "Entry")
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEntryLine", "EntryLine")
+                        .WithMany()
+                        .HasForeignKey("EntryLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "EvidenceBy")
+                        .WithMany()
+                        .HasForeignKey("EvidenceById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceParty", "Party")
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Code");
+
+                    b.Navigation("Entry");
+
+                    b.Navigation("EntryLine");
+
+                    b.Navigation("EvidenceBy");
+
+                    b.Navigation("Party");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxParty", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceParty", "Party")
+                        .WithMany()
+                        .HasForeignKey("PartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Party");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxPayment", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEntry", "Entry")
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceTaxReturn", "Return")
+                        .WithMany()
+                        .HasForeignKey("ReturnId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Entry");
+
+                    b.Navigation("Return");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxReturn", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "DecidedBy")
+                        .WithMany()
+                        .HasForeignKey("DecidedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceEntry", "Entry")
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DecidedBy");
+
+                    b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxReturnLine", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceIncomeTaxPaper", "Paper")
+                        .WithMany()
+                        .HasForeignKey("PaperId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceTaxReturn", "Return")
+                        .WithMany("Lines")
+                        .HasForeignKey("ReturnId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceTaxLine", "TaxLine")
+                        .WithMany()
+                        .HasForeignKey("TaxLineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Paper");
+
+                    b.Navigation("Return");
+
+                    b.Navigation("TaxLine");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinishedGoods.CustomerStockTransfer", b =>
@@ -55887,6 +56625,11 @@ namespace INFRASTRUCTURE.Migrations
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceMatch", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceTaxReturn", b =>
                 {
                     b.Navigation("Lines");
                 });
