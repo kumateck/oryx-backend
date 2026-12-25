@@ -46,7 +46,8 @@ public class StepSigningController(IStepSigningRepository repository) : Controll
 
     /// <summary>Asks for an exception for the signed-in person. Anyone who may sign steps may ask.</summary>
     [HttpPost("exceptions")]
-    [AnyPermission(PermissionKeys.CanUpdateProductionStep, PermissionKeys.CanRecordFinalPacking, PermissionKeys.CanCreateFgtn)]
+    [AnyPermission(PermissionKeys.CanUpdateProductionStep, PermissionKeys.CanRecordFinalPacking, PermissionKeys.CanCreateFgtn,
+        PermissionKeys.CanRecordRawMaterialReconciliation, PermissionKeys.CanConfirmRawMaterialReconciliation)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]

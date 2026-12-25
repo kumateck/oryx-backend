@@ -1202,6 +1202,12 @@ public static class PermissionKeys
     public const string CanReturnProductionMaterials = "CanReturnProductionMaterials";
     /// <summary>Record, change or remove a batch's final packing.</summary>
     public const string CanRecordFinalPacking = "CanRecordFinalPacking";
+    /// <summary>Record the check of raw materials received at a production stage.</summary>
+    public const string CanRecordRawMaterialReconciliation = "CanRecordRawMaterialReconciliation";
+    /// <summary>Confirm, as supervisor, raw materials another person received.</summary>
+    public const string CanConfirmRawMaterialReconciliation = "CanConfirmRawMaterialReconciliation";
+    /// <summary>Send a raw material reconciliation back to be corrected.</summary>
+    public const string CanSendBackRawMaterialReconciliation = "CanSendBackRawMaterialReconciliation";
     /// <summary>Read the latest deviation for a production batch.</summary>
     public const string CanViewPackingDeviationStatus = "CanViewPackingDeviationStatus";
     /// <summary>Review reported packing yields in the QA queue.</summary>
@@ -4852,6 +4858,9 @@ public static class PermissionUtils
             PermissionSubmodules.Products,
             PermissionKeys.CanRecordFinalPacking
         );
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanRecordRawMaterialReconciliation);
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanConfirmRawMaterialReconciliation);
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanSendBackRawMaterialReconciliation);
         addPermission(PermissionModules.Production, "Packing deviations", PermissionKeys.CanViewPackingDeviationStatus);
         addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanViewQaPackingDeviations);
         addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanApproveQaPackingDeviation);
