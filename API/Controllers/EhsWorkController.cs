@@ -13,7 +13,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/ehs")]
 [Tags("Ehs")]
-public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActionViews actionViews) : ControllerBase
+public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActionViews actionViews, EhsOverview overview) : ControllerBase
 {
     private Guid Actor => Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor) ? actor : Guid.Empty;
 
@@ -67,6 +67,18 @@ public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActi
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> CommentOnOwnEhsAction(Guid id, [FromBody] AddEhsCommentRequest request) => Answer(await actions.CommentOwn(id, request, Actor));
+
+    /// <summary>How many records and actions are open, overdue or waiting for closing, among the records this person may see.</summary>
+    [HttpGet("overview")]
+    [AnyPermission(PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsOverviewDto))]
+    public async Task<IResult> GetEhsOverview() => Answer(await overview.Get(Actor));
+
+    /// <summary>The open records this person may see, with how many of their actions are open, closed and overdue.</summary>
+    [HttpGet("overview/records")]
+    [AnyPermission(PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<EhsOverviewLineDto>>))]
+    public async Task<IResult> GetEhsOverviewRecords([FromQuery] EhsOverviewQuery query) => Answer(await overview.Records(query, Actor));
 
     /// <summary>The sites, departments and list choices for the EHS forms and filters.</summary>
     [HttpGet("options")]

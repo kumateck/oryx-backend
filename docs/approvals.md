@@ -53,7 +53,7 @@ the document was raised puts it in the new approvers' queue, and people outside 
 system already approved, issued or rejected is not reopened. Approvers are not notified of these older documents; they find them in
 My Pending Approvals.
 
-These are never approved by the system: packing yield deviations, payroll, test results, costing price lists, shipment and stock discrepancies, stock issue
+These are never approved by the system: packing yield deviations, the closing of EHS incidents and observations, payroll, test results, costing price lists, shipment and stock discrepancies, stock issue
 checks and QC documents (except a material retest).
 
 Until Settings has an approval document with a required approver for payroll, price lists, shipment or stock discrepancies and test
@@ -90,7 +90,8 @@ Apply `AddPackingDeviations` and `GrantPackingDeviationReporting` before enablin
 **To add a document type whose own page must check it before it changes** (stock, conflicts, quantities): add it to
 `DirectApprovalTypes.All`, call `DirectApprovals.Automatic` when it is submitted and `DirectApprovals.Decide` just before its change,
 add it to `direct-documents.ts` in the desktop, and give it a row below. Its stages are kept in `DocumentApprovals`. Call
-`DirectApprovals.Restart` when what was signed changes.
+`DirectApprovals.Restart` when what was signed changes. Set `NeverAutomatic` when it must wait for a person also without a workflow, and
+`Private` when only people who may see the record may decide it: `Reach` then says who, and neither a department nor a shared role widens that.
 
 **To add any other document type:** derive its stage table from `ResponsibleApprovalStage`, then add one entry in `ApprovalDocument.Load`,
 its round in `CreateInitialApprovalsAsync`, its automatic result in `AutomaticApprovalProcessor`, its queue in
@@ -187,6 +188,8 @@ a person named in the workflow who lacks it does not see the document and cannot
 | Customer order (`CommercialTransaction`) | `CanApproveCommercialTransaction` / `CanRejectCommercialTransaction` | The customer's PO is reconciled against the PFI | Approved to customer orders, ready for loading; the one approval covers the PFI, invoice, customer PO and packing lists | The PFI stays sent; the PO can be recorded again |
 | Credit note (`CreditNote`) | `CanApproveCreditNote` / `CanRejectCreditNote` | Costing prepares a credit note for returned goods | It takes the next number of the year and the approver's signature | It is closed with the reason and uses no number; its packs can be credited again |
 | Batch substitution (`BatchSubstitution`) | `CanApproveBatchSubstitution` / `CanRejectBatchSubstitution` | Loading records a swap of a packing list's packs to another eligible batch | The packs, the reservation and any loading or waybill line not yet dispatched move to the replacement batch | Nothing moves; the reason is sent to the person who recorded it |
+| Incident closure (`EhsIncidentClosure`) | `CanCloseIncident` for both | The EHS team asks to close an incident | The incident is closed and locked | It goes back to "In progress"; the reason is in its EHS history |
+| Observation closure (`EhsObservationClosure`) | `CanCloseObservation` for both | The EHS team asks to close an observation | The observation is closed and locked | It goes back to "In progress"; the reason is in its EHS history |
 
 A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
 `CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
@@ -194,6 +197,9 @@ A supplying store may still refuse a transfer that was approved, before it is is
 A customer order spans departments, so an approver in a Production department sees and decides it too; the keys and the workflow stages still apply.
 
 `CanApproveBatchSubstitution` and `CanRejectBatchSubstitution` are granted to nobody as well: a substitution always waits for a person, and the person who recorded it cannot decide it.
+
+The two EHS closures always wait for a person as well. Without stages the person who asked cannot decide. Only somebody who may see the whole record can decide it,
+also as a delegate, so a stage that names somebody without that sight has to be corrected in Settings or on the Roles page. See [EHS](ehs.md).
 
 ### Decided by one named person, so without stages
 
