@@ -23,6 +23,7 @@ public static class PermissionModules
     public const string Finance = "Finance";
     public const string Audit = "Audit";
     public const string ResearchAndDevelopment = "Research & Development";
+    public const string EnvironmentHealthAndSafety = "Environment, Health and Safety";
 }
 
 public static class PermissionSubmodules
@@ -300,6 +301,106 @@ public static class ReportPermissions
 
 public static class PermissionKeys
 {
+    /// <summary>Report an incident on the short page.</summary>
+    public const string CanReportIncident = "CanReportIncident";
+    /// <summary>Report an observation on the short page.</summary>
+    public const string CanReportObservation = "CanReportObservation";
+    /// <summary>See the reports they made and the actions and inspections given to them.</summary>
+    public const string CanViewOwnEhsWork = "CanViewOwnEhsWork";
+    /// <summary>Add a photo or document to an EHS record they may work on.</summary>
+    public const string CanAddEhsFile = "CanAddEhsFile";
+    /// <summary>Open a photo or document of an EHS record they may see.</summary>
+    public const string CanViewEhsFile = "CanViewEhsFile";
+    /// <summary>Remove a photo or document from an EHS record they may work on.</summary>
+    public const string CanRemoveEhsFile = "CanRemoveEhsFile";
+    /// <summary>See every incident, without who was hurt.</summary>
+    public const string CanViewAllIncidents = "CanViewAllIncidents";
+    /// <summary>See the incidents reported by people below them.</summary>
+    public const string CanViewTeamIncidents = "CanViewTeamIncidents";
+    /// <summary>Start on a reported incident and complete its details.</summary>
+    public const string CanEditIncident = "CanEditIncident";
+    /// <summary>Cancel an incident with a reason.</summary>
+    public const string CanCancelIncident = "CanCancelIncident";
+    /// <summary>Ask for an incident to be closed.</summary>
+    public const string CanRequestIncidentClosure = "CanRequestIncidentClosure";
+    /// <summary>Close an incident or return it.</summary>
+    public const string CanCloseIncident = "CanCloseIncident";
+    /// <summary>Open a closed incident again.</summary>
+    public const string CanReopenIncident = "CanReopenIncident";
+    /// <summary>See who was hurt, the injuries and the photos of them.</summary>
+    public const string CanViewInjuryDetails = "CanViewInjuryDetails";
+    /// <summary>Record who was hurt and the injuries.</summary>
+    public const string CanEditInjuryDetails = "CanEditInjuryDetails";
+    /// <summary>See every observation.</summary>
+    public const string CanViewAllObservations = "CanViewAllObservations";
+    /// <summary>See the observations reported by people below them.</summary>
+    public const string CanViewTeamObservations = "CanViewTeamObservations";
+    /// <summary>Start on a reported observation and complete its details.</summary>
+    public const string CanEditObservation = "CanEditObservation";
+    /// <summary>Cancel an observation with a reason.</summary>
+    public const string CanCancelObservation = "CanCancelObservation";
+    /// <summary>Ask for an observation to be closed.</summary>
+    public const string CanRequestObservationClosure = "CanRequestObservationClosure";
+    /// <summary>Close an observation or return it.</summary>
+    public const string CanCloseObservation = "CanCloseObservation";
+    /// <summary>Open a closed observation again.</summary>
+    public const string CanReopenObservation = "CanReopenObservation";
+    /// <summary>See every EHS inspection.</summary>
+    public const string CanViewAllEhsInspections = "CanViewAllEhsInspections";
+    /// <summary>See the EHS inspections given to people below them.</summary>
+    public const string CanViewTeamEhsInspections = "CanViewTeamEhsInspections";
+    /// <summary>Assign an EHS inspection.</summary>
+    public const string CanCreateEhsInspection = "CanCreateEhsInspection";
+    /// <summary>Change an EHS inspection that is not submitted.</summary>
+    public const string CanEditEhsInspection = "CanEditEhsInspection";
+    /// <summary>Cancel an EHS inspection with a reason.</summary>
+    public const string CanCancelEhsInspection = "CanCancelEhsInspection";
+    /// <summary>Return a submitted EHS inspection to the inspector.</summary>
+    public const string CanReturnEhsInspection = "CanReturnEhsInspection";
+    /// <summary>Ask for an EHS inspection to be closed.</summary>
+    public const string CanRequestEhsInspectionClosure = "CanRequestEhsInspectionClosure";
+    /// <summary>Close an EHS inspection or return it.</summary>
+    public const string CanCloseEhsInspection = "CanCloseEhsInspection";
+    /// <summary>Open a closed EHS inspection again.</summary>
+    public const string CanReopenEhsInspection = "CanReopenEhsInspection";
+    /// <summary>Add a finding to a report or inspection.</summary>
+    public const string CanCreateEhsFinding = "CanCreateEhsFinding";
+    /// <summary>Change a finding.</summary>
+    public const string CanEditEhsFinding = "CanEditEhsFinding";
+    /// <summary>Delete a finding without actions.</summary>
+    public const string CanDeleteEhsFinding = "CanDeleteEhsFinding";
+    /// <summary>See every EHS action.</summary>
+    public const string CanViewAllEhsActions = "CanViewAllEhsActions";
+    /// <summary>See the EHS actions given to people below them.</summary>
+    public const string CanViewTeamEhsActions = "CanViewTeamEhsActions";
+    /// <summary>Give somebody an EHS action.</summary>
+    public const string CanCreateEhsAction = "CanCreateEhsAction";
+    /// <summary>Change an EHS action, its person or its due date.</summary>
+    public const string CanEditEhsAction = "CanEditEhsAction";
+    /// <summary>Check a finished EHS action and close or return it.</summary>
+    public const string CanCloseEhsAction = "CanCloseEhsAction";
+    /// <summary>Cancel an EHS action with a reason.</summary>
+    public const string CanCancelEhsAction = "CanCancelEhsAction";
+    /// <summary>See the EHS checklists.</summary>
+    public const string CanViewEhsChecklists = "CanViewEhsChecklists";
+    /// <summary>Make an EHS checklist.</summary>
+    public const string CanCreateEhsChecklist = "CanCreateEhsChecklist";
+    /// <summary>Change an EHS checklist.</summary>
+    public const string CanEditEhsChecklist = "CanEditEhsChecklist";
+    /// <summary>Delete an EHS checklist.</summary>
+    public const string CanDeleteEhsChecklist = "CanDeleteEhsChecklist";
+    /// <summary>See the EHS lists, such as incident types.</summary>
+    public const string CanViewEhsLists = "CanViewEhsLists";
+    /// <summary>Add a choice to an EHS list.</summary>
+    public const string CanCreateEhsListItem = "CanCreateEhsListItem";
+    /// <summary>Rename, order or switch off a choice in an EHS list.</summary>
+    public const string CanEditEhsListItem = "CanEditEhsListItem";
+    /// <summary>Delete an EHS list choice that was never used.</summary>
+    public const string CanDeleteEhsListItem = "CanDeleteEhsListItem";
+    /// <summary>See the EHS rules.</summary>
+    public const string CanViewEhsRules = "CanViewEhsRules";
+    /// <summary>Change the EHS rules.</summary>
+    public const string CanEditEhsRules = "CanEditEhsRules";
     /// <summary>Correct the manufacture date, expiry date, and GRN reference of migrated stock.</summary>
     public const string CanUpdateMigrationBatchDetails = "CanUpdateMigrationBatchDetails";
     public const string CanUpdateMigrationRetestDate = "CanUpdateMigrationRetestDate";
@@ -7971,6 +8072,57 @@ public static class PermissionUtils
             PermissionSubmodules.IssueStockRequisitions,
             PermissionKeys.CanReturnPackagingMaterialIssue
         );
+
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanReportIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanReportObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanViewOwnEhsWork);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanAddEhsFile);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanViewEhsFile);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Own EHS Work", PermissionKeys.CanRemoveEhsFile);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewAllIncidents);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewTeamIncidents);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanEditIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanCancelIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanRequestIncidentClosure);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanCloseIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanReopenIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewInjuryDetails);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanEditInjuryDetails);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanViewAllObservations);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanViewTeamObservations);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanEditObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanCancelObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanRequestObservationClosure);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanCloseObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanReopenObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanViewAllEhsInspections);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanViewTeamEhsInspections);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCreateEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanEditEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCancelEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanReturnEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanRequestEhsInspectionClosure);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCloseEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanReopenEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanCreateEhsFinding);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanEditEhsFinding);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanDeleteEhsFinding);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanViewAllEhsActions);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanViewTeamEhsActions);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanCreateEhsAction);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanEditEhsAction);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanCloseEhsAction);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Actions", PermissionKeys.CanCancelEhsAction);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanViewEhsChecklists);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanCreateEhsChecklist);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanEditEhsChecklist);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanDeleteEhsChecklist);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanViewEhsLists);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanCreateEhsListItem);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanEditEhsListItem);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanDeleteEhsListItem);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanViewEhsRules);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanEditEhsRules);
 
         permissions.AddRange(FullProcedurePermissionCatalog.Generate());
         permissions.AddRange(QcWorksheetPermissionCatalog.Generate());

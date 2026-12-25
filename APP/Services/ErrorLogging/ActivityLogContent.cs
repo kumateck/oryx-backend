@@ -11,6 +11,7 @@ public static class ActivityLogContent
     public const string PrivateBody = "[not stored: personnel or pay record]";
     public const string NonTextBody = "[not stored: not text]";
     public const string BankBody = "[not stored: bank details]";
+    public const string EhsBody = "[not stored: health and safety record]";
 
     private static readonly string[] PrivateSegments = ["payroll", "employee", "onboarding"];
 
@@ -28,11 +29,23 @@ public static class ActivityLogContent
         return parts.Contains("finance-ledger", StringComparer.OrdinalIgnoreCase) && parts.Any(part => part.StartsWith("bank-", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    /// EHS records can say who was hurt and how, in any text field, so neither log keeps their bodies. Only the lists and rules,
+    /// which name nobody, are kept: their entries show who changed what.
+    /// </summary>
+    public static bool IsEhs(PathString path)
+    {
+        var parts = (path.Value ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var at = Array.FindIndex(parts, part => part.Equals("ehs", StringComparison.OrdinalIgnoreCase));
+        return at >= 0 && !(at + 1 < parts.Length && (parts[at + 1].Equals("lists", StringComparison.OrdinalIgnoreCase) || parts[at + 1].Equals("rules", StringComparison.OrdinalIgnoreCase)));
+    }
+
     public static string Body(PathString path, string contentType, string body)
     {
         if (string.IsNullOrEmpty(body)) return body;
         if (IsBank(path)) return BankBody;
         if (IsPrivate(path)) return PrivateBody;
+        if (IsEhs(path)) return EhsBody;
         if (!ErrorLogRequestSnapshot.IsText(contentType)) return NonTextBody;
         return contentType.Contains("x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
             ? ErrorLogRequestSnapshot.RedactPairs(body)
