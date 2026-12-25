@@ -2,8 +2,8 @@
 
 The finance module so far ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, 8, 9 and 11): companies and their setup and settings, accounts, exchange rates, entries, reversals,
 the trial balance, the profit and loss, the balance sheet, open items, the value of stock and the cost of each batch, tax, payments, receipts and the bank, staff expenses, petty cash, service bills and projects,
-assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
-lists, prices, invoices and cost reports are untouched.
+assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It hears about [daily work](#daily-work) only when a
+person connects it, and it changes nothing there: packing lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
 
@@ -16,7 +16,7 @@ every address under `/api/v1/finance-ledger` answers 404 with `FinanceLedger.Off
 - Only **practice** companies can be created. Official books come with a later part.
 - A permission key says what a person may do; the people list says in which company. Someone outside a company gets "not found".
 - Legal name, address, tax number, invoice and tax currencies, and how long a rate stays usable can change in the settings.
-- Daily ORYX records do not name a company, so a practice company never shows real ones.
+- Daily ORYX records do not name a company. A company shows them only for the areas of daily work a person connected to it, and an area feeds one company.
 
 ## Setup packs
 
@@ -43,9 +43,8 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
 A **fact** (`FinanceEvents`) says what happened in daily work: the kind, the date, the source document and its amounts. A **posting rule** says which
 accounts one kind of fact debits and credits, from a date. A background worker turns each fact into a posted entry.
 
-- Daily work calls `FinanceEvents.Record` inside its own transaction, so the fact and the work are saved or lost together. Recording checks no account,
-  rate or rule, so a finance setup problem never stops daily work. **No daily screen calls it yet**; only the sample story does. While the ledger
-  is off, nothing is saved.
+- Finance work calls `FinanceEvents.Record` inside its own transaction, so the fact and the work are saved or lost together. Recording checks no account,
+  rate or rule. The daily work of other departments does not call it: ORYX keeps what they did and reads it afterwards, see [Daily work](#daily-work).
 - `SourceKey` names the source action and gives one fact, however often it is sent. `EffectKey` names the business effect: when two actions describe the
   same effect, only one is posted. Both are unique indexes.
 - The entry, its number and the fact's posted mark are saved together or not at all. Several API servers may run the worker: each fact is posted
@@ -61,6 +60,45 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 - The industry packs carry rules from version 2. A company that started from version 1 gets them by applying
   the newer version; a kind of fact it already has a rule for is left alone. In a practice company these rules need no approver. **No accountant has
   checked them.**
+
+## Daily work
+
+What the stores, quality control, production and sales save every day reaches the books by itself. Nobody enters it twice, and no screen of those departments changes.
+
+**Safety first.** Finance must never stop daily work:
+
+- Off by default twice: the module must be on, and a person connects each area to a company from a day that is not in the past. Nothing earlier is read.
+- `ApplicationDbContext.SaveChanges` looks at what is being saved and keeps a small note of it (`FinanceDailyFacts`) in the same transaction. It reads no price, account or
+  rate. If finance cannot keep its note, the save goes on without it: the look-up of the connections runs behind a savepoint, and a save that fails with the notes in it is tried again without
+  them. The number of saved rows a caller gets never counts them. Work that is undone takes its note with it.
+- A background reader (`FinanceDailyReader`) turns each note into the facts of the ledger seconds later. What is missing makes the note wait with the reason; what ORYX cannot decide asks for a person.
+- The finished-goods costing, landed cost, packing lists, prices and invoices are only read (FIN-D001). `FinanceDailyTests` runs the same work with the module on, off, and on without a connection, and compares all it leaves behind.
+
+| Area | What is read | What the books get |
+|---|---|---|
+| Materials | Goods received note, decision of quality control, corrected quantity | Goods in quarantine at the price of the supplier's invoice, then usable or rejected; stock lost or found |
+| Supplier invoices | Invoice of a shipment | What is owed to the supplier. A changed invoice asks for a person |
+| Landed costs | Posted landed cost, top-up, cancellation | The cost of freight, duty and clearing on the batches it belongs to; a top-up follows the goods into batches, stock and sales |
+| Production | Material used by a batch | Work in progress |
+| Finished goods | Transfer note received, counted or given back, packs destroyed | The finished batch at its cost, and what is lost |
+| Sales | Proof of delivery, waybill of a deal, credit note | The sale and its cost, only for packs that arrived. Packs that did not arrive ask for a person |
+| Payments | Approved payment | Nothing, until a person confirms that the money moved |
+
+**Payments.** An approved payment is not yet money that moved. It waits on the page until a person other than the one who recorded it confirms the day, and the bank account once the company has one.
+It is posted at once and settles its document. A payment is refused when a payment run already holds the document, or when it is already settled, so the same money is never posted twice. The key is the same as for payment runs, `CanConfirmFinancePaymentPaid`.
+
+**Hours of a batch.** ORYX has no record of labour and work centre hours per batch. A person enters them against an approved production rate and another person approves them, which charges the batch. The setting `approval.batch-hours` can allow one person.
+
+**Nightly check.** Some work goes around the save: a repair in the database, `WaterStockMaintenanceService`, or `MaterialRepository.ResolveInconsistencies`. Each night, from the hour in the setting `daily.check-hour`, ORYX compares the records of every connected
+area with its notes and lists what is missing, what waits longer than `daily.wait-hours`, what needs a person, where a batch holds another quantity, and which batches stay open longer than `daily.open-batch-days`. A person can bring a missing record in; if its month is closed it is posted today.
+At most 500 records of a kind are listed. The same check can be started by hand, and the close of a month shows it as "Daily records are in the books".
+
+**Settling.** A person can have a record read again, close it with a reason when it needs no entry, or write off goods that did not reach the customer.
+
+Not read, so a person enters them: general store items, opening stock imports, materials used for research, white placebo, the older "paid" mark on supplier invoices, and an invoice that is issued before the goods arrive. The bill of a supplier is entered before its batches exist,
+so it does not name them. A receipt that was entered on account and not matched with an invoice cannot be recognised as the same money. The check does not compare issued or cancelled invoices and later changes of a supplier's invoice.
+
+`FinanceDailySchema` adds: what daily work said never changes; a connection keeps its area and day, and only one is live for an area; hours need a second person; a result of the check never changes; nothing is deleted.
 
 ## Practice company: sample and reset
 
@@ -528,6 +566,8 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Open Items | `CanViewFinancePayableItems`, `CanViewFinanceReceivableItems`, `CanAllocateFinancePayment`, `CanReverseFinanceAllocation` |
 | Ledger Customers and Suppliers | `CanViewFinanceParties`, `CanCreateFinanceParty`, `CanEditFinanceParty` |
 | Ledger Stock Value | `CanViewFinanceStockValue` |
+| Ledger Daily Work | `CanViewFinanceDailyWork`, `CanSwitchFinanceDailyWork`, `CanRunFinanceDailyCheck`, `CanRecordMissingFinanceFact`, `CanSettleFinanceDailyFact`; confirming a payment uses `CanConfirmFinancePaymentPaid` |
+| Ledger Batch Hours | `CanViewFinanceBatchHours`, `CanCreateFinanceBatchHours`, `CanApproveFinanceBatchHours`, `CanRejectFinanceBatchHours` |
 | Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
@@ -574,10 +614,12 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 `FinanceAssetTests` checks after each story that the register and every lease schedule equal the ledger, on each month end. The lease example and the tax
 allowance example give their exact amounts. On PostgreSQL ten people prepare, approve and sell at once, and direct SQL is refused.
 
+`FinanceDailyTests` has an invented factory do the sample story with the ordinary services of the stores, quality control, production and sales, and expects the same closing balances. On PostgreSQL it also breaks the finance tables on purpose and shows that daily work is saved all the same.
+
 ## Not covered yet
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
-items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
+items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, starting a recall and its credit notes, a thirteenth month for audit entries,
 cost centres and budgets, loans and trade credit, rebates, groups of companies,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;

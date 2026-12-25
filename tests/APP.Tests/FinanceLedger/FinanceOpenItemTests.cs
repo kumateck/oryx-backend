@@ -500,7 +500,7 @@ public class FinanceOpenItemPostgresTests(FinanceLedgerDatabase database) : Fina
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>();
             var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith("_AddFinanceTaxBankAndOperations")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith("_AddFinanceDailyWork")));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             await Agrees(id, Day(1, 9), Day(1, 10), End);
