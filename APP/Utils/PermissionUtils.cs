@@ -3197,6 +3197,8 @@ public static class PermissionKeys
     public const string CanViewStockCountSheetReport = "CanViewStockCountSheetReport";
     /// <summary>Run and print the expired stock report.</summary>
     public const string CanViewExpiredStockReport = "CanViewExpiredStockReport";
+    /// <summary>Run, print and export the expiry risk report: stock that expires, what will probably be left of it, and its cost.</summary>
+    public const string CanViewExpiryRiskReport = "CanViewExpiryRiskReport";
     /// <summary>Run and print the inventory valuation report.</summary>
     public const string CanViewInventoryValuationReport = "CanViewInventoryValuationReport";
     /// <summary>Run and print the monthly production schedule report.</summary>
@@ -7884,6 +7886,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewMaterialStockDetailReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewStockCountSheetReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewExpiredStockReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewExpiryRiskReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewInventoryValuationReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewMonthlyProductionScheduleReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewDailyProductionScheduleReport);

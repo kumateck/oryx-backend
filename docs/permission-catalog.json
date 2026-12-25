@@ -11321,6 +11321,13 @@
   {
     "module": "Reports",
     "submodule": "Material Reports",
+    "key": "CanViewExpiryRiskReport",
+    "name": "Can View Expiry Risk Report",
+    "description": "Allows the user to  view expiry risk report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Material Reports",
     "key": "CanViewInventoryValuationReport",
     "name": "Can View Inventory Valuation Report",
     "description": "Allows the user to  view inventory valuation report."
