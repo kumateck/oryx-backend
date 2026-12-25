@@ -53,6 +53,12 @@ public sealed class EhsFindings(ApplicationDbContext db)
         var access = await EhsAccess.For(db, actor);
         var record = await EhsRecord.Load(db, reportId, inspectionId);
         if (record is null || !record.Is(kind) || !await record.SeenBy(access)) return EhsReports.NoReport;
+        return await Of(reportId, inspectionId, access);
+    }
+
+    /// <summary>For somebody of whom is known that they may see the whole record.</summary>
+    internal async Task<List<EhsFindingDto>> Of(Guid? reportId, Guid? inspectionId, EhsAccess access)
+    {
         var findings = await db.EhsFindings.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId).Include(item => item.Type).Include(item => item.Question).Include(item => item.Sites).ThenInclude(item => item.Site)
             .Include(item => item.Items).ThenInclude(item => item.Item).AsSplitQuery().OrderBy(item => item.CreatedAt).ToListAsync();
         var actions = (await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId && item.FindingId != null).Select(item => item.FindingId.Value).ToListAsync()).ToLookup(item => item);

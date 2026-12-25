@@ -239,6 +239,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsReports>();
         services.AddScoped<APP.Services.Ehs.EhsReportViews>();
         services.AddScoped<APP.Services.Ehs.EhsOverview>();
+        services.AddScoped<APP.Services.Ehs.EhsPrints>();
         services.AddScoped<APP.Services.Ehs.EhsFindings>();
         services.AddScoped<APP.Services.Ehs.EhsActions>();
         services.AddScoped<APP.Services.Ehs.EhsActionViews>();

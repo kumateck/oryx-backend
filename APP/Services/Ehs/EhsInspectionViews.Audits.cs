@@ -23,9 +23,10 @@ public sealed partial class EhsInspectionViews
             && finished != (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress)), page, pageSize, AuditLine(Today, actor));
 
     /// <summary>For people who may see the whole audit.</summary>
-    public async Task<Result<EhsAuditDto>> GetAudit(Guid id, Guid actor)
+    public async Task<Result<EhsAuditDto>> GetAudit(Guid id, Guid actor) => await GetAudit(id, await EhsAccess.For(db, actor));
+
+    internal async Task<Result<EhsAuditDto>> GetAudit(Guid id, EhsAccess access)
     {
-        var access = await EhsAccess.For(db, actor);
         var audit = await Load(id, EhsInspectionKind.Audit);
         return audit is null || !await access.SeesAllOf(audit) ? EhsInspections.NoAudit : await WithClosing(await Audit(audit, access), audit, access);
     }

@@ -196,6 +196,23 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 - A record that waits to be closed is returned first and then cancelled. Cancelling is final and cancels the unfinished actions with it.
 - Reasons have at most 1000 characters. They are in the history of the record, not in the approval log, which is read outside EHS.
 
+## Printing
+
+| Address | Key, beside one to see the record |
+| --- | --- |
+| `POST /api/v1/ehs/incidents/{id}/print` | `CanPrintIncident` |
+| `POST /api/v1/ehs/observations/{id}/print` | `CanPrintObservation` |
+| `POST /api/v1/ehs/inspections/{id}/print` | `CanPrintEhsInspection` |
+| `POST /api/v1/ehs/audits/{id}/print` | `CanPrintEhsAudit` |
+
+- The answer is everything for one sheet: the record as its page shows it, its findings, and all its actions. Comments on actions are not in it; files that were sent with them are named.
+- Injury details are left out unless `withInjuryDetails` is sent, and sending it is refused without `CanViewInjuryDetails`. Left out means that they are not in the answer: who was involved, the injuries,
+  and every file that shows an injury, also its name. `withInjuryDetails` in the answer says which of the two it is; the sheet must say so, and mark every page "Confidential" when they are in.
+- Files are named with their type, never sent. The client reads the pictures at the usual address with `CanViewEhsFile`. Without that key no file is named and `filesLeftOut` is true.
+- It is a `POST` because it writes: the history of the record gets the line "Printed" with who and when. When injury details were included there is a second line that says so, which only people with `CanViewInjuryDetails` see.
+  The version of the record does not change, so nobody's open form is out of date.
+- A record can be printed in every status.
+
 ## Overview
 
 | Address | Key |
@@ -246,7 +263,7 @@ The activity log and the error log keep that something happened, but not the con
 ## Keys at the start
 
 The migration gives every active role `CanReportIncident`, `CanReportObservation`, `CanViewOwnEhsWork`, `CanAddEhsFile`, `CanViewEhsFile`
-and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, go to nobody; an administrator gives them on the Roles page.
+and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits and the four for printing, go to nobody; an administrator gives them on the Roles page.
 
 ## Tests
 
