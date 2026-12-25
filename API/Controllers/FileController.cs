@@ -11,9 +11,10 @@ namespace API.Controllers;
 [ApiController]
 public class FileController(IFileRepository fileRepository, IBlobStorageService blobStorageService) : ControllerBase
 {
-    /// <summary>Governed worksheets and expense receipts are private: each has its own address that checks who asks.</summary>
+    /// <summary>Governed worksheets, expense receipts and EHS files are private: each has its own address that checks who asks.</summary>
     private static bool HasOwnAddress(string modelType) => string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(modelType, DOMAIN.Entities.FinanceLedger.FinanceExpenseReceipt.Bucket, StringComparison.OrdinalIgnoreCase);
+        || string.Equals(modelType, DOMAIN.Entities.FinanceLedger.FinanceExpenseReceipt.Bucket, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(modelType, DOMAIN.Entities.Ehs.EhsFile.Bucket, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Uploads a file to be associated with a model.

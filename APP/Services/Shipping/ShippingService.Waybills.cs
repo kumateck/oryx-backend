@@ -1,6 +1,7 @@
 using APP.Services.Reviews;
 using APP.Services.Production;
 using APP.Utils;
+using DOMAIN.Entities.FinanceLedger;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.Shipping;
 using Microsoft.EntityFrameworkCore;
@@ -39,7 +40,14 @@ public sealed partial class ShippingService
         : Error.Validation("Shipping.NotApproved", $"{record.CommercialTransaction?.Code} is not approved to customer orders yet. The goods stay loaded; the waybill and dispatch wait for the approval.");
 
     /// <summary>Dispatch: the goods leave. Issues the loaded packs from stock, batch by batch, once.</summary>
-    public Task<Result> Dispatch(Guid id) => FinishedGoodsStock.Write(context, PermissionKeys.CanDispatchFinishedGoods, null, async () =>
+    public async Task<Result> Dispatch(Guid id)
+    {
+        // Only a company that chose to stop deliveries of customers on hold can refuse here.
+        if (credit is not null && await credit.Refused(FinanceDeliveryKind.Waybill, id) is { } held) return held;
+        return await Leave(id);
+    }
+
+    private Task<Result> Leave(Guid id) => FinishedGoodsStock.Write(context, PermissionKeys.CanDispatchFinishedGoods, null, async () =>
     {
         var waybill = await context.ShipmentWaybills.Include(item => item.LoadingRecord).ThenInclude(item => item.CommercialTransaction)
             .Include(item => item.Lines).ThenInclude(line => line.LoadingRecordLine).FirstOrDefaultAsync(item => item.Id == id);

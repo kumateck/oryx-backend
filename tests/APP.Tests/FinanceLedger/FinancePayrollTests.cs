@@ -19,6 +19,7 @@ public class FinancePayrollTests : FinancePayrollRules, IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    [Fact] public Task Rule_cost_centres() => The_cost_of_a_department_goes_to_its_cost_centre();
     [Fact] public Task Rule_example_R_balances_and_goes_to_its_accounts() => Example_R_balances_and_goes_to_its_accounts();
     [Fact] public Task Rule_net_pay_paid_at_another_rate_is_an_exchange_gain() => Net_pay_paid_at_another_rate_is_an_exchange_gain();
     [Fact] public Task Rule_a_cancelled_run_is_shown_and_reversed_and_can_come_in_again() => A_cancelled_run_is_shown_and_reversed_and_can_come_in_again();
@@ -37,6 +38,16 @@ public class FinancePayrollTests : FinancePayrollRules, IAsyncLifetime
     [Fact] public Task Rule_the_smallest_group_changes_only_when_another_person_agrees() => The_smallest_group_changes_only_when_another_person_agrees();
     [Fact] public Task Rule_the_setup_refuses_what_could_not_be_posted() => The_setup_refuses_what_could_not_be_posted();
     [Fact] public Task Rule_each_step_needs_its_own_key_and_membership() => Each_step_needs_its_own_key_and_membership();
+    /// <summary>A fingerprint may hold any digits by chance. The same digits anywhere else are still found.</summary>
+    [Fact]
+    public void The_search_for_a_figure_skips_fingerprints_only()
+    {
+        List<Person> people = [new(Guid.NewGuid(), "Zyxfirst", "Zyxlast", "ZYX-1", new() { Id = Guid.NewGuid(), NetPay = 803m, BasicSalary = 98_765m, TotalAllowances = 98_765m, TotalAdditions = 98_765m, GrossPay = 98_765m, PayeTax = 98_765m, SsnitEmployeeContribution = 98_765m, SsnitEmployerContribution = 98_765m, Tier2Contribution = 98_765m, TotalDeductions = 98_765m })];
+        var print = "AB803C".PadRight(64, 'D');
+        NoPerson("A row", $$"""{"Fingerprint": "{{print}}"}""", people);
+        foreach (var text in new[] { $$"""{"Fingerprint": "{{print}}", "Amount": 803.00}""", $$"""{"Note": "AB803C"}""", $$"""{"Note": "{{print}}D"}""" })
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => NoPerson("A row", text, people));
+    }
     [Theory, InlineData(110), InlineData(111), InlineData(112)] public Task Rule_random_months(int seed) => Random_months_equal_the_ledger_on_every_day(seed);
 }
 
@@ -45,6 +56,7 @@ public class FinancePayrollPostgresTests(FinanceLedgerDatabase database) : Finan
 {
     private async Task Run(Func<Task> rule) { Books = new(database.Options); await Books.Start(); await rule(); }
 
+    [FinanceLedgerPostgresFact] public Task Rule_cost_centres() => Run(The_cost_of_a_department_goes_to_its_cost_centre);
     [FinanceLedgerPostgresFact] public Task Rule_example_R_balances_and_goes_to_its_accounts() => Run(Example_R_balances_and_goes_to_its_accounts);
     [FinanceLedgerPostgresFact] public Task Rule_net_pay_paid_at_another_rate_is_an_exchange_gain() => Run(Net_pay_paid_at_another_rate_is_an_exchange_gain);
     [FinanceLedgerPostgresFact] public Task Rule_a_cancelled_run_is_shown_and_reversed_and_can_come_in_again() => Run(A_cancelled_run_is_shown_and_reversed_and_can_come_in_again);

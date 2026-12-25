@@ -120,7 +120,7 @@ public sealed class FinanceStatements(ApplicationDbContext db)
     }
 
     /// <summary>The posted lines of one account, oldest first, each with the balance it left behind.</summary>
-    public async Task<Result<FinanceAccountMovementsDto>> Movements(Guid companyId, Guid accountId, DateOnly? from, DateOnly to, int page, int pageSize, Guid actor)
+    public async Task<Result<FinanceAccountMovementsDto>> Movements(Guid companyId, Guid accountId, DateOnly? from, DateOnly to, int page, int pageSize, Guid actor, Guid? costCentreId = null, bool withoutCostCentre = false, bool withoutYearTransfer = false)
     {
         // One snapshot for the totals and the page, so an entry posted in between cannot make them disagree.
         await using var snapshot = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead) : null;
@@ -129,6 +129,8 @@ public sealed class FinanceStatements(ApplicationDbContext db)
         var account = await db.FinanceAccounts.AsNoTracking().Where(item => item.Id == accountId && item.CompanyId == companyId).Select(FinanceLedgerSetupService.AccountRow).FirstOrDefaultAsync();
         if (account is null) return FinanceLedgerSetupService.NoAccount;
         var posted = db.FinanceEntryLines.AsNoTracking().Where(line => line.AccountId == accountId && line.Entry.CompanyId == companyId && line.Entry.Status == FinanceEntryStatus.Posted);
+        if (costCentreId is not null || withoutCostCentre) posted = posted.Where(line => line.CostCentreId == costCentreId);
+        if (withoutYearTransfer) posted = posted.Where(line => line.Entry.Kind != FinanceEntryKind.YearTransfer);
         var opening = from is { } first ? await posted.Where(line => line.Entry.Date < first).SumAsync(line => line.Debit - line.Credit) : 0;
         var shown = posted.Where(line => line.Entry.Date <= to && (from == null || line.Entry.Date >= from));
         var (debit, credit, count) = (await shown.SumAsync(line => line.Debit), await shown.SumAsync(line => line.Credit), await shown.CountAsync());

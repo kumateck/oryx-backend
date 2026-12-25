@@ -23,6 +23,8 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LateCostAdded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierPaid] = ["settled", "paid"],
         [FinanceEventType.SupplierCredited] = ["value"], [FinanceEventType.CreditorPaid] = ["settled", "paid"], [FinanceEventType.CustomerPaid] = ["received", "settled"],
         [FinanceEventType.MaterialReturned] = ["material"], [FinanceEventType.StockWrittenOff] = ["quarantineStock", "rawStock", "finishedStock"],
+        [FinanceEventType.StockFound] = ["quarantineStock", "rawStock", "finishedStock"], [FinanceEventType.CustomerCredited] = ["value"], [FinanceEventType.CustomerCreditCancelled] = ["value"],
+        [FinanceEventType.PurchaseCostWithdrawn] = ["value", "quarantineStock", "inProgress", "finishedStock", "sold", "lost"],
         [FinanceEventType.BalancesRevalued] = [.. FinanceRevaluation.Adjustments.SelectMany(role => new[] { Difference(role, true), Difference(role, false) })],
         [FinanceEventType.TaxCharged] = ["value"],
         [FinanceEventType.SupplierPaymentReturned] = ["returned", "settled"], [FinanceEventType.CreditorPaymentReturned] = ["returned", "settled"], [FinanceEventType.CustomerPaymentReturned] = ["settled", "returned"],
@@ -39,10 +41,25 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LeasePaid] = ["debt", "rent", "rentFactory"], [FinanceEventType.LeaseChanged] = ["rightOfUseUp", "rightOfUseDown", "liabilityUp", "liabilityDown", "paid", "gain", "loss"],
         [FinanceEventType.PayrollApproved] = ["cost", .. PayrollDebts.Values], [FinanceEventType.PayrollDebtPaid] = ["settled", "paid"], [FinanceEventType.PayrollDebtDifference] = ["gain", "loss"],
         [FinanceEventType.StaffProvisionSet] = ["leave", "endOfService"],
+        [FinanceEventType.LoanDrawn] = ["loan", "importFinance", "received", "supplier", "feeToSpread", "fee"], [FinanceEventType.LoanInterestAccrued] = ["interest", "feeShare"],
+        [FinanceEventType.LoanRepaid] = ["withinYear", "afterYear", "importFinance", "interest", "interestDifference", "charge", "feeShare", "paid"],
+        [FinanceEventType.BankFeeCharged] = ["feeToSpread", "fee", "importCost", "paid"], [FinanceEventType.MarginMoved] = ["margin", "paid", "marginReturned", "received"],
+        [FinanceEventType.ImportBillPaid] = ["supplier", "accepted", "margin", "importFinance", "paid"], [FinanceEventType.ImportBillAccepted] = ["value"],
+        [FinanceEventType.LoanSplitByDueDate] = ["toWithinYear", "toAfterYear"], [FinanceEventType.GuaranteeCalled] = ["called", "margin", "paid"],
+        [FinanceEventType.SupplierRebateRecorded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierRebateClaimed] = ["claimed", "recorded"],
+        [FinanceEventType.SupplierRebateCredited] = ["value"], [FinanceEventType.SupplierRebateReduced] = ["value"],
+        [FinanceEventType.ExpectedLossSet] = ["loss"], [FinanceEventType.CustomerWrittenOff] = ["writtenOff"], [FinanceEventType.WriteOffRecovered] = ["recovered"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
+        [FinanceEventType.GroupGoodsSold] = ["sales", "cost"], [FinanceEventType.GroupGoodsBought] = ["value"],
+        [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "paidCosts", "money", "dividend"],
+        [FinanceEventType.GroupMoneyReceived] = ["received", "settled"], [FinanceEventType.GroupMoneyPaid] = ["settled", "paid"], [FinanceEventType.GroupSetOff] = ["claim", "debt"],
+        [FinanceEventType.GroupCompanyBought] = ["value"], [FinanceEventType.GroupCompanySold] = ["received", "cost"],
     };
 
-    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances"];
+    /// <summary>These facts come only from a dealing both companies agreed, so no rule for another fact may touch their balances.</summary>
+    public static bool BetweenCompanies(FinanceEventType type) => type is >= FinanceEventType.GroupGoodsSold and <= FinanceEventType.GroupSetOff;
+
+    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances", "supplierRebateClaims"];
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";

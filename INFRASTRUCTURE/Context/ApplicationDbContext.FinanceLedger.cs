@@ -19,6 +19,11 @@ public partial class ApplicationDbContext
 
     public DbSet<FinanceEvent> FinanceEvents => Set<FinanceEvent>();
     public DbSet<FinancePostingRule> FinancePostingRules => Set<FinancePostingRule>();
+    public DbSet<FinanceCostCentre> FinanceCostCentres => Set<FinanceCostCentre>();
+    public DbSet<FinanceBudget> FinanceBudgets => Set<FinanceBudget>();
+    public DbSet<FinanceBudgetLine> FinanceBudgetLines => Set<FinanceBudgetLine>();
+    public DbSet<FinanceBudgetRule> FinanceBudgetRules => Set<FinanceBudgetRule>();
+    public DbSet<FinanceCommitment> FinanceCommitments => Set<FinanceCommitment>();
     public DbSet<FinanceParty> FinanceParties => Set<FinanceParty>();
     public DbSet<FinanceMatch> FinanceMatches => Set<FinanceMatch>();
     public DbSet<FinanceMatchLine> FinanceMatchLines => Set<FinanceMatchLine>();
@@ -30,11 +35,41 @@ public partial class ApplicationDbContext
     public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
     public DbSet<FinancePayrollGroupChange> FinancePayrollGroupChanges => Set<FinancePayrollGroupChange>();
     public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
+    public DbSet<FinanceRebateAgreement> FinanceRebateAgreements => Set<FinanceRebateAgreement>();
+    public DbSet<FinanceRebateChange> FinanceRebateChanges => Set<FinanceRebateChange>();
+    public DbSet<FinanceRebateClaim> FinanceRebateClaims => Set<FinanceRebateClaim>();
+    public DbSet<FinanceRebateCredit> FinanceRebateCredits => Set<FinanceRebateCredit>();
 
     public DbSet<FinanceCloseSignature> FinanceCloseSignatures => Set<FinanceCloseSignature>();
     public DbSet<FinancePeriodClosing> FinancePeriodClosings => Set<FinancePeriodClosing>();
     public DbSet<FinancePeriodReopening> FinancePeriodReopenings => Set<FinancePeriodReopening>();
     public DbSet<FinanceSettingChange> FinanceSettingChanges => Set<FinanceSettingChange>();
+
+    public DbSet<FinanceGroup> FinanceGroups => Set<FinanceGroup>();
+    public DbSet<FinanceGroupMember> FinanceGroupMembers => Set<FinanceGroupMember>();
+    public DbSet<FinanceGroupCompany> FinanceGroupCompanies => Set<FinanceGroupCompany>();
+    public DbSet<FinanceOwnershipChange> FinanceOwnershipChanges => Set<FinanceOwnershipChange>();
+    public DbSet<FinanceGroupRate> FinanceGroupRates => Set<FinanceGroupRate>();
+    public DbSet<FinanceGroupInflation> FinanceGroupInflations => Set<FinanceGroupInflation>();
+    public DbSet<FinanceGroupAccount> FinanceGroupAccounts => Set<FinanceGroupAccount>();
+    public DbSet<FinanceGroupAccountMatch> FinanceGroupAccountMatches => Set<FinanceGroupAccountMatch>();
+    public DbSet<FinanceDealing> FinanceDealings => Set<FinanceDealing>();
+    public DbSet<FinanceDealingPart> FinanceDealingParts => Set<FinanceDealingPart>();
+    public DbSet<FinanceDealingPosting> FinanceDealingPostings => Set<FinanceDealingPosting>();
+    public DbSet<FinanceGroupEntry> FinanceGroupEntries => Set<FinanceGroupEntry>();
+    public DbSet<FinanceGroupReport> FinanceGroupReports => Set<FinanceGroupReport>();
+    public DbSet<FinanceFacility> FinanceFacilities => Set<FinanceFacility>();
+    public DbSet<FinanceFacilityLimit> FinanceFacilityLimits => Set<FinanceFacilityLimit>();
+    public DbSet<FinanceFunding> FinanceFundings => Set<FinanceFunding>();
+    public DbSet<FinanceFundingTerms> FinanceFundingTerms => Set<FinanceFundingTerms>();
+    public DbSet<FinanceFundingStep> FinanceFundingSteps => Set<FinanceFundingStep>();
+    public DbSet<FinanceFundingMove> FinanceFundingMoves => Set<FinanceFundingMove>();
+    public DbSet<FinanceFundingDocuments> FinanceFundingDocuments => Set<FinanceFundingDocuments>();
+    public DbSet<FinanceFundingOrder> FinanceFundingOrders => Set<FinanceFundingOrder>();
+    public DbSet<FinanceCovenant> FinanceCovenants => Set<FinanceCovenant>();
+    public DbSet<FinanceCovenantTest> FinanceCovenantTests => Set<FinanceCovenantTest>();
+    public DbSet<FinanceFundingPayment> FinanceFundingPayments => Set<FinanceFundingPayment>();
+    public DbSet<FinanceFundingSetting> FinanceFundingSettings => Set<FinanceFundingSetting>();
 
     /// <summary>A small list that is written once with its row and never searched, kept as JSON in the row.</summary>
     private static void KeepAsJson<TRow, TItem>(EntityTypeBuilder<TRow> row, Expression<Func<TRow, List<TItem>>> list) where TRow : class =>
@@ -47,6 +82,9 @@ public partial class ApplicationDbContext
     {
         ConfigureFinanceAssets(builder);
         ConfigureFinancePayroll(builder);
+        ConfigureFinanceGroups(builder);
+        ConfigureFinanceFunding(builder);
+        ConfigureFinanceCredit(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);
@@ -141,6 +179,65 @@ public partial class ApplicationDbContext
             line.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Rate).WithMany().HasForeignKey(item => item.RateId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Party).WithMany().HasForeignKey(item => item.PartyId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.CostCentre).WithMany().HasForeignKey(item => item.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceCostCentre>(centre =>
+        {
+            centre.Property(item => item.Version).IsConcurrencyToken();
+            centre.HasIndex(item => new { item.CompanyId, item.Code }).IsUnique();
+            centre.HasIndex(item => new { item.CompanyId, item.DepartmentId }).IsUnique().HasFilter("\"DepartmentId\" IS NOT NULL");
+            centre.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            centre.HasOne(item => item.Department).WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            centre.HasOne(item => item.Manager).WithMany().HasForeignKey(item => item.ManagerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceBudget>(budget =>
+        {
+            KeepAsJson(budget, item => item.Moves);
+            budget.Property(item => item.Moves).IsRequired();
+            budget.Property(item => item.Version).IsConcurrencyToken();
+            budget.HasIndex(item => new { item.CompanyId, item.RequestId }).IsUnique();
+            budget.HasIndex(item => new { item.CompanyId, item.Year, item.Number }).IsUnique();
+            // One first budget a year, and one next version after each: so exactly one approved budget is current.
+            budget.HasIndex(item => new { item.CompanyId, item.Year }).IsUnique().HasFilter("\"Kind\" = 0 AND \"Status\" = 2").HasDatabaseName("IX_FinanceBudgets_OneOriginal");
+            budget.HasIndex(item => item.BasedOnId).IsUnique().HasFilter("\"Kind\" <> 3 AND \"Status\" = 2").HasDatabaseName("IX_FinanceBudgets_OneNext");
+            budget.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            budget.HasOne(item => item.BasedOn).WithMany().HasForeignKey(item => item.BasedOnId).OnDelete(DeleteBehavior.NoAction);
+            budget.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            budget.HasOne(item => item.SubmittedBy).WithMany().HasForeignKey(item => item.SubmittedById).OnDelete(DeleteBehavior.Restrict);
+            budget.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+            budget.HasMany(item => item.Lines).WithOne(item => item.Budget).HasForeignKey(item => item.BudgetId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceBudgetLine>(line =>
+        {
+            KeepAsJson(line, item => item.Months);
+            line.Property(item => item.Months).IsRequired();
+            line.ToTable(table => table.HasCheckConstraint("CK_FinanceBudgetLines_Months", "jsonb_array_length(\"Months\") = 12"));
+            line.HasIndex(item => new { item.BudgetId, item.AccountId, item.CostCentreId }).IsUnique().AreNullsDistinct(false);
+            line.HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.CostCentre).WithMany().HasForeignKey(item => item.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceBudgetRule>(rule =>
+        {
+            rule.Property(item => item.TolerancePercent).HasPrecision(5, 2);
+            rule.HasIndex(item => new { item.CompanyId, item.AccountId, item.FromDate });
+            rule.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            rule.HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId).OnDelete(DeleteBehavior.Restrict);
+            rule.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            rule.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<FinanceCommitment>(held =>
+        {
+            held.Property(item => item.Amount).HasPrecision(29, 10);
+            held.Property(item => item.CurrencyAmount).HasPrecision(29, 10);
+            held.HasIndex(item => new { item.CompanyId, item.StepKey, item.Order }).IsUnique();
+            held.HasIndex(item => new { item.CompanyId, item.SourceKey });
+            held.HasIndex(item => new { item.CompanyId, item.Date });
+            held.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            held.HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId).OnDelete(DeleteBehavior.Restrict);
+            held.HasOne(item => item.CostCentre).WithMany().HasForeignKey(item => item.CostCentreId).OnDelete(DeleteBehavior.Restrict);
+            held.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            held.HasOne(item => item.ApprovedOverBy).WithMany().HasForeignKey(item => item.ApprovedOverById).OnDelete(DeleteBehavior.Restrict);
+            held.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceLot>(lot =>
         {
@@ -204,6 +301,7 @@ public partial class ApplicationDbContext
             change.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         ConfigureFinanceExpenses(builder);
+        ConfigureFinanceRebates(builder);
         builder.Entity<FinanceParty>(party =>
         {
             party.Property(item => item.Version).IsConcurrencyToken();

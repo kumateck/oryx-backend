@@ -42,7 +42,7 @@ public interface IFinanceSettingSource { IEnumerable<FinanceSetting> All(); }
 public static class FinanceSecondPerson
 {
     public const string Entry = "approval.entry", Rate = "approval.rate", PostingRule = "approval.posting-rule", ProductionRate = "approval.production-rate",
-        Reopening = "approval.reopening", Close = "approval.close";
+        Reopening = "approval.reopening", Close = "approval.close", GroupDealing = "approval.group-dealing", BatchHours = "approval.batch-hours";
 
     /// <summary>Null when this person may decide it. The setting that counted when the document was made decides, not today's.</summary>
     public static async Task<Error> Refused(ApplicationDbContext db, Guid companyId, string document, Guid preparedBy, Guid actor, DateTime preparedAt, string message) =>
@@ -60,8 +60,10 @@ public sealed class FinanceSecondPersonSettings : IFinanceSettingSource
         yield return Of(FinanceSecondPerson.Rate, "Exchange rates");
         yield return Of(FinanceSecondPerson.PostingRule, "Posting rules");
         yield return Of(FinanceSecondPerson.ProductionRate, "Labour and overhead rates");
+        yield return Of(FinanceSecondPerson.BatchHours, "Hours of a production batch");
         yield return Of(FinanceSecondPerson.Close, "Closing a month", "On: a person who signed a task of the month cannot close it.");
         yield return Of(FinanceSecondPerson.Reopening, "Opening a closed month again");
+        yield return Of(FinanceSecondPerson.GroupDealing, "Dealings with group companies", "On: the person who prepared a dealing cannot send it. The other company always accepts through another person.");
     }
 
     public static FinanceSetting Of(string key, string name, string explanation = "On: the person who prepared it cannot approve it.") =>

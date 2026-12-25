@@ -85,7 +85,7 @@ public sealed class FinanceExpenseViews(ApplicationDbContext db, FinanceLedgerSe
         var item = await Of(companyId, kinds, ownOf).Where(row => row.Id == id && (row.Status != FinanceExpenseStatus.Draft || row.CreatedById == actor))
             .Include(row => row.Employee).Include(row => row.Box).Include(row => row.Project).Include(row => row.CreatedBy).Include(row => row.DecidedBy).Include(row => row.PaidBy).Include(row => row.Currency).Include(row => row.Advance)
             .Include(row => row.Account).Include(row => row.Receipt).Include(row => row.ServiceMemo)
-            .Include(row => row.Lines.OrderBy(line => line.Order)).ThenInclude(line => line.Currency).Include(row => row.Lines).ThenInclude(line => line.Category).Include(row => row.Lines).ThenInclude(line => line.Project)
+            .Include(row => row.Lines.OrderBy(line => line.Order)).ThenInclude(line => line.Currency).Include(row => row.Lines).ThenInclude(line => line.Category).Include(row => row.Lines).ThenInclude(line => line.Project).Include(row => row.Lines).ThenInclude(line => line.CostCentre)
             .Include(row => row.Lines).ThenInclude(line => line.Receipt).Include(row => row.Lines).ThenInclude(line => line.Allowance).Include(row => row.Lines).ThenInclude(line => line.Account).AsSplitQuery().FirstOrDefaultAsync();
         if (item is null) return NoDocument;
         var company = await db.FinanceCompanies.AsNoTracking().Include(row => row.LedgerCurrency).SingleAsync(row => row.Id == companyId);
@@ -108,7 +108,7 @@ public sealed class FinanceExpenseViews(ApplicationDbContext db, FinanceLedgerSe
         detail.Lines = item.Lines.OrderBy(line => line.Order).Select(line => new FinanceExpenseLineDto
         {
             Order = line.Order, Date = line.Date, CategoryId = line.CategoryId, Category = line.Category.Name, ProjectId = line.ProjectId, Project = line.Project is null ? null : $"{line.Project.Code} {line.Project.Name}",
-            Description = line.Description, Currency = Option(line.Currency), Amount = line.Amount, Merchant = line.Merchant, ReceiptNumber = line.ReceiptNumber, Receipt = Receipt(line.Receipt), NoReceiptReason = line.NoReceiptReason,
+            CostCentreId = line.CostCentreId, CostCentre = line.CostCentre is null ? null : $"{line.CostCentre.Code} {line.CostCentre.Name}", Description = line.Description, Currency = Option(line.Currency), Amount = line.Amount, Merchant = line.Merchant, ReceiptNumber = line.ReceiptNumber, Receipt = Receipt(line.Receipt), NoReceiptReason = line.NoReceiptReason,
             AllowanceId = line.AllowanceId, Allowance = line.Allowance?.Place, AllowanceIsTaxed = line.Allowance?.IsTaxed ?? false, ToDate = line.ToDate, Days = line.Days, SpreadMonths = line.SpreadMonths, SpreadFrom = line.SpreadFrom, Account = Name(line.Account),
         }).ToList();
         return detail;

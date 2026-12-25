@@ -47,6 +47,7 @@ public partial class ApplicationDbContext
         });
         builder.Entity<FinanceExpenseLine>(line =>
         {
+            line.HasOne(item => item.CostCentre).WithMany().HasForeignKey(item => item.CostCentreId).OnDelete(DeleteBehavior.Restrict);
             line.Property(item => item.Amount).HasPrecision(29, 10);
             line.Property(item => item.Days).HasPrecision(9, 2);
             line.ToTable(table => table.HasCheckConstraint("CK_FinanceExpenseLines_Amount", "\"Amount\" > 0"));

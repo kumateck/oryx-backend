@@ -95,8 +95,14 @@ public class FinanceAccount
     public FinanceAccountRole? Control { get; set; }
     /// <summary>Which stock the account holds: quarantine, materials, in progress or finished. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Stock { get; set; }
+    /// <summary>An entry made by hand must name a cost centre on this account.</summary>
+    public bool NeedsCostCentre { get; set; }
     /// <summary>Which register keeps the details of the account: petty cash or prepaid costs. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Register { get; set; }
+    /// <summary>Which balance with group companies the account holds: investments, owed by them or owed to them. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Internal { get; set; }
+    /// <summary>Which balance of loans and trade finance the account holds. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Funding { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -133,6 +139,14 @@ public enum FinanceAccountRole
     // Payroll. All but the last three hold open items: what is owed to staff and to each body, and what staff owe.
     NetPayOwed = 80, StaffIncomeTax = 81, SocialSecurity = 82, SecondPension = 83, ThirdPension = 84, OtherPayDeductions = 85, StaffLoans = 86,
     LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
+    // Between companies of a group.
+    GroupInvestments = 90, OwedByGroup = 91, OwedToGroup = 92, GroupIncome = 93, GroupCosts = 94,
+    // Loans and trade finance.
+    LoansAfterYear = 65, LoansWithinYear = 66, InterestPayable = 67, LoanCosts = 68, LoanFeesToSpread = 69, BankFees = 70, MarginDeposits = 71,
+    AcceptedBills = 72, ImportFinance = 73, GuaranteesCalled = 74,
+    SupplierRebates = 95, SupplierRebateClaims = 96,
+    // Credit and collections: what is expected to be lost on customers, what that costs, and what came back after a write-off.
+    ExpectedLossAllowance = 100, ExpectedLosses = 101, RecoveredLosses = 102,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>
@@ -229,4 +243,7 @@ public class FinanceEntryLine
     [StringLength(100)] public string Document { get; set; }
     /// <summary>When a bill or an invoice must be paid. Empty on money and credits.</summary>
     public DateOnly? DueDate { get; set; }
+    /// <summary>The part of the company the amount belongs to. Empty means nobody said.</summary>
+    public Guid? CostCentreId { get; set; }
+    public FinanceCostCentre CostCentre { get; set; }
 }
