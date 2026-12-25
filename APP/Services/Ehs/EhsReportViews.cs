@@ -88,7 +88,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
             People = people.Select(item => new EhsPersonDto
             {
                 Id = item.Id, Role = item.Role, EmployeeId = item.EmployeeId, Name = item.EmployeeId is null ? item.Name : NameOf(item.Employee?.FirstName, item.Employee?.LastName), Company = item.Company,
-                Fatal = item.Fatal, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
+                Fatal = item.Fatal, Contractor = item.Contractor, Outcome = item.Outcome, DaysAway = item.DaysAway, DaysRestricted = item.DaysRestricted, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
             }).ToList(),
             Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
             MissingToClose = report.Status is EhsReportStatus.InProgress or EhsReportStatus.AwaitingClosure ? await EhsReports.Missing(db, report) : [],

@@ -61,6 +61,16 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
 - The person who reported keeps seeing what they sent themselves, not what the EHS team wrote afterwards.
 - Every change is a line in the history with the old and the new value, who made it and when.
 
+## Injuries and hours for the KPI reports
+
+A person involved in an incident has an outcome (first aid, medical treatment, restricted work or lost time), days away and days of restricted
+work, and somebody who is not an employee can be marked as a contractor. They are part of the injury details: the same two keys open them, and
+their history is private. Days need the outcome they belong to. A closed incident is locked, so later days need it opened again.
+
+`ehs/hours` holds the hours worked for each month, site and group of workers (employees or contractors). `CanViewEhsHours` reads them and
+`CanRecordEhsHours` records and corrects them. `InjuryRateHours` in the EHS rules says whether injury rates are for 1,000,000 or 200,000 hours.
+[KPI reports](kpi-reports.md) explains how all of this is counted.
+
 ## Checklists
 
 | Address | Key |
