@@ -191,6 +191,8 @@ public class EhsHistoryDto
 {
     public Guid Id { get; set; }
     public string Change { get; set; }
+    /// <summary>The finding or action it is about, when it is not the record itself.</summary>
+    public string Part { get; set; }
     public string OldValue { get; set; }
     public string NewValue { get; set; }
     public string Reason { get; set; }
@@ -207,4 +209,7 @@ public class EhsOptionsDto
     public List<EhsTypeChoiceDto> ObservationTypes { get; set; }
     public List<EhsTypeChoiceDto> Severities { get; set; }
     public List<EhsTypeChoiceDto> InjuryTypes { get; set; }
+    public List<EhsTypeChoiceDto> FindingTypes { get; set; }
+    public List<EhsTypeChoiceDto> CauseTypes { get; set; }
+    public List<EhsTypeChoiceDto> EffectTypes { get; set; }
 }

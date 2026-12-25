@@ -13,11 +13,12 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/ehs")]
 [Tags("Ehs")]
-public class EhsWorkController(EhsReportViews views) : ControllerBase
+public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActionViews actionViews) : ControllerBase
 {
     private Guid Actor => Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor) ? actor : Guid.Empty;
 
     private static IResult Answer<T>(Result<T> result) => result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    private static IResult Done<T>(Result<T> result) => result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
 
     /// <summary>The reports this person made, the newest first.</summary>
     [HttpGet("my-work/reports")]
@@ -32,9 +33,44 @@ public class EhsWorkController(EhsReportViews views) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetOwnEhsReport(Guid id) => Answer(await views.GetOwn(id, Actor));
 
+    /// <summary>The actions this person must do, the most urgent first; or those they finished or no longer have to do.</summary>
+    [HttpGet("my-work/actions")]
+    [Authorize(PermissionKeys.CanViewOwnEhsWork)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<EhsActionLineDto>>))]
+    public async Task<IResult> GetOwnEhsActions([FromQuery] bool finished = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => Answer(await actionViews.Own(finished, page, pageSize, Actor));
+
+    /// <summary>The responsible person starts on their action.</summary>
+    [HttpPut("my-work/actions/{id:guid}/start")]
+    [Authorize(PermissionKeys.CanViewOwnEhsWork)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> StartEhsAction(Guid id, [FromBody] EhsVersionRequest request) => Done(await actions.Start(id, request.Version, Actor));
+
+    /// <summary>The responsible person says their action is done, with a comment or file. The rules decide whether that closes it.</summary>
+    [HttpPut("my-work/actions/{id:guid}/done")]
+    [Authorize(PermissionKeys.CanViewOwnEhsWork)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> FinishEhsAction(Guid id, [FromBody] FinishEhsActionRequest request) => Done(await actions.Finish(id, request, Actor));
+
+    /// <summary>The responsible person comments on their action. Files are added to the comment afterwards.</summary>
+    [HttpPost("my-work/actions/{id:guid}/comments")]
+    [Authorize(PermissionKeys.CanViewOwnEhsWork)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CommentOnOwnEhsAction(Guid id, [FromBody] AddEhsCommentRequest request) => Answer(await actions.CommentOwn(id, request, Actor));
+
     /// <summary>The sites, departments and list choices for the EHS forms and filters.</summary>
     [HttpGet("options")]
-    [AnyPermission(PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations)]
+    [AnyPermission(PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsActions, PermissionKeys.CanViewTeamEhsActions)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsOptionsDto))]
     public async Task<IResult> GetEhsOptions() => Answer(await views.Options());
 

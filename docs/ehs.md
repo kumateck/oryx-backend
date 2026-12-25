@@ -1,8 +1,8 @@
 # Environment, health and safety (EHS)
 
 Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
-So far there are the lists and rules a company sets up, the private files, who may see what, and incidents and observations from the report to the finished details.
-Findings, actions, closing and inspections follow.
+So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them.
+Closing a report and inspections follow.
 
 ## Set-up
 
@@ -56,6 +56,52 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
   Witnesses, and the people in an observation, are shown to everybody who may see the record.
 - The person who reported keeps seeing what they sent themselves, not what the EHS team wrote afterwards.
 - Every change is a line in the history with the old and the new value, who made it and when.
+
+## Findings and actions
+
+All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole record behind it; without that the record or action is "not found".
+
+| Address | Key |
+| --- | --- |
+| `GET findings/of-report/{reportId}`, `GET actions/of-report/{reportId}` | all or team, for the kind of the report |
+| `POST findings` | `CanCreateEhsFinding` |
+| `PUT findings/{id}` | `CanEditEhsFinding` |
+| `DELETE findings/{id}` | `CanDeleteEhsFinding` |
+| `GET actions` | `CanViewAllEhsActions` or `CanViewTeamEhsActions` |
+| `GET actions/{id}` | `CanViewOwnEhsWork` for one's own, a key above for the others, or a view key of the record behind it |
+| `GET actions/people` (name and department only) | a key to give, edit or list actions |
+| `POST actions` | `CanCreateEhsAction` |
+| `PUT actions/{id}`, `POST actions/{id}/comments` | `CanEditEhsAction` |
+| `PUT actions/{id}/close`, `PUT actions/{id}/return` | `CanCloseEhsAction` |
+| `PUT actions/{id}/cancel` | `CanCancelEhsAction` |
+| `GET my-work/actions`, `PUT my-work/actions/{id}/start`, `PUT my-work/actions/{id}/done`, `POST my-work/actions/{id}/comments` | `CanViewOwnEhsWork`, one's own actions only |
+
+- Findings and actions change only while the report is "In progress". Afterwards they are locked with their comments and files.
+- A finding is a part of the report: saving one sends the `version` of the report. A finding with actions cannot be deleted.
+- An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same report.
+- The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the report only its number, title, site and status.
+- Status: Open → In progress → Done → Closed, or Cancelled. "Overdue" is not a status: it is worked out from the due date when an action is read.
+- Only the responsible person starts and finishes an action. Done needs a comment or a file of theirs; after a return, a new one.
+- While the rule "a second person checks actions" is on, somebody else must close or return a finished action (`Ehs.OwnAction`). While it is off, Done closes it at once.
+- Another person or due date needs a reason, and a new person starts from Open. A finished action must be returned before it can be changed (`Ehs.Done`).
+- Returning and cancelling need a reason. Whoever holds `CanCancelEhsAction` may also cancel an action of their own; the history shows it.
+- Comments have no version, because they overwrite nothing. Files go to a comment with `POST files/Action/{id}?commentId=`.
+
+## Alerts and reminders
+
+| Kind | Who is told |
+| --- | --- |
+| 200 incident reported, 201 observation reported | everybody with the view-all and the edit key of that kind, except the person who reported |
+| 202 action given | the responsible person |
+| 203 action returned | the responsible person |
+| 204 action due or late | the responsible person; when it is late also their manager, if the rules say so |
+
+- The usual alert rules add recipients and channels to these. A report has no department yet when it is sent.
+- An alert can leave Oryx by email, so it carries only numbers, titles, sites and dates: no person, injury or reason.
+  When somebody was hurt, the title of the report is left out too, because it is still in the reporter's own words.
+- An alert is stored in the same transaction as the change it is about. A correction tells people again only when the report becomes urgent by it.
+- `EhsRemindersService` looks every hour. An action is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
+  Each reminder has a key with the action, the person, the due date and the day, so a restart or a second server sends nothing twice.
 
 ## Files
 

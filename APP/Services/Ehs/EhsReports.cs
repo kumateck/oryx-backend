@@ -27,6 +27,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         Fill(report, request);
         db.EhsReports.Add(report);
         Note(report, "Reported", null, null);
+        await EhsAlerts.Reported(db, report, actor);
         await db.SaveChangesAsync();
         return report.Id;
     });
@@ -40,8 +41,11 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         if (report.Version != request.Version) return EhsWork.Changed;
         if (await Problem(kind, request, report) is { } problem) return problem;
         var before = await Values(report);
+        var urgent = EhsAlerts.Urgent(report);
         Fill(report, request);
         await Compare(report, before);
+        // The first alert did not say that it is urgent.
+        if (!urgent && EhsAlerts.Urgent(report)) await EhsAlerts.Reported(db, report, actor);
         return await Saved(report);
     });
 
@@ -108,6 +112,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         report.Kind = EhsReportKind.Incident;
         report.Number = await NextNumber(EhsReportKind.Incident);
         Note(report, NumberChange, old, report.Number);
+        await EhsAlerts.Reported(db, report, access.Actor);
         return null;
     });
 
@@ -132,7 +137,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         return report.Id;
     }
 
-    private static Error Closed(EhsReport report) => report.Status switch { EhsReportStatus.InProgress => null, EhsReportStatus.Reported => NotStarted, _ => NotOpen };
+    internal static Error Closed(EhsReport report) => report.Status switch { EhsReportStatus.InProgress => null, EhsReportStatus.Reported => NotStarted, _ => NotOpen };
 
     private async Task<string> NextNumber(EhsReportKind kind)
     {
@@ -164,7 +169,9 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     private Task<bool> WorksHere(Guid employee) => db.Employees.AnyAsync(item => item.Id == employee && item.Status == EmployeeStatus.Active);
 
     /// <summary>Whether all of these are choices of the list. One that is switched off counts only where it was already chosen.</summary>
-    private async Task<bool> Chosen(EhsListKind kind, List<Guid> ids, IEnumerable<Guid> already)
+    private Task<bool> Chosen(EhsListKind kind, List<Guid> ids, IEnumerable<Guid> already) => Chosen(db, kind, ids, already);
+
+    internal static async Task<bool> Chosen(ApplicationDbContext db, EhsListKind kind, List<Guid> ids, IEnumerable<Guid> already)
     {
         var kept = already.ToList();
         return await db.EhsListItems.CountAsync(item => item.Kind == kind && ids.Contains(item.Id) && (item.Active || kept.Contains(item.Id))) == ids.Count;
@@ -212,13 +219,15 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     private void Note(EhsReport report, string change, string was, string now, Guid? part = null, bool hidden = false) =>
         db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = report.Id, PartId = part, Change = change, OldValue = was, NewValue = now, Private = hidden });
 
-    private async Task<string> Names(List<Guid> ids) => ids.Count == 0 ? null
+    private Task<string> Names(List<Guid> ids) => Names(db, ids);
+
+    internal static async Task<string> Names(ApplicationDbContext db, List<Guid> ids) => ids.Count == 0 ? null
         : string.Join(", ", await db.EhsListItems.IgnoreQueryFilters().Where(item => ids.Contains(item.Id)).OrderBy(item => item.Order).ThenBy(item => item.Name).Select(item => item.Name).ToListAsync());
 
     private Task<string> NameOf(Guid employee) => db.Employees.IgnoreQueryFilters().Where(item => item.Id == employee).Select(item => item.FirstName + " " + item.LastName).FirstOrDefaultAsync();
 
     private static string YesNo(bool value) => value ? "Yes" : "No";
-    private static string Clean(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-    private static bool TooLong(string text, int most) => text?.Trim().Length > most;
+    internal static string Clean(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    internal static bool TooLong(string text, int most) => text?.Trim().Length > most;
     internal static DateTime Utc(DateTime time) => time.Kind == DateTimeKind.Local ? time.ToUniversalTime() : DateTime.SpecifyKind(time, DateTimeKind.Utc);
 }
