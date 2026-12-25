@@ -72,7 +72,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
     private protected async Task Rates(Guid id)
     {
         var asked = Good(await Setup(s => s.AskRates(id, new() { FromDate = new(2026, 1, 1), NotDue = 0.5m, Days1To30 = 1, Days31To60 = 5, Days61To90 = 20, Over90 = 50, Basis = "Losses of the last three years" }, Books.Maker)));
-        Refused(await Setup(s => s.DecideRates(id, asked, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Setup(s => s.DecideRates(id, asked, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         Good(await Setup(s => s.DecideRates(id, asked, Yes, null, Books.Checker)));
     }
 
@@ -90,7 +90,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         Assert.Equal(first, Good(await Credit(c => c.AskLimit(id, ask, Books.Maker))));
         ask.RequestId = Guid.NewGuid();
         Refused(await Credit(c => c.AskLimit(id, ask, Books.Maker)), "FinanceLedger.ChangeWaits");
-        Refused(await Credit(c => c.DecideLimit(id, first, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Credit(c => c.DecideLimit(id, first, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         // Nothing counts before it is approved.
         Assert.Null((await Exposure(id, "Buyer")).Limit);
         Good(await Credit(c => c.DecideLimit(id, first, Yes, null, Books.Checker)));
@@ -144,7 +144,9 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         Assert.Equal((6_000m, 2_000m, 1_000m, 9_000m, false), (seen.OpenItems, seen.Delivered, seen.Orders, seen.Total, seen.OnHold));
 
         // The delivery reaches the books: it moves from one part to the other and never counts twice.
-        await Say(Of(Sale(id, $"delivery:{list}:{waybill}:1:{Books.Dollar}", Today, 2_000, due: Today.AddDays(30))));
+        var delivery = Of(Sale(id, "INV-" + customer.Name[^8..], Today, 2_000, due: Today.AddDays(30)));
+        delivery.SourceKey = $"delivery:{list}:{waybill}:1:{Books.Dollar}";
+        await Say(delivery);
         seen = await Exposure(id, customer.Name);
         Assert.Equal((8_000m, 0m, 1_000m, 9_000m), (seen.OpenItems, seen.Delivered, seen.Orders, seen.Total));
 
@@ -217,7 +219,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         AskFinanceCreditReleaseRequest release = new() { RequestId = Guid.NewGuid(), PartyId = party, UntilDate = Today.AddDays(2), UpTo = 2_999, CurrencyId = Books.Dollar, Reason = "Pays on Friday" };
         var small = Good(await Credit(c => c.AskRelease(id, release, Books.Maker)));
         Assert.NotNull(await Link().Refused(FinanceDeliveryKind.Waybill, waybill));
-        Refused(await Credit(c => c.DecideRelease(id, small, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Credit(c => c.DecideRelease(id, small, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         Good(await Credit(c => c.DecideRelease(id, small, Yes, null, Books.Checker)));
         // The customer owes 3,000 in total, so a release up to 2,999 is not enough.
         Assert.NotNull(await Link().Refused(FinanceDeliveryKind.Waybill, waybill));
@@ -272,7 +274,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         Refused(asked, "FinanceLedger.CreditElsewhere");
         var off = Good(await Setup(s => s.AskRule(first, Rule(FinanceDeliveryAction.Off), Books.Maker)));
         Refused(await Setup(s => s.AskRule(first, Rule(FinanceDeliveryAction.Off), Books.Maker)), "FinanceLedger.ChangeWaits");
-        Refused(await Setup(s => s.DecideRule(first, off, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Setup(s => s.DecideRule(first, off, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         Good(await Setup(s => s.DecideRule(first, off, Yes, null, Books.Checker)));
         Assert.Equal((FinanceDeliveryAction.Off, 2), ((await Setup(s => s.Rules(first, Books.Maker))).Value.Now.Action, (await Setup(s => s.Rules(first, Books.Maker))).Value.History.Count));
         await Set(second, Rule(FinanceDeliveryAction.Stop)); await Set(second, Rule(FinanceDeliveryAction.Off));
@@ -428,7 +430,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         Refused(await Loss(l => l.Prepare(id, ask, Books.Maker)), "FinanceLedger.LossAssessment");
         ask.Assessed[0].Amount = 600;
         var run = Good(await Loss(l => l.Prepare(id, ask, Books.Maker)));
-        Refused(await Loss(l => l.Decide(id, run, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Loss(l => l.Decide(id, run, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         Assert.Contains("wait for approval", (await Check(id, period, "expected-losses")).Detail);
         // An invoice that arrives in between: what was prepared is no longer right.
         await Say(Sale(id, "S-4", new(2026, 11, 25), 1_000, "Good payer", due: new(2026, 12, 25)));
@@ -470,7 +472,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         Refused(await Loss(l => l.AskWriteOff(id, ask, Books.Maker)), "FinanceLedger.WriteOffDate");
         ask.Date = Day(3, 10);
         var lost = Good(await Loss(l => l.AskWriteOff(id, ask, Books.Maker)));
-        Refused(await Loss(l => l.DecideWriteOff(id, lost, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Loss(l => l.DecideWriteOff(id, lost, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         AskFinanceWriteOffRecoveryRequest back = new() { RequestId = Guid.NewGuid(), WriteOffId = lost, Amount = 3_000, Date = Day(3, 11), Reason = "Paid by the liquidator" };
         Refused(await Loss(l => l.AskRecovery(id, back, Books.Maker)), "FinanceLedger.WriteOff");
         Good(await Loss(l => l.DecideWriteOff(id, lost, Yes, null, Books.Checker)));
@@ -485,7 +487,7 @@ public abstract class FinanceCreditRules : FinanceCloseRules
         var first = Good(await Loss(l => l.AskRecovery(id, back, Books.Maker)));
         (back.RequestId, back.Amount) = (Guid.NewGuid(), 3_000.01m);
         Refused(await Loss(l => l.AskRecovery(id, back, Books.Maker)), "FinanceLedger.RecoveryAmount");
-        Refused(await Loss(l => l.DecideRecovery(id, first, Yes, null, Books.Maker)), "FinanceLedger.SamePerson");
+        Refused(await Loss(l => l.DecideRecovery(id, first, Yes, null, Books.Maker)), "FinanceLedger.OwnWork");
         Good(await Loss(l => l.DecideRecovery(id, first, Yes, null, Books.Checker))); await PostAll();
         balances = await Books.Balances(id, Day(3, 11));
         Assert.Equal((240m, -240m), (balances["Customers"], balances["Written-off debts that customers paid"]));
