@@ -87,6 +87,46 @@ public class EhsInspectionsController(EhsInspections inspections, EhsInspectionV
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> CancelEhsInspection(Guid id, [FromBody] EhsReasonRequest request) => Done(await inspections.Cancel(id, request, Actor));
 
+    /// <summary>Asks for a submitted inspection to be closed. Refused with what is missing while an action is still open.</summary>
+    [HttpPut("inspections/{id:guid}/request-closure")]
+    [Authorize(PermissionKeys.CanRequestEhsInspectionClosure)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RequestEhsInspectionClosure(Guid id, [FromBody] EhsVersionRequest request) => Done(await inspections.RequestClosure(id, request.Version, Actor));
+
+    /// <summary>Closes an inspection that waits for it, or signs this person's stage. Never by the person who asked, unless Settings names them.</summary>
+    [HttpPut("inspections/{id:guid}/close")]
+    [Authorize(PermissionKeys.CanCloseEhsInspection)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CloseEhsInspection(Guid id, [FromBody] EhsVersionRequest request) => Done(await inspections.Close(id, request.Version, Actor));
+
+    /// <summary>Returns an inspection that waits for closing to the EHS team, with a reason.</summary>
+    [HttpPut("inspections/{id:guid}/return-closure")]
+    [Authorize(PermissionKeys.CanCloseEhsInspection)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnEhsInspectionClosure(Guid id, [FromBody] EhsReasonRequest request) => Done(await inspections.ReturnClosure(id, request, Actor));
+
+    /// <summary>Opens a closed inspection again, with a reason. Its answers stay locked.</summary>
+    [HttpPut("inspections/{id:guid}/reopen")]
+    [Authorize(PermissionKeys.CanReopenEhsInspection)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReopenEhsInspection(Guid id, [FromBody] EhsReasonRequest request) => Done(await inspections.Reopen(id, request, Actor));
+
     /// <summary>The inspections this person must carry out, the most urgent first; or those they submitted or no longer have to do.</summary>
     [HttpGet("my-work/inspections")]
     [Authorize(PermissionKeys.CanViewOwnEhsWork)]

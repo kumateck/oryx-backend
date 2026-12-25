@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Ehs;
 using INFRASTRUCTURE.Context;
@@ -16,13 +17,8 @@ public sealed class EhsInspectionViews(ApplicationDbContext db)
     public async Task<Result<Paginateable<IEnumerable<EhsInspectionLineDto>>>> List(EhsInspectionQuery query, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        var inspections = db.EhsInspections.AsNoTracking();
-        if (!access.Holds(PermissionKeys.CanViewAllEhsInspections))
-        {
-            if (!access.Holds(PermissionKeys.CanViewTeamEhsInspections)) return EhsWork.Refused(PermissionKeys.CanViewAllEhsInspections);
-            var team = await EhsAccess.Below(db, actor);
-            inspections = inspections.Where(item => team.Contains(item.InspectorId));
-        }
+        if (!access.SeesInspections) return EhsWork.Refused(PermissionKeys.CanViewAllEhsInspections);
+        var inspections = await access.VisibleInspections();
         var today = Today;
         if (query.Status is { } status) inspections = inspections.Where(item => item.Status == status);
         if (query.Overdue) inspections = inspections.Where(item => item.DueDate < today && (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress));
@@ -47,10 +43,10 @@ public sealed class EhsInspectionViews(ApplicationDbContext db)
     {
         var access = await EhsAccess.For(db, actor);
         var inspection = await Load(id);
-        return inspection is null || !await access.SeesAllOf(inspection) ? EhsInspections.NoInspection : await Dto(inspection, access);
+        return inspection is null || !await access.SeesAllOf(inspection) ? EhsInspections.NoInspection : await WithClosing(await Dto(inspection, access), inspection, access);
     }
 
-    /// <summary>For the inspector.</summary>
+    /// <summary>For the inspector, without what the EHS team wrote about the closing.</summary>
     public async Task<Result<EhsInspectionDto>> GetOwn(Guid id, Guid actor)
     {
         var inspection = await Load(id);
@@ -65,7 +61,7 @@ public sealed class EhsInspectionViews(ApplicationDbContext db)
         return await EhsReportViews.Lines(db, db.EhsHistory.Where(item => item.InspectionId == id && (access.SeesInjuries || !item.Private)));
     }
 
-    private Task<EhsInspection> Load(Guid id) => db.EhsInspections.AsNoTracking().Include(item => item.Inspector).Include(item => item.CreatedBy).Include(item => item.Sites).ThenInclude(item => item.Site)
+    private Task<EhsInspection> Load(Guid id) => db.EhsInspections.AsNoTracking().Include(item => item.Inspector).Include(item => item.CreatedBy).Include(item => item.ClosureRequestedBy).Include(item => item.ClosedBy).Include(item => item.Sites).ThenInclude(item => item.Site)
         .Include(item => item.Questions).ThenInclude(item => item.AnsweredBy).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id);
 
     private async Task<EhsInspectionDto> Dto(EhsInspection inspection, EhsAccess access)
@@ -92,6 +88,15 @@ public sealed class EhsInspectionViews(ApplicationDbContext db)
         };
     }
 
+    private async Task<EhsInspectionDto> WithClosing(EhsInspectionDto shown, EhsInspection inspection, EhsAccess access)
+    {
+        shown.MissingToClose = inspection.Status is EhsInspectionStatus.Submitted or EhsInspectionStatus.AwaitingClosure ? await EhsInspections.MissingToClose(db, inspection.Id) : [];
+        (shown.ClosureRequestedAt, shown.ClosureRequestedBy, shown.ClosedAt, shown.ClosedBy) = (inspection.ClosureRequestedAt, NameOf(inspection.ClosureRequestedBy), inspection.ClosedAt, NameOf(inspection.ClosedBy));
+        shown.MayDecideClosure = inspection.Status == EhsInspectionStatus.AwaitingClosure && access.Holds(PermissionKeys.CanCloseEhsInspection) && await DirectApprovals.MayDecide(db, DirectApprovalTypes.EhsInspection, inspection.Id, access.Actor);
+        shown.StatusReason = await EhsInspections.StatusReason(db, inspection);
+        return shown;
+    }
+
     private static async Task<Paginateable<IEnumerable<EhsInspectionLineDto>>> Page(IQueryable<EhsInspection> inspections, int page, int pageSize)
     {
         page = Math.Max(1, page);
@@ -105,7 +110,7 @@ public sealed class EhsInspectionViews(ApplicationDbContext db)
 
     private static Expression<Func<EhsInspection, EhsInspectionLineDto>> Line(DateTime today) => item => new EhsInspectionLineDto
     {
-        Id = item.Id, Number = item.Number, Title = item.Title, ChecklistName = item.ChecklistName, InspectorId = item.InspectorId, Inspector = item.Inspector.FirstName + " " + item.Inspector.LastName,
+        Id = item.Id, Number = item.Number, Title = item.Title, ChecklistName = item.ChecklistName, InspectorId = item.InspectorId, Inspector = item.Inspector == null ? null : item.Inspector.FirstName + " " + item.Inspector.LastName,
         Sites = item.Sites.OrderBy(link => link.Site.Name).Select(link => new EhsChoiceDto { Id = link.SiteId, Name = link.Site.Name }).ToList(), DueDate = DateOnly.FromDateTime(item.DueDate),
         Overdue = item.DueDate < today && (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress), Status = item.Status,
     };

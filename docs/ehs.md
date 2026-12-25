@@ -2,7 +2,7 @@
 
 Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-closing a report, the overview, and checklists with the inspections made from them.
+checklists with the inspections made from them, closing, and the overview.
 
 ## Set-up
 
@@ -88,7 +88,7 @@ All addresses are under `/api/v1/ehs`. "All or team" means `CanViewAllEhsInspect
 | `GET my-work/inspections`, `GET my-work/inspections/{id}`, `PUT my-work/inspections/{id}/answers`, `PUT my-work/inspections/{id}/submit` | `CanViewOwnEhsWork`, only for one's own |
 
 - Numbers look like `INS-2026-0001`, count per year and are never used twice.
-- Status: Assigned → In progress → Submitted, or Cancelled. "Overdue" is worked out when it is read: past its due date and not submitted.
+- Status: Assigned → In progress → Submitted → Awaiting closure → Closed, or Cancelled. For the end of it see [closing](#closing-opening-again-and-cancelling). "Overdue" is worked out when it is read: past its due date and not submitted.
 - The inspector must be a user who can sign in and holds `CanViewOwnEhsWork`. Only the inspector answers, adds or removes answer files, and submits. The key to edit does not change answers.
 - `answers` keeps a draft and asks for nothing yet. Questions that are left out keep their answer. `submit` takes the last answers and is refused with `Ehs.Unanswered` while a required one is missing,
   and with `Ehs.NeedsComment` while something is "not compliant" without a comment.
@@ -150,6 +150,10 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 - `mayDecideClosure` says whether the reader is one of the people whose turn it is. The server checks it again when they decide.
 - From "Awaiting closure" on, the record, its people, findings, actions, comments and files are locked. After a return they can be changed again.
 - Opening again leaves the closed actions closed; new ones can be given. The record then goes through closing again.
+- An inspection follows the same rules at `PUT inspections/{id}/request-closure` (`CanRequestEhsInspectionClosure`), `/close` and `/return-closure` (`CanCloseEhsInspection`), and
+  `/reopen` (`CanReopenEhsInspection`), as the approval document `EhsInspectionClosure`. It can be asked for once it is submitted and every action is closed or cancelled.
+  After a returned closing, or when it is opened again, it is "Submitted": findings and actions can be added, the answers stay locked. `/return` is another step: it sends the answers back to the inspector.
+- The inspector reads the status on their own page, not the closing details or reasons of the EHS team. Carrying out an inspection gives no right to decide about it.
 - A record that waits to be closed is returned first and then cancelled. Cancelling is final and cancels the unfinished actions with it.
 - Reasons have at most 1000 characters. They are in the history of the record, not in the approval log, which is read outside EHS.
 
@@ -157,7 +161,7 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 
 | Address | Key |
 | --- | --- |
-| `GET overview` (numbers) | any view key of incidents or observations |
+| `GET overview` (numbers; inspections are counted for those who may see some) | any view key of incidents, observations or inspections |
 | `GET overview/records` (open records with their actions; filters `kind`, `status`, `overdue`) | any view key of incidents or observations |
 
 Both count only the records the reader may see whole. Nothing about injuries is in them, not even that somebody was hurt.

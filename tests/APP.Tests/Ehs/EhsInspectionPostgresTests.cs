@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Services.Ehs;
 using APP.Utils;
 using DOMAIN.Entities.Ehs;
@@ -14,6 +15,7 @@ public sealed class EhsInspectionPostgresTests(EhsDatabase database) : IClassFix
     private static readonly string[] Officer = [PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanCreateEhsInspection, PermissionKeys.CanEditEhsInspection, PermissionKeys.CanReturnEhsInspection, PermissionKeys.CanCancelEhsInspection,
         PermissionKeys.CanCreateEhsFinding, PermissionKeys.CanCreateEhsAction, PermissionKeys.CanCloseEhsAction, PermissionKeys.CanViewAllEhsActions, PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanViewEhsChecklists, PermissionKeys.CanCreateEhsChecklist,
         PermissionKeys.CanEditEhsChecklist, PermissionKeys.CanDeleteEhsChecklist, PermissionKeys.CanAddEhsFile, PermissionKeys.CanViewEhsFile, PermissionKeys.CanRemoveEhsFile];
+    private static readonly string[] Closers = [PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanRequestEhsInspectionClosure, PermissionKeys.CanCloseEhsInspection, PermissionKeys.CanReopenEhsInspection, PermissionKeys.CanCreateEhsAction, PermissionKeys.CanViewOwnEhsWork];
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
     private readonly EhsFixture ehs = new(database.Options);
 
@@ -73,6 +75,48 @@ public sealed class EhsInspectionPostgresTests(EhsDatabase database) : IClassFix
         Assert.False(await db.EhsChecklists.AnyAsync(item => item.Id == id)); Assert.False(await db.EhsChecklistQuestions.AnyAsync(item => item.ChecklistId == id));
         Assert.Equal(1, await db.EhsHistory.CountAsync(item => item.ChecklistId == id && item.Change == "Checklist deleted"));
         Good(await ehs.Checklists(officer).Add(Form(), officer));
+    }
+
+    [EhsPostgresFact]
+    public async Task Closing_is_decided_once_and_never_with_an_action_that_came_in_between()
+    {
+        var asker = await ehs.Person(Closers); var people = new[] { await ehs.Person(Closers), await ehs.Person(Closers) };
+        for (var round = 0; round < 5; round++)
+        {
+            var id = await ehs.Inspection(asker, EhsInspectionStatus.Submitted);
+            var asked = await Task.WhenAll(ehs.Inspections(asker).RequestClosure(id, 0, asker), ehs.Actions(asker).Give(new() { InspectionId = id, Title = "Late", ResponsibleId = asker, DueDate = Today }, asker));
+            Assert.Single(asked, item => item.IsSuccess);
+            Assert.Contains(asked.Single(item => item.IsFailure).Error.Code, new[] { "Ehs.NotReady", "Ehs.Locked" });
+
+            var waits = await ehs.Inspection(asker, EhsInspectionStatus.Submitted);
+            Good(await ehs.Inspections(asker).RequestClosure(waits, 0, asker));
+            var results = await Task.WhenAll(ehs.Inspections(people[0]).Close(waits, 1, people[0]), ehs.Inspections(people[1]).ReturnClosure(waits, new() { Reason = "Not yet", Version = 1 }, people[1]), ehs.Inspections(people[1]).Close(waits, 1, people[1]));
+            Assert.Single(results, item => item.IsSuccess);
+            Assert.All(results.Where(item => item.IsFailure), item => Assert.Equal("Ehs.Changed", item.Error.Code));
+            await using var db = database.Open();
+            Assert.Single(await db.ApprovalActionLogs.Where(item => item.ModelId == waits).ToListAsync());
+        }
+    }
+
+    [EhsPostgresFact]
+    public async Task An_inspection_is_closed_opened_again_and_counted_with_real_queries()
+    {
+        var asker = await ehs.Person(Closers); var closer = await ehs.Person(Closers); var id = await ehs.Inspection(asker, EhsInspectionStatus.Submitted);
+        await using (var db = database.Open()) { db.EhsInspectionSites.Add(new() { Id = Guid.NewGuid(), InspectionId = id, SiteId = await ehs.Site() }); await db.SaveChangesAsync(); }
+        Good(await ehs.Inspections(asker).RequestClosure(id, 0, asker));
+        // A site is deleted while it waits: the approver still finds it, by its number and sites.
+        await using (var db = database.Open()) { var site = await db.EhsInspectionSites.Where(item => item.InspectionId == id).Select(item => item.SiteId).FirstAsync(); await db.Sites.Where(item => item.Id == site).ExecuteUpdateAsync(set => set.SetProperty(item => item.DeletedAt, DateTime.UtcNow)); }
+        await using (var db = database.Open()) Assert.EndsWith(" · Example site, Example site", Assert.Single(await DirectApprovals.Waiting(db, closer, [], only: DirectApprovalTypes.EhsInspection), item => item.Document.Id == id).Document.Code);
+        Assert.True(Good(await ehs.InspectionViews(closer).Get(id, closer)).MayDecideClosure);
+        Good(await ehs.Inspections(closer).ReturnClosure(id, new() { Reason = "Add a photo", Version = 1 }, closer));
+        Assert.Equal("Add a photo", Good(await ehs.InspectionViews(asker).Get(id, asker)).StatusReason);
+        Good(await ehs.Inspections(asker).RequestClosure(id, 2, asker)); Good(await ehs.Inspections(closer).Close(id, 3, closer));
+        Assert.Equal("Test Person", Good(await ehs.InspectionViews(asker).Get(id, asker)).ClosedBy);
+        var before = Good(await ehs.Overview(asker).Get(asker));
+        Good(await ehs.Inspections(asker).Reopen(id, new() { Reason = "New facts", Version = 4 }, asker));
+        await ehs.InspectionAction(id, asker, days: -1);
+        var after = Good(await ehs.Overview(asker).Get(asker));
+        Assert.Equal((1, 1, 1), (after.Inspections.Submitted - before.Inspections.Submitted, after.OpenActions - before.OpenActions, after.OverdueActions - before.OverdueActions));
     }
 
     [EhsPostgresFact]

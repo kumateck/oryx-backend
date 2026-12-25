@@ -70,7 +70,7 @@ public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActi
 
     /// <summary>How many records and actions are open, overdue or waiting for closing, among the records this person may see.</summary>
     [HttpGet("overview")]
-    [AnyPermission(PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations)]
+    [AnyPermission(PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsOverviewDto))]
     public async Task<IResult> GetEhsOverview() => Answer(await overview.Get(Actor));
 

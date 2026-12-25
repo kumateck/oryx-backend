@@ -138,6 +138,18 @@ public class EhsInspectionDto : EhsInspectionLineDto
     public List<EhsInspectionAnswerDto> Questions { get; set; } = [];
     /// <summary>Files that do not answer a question.</summary>
     public List<EhsReportFileDto> Files { get; set; } = [];
+
+    // The closing is sent to people who see the whole inspection, not to the inspector on their own page.
+    /// <summary>What still has to be done before it can be closed, once it is submitted. Empty when it is ready.</summary>
+    public List<string> MissingToClose { get; set; } = [];
+    public DateTime? ClosureRequestedAt { get; set; }
+    public string ClosureRequestedBy { get; set; }
+    /// <summary>It waits for closing, and this person may close or return it now.</summary>
+    public bool MayDecideClosure { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public string ClosedBy { get; set; }
+    /// <summary>Why the closing was returned, it was opened again, or it was cancelled, when that is where it stands now.</summary>
+    public string StatusReason { get; set; }
 }
 
 public class EhsInspectionAnswerDto : EhsQuestionDto

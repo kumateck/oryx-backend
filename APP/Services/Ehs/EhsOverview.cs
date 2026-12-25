@@ -15,18 +15,25 @@ public sealed class EhsOverview(ApplicationDbContext db)
     public async Task<Result<EhsOverviewDto>> Get(Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        if (!Kinds(access).Any()) return EhsWork.Refused(EhsAccess.AllKey(EhsReportKind.Incident));
+        if (!Kinds(access).Any() && !access.SeesInspections) return EhsWork.Refused(EhsAccess.AllKey(EhsReportKind.Incident));
         var open = Open(await access.Visible());
+        var inspections = (await access.VisibleInspections()).Where(item => item.Status != EhsInspectionStatus.Closed && item.Status != EhsInspectionStatus.Cancelled);
         var counts = await open.GroupBy(item => new { item.Kind, item.Status }).Select(group => new { group.Key.Kind, group.Key.Status, Count = group.Count() }).ToListAsync();
         int Of(EhsReportKind kind, EhsReportStatus status) => counts.Where(item => item.Kind == kind && item.Status == status).Sum(item => item.Count);
         var today = Today;
-        var actions = db.EhsActions.AsNoTracking().Where(item => open.Any(report => report.Id == item.ReportId) && item.Status != EhsActionStatus.Closed && item.Status != EhsActionStatus.Cancelled);
+        var actions = db.EhsActions.AsNoTracking().Where(item => (open.Any(report => report.Id == item.ReportId) || inspections.Any(inspection => inspection.Id == item.InspectionId)) && item.Status != EhsActionStatus.Closed && item.Status != EhsActionStatus.Cancelled);
         return new EhsOverviewDto
         {
             Kinds = Kinds(access).Select(kind => new EhsOverviewKindDto
             {
                 Kind = kind, Reported = Of(kind, EhsReportStatus.Reported), InProgress = Of(kind, EhsReportStatus.InProgress), AwaitingClosure = Of(kind, EhsReportStatus.AwaitingClosure),
             }).ToList(),
+            Inspections = !access.SeesInspections ? null : new EhsOverviewInspectionsDto
+            {
+                ToDo = await inspections.CountAsync(item => item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress),
+                Overdue = await inspections.CountAsync(item => (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress) && item.DueDate < today),
+                Submitted = await inspections.CountAsync(item => item.Status == EhsInspectionStatus.Submitted), AwaitingClosure = await inspections.CountAsync(item => item.Status == EhsInspectionStatus.AwaitingClosure),
+            },
             OpenActions = await actions.CountAsync(), OverdueActions = await actions.CountAsync(item => item.Status != EhsActionStatus.Done && item.DueDate < today),
             ActionsToCheck = await actions.CountAsync(item => item.Status == EhsActionStatus.Done),
         };

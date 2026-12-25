@@ -43,6 +43,13 @@ internal static class EhsAlerts
             users: [new User { Id = asked }], relatedEntityType: incident ? Incident : Observation, relatedEntityId: report.Id, relatedEntityCode: report.Number, relatedEntityStatus: "Returned");
     }
 
+    internal static async Task ClosureReturned(ApplicationDbContext db, EhsInspection inspection, Guid asked)
+    {
+        var sites = await EhsInspections.SiteNames(db, inspection.Sites.Select(item => item.SiteId).ToList());
+        new AlertRequestStager(db).Stage($"Inspection {inspection.Number} at {sites} was not closed. Open it to read why.", NotificationType.ApprovalRejected,
+            users: [new User { Id = asked }], relatedEntityType: Inspection, relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityStatus: "Returned");
+    }
+
     /// <summary>Tells the person who must do it. Somebody who gives themself an action knows about it.</summary>
     internal static void Assigned(ApplicationDbContext db, EhsAction action, Guid actor)
     {

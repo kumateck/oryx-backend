@@ -149,6 +149,16 @@ internal sealed class EhsFixture
         return inspection.Id;
     }
 
+    /// <summary>An action that follows from an inspection.</summary>
+    internal async Task<Guid> InspectionAction(Guid inspection, Guid responsible, EhsActionStatus status = EhsActionStatus.Open, int days = 0)
+    {
+        await using var db = Db();
+        var action = new EhsAction { Id = Guid.NewGuid(), Number = $"A-{Guid.NewGuid():N}"[..20], InspectionId = inspection, Title = "Put it right", ResponsibleId = responsible, DueDate = DateTime.UtcNow.Date.AddDays(days), Status = status };
+        db.EhsActions.Add(action);
+        await db.SaveChangesAsync();
+        return action.Id;
+    }
+
     internal async Task SetInspectionStatus(Guid inspection, EhsInspectionStatus status)
     {
         await using var db = Db();

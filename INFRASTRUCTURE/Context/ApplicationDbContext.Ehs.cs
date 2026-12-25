@@ -73,7 +73,8 @@ public partial class ApplicationDbContext
             inspection.HasIndex(item => item.Number).IsUnique();
             inspection.HasIndex(item => new { item.Status, item.DueDate });
             inspection.HasOne(item => item.Checklist).WithMany().HasForeignKey(item => item.ChecklistId).OnDelete(DeleteBehavior.Restrict);
-            inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).OnDelete(DeleteBehavior.Restrict);
+            // Every inspection has an inspector. It is optional here so that a deleted account does not take the inspection out of the lists with it.
+            inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
         });

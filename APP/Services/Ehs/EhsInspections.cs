@@ -12,7 +12,7 @@ namespace APP.Services.Ehs;
 /// Inspections. The EHS team gives one to an inspector, returns or cancels it; only the inspector answers and submits it.
 /// The questions are copied from the checklist when it is made.
 /// </summary>
-public sealed class EhsInspections(ApplicationDbContext db)
+public sealed partial class EhsInspections(ApplicationDbContext db)
 {
     // One answer for "does not exist" and "not yours", so nobody can find out which inspections exist.
     internal static readonly Error NoInspection = Error.NotFound("Ehs.Inspection", "The inspection was not found.");
@@ -92,11 +92,12 @@ public sealed class EhsInspections(ApplicationDbContext db)
     /// <summary>It stays visible with the reason, and nobody has to finish its actions any more.</summary>
     public Task<Result<Guid>> Cancel(Guid id, EhsReasonRequest request, Guid actor) => ByTeam(id, PermissionKeys.CanCancelEhsInspection, request.Version, actor, async inspection =>
     {
+        if (inspection.Status == EhsInspectionStatus.AwaitingClosure) return EhsReports.Waiting;
         if (Over(inspection)) return EhsRecord.Locked;
         if (Reason(request.Reason) is not { } reason) return NeedsReason;
         inspection.Status = EhsInspectionStatus.Cancelled;
-        Note(inspection, "Cancelled", null, null, reason);
-        foreach (var action in await db.EhsActions.Where(item => item.InspectionId == id && item.Status != EhsActionStatus.Closed && item.Status != EhsActionStatus.Cancelled).ToListAsync())
+        Note(inspection, EhsReports.CancelledChange, null, null, reason);
+        foreach (var action in await Unfinished(db, id).ToListAsync())
         {
             action.Status = EhsActionStatus.Cancelled;
             action.Version++;

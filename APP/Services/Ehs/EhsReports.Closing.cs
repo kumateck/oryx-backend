@@ -14,9 +14,12 @@ namespace APP.Services.Ehs;
 /// </summary>
 public sealed partial class EhsReports
 {
-    private const string ReturnedChange = "Closing returned", ReopenedChange = "Opened again", CancelledChange = "Cancelled";
-    private static readonly Error NotWaiting = Error.Conflict("Ehs.NotWaiting", "This record is not waiting to be closed.");
+    internal const string ReturnedChange = "Closing returned", ReopenedChange = "Opened again", CancelledChange = "Cancelled";
+    internal static readonly Error NotWaiting = Error.Conflict("Ehs.NotWaiting", "This record is not waiting to be closed.");
     private static readonly Error NeedsReason = Error.Validation("Ehs.Reason", "Give a reason of 1000 characters or fewer.");
+
+    internal static readonly Error Waiting = Error.Conflict("Ehs.Waiting", "Somebody is deciding whether to close this record. It must be returned before it can be cancelled.");
+    internal static readonly Error NotClosed = Error.Conflict("Ehs.NotClosed", "Only a closed record can be opened again.");
 
     internal static string RequestKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanRequestIncidentClosure : PermissionKeys.CanRequestObservationClosure;
     internal static string CloseKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanCloseIncident : PermissionKeys.CanCloseObservation;
@@ -72,7 +75,7 @@ public sealed partial class EhsReports
     /// <summary>Opens a closed report again. Its closed actions stay closed; new ones can be given.</summary>
     public Task<Result<Guid>> Reopen(EhsReportKind kind, Guid id, EhsReasonRequest request, Guid actor) => Change(kind, id, ReopenKey(kind), request.Version, actor, (report, _) =>
     {
-        if (report.Status != EhsReportStatus.Closed) return Fails(Error.Conflict("Ehs.NotClosed", "Only a closed record can be opened again."));
+        if (report.Status != EhsReportStatus.Closed) return Fails(NotClosed);
         if (ReasonOf(request) is not { } reason) return Fails(NeedsReason);
         Unlock(report);
         report.ClosedAt = null;
@@ -84,7 +87,7 @@ public sealed partial class EhsReports
     /// <summary>A duplicate or not genuine. It stays visible with the reason, and nobody has to finish its actions any more.</summary>
     public Task<Result<Guid>> Cancel(EhsReportKind kind, Guid id, EhsReasonRequest request, Guid actor) => Change(kind, id, CancelKey(kind), request.Version, actor, async (report, _) =>
     {
-        if (report.Status == EhsReportStatus.AwaitingClosure) return Error.Conflict("Ehs.Waiting", "Somebody is deciding whether to close this record. It must be returned before it can be cancelled.");
+        if (report.Status == EhsReportStatus.AwaitingClosure) return Waiting;
         if (report.Status is not (EhsReportStatus.Reported or EhsReportStatus.InProgress)) return NotOpen;
         if (ReasonOf(request) is not { } reason) return NeedsReason;
         report.Status = EhsReportStatus.Cancelled;
