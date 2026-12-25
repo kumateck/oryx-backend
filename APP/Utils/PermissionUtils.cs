@@ -381,6 +381,12 @@ public static class PermissionKeys
     public const string CanCloseEhsAudit = "CanCloseEhsAudit";
     /// <summary>Open a closed EHS audit again.</summary>
     public const string CanReopenEhsAudit = "CanReopenEhsAudit";
+    /// <summary>See the safety certificates of all employees.</summary>
+    public const string CanViewSafetyCertificates = "CanViewSafetyCertificates";
+    /// <summary>Record a safety certificate for employees and add its document.</summary>
+    public const string CanRecordSafetyCertificate = "CanRecordSafetyCertificate";
+    /// <summary>Withdraw a safety certificate with a reason.</summary>
+    public const string CanWithdrawSafetyCertificate = "CanWithdrawSafetyCertificate";
     /// <summary>Add a finding to a report or inspection.</summary>
     public const string CanCreateEhsFinding = "CanCreateEhsFinding";
     /// <summary>Change a finding.</summary>
@@ -8281,6 +8287,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanRequestEhsAuditClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCloseEhsAudit);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReopenEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanViewSafetyCertificates);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanRecordSafetyCertificate);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanWithdrawSafetyCertificate);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanCreateEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanEditEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanDeleteEhsFinding);

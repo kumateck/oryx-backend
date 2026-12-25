@@ -4349,6 +4349,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<long>("Size")
                         .HasColumnType("bigint");
 
+                    b.Property<Guid?>("TrainingRecordId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4372,9 +4375,11 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("ReportId");
 
+                    b.HasIndex("TrainingRecordId");
+
                     b.ToTable("EhsFiles", t =>
                         {
-                            t.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\") = 1");
+                            t.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"TrainingRecordId\") = 1");
                         });
                 });
 
@@ -41737,6 +41742,9 @@ namespace INFRASTRUCTURE.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<bool>("IsSafetyCertificate")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSupervisory")
                         .HasColumnType("boolean");
 
@@ -41752,6 +41760,10 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UsuallyIssuedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int?>("ValidMonths")
                         .HasColumnType("integer");
@@ -41800,11 +41812,19 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ExpiresOn")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IssuedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid?>("LastDeletedById")
                         .HasColumnType("uuid");
@@ -46874,6 +46894,11 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("ReportId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.StaffTraining.TrainingRecord", "TrainingRecord")
+                        .WithMany()
+                        .HasForeignKey("TrainingRecordId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Action");
 
                     b.Navigation("Comment");
@@ -46891,6 +46916,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Question");
 
                     b.Navigation("Report");
+
+                    b.Navigation("TrainingRecord");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsFinding", b =>

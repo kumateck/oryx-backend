@@ -12664,6 +12664,27 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanViewSafetyCertificates",
+    "name": "Can View Safety Certificates",
+    "description": "Allows the user to  view safety certificates."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanRecordSafetyCertificate",
+    "name": "Can Record Safety Certificate",
+    "description": "Allows the user to  record safety certificate."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanWithdrawSafetyCertificate",
+    "name": "Can Withdraw Safety Certificate",
+    "description": "Allows the user to  withdraw safety certificate."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Findings",
     "key": "CanCreateEhsFinding",
     "name": "Can Create Ehs Finding",

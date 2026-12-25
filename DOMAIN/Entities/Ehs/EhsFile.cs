@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.StaffTraining;
 
 namespace DOMAIN.Entities.Ehs;
 
@@ -9,7 +10,9 @@ public enum EhsFileOwner
     Report = 0,
     Inspection = 1,
     Finding = 2,
-    Action = 3
+    Action = 3,
+    /// <summary>A training record, for its certificate.</summary>
+    TrainingRecord = 7
 }
 
 /// <summary>
@@ -32,6 +35,10 @@ public class EhsFile : BaseEntity
     /// <summary>The comment on the action it was sent with.</summary>
     public Guid? CommentId { get; set; }
     public EhsComment Comment { get; set; }
+
+    /// <summary>The training record whose certificate it is.</summary>
+    public Guid? TrainingRecordId { get; set; }
+    public TrainingRecord TrainingRecord { get; set; }
 
     /// <summary>The question of the inspection it answers.</summary>
     public Guid? QuestionId { get; set; }
