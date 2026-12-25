@@ -25,9 +25,11 @@ internal sealed class EhsAccess
     internal bool SeesInjuries => Holds(PermissionKeys.CanViewInjuryDetails);
 
     /// <summary>The whole report with its findings and actions. The reporter alone sees only what they reported.</summary>
-    internal async Task<bool> SeesAllOf(EhsReport report) => report.Kind == EhsReportKind.Incident
-        ? Holds(PermissionKeys.CanViewAllIncidents) || Holds(PermissionKeys.CanViewTeamIncidents) && await InTeam(report.ReportedById)
-        : Holds(PermissionKeys.CanViewAllObservations) || Holds(PermissionKeys.CanViewTeamObservations) && await InTeam(report.ReportedById);
+    internal async Task<bool> SeesAllOf(EhsReport report) => SeesEvery(report.Kind) || SeesTeam(report.Kind) && await InTeam(report.ReportedById);
+
+    internal static string AllKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanViewAllIncidents : PermissionKeys.CanViewAllObservations;
+    internal bool SeesEvery(EhsReportKind kind) => Holds(AllKey(kind));
+    internal bool SeesTeam(EhsReportKind kind) => Holds(kind == EhsReportKind.Incident ? PermissionKeys.CanViewTeamIncidents : PermissionKeys.CanViewTeamObservations);
 
     internal async Task<bool> SeesAllOf(EhsInspection inspection) =>
         Holds(PermissionKeys.CanViewAllEhsInspections) || Holds(PermissionKeys.CanViewTeamEhsInspections) && await InTeam(inspection.InspectorId);

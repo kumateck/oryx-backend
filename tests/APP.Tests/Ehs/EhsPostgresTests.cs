@@ -89,7 +89,9 @@ public sealed class EhsPostgresTests(EhsDatabase database) : IClassFixture<EhsDa
         await using var db = database.Open();
         var given = await db.RoleClaims.Where(item => item.RoleId == EhsDatabase.Role).Select(item => item.ClaimValue).ToListAsync();
         Assert.Equal(new[] { PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanAddEhsFile, PermissionKeys.CanViewEhsFile, PermissionKeys.CanRemoveEhsFile }.Order(), given.Order());
-        Assert.Equal(given.Count, await db.PermissionTypes.CountAsync(item => given.Contains(item.Key) && item.Type == "Access"));
+        // Other tests give keys to roles of their own in the same database.
+        var claims = await db.RoleClaims.Where(item => item.RoleId == EhsDatabase.Role).Select(item => item.Id).ToListAsync();
+        Assert.Equal(given.Order(), (await db.PermissionTypes.Where(item => claims.Contains(item.RoleClaimId) && item.Type == "Access").Select(item => item.Key).ToListAsync()).Order());
         Assert.False(await db.RoleClaims.AnyAsync(item => item.RoleId == EhsDatabase.DeletedRole));
     }
 
@@ -155,6 +157,59 @@ public sealed class EhsPostgresTests(EhsDatabase database) : IClassFixture<EhsDa
         Assert.True((await ehs.Files(person).Open(added.Value.Id, person)).IsSuccess);
         Assert.True((await ehs.Files(person).Remove(added.Value.Id, person)).IsSuccess);
         Assert.True((await ehs.Files(person).Open(added.Value.Id, person)).IsFailure);
+    }
+
+    [EhsPostgresFact]
+    public async Task People_reporting_at_once_each_get_their_own_number()
+    {
+        var ehs = Ehs;
+        var person = await ehs.Person(PermissionKeys.CanReportIncident); var site = await ehs.Site();
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => ehs.Reports(person).Report(EhsReportKind.Incident, new() { Title = "At once", Details = "At once", HappenedAt = DateTime.UtcNow, SiteId = site }, person)));
+        Assert.All(results, item => Assert.True(item.IsSuccess, item.IsSuccess ? "" : item.Error.Description));
+        await using var db = database.Open();
+        Assert.Equal(8, await db.EhsReports.Where(item => item.SiteId == site).Select(item => item.Number).Distinct().CountAsync());
+    }
+
+    [EhsPostgresFact]
+    public async Task A_report_is_completed_read_and_turned_into_an_incident()
+    {
+        var ehs = Ehs;
+        var person = await ehs.Person(PermissionKeys.CanReportObservation, PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanViewAllObservations, PermissionKeys.CanEditObservation, PermissionKeys.CanViewAllIncidents,
+            PermissionKeys.CanEditIncident, PermissionKeys.CanViewInjuryDetails, PermissionKeys.CanEditInjuryDetails, PermissionKeys.CanViewEhsFile);
+        var site = await ehs.Site(); var type = await ehs.Choice(EhsListKind.ObservationType, "Wet floor"); var injury = await ehs.Choice(EhsListKind.InjuryType, "Cut"); var employee = await ehs.Employee("Real");
+        var made = await ehs.Reports(person).Report(EhsReportKind.Observation, new() { Title = "Wet floor", Details = "Water on the floor", HappenedAt = DateTime.UtcNow, SiteId = site, ReportedForId = employee }, person);
+        var id = made.Value;
+        async Task Done(Task<SHARED.Result<Guid>> change) { var result = await change; Assert.True(result.IsSuccess, result.IsSuccess ? "" : result.Error.Description); }
+
+        await Done(ehs.Reports(person).Start(EhsReportKind.Observation, id, 0, person));
+        await Done(ehs.Reports(person).Save(EhsReportKind.Observation, id, new() { Title = "Wet floor", Details = "Water from a pipe", HappenedAt = DateTime.UtcNow, SiteId = site, TypeIds = [type], Version = 1 }, person));
+        await Done(ehs.Reports(person).SaveObservationPerson(id, null, new() { EmployeeId = employee, Role = EhsPersonRole.Witness, Version = 2 }, person));
+        var line = Assert.Single((await ehs.Views(person).List(EhsReportKind.Observation, new() { TypeId = type, Search = "wet", SiteId = site, From = DateTime.UtcNow.AddDays(-1), Before = DateTime.UtcNow.AddDays(1) }, person)).Value.Data);
+        Assert.Single(line.Types);
+        await Done(ehs.Reports(person).MakeIncident(id, 3, person));
+        await Done(ehs.Reports(person).SaveInvolved(id, null, new() { Name = "Visitor", InjuryTypeIds = [injury], Version = 4 }, person));
+        var shown = (await ehs.Views(person).Get(EhsReportKind.Incident, id, person)).Value;
+        Assert.Equal((2, 1, "Real Example", 5), (shown.People.Count, shown.InvolvedCount, shown.ReportedFor, shown.Version));
+        var involved = shown.People.Single(item => item.Role == EhsPersonRole.Involved).Id;
+        await Done(ehs.Reports(person).RemoveInvolved(id, involved, 5, person));
+        Assert.Equal("Water on the floor", (await ehs.Views(person).GetOwn(id, person)).Value.Details);
+        Assert.NotEmpty((await ehs.Views(person).History(EhsReportKind.Incident, id, person)).Value);
+        Assert.Single((await ehs.Views(person).Own(1, 20, person)).Value.Data);
+        Assert.NotEmpty((await ehs.Views(person).People()).Value);
+        Assert.NotEmpty((await ehs.Views(person).Options()).Value.Severities);
+    }
+
+    [EhsPostgresFact]
+    public async Task Two_people_saving_the_same_report_at_once_do_not_overwrite_each_other()
+    {
+        var ehs = Ehs;
+        var person = await ehs.Person(PermissionKeys.CanViewAllIncidents, PermissionKeys.CanEditIncident);
+        var id = await ehs.Report(person, status: EhsReportStatus.InProgress);
+        await using var db = database.Open();
+        var site = await db.EhsReports.Where(item => item.Id == id).Select(item => item.SiteId).SingleAsync();
+        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(number => ehs.Reports(person).Save(EhsReportKind.Incident, id, new() { Title = $"Title {number}", Details = "Same", HappenedAt = DateTime.UtcNow, SiteId = site }, person)));
+        Assert.Single(results, item => item.IsSuccess);
+        Assert.All(results.Where(item => item.IsFailure), item => Assert.Equal("Ehs.Changed", item.Error.Code));
     }
 
     private async Task Refused(string state, Action<ApplicationDbContext> change)

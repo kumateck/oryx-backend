@@ -1,0 +1,154 @@
+using APP.Utils;
+using DOMAIN.Entities.Ehs;
+using DOMAIN.Entities.Employees;
+using INFRASTRUCTURE.Context;
+using Microsoft.EntityFrameworkCore;
+using SHARED;
+
+namespace APP.Services.Ehs;
+
+/// <summary>What each person may read of the incidents and observations.</summary>
+public sealed class EhsReportViews(ApplicationDbContext db)
+{
+    private const int LargestPage = 100;
+
+    public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> List(EhsReportKind kind, EhsReportQuery query, Guid actor)
+    {
+        var access = await EhsAccess.For(db, actor);
+        var reports = db.EhsReports.AsNoTracking().Where(item => item.Kind == kind);
+        if (!access.SeesEvery(kind))
+        {
+            if (!access.SeesTeam(kind)) return EhsWork.Refused(EhsAccess.AllKey(kind));
+            var team = await EhsAccess.Below(db, actor);
+            reports = reports.Where(item => team.Contains(item.ReportedById));
+        }
+        if (query.Status is { } status) reports = reports.Where(item => item.Status == status);
+        if (query.TypeId is { } type) reports = reports.Where(item => item.Types.Any(link => link.TypeId == type));
+        if (query.SeverityId is { } severity) reports = reports.Where(item => item.SeverityId == severity);
+        if (query.SiteId is { } site) reports = reports.Where(item => item.SiteId == site);
+        if (query.From is { } from) reports = reports.Where(item => item.HappenedAt >= EhsReports.Utc(from));
+        if (query.Before is { } before) reports = reports.Where(item => item.HappenedAt < EhsReports.Utc(before));
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var words = query.Search.Trim().ToLower();
+            reports = reports.Where(item => item.Number.ToLower().Contains(words) || item.Title.ToLower().Contains(words));
+        }
+        return await Page(reports, query.Page, query.PageSize);
+    }
+
+    /// <summary>A person's own reports, like the page of one: with the title they sent, and without what the EHS team added.</summary>
+    public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> Own(int page, int pageSize, Guid actor)
+    {
+        var found = await Page(db.EhsReports.AsNoTracking().Where(item => item.ReportedById == actor), page, pageSize);
+        var rows = found.Data.ToList();
+        var ids = rows.Where(row => row.Status != EhsReportStatus.Reported).Select(row => row.Id).ToList();
+        var lines = await db.EhsHistory.AsNoTracking().Where(item => item.ReportId != null && ids.Contains(item.ReportId.Value) && (item.Change == "Started" || item.Change == "Title"))
+            .OrderBy(item => item.CreatedAt).Select(item => new { item.ReportId, item.Change, item.OldValue, item.CreatedAt }).ToListAsync();
+        foreach (var row in rows)
+        {
+            row.Types = [];
+            row.Severity = null;
+            var ofRow = lines.Where(line => line.ReportId == row.Id).ToList();
+            if (ofRow.FirstOrDefault(line => line.Change == "Started") is { } started && ofRow.FirstOrDefault(line => line.Change == "Title" && line.CreatedAt > started.CreatedAt) is { } first) row.Title = first.OldValue;
+        }
+        found.Data = rows;
+        return found;
+    }
+
+    private static async Task<Paginateable<IEnumerable<EhsReportLineDto>>> Page(IQueryable<EhsReport> reports, int page, int pageSize)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, LargestPage);
+        var total = await reports.CountAsync();
+        var rows = await reports.OrderByDescending(item => item.HappenedAt).ThenByDescending(item => item.Number).Skip((page - 1) * pageSize).Take(pageSize).Select(item => new EhsReportLineDto
+        {
+            Id = item.Id, Kind = item.Kind, Number = item.Number, Title = item.Title, HappenedAt = item.HappenedAt, ReportedAt = item.CreatedAt,
+            ReportedBy = item.ReportedBy.FirstName + " " + item.ReportedBy.LastName, Site = item.Site.Name,
+            Types = item.Types.OrderBy(link => link.Type.Order).Select(link => link.Type.Name).ToList(), Severity = item.Severity.Name,
+            SomebodyHurt = item.SomebodyHurt, StillDangerous = item.StillDangerous, Status = item.Status,
+        }).ToListAsync();
+        return PaginationHelper.Page(rows, page, pageSize, total);
+    }
+
+    public async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, Guid actor)
+    {
+        var access = await EhsAccess.For(db, actor);
+        var report = await db.EhsReports.AsNoTracking().Include(item => item.Site).Include(item => item.Department).Include(item => item.ReportedBy).Include(item => item.ReportedFor)
+            .Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
+        if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
+
+        var hidden = kind == EhsReportKind.Incident && !access.SeesInjuries;
+        // Names that must stay private are never read from the database here, so they cannot slip into the answer.
+        var people = await db.EhsPeople.AsNoTracking().Where(item => item.ReportId == id && (!hidden || item.Role == EhsPersonRole.Witness))
+            .Include(item => item.Employee).Include(item => item.Injuries).ThenInclude(item => item.InjuryType).AsSplitQuery().OrderBy(item => item.CreatedAt).ToListAsync();
+        return new EhsReportDto
+        {
+            Id = report.Id, Kind = report.Kind, Number = report.Number, Title = report.Title, Details = report.Details, HappenedAt = report.HappenedAt, Site = Choice(report.Site?.Id, report.Site?.Name),
+            ExactPlace = report.ExactPlace, Department = Choice(report.Department?.Id, report.Department?.Name), ReportedBy = NameOf(report.ReportedBy?.FirstName, report.ReportedBy?.LastName),
+            ReportedAt = report.CreatedAt, ReportedFor = ReportedFor(report), SomebodyHurt = report.SomebodyHurt, StillDangerous = report.StillDangerous,
+            Types = report.Types.Where(item => item.Type is not null).OrderBy(item => item.Type.Order).Select(item => Choice(item.TypeId, item.Type.Name)).ToList(),
+            Severity = Choice(report.Severity?.Id, report.Severity?.Name), WorkRelated = report.WorkRelated, RootCause = report.RootCause, Notes = report.Notes, Status = report.Status, Version = report.Version,
+            InvolvedCount = await db.EhsPeople.CountAsync(item => item.ReportId == id && item.Role == EhsPersonRole.Involved), InjuryDetailsHidden = hidden,
+            People = people.Select(item => new EhsPersonDto
+            {
+                Id = item.Id, Role = item.Role, EmployeeId = item.EmployeeId, Name = item.EmployeeId is null ? item.Name : NameOf(item.Employee?.FirstName, item.Employee?.LastName), Company = item.Company,
+                Fatal = item.Fatal, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
+            }).ToList(),
+            Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
+        };
+    }
+
+    public async Task<Result<List<EhsHistoryDto>>> History(EhsReportKind kind, Guid id, Guid actor)
+    {
+        var access = await EhsAccess.For(db, actor);
+        var report = await db.EhsReports.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
+        if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
+        return await db.EhsHistory.AsNoTracking().Where(item => item.ReportId == id && (access.SeesInjuries || !item.Private)).OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Change)
+            .Select(item => new EhsHistoryDto { Id = item.Id, Change = item.Change, OldValue = item.OldValue, NewValue = item.NewValue, Reason = item.Reason, By = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, At = item.CreatedAt }).ToListAsync();
+    }
+
+    /// <summary>
+    /// The reporter's own report. What the EHS team wrote into it later stays with the team: the reporter keeps seeing their own words.
+    /// </summary>
+    public async Task<Result<EhsOwnReportDto>> GetOwn(Guid id, Guid actor)
+    {
+        var access = await EhsAccess.For(db, actor);
+        var report = await db.EhsReports.AsNoTracking().Include(item => item.Site).Include(item => item.ReportedFor).FirstOrDefaultAsync(item => item.Id == id && item.ReportedById == actor);
+        if (report is null) return EhsReports.NoReport;
+        var lines = await db.EhsHistory.AsNoTracking().Where(item => item.ReportId == id && !item.Private).OrderBy(item => item.CreatedAt).Select(item => new { item.Change, item.OldValue, item.CreatedAt }).ToListAsync();
+        var started = lines.FirstOrDefault(item => item.Change == "Started")?.CreatedAt;
+        string Sent(string field, string now) => started is null ? now : lines.Where(item => item.Change == field && item.CreatedAt > started).Select(item => new { item.OldValue }).FirstOrDefault() is { } first ? first.OldValue : now;
+        return new EhsOwnReportDto
+        {
+            Id = report.Id, Kind = report.Kind, Number = report.Number, Title = Sent("Title", report.Title), Details = Sent("Details", report.Details), ExactPlace = Sent("Exact place", report.ExactPlace),
+            HappenedAt = report.HappenedAt, Site = Choice(report.Site?.Id, report.Site?.Name), ReportedAt = report.CreatedAt, ReportedForId = report.ReportedForId, ReportedFor = ReportedFor(report),
+            SomebodyHurt = report.SomebodyHurt, StillDangerous = report.StillDangerous, Status = report.Status, Version = report.Version,
+            Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && item.CreatedById == actor && (access.SeesInjuries || !item.ShowsInjury))) : [],
+        };
+    }
+
+    public async Task<Result<EhsOptionsDto>> Options()
+    {
+        var items = await db.EhsListItems.AsNoTracking().OrderBy(item => item.Order).ThenBy(item => item.Name).Select(item => new { item.Kind, item.Id, item.Name, item.Active }).ToListAsync();
+        List<EhsTypeChoiceDto> Of(EhsListKind kind) => items.Where(item => item.Kind == kind).Select(item => new EhsTypeChoiceDto { Id = item.Id, Name = item.Name, Active = item.Active }).ToList();
+        return new EhsOptionsDto
+        {
+            Sites = await db.Sites.AsNoTracking().OrderBy(item => item.Name).Select(item => new EhsChoiceDto { Id = item.Id, Name = item.Name }).ToListAsync(),
+            Departments = await db.Departments.AsNoTracking().OrderBy(item => item.Name).Select(item => new EhsChoiceDto { Id = item.Id, Name = item.Name }).ToListAsync(),
+            IncidentTypes = Of(EhsListKind.IncidentType), ObservationTypes = Of(EhsListKind.ObservationType), Severities = Of(EhsListKind.Severity), InjuryTypes = Of(EhsListKind.InjuryType),
+        };
+    }
+
+    /// <summary>Everybody who works here, with only what a picker needs: never the employee record.</summary>
+    public async Task<Result<List<EhsPersonChoiceDto>>> People() => await db.Employees.AsNoTracking().Where(item => item.Status == EmployeeStatus.Active)
+        .OrderBy(item => item.FirstName).ThenBy(item => item.LastName).Select(item => new EhsPersonChoiceDto { Id = item.Id, Name = item.FirstName + " " + item.LastName, Department = item.Department.Name }).ToListAsync();
+
+    private static Task<List<EhsReportFileDto>> Files(IQueryable<EhsFile> files) => files.AsNoTracking().OrderBy(item => item.CreatedAt).Select(item => new EhsReportFileDto
+    {
+        Id = item.Id, Name = item.Name, ContentType = item.ContentType, Size = item.Size, ShowsInjury = item.ShowsInjury, AddedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, AddedAt = item.CreatedAt,
+    }).ToListAsync();
+
+    private static EhsChoiceDto Choice(Guid? id, string name) => id is { } value ? new EhsChoiceDto { Id = value, Name = name } : null;
+    private static string NameOf(string first, string last) => $"{first} {last}".Trim();
+    private static string ReportedFor(EhsReport report) => report.ReportedFor is { } person ? NameOf(person.FirstName, person.LastName) : report.ReportedForName;
+}
