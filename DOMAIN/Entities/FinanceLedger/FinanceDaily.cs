@@ -67,8 +67,8 @@ public class FinanceDailyFact
     /// <summary>Brought in later by the check, because it was missing.</summary>
     public bool AddedLate { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>Who did the work. Not checked by the database.</summary>
     public Guid? CreatedById { get; set; }
-    public User CreatedBy { get; set; }
     public FinanceDailyStatus Status { get; set; }
     [StringLength(1000)] public string Reason { get; set; }
     public int Attempts { get; set; }
@@ -130,6 +130,8 @@ public class FinanceDailyCheck
     public Guid? RanById { get; set; }
     public User RanBy { get; set; }
     public int Compared { get; set; }
+    /// <summary>More was found than is listed.</summary>
+    public bool More { get; set; }
     public List<FinanceDailyFinding> Findings { get; set; } = [];
 }
 

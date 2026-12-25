@@ -210,11 +210,13 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
     private FinanceEvent Fact(FinanceEventType type, string key, string reference, string description) => new()
     {
         CompanyId = fact.CompanyId, Type = type, SourceKey = key, EffectKey = key, Date = fact.Date, Reference = Cut(reference, 100), Description = Cut(description, 500),
-        CreatedAt = fact.CreatedAt, NextAttemptAt = DateTime.UtcNow, CreatedById = fact.CreatedById ?? Everyone(),
+        CreatedAt = fact.CreatedAt, NextAttemptAt = DateTime.UtcNow, CreatedById = person ??= Recorder(),
     };
 
+    private Guid? person;
+
     /// <summary>Work ORYX did by itself has no person, so the one who connected daily work stands for it.</summary>
-    private Guid Everyone() => db.FinanceDailyLinks.Where(item => item.CompanyId == fact.CompanyId && item.Area == fact.Area).OrderByDescending(item => item.SwitchedOnAt).Select(item => item.SwitchedOnById).First();
+    private Guid Recorder() => fact.CreatedById is { } known && db.Users.IgnoreQueryFilters().Any(item => item.Id == known) ? known : db.FinanceDailyLinks.Where(item => item.CompanyId == fact.CompanyId && item.Area == fact.Area).OrderByDescending(item => item.SwitchedOnAt).Select(item => item.SwitchedOnById).First();
 
     private static List<FinanceEventAmount> Value(decimal amount, Guid currency, string name = "value") => [new() { Name = name, Amount = amount, CurrencyId = currency }];
     internal static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);

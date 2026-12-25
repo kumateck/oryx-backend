@@ -80,6 +80,7 @@ public class FinanceDailyPaymentDto
     /// <summary>A customer paid the company.</summary>
     public bool Received { get; set; }
     public decimal Amount { get; set; }
+    public Guid CurrencyId { get; set; }
     public string Currency { get; set; }
     public DateOnly PaymentDate { get; set; }
     public string RecordedBy { get; set; }
@@ -90,6 +91,26 @@ public class ConfirmFinancePaymentRequest
 {
     /// <summary>The day the money moved on the bank account.</summary>
     public DateOnly PaidOn { get; set; }
+    /// <summary>The bank account it moved on. Needed as soon as the company has an approved one.</summary>
+    public Guid? BankAccountId { get; set; }
+    /// <summary>What moved on the bank account, when it is in another currency than the payment.</summary>
+    public decimal? BankAmount { get; set; }
+}
+
+/// <summary>A bank account a payment can have moved on.</summary>
+public class FinanceDailyBankAccountDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; }
+    public Guid CurrencyId { get; set; }
+    public string Currency { get; set; }
+}
+
+/// <summary>A daily record the check found without its fact.</summary>
+public class RecordMissingFinanceFactRequest
+{
+    public FinanceDailyKind Kind { get; set; }
+    public Guid SourceId { get; set; }
 }
 
 public class FinanceBatchHoursDto
@@ -103,6 +124,8 @@ public class FinanceBatchHoursDto
     public decimal Hours { get; set; }
     public DateOnly Date { get; set; }
     public FinanceDecision Status { get; set; }
+    /// <summary>The company lets the person who entered them approve them too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid CreatedById { get; set; }
     public string CreatedBy { get; set; }
     public string DecidedBy { get; set; }
@@ -118,6 +141,15 @@ public class CreateFinanceBatchHoursRequest
     public DateOnly Date { get; set; }
 }
 
+/// <summary>A work centre with an approved rate, to choose for hours.</summary>
+public class FinanceWorkCentreDto
+{
+    public FinanceProductionCost Kind { get; set; }
+    public string WorkCentre { get; set; }
+    /// <summary>The first day an approved rate counts.</summary>
+    public DateOnly FromDate { get; set; }
+}
+
 /// <summary>A production batch the books know, to choose for hours.</summary>
 public class FinanceProductionBatchDto
 {
@@ -130,6 +162,8 @@ public class FinanceDailyCheckDto
 {
     public Guid Id { get; set; }
     public DateTime RanAt { get; set; }
+    /// <summary>True when more was found than is listed.</summary>
+    public bool More { get; set; }
     /// <summary>Empty when ORYX ran it at night.</summary>
     public string RanBy { get; set; }
     public int Compared { get; set; }

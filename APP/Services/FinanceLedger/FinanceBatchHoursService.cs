@@ -19,6 +19,8 @@ public sealed class FinanceBatchHoursService(ApplicationDbContext db, FinanceEve
             .OrderByDescending(item => item.Date).ThenByDescending(item => item.CreatedAt).ThenBy(item => item.Id).Select(item => new FinanceBatchHoursDto
             {
                 Id = item.Id, ProductionId = item.ProductionId, BatchNumber = item.BatchNumber, Kind = item.Kind, WorkCentre = item.WorkCentre, Hours = item.Hours, Date = item.Date, Status = item.Status,
+                OwnMayApprove = db.FinanceSettingChanges.Where(change => change.CompanyId == companyId && change.Key == FinanceSecondPerson.BatchHours && change.Status == FinanceDecision.Approved && change.DecidedAt <= item.CreatedAt)
+                    .OrderByDescending(change => change.DecidedAt).Select(change => change.Value).FirstOrDefault() == FinanceSetting.Off,
                 Product = db.ProductionScheduleProducts.IgnoreQueryFilters().Where(run => run.Id == item.ProductionId).Select(run => run.Product.Name).FirstOrDefault(),
                 CreatedById = item.CreatedById, CreatedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName,
                 DecidedBy = item.DecidedBy == null ? null : item.DecidedBy.FirstName + " " + item.DecidedBy.LastName, DecisionReason = item.DecisionReason,
@@ -34,6 +36,14 @@ public sealed class FinanceBatchHoursService(ApplicationDbContext db, FinanceEve
         var lots = await db.FinanceLots.AsNoTracking().Where(item => item.CompanyId == companyId && item.Key.StartsWith(start) && (string.IsNullOrEmpty(term) || item.Number.ToLower().Contains(term) || item.ItemName.ToLower().Contains(term)))
             .OrderByDescending(item => item.CreatedAt).Take(50).Select(item => new { item.Key, item.Number, item.ItemName }).ToListAsync();
         return lots.Select(item => new FinanceProductionBatchDto { ProductionId = Guid.Parse(item.Key[start.Length..]), BatchNumber = item.Number, Product = item.ItemName }).ToList();
+    }
+
+    /// <summary>The work centres hours can be entered for.</summary>
+    public async Task<Result<List<FinanceWorkCentreDto>>> WorkCentres(Guid companyId, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        return await db.FinanceProductionRates.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved).GroupBy(item => new { item.Kind, item.WorkCentre })
+            .OrderBy(group => group.Key.Kind).ThenBy(group => group.Key.WorkCentre).Select(group => new FinanceWorkCentreDto { Kind = group.Key.Kind, WorkCentre = group.Key.WorkCentre, FromDate = group.Min(item => item.FromDate) }).ToListAsync();
     }
 
     public Task<Result<Guid>> Create(Guid companyId, CreateFinanceBatchHoursRequest request, Guid actor) =>
@@ -64,7 +74,7 @@ public sealed class FinanceBatchHoursService(ApplicationDbContext db, FinanceEve
             var hours = await db.FinanceBatchHours.FirstOrDefaultAsync(item => item.Id == id && item.CompanyId == companyId);
             if (hours is null) return Error.NotFound("FinanceLedger.BatchHours", "The hours were not found.");
             if (hours.Status != FinanceDecision.AwaitingApproval) return Error.Conflict("FinanceLedger.Decided", "These hours are already decided.");
-            if (decision == FinanceDecision.Approved && hours.CreatedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must approve hours you entered.");
+            if (decision == FinanceDecision.Approved && await FinanceSecondPerson.Refused(db, companyId, FinanceSecondPerson.BatchHours, hours.CreatedById, actor, hours.CreatedAt, "Another person must approve hours you entered.") is { } own) return own;
             (hours.Status, hours.DecidedAt, hours.DecidedById, hours.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
             if (decision == FinanceDecision.Approved)
                 await events.Record(new FinanceEvent

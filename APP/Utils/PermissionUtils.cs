@@ -1397,6 +1397,24 @@ public static class PermissionKeys
     public const string CanEditFinanceParty = "CanEditFinanceParty";
     /// <summary>See what stock is worth and what each batch cost.</summary>
     public const string CanViewFinanceStockValue = "CanViewFinanceStockValue";
+    /// <summary>See which areas of daily work feed the books, what was kept and what the check found.</summary>
+    public const string CanViewFinanceDailyWork = "CanViewFinanceDailyWork";
+    /// <summary>Connect an area of daily work to the books of a company, or disconnect it.</summary>
+    public const string CanSwitchFinanceDailyWork = "CanSwitchFinanceDailyWork";
+    /// <summary>Compare daily records with the books now instead of at night.</summary>
+    public const string CanRunFinanceDailyCheck = "CanRunFinanceDailyCheck";
+    /// <summary>Bring a daily record the check found missing into the books.</summary>
+    public const string CanRecordMissingFinanceFact = "CanRecordMissingFinanceFact";
+    /// <summary>Settle a daily record ORYX could not decide, with a reason.</summary>
+    public const string CanSettleFinanceDailyFact = "CanSettleFinanceDailyFact";
+    /// <summary>See the hours of production batches.</summary>
+    public const string CanViewFinanceBatchHours = "CanViewFinanceBatchHours";
+    /// <summary>Enter the labour and work centre hours of a production batch.</summary>
+    public const string CanCreateFinanceBatchHours = "CanCreateFinanceBatchHours";
+    /// <summary>Approve hours another person entered, which charges them to the batch.</summary>
+    public const string CanApproveFinanceBatchHours = "CanApproveFinanceBatchHours";
+    /// <summary>Reject hours of a production batch.</summary>
+    public const string CanRejectFinanceBatchHours = "CanRejectFinanceBatchHours";
     /// <summary>Follow goods and money from an invoice to the supplier's bill, and from a batch to its customers.</summary>
     public const string CanViewFinanceTrace = "CanViewFinanceTrace";
     /// <summary>See what a recall of a batch is worth: in stock, in production, sold and owed, by customer.</summary>
@@ -3446,6 +3464,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanCreateFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Customers and Suppliers", PermissionKeys.CanEditFinanceParty);
         addPermission(PermissionModules.Finance, "Ledger Stock Value", PermissionKeys.CanViewFinanceStockValue);
+        addPermission(PermissionModules.Finance, "Ledger Daily Work", PermissionKeys.CanViewFinanceDailyWork);
+        addPermission(PermissionModules.Finance, "Ledger Daily Work", PermissionKeys.CanSwitchFinanceDailyWork);
+        addPermission(PermissionModules.Finance, "Ledger Daily Work", PermissionKeys.CanRunFinanceDailyCheck);
+        addPermission(PermissionModules.Finance, "Ledger Daily Work", PermissionKeys.CanRecordMissingFinanceFact);
+        addPermission(PermissionModules.Finance, "Ledger Daily Work", PermissionKeys.CanSettleFinanceDailyFact);
+        addPermission(PermissionModules.Finance, "Ledger Batch Hours", PermissionKeys.CanViewFinanceBatchHours);
+        addPermission(PermissionModules.Finance, "Ledger Batch Hours", PermissionKeys.CanCreateFinanceBatchHours);
+        addPermission(PermissionModules.Finance, "Ledger Batch Hours", PermissionKeys.CanApproveFinanceBatchHours);
+        addPermission(PermissionModules.Finance, "Ledger Batch Hours", PermissionKeys.CanRejectFinanceBatchHours);
         addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceTrace);
         addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceRecallValue);
         addPermission(PermissionModules.Finance, "Ledger Trace", PermissionKeys.CanViewFinanceBatchProfit);

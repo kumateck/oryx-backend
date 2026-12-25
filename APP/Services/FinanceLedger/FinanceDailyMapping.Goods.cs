@@ -140,7 +140,10 @@ internal sealed partial class FinanceDailyMapping
             var made = Fact(FinanceEventType.GoodsDelivered, $"{FinanceDailyKeys.Delivery(group.Key.ListId)}{part(group.Key.ListId)}{group.Key.Currency}", invoice, $"Goods delivered to {name}, invoice {invoice}");
             var amount = Money(group.Sum(item => item.Packs * item.PackPrice));
             (made.Amounts, made.PartyKey, made.PartyName, made.DueDate) = (amount == 0 ? [] : Value(amount, group.Key.Currency, "sales"), FinanceDailyKeys.Customer(customer), Cut(name, 200), due);
-            made.Stock = new() { Lots = [.. group.GroupBy(item => runs[item.NoteId]).Select(own => Made(own.Key, own.Sum(item => item.Yield)))] };
+            var batches = group.GroupBy(item => runs[item.NoteId]).Select(own => (Run: own.Key, Yield: own.Sum(item => item.Yield), Price: own.Sum(item => item.Packs * item.PackPrice))).ToList();
+            // What each batch brought, so that the profit of a batch is its own.
+            var brought = amount == 0 ? null : FinanceStockCosting.Split(amount, batches.Select(item => item.Price).ToList(), 2);
+            made.Stock = new() { Lots = [.. batches.Select((item, index) => { var lot = Made(item.Run, item.Yield); lot.Amount = brought?[index]; return lot; })] };
             return made;
         })];
     }

@@ -8,7 +8,7 @@ using SHARED;
 namespace APP.Services.FinanceLedger;
 
 /// <summary>Connects daily work to a company's books, and lets people settle what ORYX could not decide.</summary>
-public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents events)
+public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents events, FinanceLedgerService ledger)
 {
     private static readonly Error NoFact = Error.NotFound("FinanceLedger.DailyFact", "The record was not found.");
 
@@ -87,7 +87,7 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
         var found = await FinanceLedgerPages.Of(rows.OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Id).Select(item => new { item.Facts, Dto = new FinanceDailyFactDto
         {
             Id = item.Id, Area = item.Area, Kind = item.Kind, SourceId = item.SourceId, Date = item.Date, Reference = item.Reference, Status = item.Status, Reason = item.Reason, AddedLate = item.AddedLate, CreatedAt = item.CreatedAt,
-            CreatedBy = item.CreatedBy == null ? null : item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, SettledAt = item.SettledAt, SettledBy = item.SettledBy == null ? null : item.SettledBy.FirstName + " " + item.SettledBy.LastName,
+            CreatedBy = db.Users.IgnoreQueryFilters().Where(user => user.Id == item.CreatedById).Select(user => user.FirstName + " " + user.LastName).FirstOrDefault(), SettledAt = item.SettledAt, SettledBy = item.SettledBy == null ? null : item.SettledBy.FirstName + " " + item.SettledBy.LastName,
         } }), page, pageSize);
         var keys = found.Data.SelectMany(item => item.Facts).ToList();
         var made = (await db.FinanceEvents.AsNoTracking().Where(item => item.CompanyId == companyId && keys.Contains(item.SourceKey)).Select(item => new { item.SourceKey, Dto = new FinanceDailyLedgerFactDto
@@ -155,7 +155,7 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
             var about = await About(row.Payment);
             list.Add(new()
             {
-                FactId = row.Id, Reference = row.Payment.Reference, PaidTo = about.Name, For = about.Document, Received = row.Payment.PayableType == PayableType.CustomerInvoice, Amount = row.Payment.Amount, Currency = row.Currency,
+                FactId = row.Id, Reference = row.Payment.Reference, PaidTo = about.Name, For = about.Document, Received = row.Payment.PayableType == PayableType.CustomerInvoice, Amount = row.Payment.Amount, CurrencyId = row.Payment.CurrencyId, Currency = row.Currency,
                 PaymentDate = DateOnly.FromDateTime(row.Payment.PaymentDate), RecordedBy = row.By, RecordedById = row.Payment.RecordedById,
             });
         }
@@ -200,20 +200,81 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
             if (payment is null || payment.Status != PaymentStatus.Approved || payment.DeletedAt is not null) return Error.Conflict("FinanceLedger.Payment", "The payment is no longer approved.");
             if (payment.RecordedById == actor) return Error.Forbidden("FinanceLedger.OwnWork", "Another person must confirm a payment you recorded.");
             if (!await db.FinancePeriods.AnyAsync(item => item.CompanyId == companyId && item.StartDate <= request.PaidOn && item.EndDate >= request.PaidOn)) return Error.Validation("FinanceLedger.PaidOn", "Choose the day the money moved, within the accounting months of the company.");
-            if (request.PaidOn > DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1)) return Error.Validation("FinanceLedger.PaidOn", "The money cannot have moved yet on that day.");
+            if (request.PaidOn > DateOnly.FromDateTime(DateTime.UtcNow)) return Error.Validation("FinanceLedger.PaidOn", "The money cannot have moved yet on that day.");
+            var settles = await For(companyId, payment);
+            if (await PaidElsewhere(companyId, payment, settles) is { } elsewhere) return elsewhere;
+            var moved = await Moved(companyId, payment, request, settles);
+            if (moved.IsFailure) return moved.Error;
             var about = await About(payment);
             var made = new FinanceEvent
             {
                 CompanyId = companyId, Type = about.Type, SourceKey = FinanceDailyKeys.Payment(payment.Id), EffectKey = FinanceDailyKeys.Payment(payment.Id), Date = request.PaidOn, CreatedById = actor,
                 Reference = payment.Reference.Length > 100 ? payment.Reference[..100] : payment.Reference, PartyKey = about.Key, PartyName = about.Name,
                 Description = (about.Type == FinanceEventType.CustomerPaid ? "Received from " : "Paid to ") + $"{about.Name ?? "an unknown party"}{(about.Document is null ? "" : $" for {about.Document}")}",
-                Amounts = [new() { Name = FinanceEventTypes.Money(about.Type), Amount = payment.Amount, CurrencyId = payment.CurrencyId }], Settles = await For(companyId, payment),
+                Amounts = [new() { Name = FinanceEventTypes.Money(about.Type), Amount = moved.Value.Amount, CurrencyId = moved.Value.CurrencyId }], Settles = settles, BankAccountId = moved.Value.Bank,
             };
-            await events.Record(made);
+            // Posted at once: a payment is never "confirmed" while its entry waits, and its bill is closed for every other way to pay it.
+            if (await FinancePayments.Posted(events, made) is { } refused) return refused;
             (fact.Status, fact.Reason, fact.Facts, fact.SettledAt, fact.SettledById) = (FinanceDailyStatus.Sent, $"Confirmed as paid on {request.PaidOn:d MMMM yyyy}.", [made.SourceKey], DateTime.UtcNow, actor);
             await db.SaveChangesAsync();
             return id;
         });
+
+    private sealed record Movement(decimal Amount, Guid CurrencyId, Guid? Bank);
+
+    /// <summary>What moved on which bank account.</summary>
+    private async Task<Result<Movement>> Moved(Guid companyId, Payment payment, ConfirmFinancePaymentRequest request, List<FinanceEventSettles> settles)
+    {
+        if (request.BankAccountId is not { } id)
+            return await db.FinanceBankAccounts.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.ClosedAt == null)
+                ? Error.Validation("FinanceLedger.BankAccount", "Choose the bank account the money moved on.") : new Movement(payment.Amount, payment.CurrencyId, null);
+        var found = await FinanceBankAccounts.InUse(db, companyId, id);
+        if (found.IsFailure) return found.Error;
+        var bank = found.Value;
+        if (bank.CurrencyId == payment.CurrencyId)
+            return request.BankAmount is { } said && said != payment.Amount ? Error.Validation("FinanceLedger.BankAmount", "The bank moves exactly the amount of the payment. Record a charge of the bank by itself.") : new Movement(payment.Amount, payment.CurrencyId, id);
+        if (request.BankAmount is not > 0 || decimal.Round(request.BankAmount.Value, 2) != request.BankAmount) return Error.Validation("FinanceLedger.BankAmount", "Enter what moved on the bank account, above zero, with at most 2 decimals.");
+        var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
+        if (await FinancePaymentRules.FarFromRate(db, ledger, company, bank, request.BankAmount.Value, payment.CurrencyId, payment.Amount, request.PaidOn) is { } far) return far;
+        // In another currency only the payment says how much of each document it is for.
+        var left = payment.Amount;
+        foreach (var settle in settles.ToList())
+        {
+            settle.Amount = Math.Min(left, (await Items(companyId, [settle.SourceKey])).Where(item => item.CurrencyId == payment.CurrencyId).Sum(item => item.CurrencyOpen));
+            left -= settle.Amount.Value;
+            if (settle.Amount == 0) settles.Remove(settle);
+        }
+        if (left > 0 && settles.Count > 0) return Error.Conflict("FinanceLedger.Settles", "Less is open on its documents than was paid. Record this payment on the Payments or Receipts page and close this record.");
+        return new Movement(request.BankAmount.Value, bank.CurrencyId, id);
+    }
+
+    private Task<List<FinanceItemState>> Items(Guid companyId, List<string> keys) =>
+        FinanceMatching.States(db, companyId, lines => lines.Where(line => line.Entry.Event.CompanyId == companyId && keys.Contains(line.Entry.Event.SourceKey)));
+
+    /// <summary>
+    /// The same bill can also be paid by a payment run, and the same sale by a receipt. Then this payment would be in the books twice.
+    /// </summary>
+    private async Task<Error> PaidElsewhere(Guid companyId, Payment payment, List<FinanceEventSettles> settles)
+    {
+        var items = (await Items(companyId, settles.Select(item => item.SourceKey).ToList())).Where(item => item.CurrencyId == payment.CurrencyId).ToList();
+        var ids = items.Select(item => item.Id).ToList();
+        if (ids.Count == 0) return null;
+        var reserved = await FinancePaymentRules.Reserved(db, ids);
+        var paid = reserved.Count > 0
+            || await db.FinancePaymentItems.AnyAsync(item => ids.Contains(item.EntryLineId) && item.Payment.Status == FinancePaymentStatus.Paid)
+            || await db.FinanceReceipts.AnyAsync(item => item.CompanyId == companyId && item.ReturnedOn == null && db.FinanceMatches.Any(match => match.UndoesMatchId == null && !db.FinanceMatches.Any(other => other.UndoesMatchId == match.Id)
+                && match.Lines.Any(line => ids.Contains(line.EntryLineId)) && match.Lines.Any(line => line.EntryLine.Entry.EventId == item.EventId)));
+        return paid && items.Sum(item => item.CurrencyOpen - reserved.GetValueOrDefault(item.Id)) < payment.Amount
+            ? Error.Conflict("FinanceLedger.PaidElsewhere", "What this payment is for is already paid, or being paid, on the Payments or Receipts page. Close this record if it is the same money.") : null;
+    }
+
+    /// <summary>The bank accounts to choose from when a payment is confirmed.</summary>
+    public async Task<Result<List<FinanceDailyBankAccountDto>>> BankAccounts(Guid companyId, Guid actor)
+    {
+        if (!await FinanceLedgerWork.IsMember(db, companyId, actor)) return FinanceLedgerWork.NoCompany;
+        return await db.FinanceBankAccounts.AsNoTracking().Where(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved && item.ClosedAt == null).OrderBy(item => item.Name)
+            .Select(item => new FinanceDailyBankAccountDto { Id = item.Id, Name = item.Name, CurrencyId = item.CurrencyId, Currency = item.Currency.Symbol }).ToListAsync();
+    }
 
     /// <summary>The documents a payment is for, when the ledger knows them. Otherwise the money waits on the account of the party.</summary>
     private async Task<List<FinanceEventSettles>> For(Guid companyId, Payment payment)

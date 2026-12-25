@@ -38,7 +38,7 @@ public static class FinanceDailySchema
             IF OLD."Status" <> 0 OR (to_jsonb(NEW) - ARRAY['Status', 'DecidedAt', 'DecidedById', 'DecisionReason']) IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['Status', 'DecidedAt', 'DecidedById', 'DecisionReason']) THEN
                 RAISE EXCEPTION 'Batch hours cannot change. Reject them or enter new ones.' USING ERRCODE = 'FL001';
             END IF;
-            IF NEW."Status" = 1 AND (NEW."DecidedById" IS NULL OR NEW."DecidedById" = NEW."CreatedById") THEN
+            IF NEW."Status" = 1 AND (NEW."DecidedById" IS NULL OR NEW."DecidedById" = NEW."CreatedById" AND finance_ledger_second_person(NEW."CompanyId", 'approval.batch-hours', NEW."CreatedAt")) THEN
                 RAISE EXCEPTION 'Another person must approve batch hours.' USING ERRCODE = 'FL001';
             END IF;
             RETURN NEW;

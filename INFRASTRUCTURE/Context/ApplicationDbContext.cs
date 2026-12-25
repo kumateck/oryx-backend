@@ -1093,8 +1093,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
-        KeepFinanceDailyFacts();
-        return base.SaveChanges();
+        return SaveWithFinanceDailyFacts();
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -1114,8 +1113,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
-        await KeepFinanceDailyFactsAsync(cancellationToken);
-        return await base.SaveChangesAsync(cancellationToken);
+        return await SaveWithFinanceDailyFactsAsync(cancellationToken);
     }
 
     /// <summary>

@@ -31,30 +31,86 @@ public partial class ApplicationDbContext
 
     private IQueryable<FinanceDailyLink> LiveFinanceLinks(DateOnly today) => FinanceDailyLinks.AsNoTracking().Where(link => link.SwitchedOffAt == null && link.FromDate <= today);
 
-    private void KeepFinanceDailyFacts()
+    /// <summary>
+    /// Saves daily work with what finance must hear about it. When finance cannot keep its part, daily work is saved without it and
+    /// answers exactly as it does with finance switched off. The check finds what is missing.
+    /// </summary>
+    private int SaveWithFinanceDailyFacts()
     {
-        if (FinanceDailyChanges() is not { Count: > 0 } facts) return;
-        AddFinanceDailyFacts(facts, LiveFinanceLinks(DateOnly.FromDateTime(DateTime.UtcNow)).ToList());
+        var kept = KeepFinanceDailyFacts();
+        if (kept.Count == 0) return base.SaveChanges();
+        try { return base.SaveChanges() - kept.Count; }
+        catch (DbUpdateException error) when (FinanceDailyRefused(error)) { Forget(kept); return base.SaveChanges(); }
     }
 
-    private async Task KeepFinanceDailyFactsAsync(CancellationToken cancellationToken)
+    private async Task<int> SaveWithFinanceDailyFactsAsync(CancellationToken cancellationToken)
     {
-        if (FinanceDailyChanges() is not { Count: > 0 } facts) return;
-        AddFinanceDailyFacts(facts, await LiveFinanceLinks(DateOnly.FromDateTime(DateTime.UtcNow)).ToListAsync(cancellationToken));
+        var kept = await KeepFinanceDailyFactsAsync(cancellationToken);
+        if (kept.Count == 0) return await base.SaveChangesAsync(cancellationToken);
+        try { return await base.SaveChangesAsync(cancellationToken) - kept.Count; }
+        catch (DbUpdateException error) when (FinanceDailyRefused(error)) { Forget(kept); }
+        return await base.SaveChangesAsync(cancellationToken);
     }
 
-    private void AddFinanceDailyFacts(List<FinanceDailyFact> facts, List<FinanceDailyLink> links)
+    /// <summary>The save failed at a finance row, or without saying where. EF took the whole save back, so it can be done again.</summary>
+    private static bool FinanceDailyRefused(DbUpdateException error) => error is not DbUpdateConcurrencyException && (error.Entries.Count == 0 || error.Entries.Any(entry => entry.Entity is FinanceDailyFact));
+
+    private void Forget(List<FinanceDailyFact> facts) { foreach (var fact in facts) Entry(fact).State = EntityState.Detached; }
+
+    private const string FinanceSavepoint = "finance_daily_links";
+
+    private List<FinanceDailyFact> KeepFinanceDailyFacts()
     {
+        if (FinanceDailyChanges() is not { Count: > 0 } facts) return [];
+        // Inside a transaction a query that fails would spoil the daily work in it, so it can be taken back alone.
+        var around = Database.CurrentTransaction is { SupportsSavepoints: true } transaction ? transaction : null;
+        try
+        {
+            around?.CreateSavepoint(FinanceSavepoint);
+            var links = LiveFinanceLinks(DateOnly.FromDateTime(DateTime.UtcNow)).ToList();
+            around?.ReleaseSavepoint(FinanceSavepoint);
+            return AddFinanceDailyFacts(facts, links);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            try { around?.RollbackToSavepoint(FinanceSavepoint); } catch (Exception) { /* The daily save says what is wrong with its transaction. */ }
+            return [];
+        }
+    }
+
+    private async Task<List<FinanceDailyFact>> KeepFinanceDailyFactsAsync(CancellationToken cancellationToken)
+    {
+        if (FinanceDailyChanges() is not { Count: > 0 } facts) return [];
+        var around = Database.CurrentTransaction is { SupportsSavepoints: true } transaction ? transaction : null;
+        try
+        {
+            if (around is not null) await around.CreateSavepointAsync(FinanceSavepoint, cancellationToken);
+            var links = await LiveFinanceLinks(DateOnly.FromDateTime(DateTime.UtcNow)).ToListAsync(cancellationToken);
+            if (around is not null) await around.ReleaseSavepointAsync(FinanceSavepoint, cancellationToken);
+            return AddFinanceDailyFacts(facts, links);
+        }
+        catch (Exception error) when (error is not (OutOfMemoryException or OperationCanceledException))
+        {
+            try { if (around is not null) await around.RollbackToSavepointAsync(FinanceSavepoint, cancellationToken); } catch (Exception) { /* The daily save says what is wrong with its transaction. */ }
+            return [];
+        }
+    }
+
+    private List<FinanceDailyFact> AddFinanceDailyFacts(List<FinanceDailyFact> facts, List<FinanceDailyLink> links)
+    {
+        var kept = new List<FinanceDailyFact>();
         var now = DateTime.UtcNow;
-        var order = 0;
         foreach (var fact in facts)
-            foreach (var link in links.Where(link => link.Area == fact.Area))
+            // The database allows one live link for each area.
+            if (links.FirstOrDefault(link => link.Area == fact.Area) is { } link)
             {
                 // A microsecond apart, the smallest step the database keeps, so they are read in the order they happened.
-                var at = now.AddTicks(order++ * TimeSpan.TicksPerMicrosecond);
+                var at = now.AddTicks(kept.Count * TimeSpan.TicksPerMicrosecond);
                 (fact.Id, fact.CompanyId, fact.Date, fact.CreatedAt, fact.NextAttemptAt, fact.CreatedById) = (Guid.NewGuid(), link.CompanyId, DateOnly.FromDateTime(now), at, now, currentUserService.UserId);
-                FinanceDailyFacts.Add(fact);
+                kept.Add(fact);
             }
+        FinanceDailyFacts.AddRange(kept);
+        return kept;
     }
 
     /// <summary>What this save changes that finance must hear about. Trouble here never stops the save: the check lists what is missing.</summary>
@@ -155,7 +211,7 @@ public partial class ApplicationDbContext
             fact.HasIndex(item => item.NextAttemptAt).HasFilter("\"Status\" = 0").HasDatabaseName("IX_FinanceDailyFacts_Due");
             fact.HasIndex(item => new { item.CompanyId, item.Status, item.Date });
             fact.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
-            fact.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            // The person is not a link the database checks, so an unknown one cannot refuse a daily save.
             fact.HasOne(item => item.SettledBy).WithMany().HasForeignKey(item => item.SettledById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<FinanceBatchHours>(hours =>
