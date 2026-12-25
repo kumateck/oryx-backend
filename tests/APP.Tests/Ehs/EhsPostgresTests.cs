@@ -47,7 +47,7 @@ public sealed class EhsDatabase : IAsyncLifetime
         var migrations = db.Database.GetMigrations().ToList();
         await db.Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL)""");
         var migrator = db.GetService<IMigrator>();
-        string[] names = only is null ? ["_AddEhs", "_AddEhsChecklists"] : [only];
+        string[] names = only is null ? ["_AddEhs", "_AddEhsChecklists", "_AddEhsAudits", "_AddEhsCompliance", "_AddEhsCertificates"] : [only];
         foreach (var index in (up ? names : names.Reverse()).Select(name => migrations.FindIndex(id => id.EndsWith(name))))
             await db.Database.ExecuteSqlRawAsync((up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1])).Replace("{", "{{").Replace("}", "}}"));
     }
@@ -77,11 +77,12 @@ public sealed class EhsPostgresTests(EhsDatabase database) : IClassFixture<EhsDa
         foreach (var kind in Enum.GetValues<EhsListKind>())
         {
             var list = await db.EhsListItems.Where(item => item.Kind == kind).OrderBy(item => item.Order).ToListAsync();
-            Assert.NotEmpty(list);
+            // Governing bodies depend on the country, so the company adds its own.
+            if (kind == EhsListKind.GoverningBody) Assert.Empty(list); else Assert.NotEmpty(list);
             Assert.All(list, item => Assert.Equal(item.Name.ToUpperInvariant(), item.NameKey));
         }
         Assert.Equal(["Minor", "Moderate", "Serious", "Critical"], await db.EhsListItems.Where(item => item.Kind == EhsListKind.Severity).OrderBy(item => item.Order).Select(item => item.Name).ToListAsync());
-        Assert.Equal(1, await db.EhsRules.CountAsync(item => item.ActionsAreChecked && item.RootCauseNeeded && item.RemindDaysBefore == 3 && item.RepeatOverdueDays == 7 && item.TellManagerWhenOverdue));
+        Assert.Equal(1, await db.EhsRules.CountAsync(item => item.ActionsAreChecked && item.RootCauseNeeded && item.RemindDaysBefore == 3 && item.RepeatOverdueDays == 7 && item.TellManagerWhenOverdue && item.WarnLicenceDaysBefore == 90 && item.RemindCheckDaysBefore == 14));
     }
 
     [EhsPostgresFact]
@@ -142,6 +143,11 @@ public sealed class EhsPostgresTests(EhsDatabase database) : IClassFixture<EhsDa
         await Refused("23514", db => db.EhsRules.Add(new EhsRules { Id = Guid.NewGuid() }));
         var action = await Ehs.Action(report, person);
         await Refused("23514", db => db.EhsFiles.Add(new EhsFile { Id = Guid.NewGuid(), Name = "x.jpg", ReportId = report, ActionId = action }));
+        var regulation = await Ehs.Regulation(person); var licence = await Ehs.Licence(person);
+        await Refused("23514", db => db.EhsActions.Add(new EhsAction { Id = Guid.NewGuid(), Number = "X-2", Title = "Twice", RegulationId = regulation, LicenceId = licence, ResponsibleId = person, DueDate = DateTime.UtcNow }));
+        await Refused("23514", db => db.EhsFiles.Add(new EhsFile { Id = Guid.NewGuid(), Name = "x.jpg", RegulationId = regulation, ReportId = report }));
+        await Refused("23514", db => db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), Change = "Twice", RegulationId = regulation, LicenceId = licence }));
+        await Refused("23514", db => db.EhsLicenceTerms.Add(new EhsLicenceTerm { Id = Guid.NewGuid(), LicenceId = licence, DocumentNumber = "1", FirstDay = DateTime.UtcNow.Date, LastDay = DateTime.UtcNow.Date.AddDays(-1) }));
         await using var read = database.Open();
         var number = await read.EhsReports.Where(item => item.Id == report).Select(item => item.Number).SingleAsync();
         var site = await read.EhsReports.Where(item => item.Id == report).Select(item => item.SiteId).SingleAsync();

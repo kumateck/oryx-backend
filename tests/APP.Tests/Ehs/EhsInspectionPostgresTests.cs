@@ -203,8 +203,8 @@ public sealed class EhsChecklistMigrationTests(EhsDatabase database) : IClassFix
         db.EhsHistory.Add(new() { Id = Guid.NewGuid(), ReportId = report, Change = "Reported" });
         db.EhsFiles.Add(new() { Id = Guid.NewGuid(), Name = "photo.jpg", ReportId = report });
         await db.SaveChangesAsync(); db.ChangeTracker.Clear();
-        await EhsDatabase.Migrate(db, up: false, "_AddEhsChecklists");
-        await EhsDatabase.Migrate(db, up: true, "_AddEhsChecklists");
+        await EhsDatabase.Migrate(db, up: false, "_AddEhsAudits"); await EhsDatabase.Migrate(db, up: false, "_AddEhsChecklists");
+        await EhsDatabase.Migrate(db, up: true, "_AddEhsChecklists"); await EhsDatabase.Migrate(db, up: true, "_AddEhsAudits");
         Assert.Equal(report, (await db.EhsHistory.SingleAsync()).ReportId); Assert.Equal("photo.jpg", (await db.EhsFiles.SingleAsync()).Name);
         Assert.True(await db.EhsActions.AnyAsync(item => item.Id == action));
         Assert.Empty(await db.EhsChecklists.ToListAsync());

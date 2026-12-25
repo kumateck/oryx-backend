@@ -9,7 +9,7 @@ using SHARED;
 namespace APP.Services.Ehs;
 
 /// <summary>
-/// Actions on a report or an inspection. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
+/// Actions on a report, an inspection, an audit, a regulation or a licence. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
 /// Every change locks that record, so that an action cannot change while somebody closes the record it belongs to.
 /// </summary>
 public sealed class EhsActions(ApplicationDbContext db)
@@ -26,12 +26,13 @@ public sealed class EhsActions(ApplicationDbContext db)
     private const string ReturnedChange = "Action returned", PersonChange = "Action responsible person";
     internal const string FindingChange = "Action finding";
 
-    public Task<Result<Guid>> Give(CreateEhsActionRequest request, Guid actor) => EhsWork.Write<Guid>(db, (request.ReportId ?? request.InspectionId).ToString(), PermissionKeys.CanCreateEhsAction, actor, async grants =>
+    public Task<Result<Guid>> Give(CreateEhsActionRequest request, Guid actor) => EhsWork.Write<Guid>(db, (request.ReportId ?? request.InspectionId ?? request.RegulationId ?? request.LicenceId).ToString(), PermissionKeys.CanCreateEhsAction, actor, async grants =>
     {
-        var record = await EhsRecord.Load(db, request.ReportId, request.InspectionId);
+        var record = await EhsRecord.Load(db, request.ReportId, request.InspectionId, request.RegulationId, request.LicenceId);
         if (record is null || !await record.SeenBy(new EhsAccess(db, actor, grants))) return EhsReports.NoReport;
         if (record.Closed() is { } closed) return closed;
-        var action = new EhsAction { Id = Guid.NewGuid(), ReportId = record.ReportId, Report = record.Report, InspectionId = record.InspectionId, Inspection = record.Inspection };
+        var action = new EhsAction { Id = Guid.NewGuid(), ReportId = record.ReportId, Report = record.Report, InspectionId = record.InspectionId, Inspection = record.Inspection,
+            RegulationId = record.RegulationId, Regulation = record.Regulation, LicenceId = record.LicenceId, Licence = record.Licence };
         if (await Problem(action, request) is { } problem) return problem;
         await EhsWork.Lock(db, "numbers");
         Fill(action, request);
@@ -181,11 +182,11 @@ public sealed class EhsActions(ApplicationDbContext db)
     private async Task<Result<Guid>> Change(Guid id, string key, Guid actor, bool own, Func<EhsAction, Task<Result<Guid>>> change)
     {
         // An action never moves to another record, so this may be read before the lock.
-        var recordId = await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? Guid.Empty;
+        var recordId = await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId ?? item.RegulationId ?? item.LicenceId).FirstOrDefaultAsync() ?? Guid.Empty;
         return await EhsWork.Write<Guid>(db, recordId.ToString(), key, actor, async grants =>
         {
             var access = new EhsAccess(db, actor, grants);
-            var action = await db.EhsActions.Include(item => item.Report).ThenInclude(item => item.Site).Include(item => item.Inspection).ThenInclude(item => item.Sites).ThenInclude(item => item.Site).FirstOrDefaultAsync(item => item.Id == id);
+            var action = await WithRecord(db.EhsActions).FirstOrDefaultAsync(item => item.Id == id);
             if (action is null || !await access.Sees(action)) return NoAction;
             if (own && action.ResponsibleId != actor) return NotYours;
             var record = EhsRecord.Of(action);
@@ -197,6 +198,21 @@ public sealed class EhsActions(ApplicationDbContext db)
         });
     }
 
+    /// <summary>With the record behind each action and its sites, which every check of what somebody may see needs.</summary>
+    internal static IQueryable<EhsAction> WithRecord(IQueryable<EhsAction> actions) => actions.Include(item => item.Report).ThenInclude(item => item.Site).Include(item => item.Inspection).ThenInclude(item => item.Sites).ThenInclude(item => item.Site)
+        .Include(item => item.Regulation).ThenInclude(item => item.Sites).ThenInclude(item => item.Site).Include(item => item.Licence).ThenInclude(item => item.Sites).ThenInclude(item => item.Site).AsSplitQuery();
+
+    /// <summary>Nobody has to finish what follows from a regulation or licence that ended. Used while that record is locked.</summary>
+    internal static async Task CancelWith(ApplicationDbContext db, IQueryable<EhsAction> actions)
+    {
+        foreach (var action in await actions.Where(item => item.Status != EhsActionStatus.Closed && item.Status != EhsActionStatus.Cancelled).ToListAsync())
+        {
+            action.Status = EhsActionStatus.Cancelled;
+            action.Version++;
+            db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), RegulationId = action.RegulationId, LicenceId = action.LicenceId, PartId = action.Id, Change = "Action cancelled", Reason = "The record it belongs to was ended." });
+        }
+    }
+
     private async Task<Error> Problem(EhsAction action, SaveEhsActionRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Title) || EhsReports.TooLong(request.Title, 200)) return Error.Validation("Ehs.Title", "Say in 200 characters or fewer what must be done.");
@@ -205,6 +221,8 @@ public sealed class EhsActions(ApplicationDbContext db)
         if ((action.DueDate == default || Date(request.DueDate) != action.DueDate) && Date(request.DueDate) < DateTime.UtcNow.Date) return Error.Validation("Ehs.DueDate", "Choose today or a later day as the due date.");
         if (request.ResponsibleId != action.ResponsibleId && !await CanBeResponsible(db).AnyAsync(user => user.Id == request.ResponsibleId))
             return Error.Validation("Ehs.Responsible", "Choose somebody who can sign in and may see their own EHS work.");
+        if (request.ResponsibleId != action.ResponsibleId && action.Inspection is { } inspection && (await EhsInspections.NotResponsible(db, inspection)).Contains(request.ResponsibleId))
+            return Error.Validation("Ehs.Auditor", "Somebody who audits cannot be responsible for an action from their own audit.");
         return null;
     }
 
@@ -238,5 +256,5 @@ public sealed class EhsActions(ApplicationDbContext db)
     private static DateTime Date(DateOnly day) => day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     private void Note(EhsAction action, string change, string was, string now, string reason = null) =>
-        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = action.ReportId, InspectionId = action.InspectionId, PartId = action.Id, Change = change, OldValue = was, NewValue = now, Reason = reason });
+        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = action.ReportId, InspectionId = action.InspectionId, RegulationId = action.RegulationId, LicenceId = action.LicenceId, PartId = action.Id, Change = change, OldValue = was, NewValue = now, Reason = reason });
 }

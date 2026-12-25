@@ -177,6 +177,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroups>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroupAccounts>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceDealings>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupGoods>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroupReports>();
         APP.Services.FinanceLedger.FinanceFundingChecks.Add(services);
         services.AddScoped<APP.Services.FinanceLedger.FinanceRebates>().AddScoped<APP.Services.FinanceLedger.IFinanceCloseCheck, APP.Services.FinanceLedger.RebatesRecorded>()
@@ -243,8 +244,12 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsActions>();
         services.AddScoped<APP.Services.Ehs.EhsActionViews>();
         services.AddScoped<APP.Services.Ehs.EhsChecklists>();
+        services.AddScoped<APP.Services.Ehs.EhsRegulations>();
+        services.AddScoped<APP.Services.Ehs.EhsLicences>();
+        services.AddScoped<APP.Services.Ehs.EhsComplianceViews>();
         services.AddScoped<APP.Services.Ehs.EhsInspections>();
         services.AddScoped<APP.Services.Ehs.EhsInspectionViews>();
+        services.AddScoped<APP.Services.Ehs.EhsCertificates>();
         services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();
         services.AddScoped<ICompanyWorkingDaysRepository, CompanyWorkingDaysRepository>();
         services.AddScoped<IHolidayRepository, HolidayRepository>();

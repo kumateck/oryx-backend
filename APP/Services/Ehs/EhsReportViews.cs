@@ -115,6 +115,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         var names = await db.EhsActions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Number }).ToDictionaryAsync(item => item.Id, item => item.Number);
         foreach (var finding in await db.EhsFindings.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Title }).ToListAsync()) names[finding.Id] = finding.Title;
         foreach (var question in await db.EhsInspectionQuestions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Text }).ToListAsync()) names[question.Id] = question.Text;
+        foreach (var term in await db.EhsLicenceTerms.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.DocumentNumber }).ToListAsync()) names[term.Id] = term.DocumentNumber;
         foreach (var item in lines) if (item.PartId is { } part) item.Line.Part = names.GetValueOrDefault(part);
         return lines.Select(item => item.Line).ToList();
     }

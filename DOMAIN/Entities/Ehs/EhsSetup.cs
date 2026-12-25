@@ -12,7 +12,10 @@ public enum EhsListKind
     InjuryType = 3,
     FindingType = 4,
     CauseType = 5,
-    EffectType = 6
+    EffectType = 6,
+    RegulationType = 7,
+    /// <summary>Who makes a regulation or issues a licence. It may be empty.</summary>
+    GoverningBody = 8
 }
 
 /// <summary>A choice in one of the EHS lists. One that is used can be switched off, not deleted.</summary>
@@ -39,6 +42,12 @@ public class EhsRules : BaseEntity
     /// <summary>Days between reminders of overdue work.</summary>
     public int RepeatOverdueDays { get; set; } = 7;
     public bool TellManagerWhenOverdue { get; set; } = true;
+    /// <summary>Nobody who audits is made responsible for an action from that audit.</summary>
+    public bool AuditorsNotResponsible { get; set; } = true;
+    /// <summary>Days before a licence ends to warn.</summary>
+    public int WarnLicenceDaysBefore { get; set; } = 90;
+    /// <summary>Days before the next check of a regulation to remind.</summary>
+    public int RemindCheckDaysBefore { get; set; } = 14;
     public int Version { get; set; }
 }
 
@@ -74,6 +83,12 @@ public class EhsRulesDto
     public int RemindDaysBefore { get; set; }
     public int RepeatOverdueDays { get; set; }
     public bool TellManagerWhenOverdue { get; set; }
+    /// <summary>The lead auditor and the team cannot be responsible for an action from their own audit. Left out when saving, it stays as it is.</summary>
+    public bool? AuditorsNotResponsible { get; set; }
+    /// <summary>Days before a licence ends to warn. Left out when saving, it stays as it is.</summary>
+    public int? WarnLicenceDaysBefore { get; set; }
+    /// <summary>Days before the next check of a regulation to remind. Left out when saving, it stays as it is.</summary>
+    public int? RemindCheckDaysBefore { get; set; }
     /// <summary>Send back the number you read, so a change by somebody else in between is noticed.</summary>
     public int Version { get; set; }
 }

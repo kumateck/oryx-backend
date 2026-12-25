@@ -87,6 +87,7 @@ internal static class DirectApprovalTypes
     internal const string EhsIncident = "EhsIncidentClosure";
     internal const string EhsObservation = "EhsObservationClosure";
     internal const string EhsInspection = "EhsInspectionClosure";
+    internal const string EhsAudit = "EhsAuditClosure";
     internal const string RawDisposal = "RawMaterialDisposal";
     internal const string PackagingDisposal = "PackagingMaterialDisposal";
     internal const string BmrChange = nameof(IssuedBmrRevision);
@@ -141,7 +142,8 @@ internal static class DirectApprovalTypes
             { TellsRequester = true, NeverAutomatic = true },
         EhsClosure(EhsReportKind.Incident, "Incident closure", PermissionKeys.CanCloseIncident),
         EhsClosure(EhsReportKind.Observation, "Observation closure", PermissionKeys.CanCloseObservation),
-        EhsInspectionClosure(),
+        EhsClosure(EhsInspectionKind.Inspection, "Inspection closure"),
+        EhsClosure(EhsInspectionKind.Audit, "Audit closure"),
         Same(StepExceptions, "Batch step exception", [PermissionKeys.CanApproveStepException], (context, id) =>
             context.StepExceptions.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Status == StepExceptionStatus.Waiting)
                 .Select(item => new DirectDocument
@@ -289,9 +291,11 @@ internal static class DirectApprovalTypes
             },
         };
 
-    private static DirectType EhsInspectionClosure() =>
-        Same(EhsInspection, "Inspection closure", [PermissionKeys.CanCloseEhsInspection], (context, id) =>
-            context.EhsInspections.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Status == EhsInspectionStatus.AwaitingClosure)
+    internal static string EhsClosureType(EhsInspectionKind kind) => kind == EhsInspectionKind.Audit ? EhsAudit : EhsInspection;
+
+    private static DirectType EhsClosure(EhsInspectionKind kind, string label) =>
+        Same(EhsClosureType(kind), label, [EhsInspectionKeys.Of(kind).Close], (context, id) =>
+            context.EhsInspections.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Kind == kind && item.Status == EhsInspectionStatus.AwaitingClosure)
                 .Select(item => new DirectDocument
                 {
                     Id = item.Id, Code = item.Number + " · " + string.Join(", ", item.Sites.Where(link => link.DeletedAt == null).OrderBy(link => link.Site.Name).Select(link => link.Site.Name)),
@@ -301,7 +305,7 @@ internal static class DirectApprovalTypes
             NeverAutomatic = true, SpansDepartments = true, Private = true,
             Reach = async (context, userId, keys) =>
             {
-                var seen = await (await new EhsAccess(context, userId, keys).VisibleInspections()).Where(item => item.Status == EhsInspectionStatus.AwaitingClosure).Select(item => item.Id).ToListAsync();
+                var seen = await (await new EhsAccess(context, userId, keys).VisibleInspections(kind)).Where(item => item.Status == EhsInspectionStatus.AwaitingClosure).Select(item => item.Id).ToListAsync();
                 return document => seen.Contains(document.Id);
             },
         };

@@ -37,24 +37,28 @@ internal sealed class EhsAccess
             ? allIncidents || teamIncidents && below.Contains(item.ReportedById) : allObservations || teamObservations && below.Contains(item.ReportedById));
     }
 
-    /// <summary>The inspections somebody with these permissions may see whole, for a list. Without a view key there are none.</summary>
-    internal async Task<IQueryable<EhsInspection>> VisibleInspections()
+    /// <summary>The inspections, or the audits, somebody with these permissions may see whole, for a list. Without a view key of that kind there are none.</summary>
+    internal async Task<IQueryable<EhsInspection>> VisibleInspections(EhsInspectionKind kind)
     {
-        var (all, some) = (Holds(PermissionKeys.CanViewAllEhsInspections), Holds(PermissionKeys.CanViewTeamEhsInspections));
+        var (all, some) = (Holds(EhsInspectionKeys.Of(kind).All), Holds(EhsInspectionKeys.Of(kind).Team));
         var below = some && !all ? team ??= await Below(db, Actor) : [];
-        return db.EhsInspections.AsNoTracking().Where(item => all || below.Contains(item.InspectorId));
+        return db.EhsInspections.AsNoTracking().Where(item => item.Kind == kind && (all || below.Contains(item.InspectorId)));
     }
-    internal bool SeesInspections => Holds(PermissionKeys.CanViewAllEhsInspections) || Holds(PermissionKeys.CanViewTeamEhsInspections);
+    internal bool SeesSome(EhsInspectionKind kind) => Holds(EhsInspectionKeys.Of(kind).All) || Holds(EhsInspectionKeys.Of(kind).Team);
 
     internal static string AllKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanViewAllIncidents : PermissionKeys.CanViewAllObservations;
     internal bool SeesEvery(EhsReportKind kind) => Holds(AllKey(kind));
     internal bool SeesTeam(EhsReportKind kind) => Holds(kind == EhsReportKind.Incident ? PermissionKeys.CanViewTeamIncidents : PermissionKeys.CanViewTeamObservations);
 
     internal async Task<bool> SeesAllOf(EhsInspection inspection) =>
-        Holds(PermissionKeys.CanViewAllEhsInspections) || Holds(PermissionKeys.CanViewTeamEhsInspections) && await InTeam(inspection.InspectorId);
+        Holds(EhsInspectionKeys.Of(inspection.Kind).All) || Holds(EhsInspectionKeys.Of(inspection.Kind).Team) && await InTeam(inspection.InspectorId);
+
+    /// <summary>Whether this person answers it: the inspector, or for an audit the lead auditor and the team.</summary>
+    internal async Task<bool> CarriesOut(EhsInspection inspection) => inspection.InspectorId == Actor
+        || inspection.Kind == EhsInspectionKind.Audit && await db.EhsAuditMembers.AnyAsync(item => item.Audit.InspectionId == inspection.Id && item.UserId == Actor);
 
     internal async Task<bool> Sees(EhsAction action) => action.ResponsibleId == Actor || Holds(PermissionKeys.CanViewAllEhsActions)
-        || Holds(PermissionKeys.CanViewTeamEhsActions) && await InTeam(action.ResponsibleId) || await SeesAllOfParent(action.Report, action.Inspection);
+        || Holds(PermissionKeys.CanViewTeamEhsActions) && await InTeam(action.ResponsibleId) || await EhsRecord.Of(action).SeenBy(this);
 
     internal async Task<bool> SeesAllOfParent(EhsReport report, EhsInspection inspection) =>
         report is not null ? await SeesAllOf(report) : inspection is not null && await SeesAllOf(inspection);

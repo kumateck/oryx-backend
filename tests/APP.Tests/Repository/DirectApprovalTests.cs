@@ -121,16 +121,16 @@ public sealed class DirectApprovalTests
     }
 
     [Theory]
-    [InlineData(DirectApprovalTypes.PackingYield)] [InlineData(DirectApprovalTypes.EhsIncident)] [InlineData(DirectApprovalTypes.EhsObservation)] [InlineData(DirectApprovalTypes.EhsInspection)]
+    [InlineData(DirectApprovalTypes.PackingYield)] [InlineData(DirectApprovalTypes.EhsIncident)] [InlineData(DirectApprovalTypes.EhsObservation)] [InlineData(DirectApprovalTypes.EhsInspection)] [InlineData(DirectApprovalTypes.EhsAudit)]
     public async Task Some_documents_wait_for_a_person_also_without_a_workflow(string type)
     {
         await using var db = Db();
         Assert.False(await DirectApprovals.Automatic(db, type, Guid.NewGuid(), Guid.NewGuid()));
         await db.SaveChangesAsync();
         Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
-        Assert.Equal([DirectApprovalTypes.PackingYield, DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection], DirectApprovalTypes.All.Where(item => item.NeverAutomatic).Select(item => item.Name));
+        Assert.Equal([DirectApprovalTypes.PackingYield, DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection, DirectApprovalTypes.EhsAudit], DirectApprovalTypes.All.Where(item => item.NeverAutomatic).Select(item => item.Name));
         // Only the EHS documents follow the sight of the record instead of the department and shared role rules.
-        Assert.Equal([DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection], DirectApprovalTypes.All.Where(item => item.Private).Select(item => item.Name));
+        Assert.Equal([DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection, DirectApprovalTypes.EhsAudit], DirectApprovalTypes.All.Where(item => item.Private).Select(item => item.Name));
     }
 
     [Fact]

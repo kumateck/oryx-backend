@@ -1,7 +1,9 @@
 using API.Authorization;
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Ehs;
 using APP.Utils;
+using DOMAIN.Entities.Ehs;
 using DOMAIN.Entities.StaffTraining;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +13,7 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/training")]
 [Authorize]
-public class TrainingController(ITrainingRepository repository) : ControllerBase
+public class TrainingController(ITrainingRepository repository, EhsFiles files) : ControllerBase
 {
     /// <summary>Lists every skill with the production steps that need it.</summary>
     [HttpGet("skills")]
@@ -101,16 +103,49 @@ public class TrainingController(ITrainingRepository repository) : ControllerBase
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
-    /// <summary>Records one training for everyone who took it.</summary>
+    /// <summary>Records one training for everyone who took it, and returns the new records. Files are added to them afterwards.</summary>
     [HttpPost("records")]
     [Authorize(PermissionKeys.CanCreateTrainingRecord)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<Guid>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> CreateTrainingRecords([FromBody] CreateTrainingRecordsRequest request)
     {
         var result = await repository.CreateRecords(request);
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Adds the certificate or another document to a training record that is not withdrawn. It is private and stays with the record.</summary>
+    [HttpPost("records/{id:guid}/files")]
+    [Authorize(PermissionKeys.CanCreateTrainingRecord)]
+    [RequestSizeLimit(EhsFiles.Largest + 65536)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsFileDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> AddTrainingRecordFile([FromRoute] Guid id, IFormFile file)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+
+        var result = await files.Add(EhsFileOwner.TrainingRecord, id, file, false, userId, key: PermissionKeys.CanCreateTrainingRecord);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>Opens a document of a training record.</summary>
+    [HttpGet("files/{id:guid}")]
+    [Authorize(PermissionKeys.CanViewTrainingRecords)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IFormFile))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetTrainingRecordFile([FromRoute] Guid id)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+
+        var file = await files.Open(id, userId, PermissionKeys.CanViewTrainingRecords);
+        if (file.IsFailure) return file.ToProblemDetails();
+        // The browser must not guess another type from the content, and shared caches must not keep it.
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.File(file.Value.File, file.Value.ContentType, file.Value.Name);
     }
 
     /// <summary>Withdraws a training record with a reason. It stays in the list and no longer counts.</summary>

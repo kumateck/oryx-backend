@@ -28,15 +28,24 @@ public enum EhsCompliance
     NotApplicable = 2
 }
 
-/// <summary>Questions for inspections. An inspection copies them, so a later change here does not reach it.</summary>
+/// <summary>What can be made from a checklist.</summary>
+public enum EhsChecklistUse
+{
+    Inspections = 0,
+    Audits = 1,
+    Both = 2
+}
+
+/// <summary>Questions for inspections and audits. An inspection copies them, so a later change here does not reach it.</summary>
 public class EhsChecklist : BaseEntity
 {
     [StringLength(200)] public string Name { get; set; }
     /// <summary>The name in capitals, so the same name cannot be used twice.</summary>
     [StringLength(200)] public string NameKey { get; set; }
     [StringLength(2000)] public string Description { get; set; }
-    /// <summary>Whether new inspections can use it.</summary>
+    /// <summary>Whether new inspections and audits can use it.</summary>
     public bool Active { get; set; } = true;
+    public EhsChecklistUse UsedFor { get; set; }
     public int Version { get; set; }
     public List<EhsChecklistQuestion> Questions { get; set; } = [];
 }

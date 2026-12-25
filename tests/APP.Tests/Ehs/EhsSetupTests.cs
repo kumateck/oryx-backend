@@ -109,6 +109,41 @@ public sealed class EhsSetupTests
         Assert.Equal((5, 1), (first.Value.RemindDaysBefore, first.Value.Version));
         Assert.Equal("Ehs.Changed", (await ehs.Setup(person).UpdateRules(start, person)).Error.Code);
         Assert.False((await ehs.Setup(person).GetRules()).Value.ActionsAreChecked);
+
+        // An older page does not send the rule about auditors, and must not switch it off.
+        Assert.True(start.AuditorsNotResponsible); Assert.True(first.Value.AuditorsNotResponsible);
+        Assert.False((await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, AuditorsNotResponsible = false, Version = 1 }, person)).Value.AuditorsNotResponsible);
+        Assert.False((await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, Version = 2 }, person)).Value.AuditorsNotResponsible);
+    }
+
+    [Fact]
+    public async Task The_days_for_licences_and_checks_start_at_90_and_14_and_stay_when_left_out()
+    {
+        var person = await ehs.Person(PermissionKeys.CanEditEhsRules);
+        var start = (await ehs.Setup(person).GetRules()).Value;
+        Assert.Equal((90, 14), (start.WarnLicenceDaysBefore, start.RemindCheckDaysBefore));
+        var saved = (await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, WarnLicenceDaysBefore = 60, RemindCheckDaysBefore = 0 }, person)).Value;
+        Assert.Equal((60, 0), (saved.WarnLicenceDaysBefore, saved.RemindCheckDaysBefore));
+        saved = (await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, Version = 1 }, person)).Value;
+        Assert.Equal((60, 0), (saved.WarnLicenceDaysBefore, saved.RemindCheckDaysBefore));
+        foreach (var days in new[] { -1, 366 })
+        {
+            Assert.Equal("Ehs.WarnDays", (await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, WarnLicenceDaysBefore = days, Version = 2 }, person)).Error.Code);
+            Assert.Equal("Ehs.CheckDays", (await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, RemindCheckDaysBefore = days, Version = 2 }, person)).Error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task Governing_bodies_and_types_in_use_are_kept_and_only_the_bodies_may_be_empty()
+    {
+        var person = await ehs.Person(PermissionKeys.CanDeleteEhsListItem, PermissionKeys.CanEditEhsListItem, PermissionKeys.CanViewEhsRegulations, PermissionKeys.CanViewEhsLicences, PermissionKeys.CanCreateEhsRegulation, PermissionKeys.CanCreateEhsLicence);
+        var type = await ehs.Choice(EhsListKind.RegulationType, "Fire"); var body = await ehs.Choice(EhsListKind.GoverningBody, "Authority"); var issuer = await ehs.Choice(EhsListKind.GoverningBody, "Office"); var free = await ehs.Choice(EhsListKind.GoverningBody, "Unused");
+        Assert.True((await ehs.Regulations(person).Add(new() { Title = "Fire", Reference = "F1", TypeIds = [type], GoverningBodyId = body, ResponsibleId = person }, person)).IsSuccess);
+        Assert.True((await ehs.Licences(person).Add(new() { Name = "Fire", IssuedById = issuer, ResponsibleId = person }, person)).IsSuccess);
+        foreach (var used in new[] { type, body, issuer }) Assert.Equal("Ehs.ListUsed", (await ehs.Setup(person).DeleteItem(used, person)).Error.Code);
+        Assert.True((await ehs.Setup(person).DeleteItem(free, person)).IsSuccess);
+        Assert.Equal("Ehs.ListEmpty", (await ehs.Setup(person).UpdateItem(type, new() { Name = "Fire", Order = 1 }, person)).Error.Code);
+        foreach (var used in new[] { body, issuer }) Assert.True((await ehs.Setup(person).UpdateItem(used, new() { Name = used.ToString(), Order = 1 }, person)).IsSuccess);
     }
 
     [Theory]

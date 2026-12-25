@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using APP.Services.Storage;
+using APP.Services.Training;
 using APP.Utils;
 using DOMAIN.Entities.Ehs;
 using INFRASTRUCTURE.Context;
@@ -18,28 +19,33 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
     private static readonly Error NoRecord = Error.NotFound("Ehs.Record", "The record was not found.");
     private static readonly Error WrongKind = Error.Validation("Ehs.File", "Choose a photo (PNG, JPG or WebP), a PDF, or a Word or Excel file without macros.");
 
-    public async Task<Result<EhsFileDto>> Add(EhsFileOwner owner, Guid recordId, IFormFile file, bool showsInjury, Guid actor, Guid? commentId = null, Guid? questionId = null)
+    /// <param name="key">What allows it: the EHS file key, or for HR its own key to record training.</param>
+    public async Task<Result<EhsFileDto>> Add(EhsFileOwner owner, Guid recordId, IFormFile file, bool showsInjury, Guid actor, Guid? commentId = null, Guid? questionId = null, string key = PermissionKeys.CanAddEhsFile)
     {
         if (!Enum.IsDefined(owner)) return NoRecord;
         if (file is null || file.Length is 0 or > Largest) return Error.Validation("Ehs.File", "Choose a file of at most 10 MB.");
         // The file goes to the store before the record, so nobody without the right may get this far.
-        if (await MayWorkOn(owner, recordId, await EhsAccess.For(db, actor), PermissionKeys.CanAddEhsFile) is { } refused) return refused;
+        if (await MayWorkOn(owner, recordId, await EhsAccess.For(db, actor), key) is { } refused) return refused;
         if (commentId is not null && (owner != EhsFileOwner.Action || !await db.EhsComments.AnyAsync(item => item.Id == commentId && item.ActionId == recordId && item.CreatedById == actor)))
             return Error.Validation("Ehs.Comment", "Files can only be added to your own comment on this action.");
 
-        if (await AnswerProblem(owner, recordId, questionId, actor) is { } wrong) return wrong;
+        if (await AnswerProblem(owner, recordId, questionId, await EhsAccess.For(db, actor)) is { } wrong) return wrong;
 
         using var copy = new MemoryStream();
         await file.CopyToAsync(copy);
         var bytes = copy.ToArray();
         if (KindOf(bytes) is not { } kind) return WrongKind;
         if (questionId is not null && !kind.Type.StartsWith("image/") && await db.EhsInspectionQuestions.AnyAsync(item => item.Id == questionId && item.Type == EhsQuestionType.Signature)) return Error.Validation("Ehs.File", "A signature must be a picture.");
-        var row = new EhsFile { Id = Guid.NewGuid(), Name = NameOf(file.FileName, kind.Ending), ContentType = kind.Type, Size = bytes.Length, ShowsInjury = showsInjury, CommentId = commentId, QuestionId = questionId };
+        var row = new EhsFile { Id = Guid.NewGuid(), Name = NameOf(file.FileName, kind.Ending), ContentType = kind.Type, Size = bytes.Length, ShowsInjury = showsInjury && owner != EhsFileOwner.TrainingRecord, CommentId = commentId, QuestionId = questionId };
         switch (owner)
         {
             case EhsFileOwner.Report: row.ReportId = recordId; break;
             case EhsFileOwner.Inspection: row.InspectionId = recordId; break;
             case EhsFileOwner.Finding: row.FindingId = recordId; break;
+            case EhsFileOwner.Regulation: row.RegulationId = recordId; break;
+            case EhsFileOwner.Assessment: row.AssessmentId = recordId; break;
+            case EhsFileOwner.LicenceTerm: row.LicenceTermId = recordId; break;
+            case EhsFileOwner.TrainingRecord: row.TrainingRecordId = recordId; break;
             default: row.ActionId = recordId; break;
         }
         copy.Position = 0;
@@ -47,22 +53,23 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
         var stored = await storage.UploadBlobAsync(EhsFile.Bucket,
             new FormFile(copy, 0, bytes.Length, "file", row.Id + kind.Ending) { Headers = new HeaderDictionary(), ContentType = kind.Type }, row.Id.ToString());
         if (stored.IsFailure) return Error.Failure("Ehs.File", "The file could not be stored. Try again in a moment.");
-        return await EhsWork.Write<EhsFileDto>(db, await LockOf(owner, recordId), PermissionKeys.CanAddEhsFile, actor, async grants =>
+        return await EhsWork.Write<EhsFileDto>(db, await LockOf(owner, recordId), key, actor, async grants =>
         {
             // The record may have been closed while the file was on its way.
-            if (await MayWorkOn(owner, recordId, new EhsAccess(db, actor, grants), PermissionKeys.CanAddEhsFile) is { } late) return late;
+            if (await MayWorkOn(owner, recordId, new EhsAccess(db, actor, grants), key) is { } late) return late;
             // Two signatures may have been on their way at once, or the inspection went to somebody else.
-            if (await AnswerProblem(owner, recordId, questionId, actor) is { } second) return second;
+            if (await AnswerProblem(owner, recordId, questionId, new EhsAccess(db, actor, grants)) is { } second) return second;
             db.EhsFiles.Add(row);
             await db.SaveChangesAsync();
             return new EhsFileDto { Id = row.Id, Name = row.Name, ContentType = row.ContentType, Size = row.Size, ShowsInjury = row.ShowsInjury };
         });
     }
 
-    public async Task<Result<(Stream File, string ContentType, string Name)>> Open(Guid id, Guid actor)
+    /// <param name="key">What allows it: the EHS file key, or for HR its own key to view training records. That one opens only their files.</param>
+    public async Task<Result<(Stream File, string ContentType, string Name)>> Open(Guid id, Guid actor, string key = PermissionKeys.CanViewEhsFile)
     {
         var row = await Load(id);
-        if (row is null || !await MaySee(row, await EhsAccess.For(db, actor))) return NoFile;
+        if (row is null || !await MaySee(row, await EhsAccess.For(db, actor), key)) return NoFile;
         var file = await storage.GetBlobAsync(EhsFile.Bucket, row.Id.ToString());
         if (file.IsFailure) return Error.Failure("Ehs.File", "The file could not be read. Try again in a moment.");
         file.Value.Stream.Seek(0, SeekOrigin.Begin);
@@ -78,10 +85,12 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
             var access = new EhsAccess(db, actor, grants);
             var row = await Load(id);
             if (row is null || !await MaySee(row, access) && row.CreatedById != actor) return NoFile;
+            // What a check or a term was based on stays with it. A wrong term is withdrawn, and a new check follows a wrong one.
+            if (owner is EhsFileOwner.Assessment or EhsFileOwner.LicenceTerm) return Error.Conflict("Ehs.Kept", "Files of a check or a term are kept with it and cannot be removed.");
             if (await MayWorkOn(owner, recordId, access, PermissionKeys.CanRemoveEhsFile) is { } refused) return refused;
-            // What answers a question is the inspector's, whoever added it before the inspection was given to them.
+            // What answers a question belongs to the people who answer, whoever added it before the inspection was given to them.
             var answers = row.QuestionId is not null;
-            if (answers && row.Inspection.InspectorId != actor) return Error.Forbidden("Ehs.File", "Only the inspector can change the answers.");
+            if (answers && !await access.CarriesOut(row.Inspection)) return NotAnswering(row.Inspection);
             if (!answers && row.CreatedById != actor && !access.Holds(await EditKey(owner, recordId))) return Error.Forbidden("Ehs.File", "Only the person who added this file, or the EHS team, can remove it.");
             db.EhsFiles.Remove(row);
             await db.SaveChangesAsync();
@@ -90,26 +99,36 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
     }
 
     /// <summary>Why this file cannot answer that question, or nothing when it can or answers none.</summary>
-    private async Task<Error> AnswerProblem(EhsFileOwner owner, Guid recordId, Guid? questionId, Guid actor)
+    private async Task<Error> AnswerProblem(EhsFileOwner owner, Guid recordId, Guid? questionId, EhsAccess access)
     {
         if (questionId is null) return null;
         var question = owner != EhsFileOwner.Inspection ? null : await db.EhsInspectionQuestions.AsNoTracking().Include(item => item.Inspection).FirstOrDefaultAsync(item => item.Id == questionId && item.InspectionId == recordId);
         if (question is null || !EhsChecklists.Filed(question.Type)) return Error.Validation("Ehs.Question", "This question is not answered with a file.");
-        if (question.Inspection.InspectorId != actor) return Error.Forbidden("Ehs.File", "Only the inspector can change the answers.");
+        if (!await access.CarriesOut(question.Inspection)) return NotAnswering(question.Inspection);
         return question.Type == EhsQuestionType.Signature && await db.EhsFiles.AnyAsync(item => item.QuestionId == questionId) ? Error.Conflict("Ehs.Signed", "This is signed already. Remove that signature first.") : null;
     }
 
-    /// <summary>What a change to these files locks: for a finding or an action the record it belongs to, like every other change to them.</summary>
-    private async Task<string> LockOf(EhsFileOwner owner, Guid id) => (owner switch
-    {
-        EhsFileOwner.Finding => await db.EhsFindings.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? id,
-        EhsFileOwner.Action => await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? id,
-        _ => id,
-    }).ToString();
+    private static Error NotAnswering(EhsInspection inspection) => Error.Forbidden("Ehs.File", inspection.Kind == EhsInspectionKind.Audit ? "Only the auditors can change the answers." : "Only the inspector can change the answers.");
+
+    /// <summary>What a change to these files locks: for a part of a record the record it belongs to, like every other change to them.</summary>
+    private async Task<string> LockOf(EhsFileOwner owner, Guid id) => owner == EhsFileOwner.TrainingRecord
+        // HR and the EHS team change training under the same lock.
+        ? TrainingRecords.LockOf(await TrainingRecords.SkillOf(db, id))
+        : (owner switch
+        {
+            EhsFileOwner.Finding => await db.EhsFindings.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? id,
+            EhsFileOwner.Action => await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId ?? item.RegulationId ?? item.LicenceId).FirstOrDefaultAsync() ?? id,
+            EhsFileOwner.Assessment => await db.EhsAssessments.Where(item => item.Id == id).Select(item => (Guid?)item.RegulationId).FirstOrDefaultAsync() ?? id,
+            EhsFileOwner.LicenceTerm => await db.EhsLicenceTerms.Where(item => item.Id == id).Select(item => (Guid?)item.LicenceId).FirstOrDefaultAsync() ?? id,
+            _ => id,
+        }).ToString();
 
     private Task<EhsFile> Load(Guid id) => db.EhsFiles.Include(item => item.Report).Include(item => item.Inspection)
         .Include(item => item.Finding).ThenInclude(item => item.Report).Include(item => item.Finding).ThenInclude(item => item.Inspection)
         .Include(item => item.Action).ThenInclude(item => item.Report).Include(item => item.Action).ThenInclude(item => item.Inspection)
+        .Include(item => item.Action).ThenInclude(item => item.Regulation).Include(item => item.Action).ThenInclude(item => item.Licence)
+        .Include(item => item.Regulation).Include(item => item.Assessment).ThenInclude(item => item.Regulation).Include(item => item.LicenceTerm).ThenInclude(item => item.Licence)
+        .Include(item => item.TrainingRecord).ThenInclude(item => item.Skill).Include(item => item.TrainingRecord).ThenInclude(item => item.Employee)
         .AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id);
 
     private static (EhsFileOwner Owner, Guid Id) OwnerOf(EhsFile row) => row switch
@@ -118,15 +137,23 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
         { InspectionId: { } id } => (EhsFileOwner.Inspection, id),
         { FindingId: { } id } => (EhsFileOwner.Finding, id),
         { ActionId: { } id } => (EhsFileOwner.Action, id),
+        { RegulationId: { } id } => (EhsFileOwner.Regulation, id),
+        { AssessmentId: { } id } => (EhsFileOwner.Assessment, id),
+        { LicenceTermId: { } id } => (EhsFileOwner.LicenceTerm, id),
+        { TrainingRecordId: { } id } => (EhsFileOwner.TrainingRecord, id),
         _ => (EhsFileOwner.Report, Guid.Empty),
     };
 
-    private static async Task<bool> MaySee(EhsFile row, EhsAccess access)
+    private static async Task<bool> MaySee(EhsFile row, EhsAccess access, string key = PermissionKeys.CanViewEhsFile)
     {
+        if (key == PermissionKeys.CanViewTrainingRecords) return row.TrainingRecord is not null && access.Holds(key);
         if (!access.Holds(PermissionKeys.CanViewEhsFile) || row.ShowsInjury && !access.SeesInjuries) return false;
         if (row.Report is not null) return await access.SeesAllOf(row.Report) || row.Report.ReportedById == access.Actor && row.CreatedById == access.Actor;
-        if (row.Inspection is not null) return await access.SeesAllOf(row.Inspection) || row.Inspection.InspectorId == access.Actor;
+        if (row.Inspection is not null) return await access.SeesAllOf(row.Inspection) || await access.CarriesOut(row.Inspection);
         if (row.Finding is not null) return await access.SeesAllOfParent(row.Finding.Report, row.Finding.Inspection);
+        if (row.Regulation is not null || row.Assessment?.Regulation is not null) return access.Holds(PermissionKeys.CanViewEhsRegulations);
+        if (row.LicenceTerm?.Licence is not null) return access.Holds(PermissionKeys.CanViewEhsLicences);
+        if (row.TrainingRecord is not null) return EhsCertificates.MaySee(row.TrainingRecord, access);
         return row.Action is not null && await access.Sees(row.Action);
     }
 
@@ -152,9 +179,10 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
             {
                 var inspection = await db.EhsInspections.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id);
                 if (inspection is null) return NoRecord;
-                var own = inspection.InspectorId == access.Actor;
+                var own = await access.CarriesOut(inspection);
+                var edit = EhsInspectionKeys.Of(inspection.Kind).Edit;
                 if (!own && !await access.SeesAllOf(inspection)) return NoRecord;
-                if (!own && !access.Holds(PermissionKeys.CanEditEhsInspection)) return EhsWork.Refused(PermissionKeys.CanEditEhsInspection);
+                if (!own && !access.Holds(edit)) return EhsWork.Refused(edit);
                 return inspection.Status is EhsInspectionStatus.Assigned or EhsInspectionStatus.InProgress ? null : locked;
             }
             case EhsFileOwner.Finding:
@@ -164,11 +192,46 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
                 if (!access.Holds(PermissionKeys.CanEditEhsFinding)) return EhsWork.Refused(PermissionKeys.CanEditEhsFinding);
                 return finding.Report?.Status == EhsReportStatus.InProgress || finding.Inspection?.Status == EhsInspectionStatus.Submitted ? null : locked;
             }
+            case EhsFileOwner.Regulation:
+            {
+                var regulation = await db.EhsRegulations.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id);
+                if (regulation is null || !access.Holds(PermissionKeys.CanViewEhsRegulations)) return NoRecord;
+                if (!access.Holds(PermissionKeys.CanEditEhsRegulation)) return EhsWork.Refused(PermissionKeys.CanEditEhsRegulation);
+                return regulation.EndedAt is null ? null : locked;
+            }
+            case EhsFileOwner.Assessment:
+            {
+                var regulation = await db.EhsRegulations.AsNoTracking().Include(item => item.Assessments).FirstOrDefaultAsync(item => item.Assessments.Any(check => check.Id == id));
+                if (regulation is null || !access.Holds(PermissionKeys.CanViewEhsRegulations)) return NoRecord;
+                if (!access.Holds(PermissionKeys.CanAssessEhsRegulation)) return EhsWork.Refused(PermissionKeys.CanAssessEhsRegulation);
+                return EhsRegulations.TakesFiles(regulation, regulation.Assessments.Single(item => item.Id == id), access.Actor) ? null : Error.Conflict("Ehs.Locked", "Files are added only to your own check, while it is the newest one.");
+            }
+            case EhsFileOwner.LicenceTerm:
+            {
+                var term = await db.EhsLicenceTerms.AsNoTracking().Include(item => item.Licence).FirstOrDefaultAsync(item => item.Id == id);
+                if (term is null || !access.Holds(PermissionKeys.CanViewEhsLicences)) return NoRecord;
+                if (!access.Holds(PermissionKeys.CanRenewEhsLicence)) return EhsWork.Refused(PermissionKeys.CanRenewEhsLicence);
+                return term.WithdrawnAt is null && term.Licence.EndedAt is null ? null : locked;
+            }
+            case EhsFileOwner.TrainingRecord:
+            {
+                var record = await db.TrainingRecords.AsNoTracking().Include(item => item.Skill).FirstOrDefaultAsync(item => item.Id == id);
+                if (record is null) return NoRecord;
+                if (key == PermissionKeys.CanRemoveEhsFile) return Error.Conflict("Ehs.Certificate", "The files of a training record stay with it. If one is wrong, withdraw the record and record it again.");
+                if (key != PermissionKeys.CanCreateTrainingRecord)
+                {
+                    // Whoever recorded it may add the certificate, also without the key to see all of them.
+                    var records = access.Holds(PermissionKeys.CanRecordSafetyCertificate);
+                    if (!record.Skill.IsSafetyCertificate || !access.Holds(PermissionKeys.CanViewSafetyCertificates) && !(records && record.CreatedById == access.Actor)) return NoRecord;
+                    if (!records) return EhsWork.Refused(PermissionKeys.CanRecordSafetyCertificate);
+                }
+                return record.WithdrawnAt is null ? null : locked;
+            }
             default:
             {
-                var action = await db.EhsActions.AsNoTracking().Include(item => item.Report).Include(item => item.Inspection).FirstOrDefaultAsync(item => item.Id == id);
+                var action = await db.EhsActions.AsNoTracking().Include(item => item.Report).Include(item => item.Inspection).Include(item => item.Regulation).Include(item => item.Licence).FirstOrDefaultAsync(item => item.Id == id);
                 if (action is null || !await access.Sees(action)) return NoRecord;
-                if (action.Report?.Status is EhsReportStatus.AwaitingClosure or EhsReportStatus.Closed or EhsReportStatus.Cancelled || action.Inspection is not null and not { Status: EhsInspectionStatus.Submitted }) return locked;
+                if (action.Report?.Status is EhsReportStatus.AwaitingClosure or EhsReportStatus.Closed or EhsReportStatus.Cancelled || action.Inspection is not null and not { Status: EhsInspectionStatus.Submitted } || (action.Regulation?.EndedAt ?? action.Licence?.EndedAt) is not null) return locked;
                 if (action.ResponsibleId == access.Actor && action.Status is EhsActionStatus.Open or EhsActionStatus.InProgress) return null;
                 if (!access.Holds(PermissionKeys.CanEditEhsAction)) return action.ResponsibleId == access.Actor ? locked : EhsWork.Refused(PermissionKeys.CanEditEhsAction);
                 return action.Status is EhsActionStatus.Closed or EhsActionStatus.Cancelled ? locked : null;
@@ -181,8 +244,9 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
     private async Task<string> EditKey(EhsFileOwner owner, Guid id) => owner switch
     {
         EhsFileOwner.Report => EditKeyOf(await db.EhsReports.Where(item => item.Id == id).Select(item => item.Kind).FirstAsync()),
-        EhsFileOwner.Inspection => PermissionKeys.CanEditEhsInspection,
+        EhsFileOwner.Inspection => EhsInspectionKeys.Of(await db.EhsInspections.Where(item => item.Id == id).Select(item => item.Kind).FirstAsync()).Edit,
         EhsFileOwner.Finding => PermissionKeys.CanEditEhsFinding,
+        EhsFileOwner.Regulation => PermissionKeys.CanEditEhsRegulation,
         _ => PermissionKeys.CanEditEhsAction,
     };
 
