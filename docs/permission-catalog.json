@@ -11571,6 +11571,34 @@
     "description": "Allows the user to  view attendance trend report."
   },
   {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewFinancialKpiReport",
+    "name": "Can View Financial Kpi Report",
+    "description": "Allows the user to  view financial kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewEhsKpiReport",
+    "name": "Can View Ehs Kpi Report",
+    "description": "Allows the user to  view ehs kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewGlobalKpiReport",
+    "name": "Can View Global Kpi Report",
+    "description": "Allows the user to  view global kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewProductProfitabilityReport",
+    "name": "Can View Product Profitability Report",
+    "description": "Allows the user to  view product profitability report."
+  },
+  {
     "module": "Audit",
     "submodule": "Quality Audits",
     "key": "CanViewQualityAudits",
@@ -12941,6 +12969,20 @@
     "key": "CanEditEhsRules",
     "name": "Can Edit Ehs Rules",
     "description": "Allows the user to  edit ehs rules."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanViewEhsHours",
+    "name": "Can View Ehs Hours",
+    "description": "Allows the user to  view ehs hours."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanRecordEhsHours",
+    "name": "Can Record Ehs Hours",
+    "description": "Allows the user to  record ehs hours."
   },
   {
     "module": "Full Procedures",

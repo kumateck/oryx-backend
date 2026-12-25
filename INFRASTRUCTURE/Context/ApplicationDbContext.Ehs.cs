@@ -24,6 +24,7 @@ public partial class ApplicationDbContext
     public DbSet<EhsFile> EhsFiles => Set<EhsFile>();
     public DbSet<EhsListItem> EhsListItems => Set<EhsListItem>();
     public DbSet<EhsRules> EhsRules => Set<EhsRules>();
+    public DbSet<EhsHours> EhsHours => Set<EhsHours>();
 
     public DbSet<EhsChecklist> EhsChecklists => Set<EhsChecklist>();
     public DbSet<EhsChecklistQuestion> EhsChecklistQuestions => Set<EhsChecklistQuestion>();
@@ -65,7 +66,11 @@ public partial class ApplicationDbContext
         });
         builder.Entity<EhsPerson>(person =>
         {
-            person.ToTable("EhsPeople", table => table.HasCheckConstraint("CK_EhsPeople_Named", "\"EmployeeId\" IS NOT NULL OR \"Name\" IS NOT NULL"));
+            person.ToTable("EhsPeople", table => 
+            {
+                table.HasCheckConstraint("CK_EhsPeople_Named", "\"EmployeeId\" IS NOT NULL OR \"Name\" IS NOT NULL");
+                table.HasCheckConstraint("CK_EhsPeople_Days", "\"DaysAway\" >= 0 AND \"DaysRestricted\" >= 0");
+            });
             person.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Report.DeletedAt.HasValue);
             person.HasOne(item => item.Report).WithMany(item => item.People).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
             person.HasOne(item => item.Employee).WithMany().HasForeignKey(item => item.EmployeeId).OnDelete(DeleteBehavior.Restrict);
@@ -266,14 +271,26 @@ public partial class ApplicationDbContext
             item.HasQueryFilter(row => !row.DeletedAt.HasValue);
             item.HasIndex(row => new { row.Kind, row.NameKey }).IsUnique().HasFilter(Live);
         });
+        builder.Entity<EhsHours>(hours =>
+        {
+            hours.ToTable("EhsHours", table => table.HasCheckConstraint("CK_EhsHours_Amounts", "\"Hours\" >= 0 AND \"People\" >= 0"));
+            hours.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            hours.Property(item => item.Hours).HasPrecision(14, 2);
+            hours.Property(item => item.Version).IsConcurrencyToken();
+            hours.HasIndex(item => new { item.Month, item.SiteId, item.Workers }).IsUnique().HasFilter(Live);
+            hours.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<EhsRules>(rules =>
         {
+            // Rows from before this rule keep the ILO's base.
+            rules.Property(item => item.InjuryRateHours).HasDefaultValue(1_000_000);
             rules.Property(item => item.Version).IsConcurrencyToken();
             rules.ToTable("EhsRules", table =>
             {
                 table.HasCheckConstraint("CK_EhsRules_OnlyOne", $"\"Id\" = '{DOMAIN.Entities.Ehs.EhsRules.OnlyId}'");
                 table.HasCheckConstraint("CK_EhsRules_ComplianceDays", "\"WarnLicenceDaysBefore\" BETWEEN 0 AND 365 AND \"RemindCheckDaysBefore\" BETWEEN 0 AND 365");
                 table.HasCheckConstraint("CK_EhsRules_Days", "\"RemindDaysBefore\" BETWEEN 0 AND 60 AND \"RepeatOverdueDays\" BETWEEN 1 AND 60");
+                table.HasCheckConstraint("CK_EhsRules_RateHours", "\"InjuryRateHours\" IN (200000, 1000000)");
             });
         });
     }
