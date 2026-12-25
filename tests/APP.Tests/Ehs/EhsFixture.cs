@@ -76,7 +76,7 @@ internal sealed class EhsFixture
     internal async Task<Guid> Choice(EhsListKind kind, string name, bool active = true)
     {
         await using var db = Db();
-        name = $"{name} {++number}-{Guid.NewGuid():N}"[..40];
+        name = $"{name} {++number}-{Guid.NewGuid().ToString("N")[..12]}";
         var item = new EhsListItem { Id = Guid.NewGuid(), Kind = kind, Name = name, NameKey = name.ToUpperInvariant(), Order = number, Active = active };
         db.EhsListItems.Add(item);
         await db.SaveChangesAsync();

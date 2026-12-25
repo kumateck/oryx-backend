@@ -89,7 +89,9 @@ public sealed class EhsPostgresTests(EhsDatabase database) : IClassFixture<EhsDa
         await using var db = database.Open();
         var given = await db.RoleClaims.Where(item => item.RoleId == EhsDatabase.Role).Select(item => item.ClaimValue).ToListAsync();
         Assert.Equal(new[] { PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanAddEhsFile, PermissionKeys.CanViewEhsFile, PermissionKeys.CanRemoveEhsFile }.Order(), given.Order());
-        Assert.Equal(given.Count, await db.PermissionTypes.CountAsync(item => given.Contains(item.Key) && item.Type == "Access"));
+        // Other tests give keys to roles of their own in the same database.
+        var claims = await db.RoleClaims.Where(item => item.RoleId == EhsDatabase.Role).Select(item => item.Id).ToListAsync();
+        Assert.Equal(given.Order(), (await db.PermissionTypes.Where(item => claims.Contains(item.RoleClaimId) && item.Type == "Access").Select(item => item.Key).ToListAsync()).Order());
         Assert.False(await db.RoleClaims.AnyAsync(item => item.RoleId == EhsDatabase.DeletedRole));
     }
 
