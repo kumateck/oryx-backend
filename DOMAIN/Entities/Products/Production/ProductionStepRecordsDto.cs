@@ -19,6 +19,9 @@ public sealed class ProductionStepRecordsDto
     public List<FinalPackingDto> FinalPackings { get; set; } = [];
     public List<FinishedGoodsTransferNoteDto> Transfers { get; set; } = [];
     public List<MaterialReturnNoteDto> MaterialReturns { get; set; } = [];
+    public List<RawMaterialReconciliationDto> RawMaterialReconciliations { get; set; } = [];
+    /// <summary>Every raw material of the batch, when this step reconciles them.</summary>
+    public List<RawMaterialToReconcileDto> RawMaterialsToReconcile { get; set; } = [];
     // Some legacy records have only a batch FK. Never claim they were performed
     // on this step merely because its current instruction has the same action.
     public List<Guid> BatchScopedRecordIds { get; set; } = [];

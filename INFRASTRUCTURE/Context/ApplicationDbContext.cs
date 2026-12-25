@@ -253,6 +253,7 @@ public partial class ApplicationDbContext(
     public DbSet<StockTransferSource> StockTransferSources { get; set; }
 
     public DbSet<PackingDeviation> PackingDeviations { get; set; }
+    public DbSet<RawMaterialReconciliation> RawMaterialReconciliations { get; set; }
     public DbSet<FinalPacking> FinalPackings { get; set; }
     public DbSet<FinalPackingMaterial> FinalPackingMaterials { get; set; }
     public DbSet<ProductionExtraPacking> ProductionExtraPackings { get; set; }
@@ -1816,6 +1817,17 @@ public partial class ApplicationDbContext(
             entity.HasIndex(row => new { row.BatchId, row.RequestedAt });
             entity.HasOne(row => row.Batch).WithMany().HasForeignKey(row => row.BatchId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(row => row.Step).WithMany().HasForeignKey(row => row.StepId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RawMaterialReconciliation>(entity =>
+        {
+            entity.Ignore(row => row.ChecksPassed);
+            // Sent-back records are kept, so only one that still stands is allowed for a material on a step.
+            entity.Property(row => row.Quantity).HasColumnType("numeric");
+            entity.HasOne(row => row.Material).WithMany().HasForeignKey(row => row.MaterialId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(row => new { row.ProductionActivityStepId, row.MaterialId }).IsUnique().HasFilter("\"Status\" <> 2");
+            entity.HasOne(row => row.ProductionActivityStep).WithMany().HasForeignKey(row => row.ProductionActivityStepId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.ReceivedBy).WithMany().HasForeignKey(row => row.ReceivedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Supervisor).WithMany().HasForeignKey(row => row.SupervisorId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // modelBuilder.Entity<FinalPacking>()
