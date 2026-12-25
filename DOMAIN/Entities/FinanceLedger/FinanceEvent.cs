@@ -88,6 +88,8 @@ public enum FinanceEventType
     MoneyIntroduced, GoodsReceived, SupplierInvoiced, QualityDecided, PurchaseCostAdded, LabourCostIncurred, OverheadCostIncurred,
     BatchCharged, BatchCompleted, FinishedGoodsRejected, GoodsDelivered, OverheadNotShared, LateCostAdded, SupplierPaid,
     SupplierCredited, CreditorPaid, CustomerPaid, SettlementDifference, MaterialReturned, StockWrittenOff,
+    // From daily work.
+    StockFound = 20, CustomerCredited = 21, CustomerCreditCancelled = 22, PurchaseCostWithdrawn = 23,
     BalancesRevalued = 30,
     TaxCharged = 50,
     // Payments and bank.

@@ -2318,6 +2318,69 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanViewFinanceDailyWork",
+    "name": "Can View Finance Daily Work",
+    "description": "Allows the user to  view finance daily work."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanSwitchFinanceDailyWork",
+    "name": "Can Switch Finance Daily Work",
+    "description": "Allows the user to  switch finance daily work."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanRunFinanceDailyCheck",
+    "name": "Can Run Finance Daily Check",
+    "description": "Allows the user to  run finance daily check."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanRecordMissingFinanceFact",
+    "name": "Can Record Missing Finance Fact",
+    "description": "Allows the user to  record missing finance fact."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanSettleFinanceDailyFact",
+    "name": "Can Settle Finance Daily Fact",
+    "description": "Allows the user to  settle finance daily fact."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanViewFinanceBatchHours",
+    "name": "Can View Finance Batch Hours",
+    "description": "Allows the user to  view finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanCreateFinanceBatchHours",
+    "name": "Can Create Finance Batch Hours",
+    "description": "Allows the user to  create finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanApproveFinanceBatchHours",
+    "name": "Can Approve Finance Batch Hours",
+    "description": "Allows the user to  approve finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanRejectFinanceBatchHours",
+    "name": "Can Reject Finance Batch Hours",
+    "description": "Allows the user to  reject finance batch hours."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Trace",
     "key": "CanViewFinanceTrace",
     "name": "Can View Finance Trace",
