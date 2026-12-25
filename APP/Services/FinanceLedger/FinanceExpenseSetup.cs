@@ -270,6 +270,7 @@ public sealed class FinanceExpenseSetup(ApplicationDbContext db)
             Currencies = await db.Currencies.AsNoTracking().OrderBy(item => item.Name).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Name, Symbol = item.Symbol }).ToListAsync(),
             Categories = (await Rows(companyId, rules)).Where(item => !item.IsClosed).ToList(),
             Allowances = allowances.GroupBy(item => (item.Place, item.Level)).Select(group => group.MaxBy(item => item.FromDate)).OrderBy(item => item.Place).ThenBy(item => item.Level).ToList(),
+            CostCentres = await db.FinanceCostCentres.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).OrderBy(item => item.Code).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Code + " " + item.Name }).ToListAsync(),
             Projects = await db.FinanceProjects.AsNoTracking().Where(item => item.CompanyId == companyId && item.ClosedAt == null).OrderBy(item => item.Code)
                 .Select(item => new FinanceOptionDto { Id = item.Id, Name = item.Code + " " + item.Name }).ToListAsync(),
             Me = await db.Employees.AsNoTracking().IgnoreAutoIncludes().Where(item => item.UserId == actor).Select(item => new FinanceOptionDto { Id = item.Id, Name = item.FirstName + " " + item.LastName }).FirstOrDefaultAsync(),

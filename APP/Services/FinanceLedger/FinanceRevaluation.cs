@@ -135,7 +135,7 @@ public sealed class FinanceRevaluation(ApplicationDbContext db, FinanceLedgerSer
         }).Where(item => item.Signed != item.Taken).ToListAsync();
         return items.GroupBy(item => (item.AccountId, item.Control, item.CurrencyId)).Select(group => new Balance(group.Key.AccountId, group.Key.CurrencyId,
             group.Sum(item => (item.Signed > 0 ? item.CurrencyAmount : -item.CurrencyAmount) - item.CurrencyTaken), group.Sum(item => item.Signed - item.Taken),
-            group.Key.Control is FinanceAccountRole.Customers or FinanceAccountRole.SupplierClaims or FinanceAccountRole.StaffAdvances or FinanceAccountRole.StaffLoans ? FinanceAccountRole.ReceivablesRevaluation : FinanceAccountRole.PayablesRevaluation));
+            group.Key.Control is { } use && FinanceMatching.DocumentSide(use) == FinanceSide.Debit ? FinanceAccountRole.ReceivablesRevaluation : FinanceAccountRole.PayablesRevaluation));
     }
 
     /// <summary>Money accounts by currency. When all of a currency is spent, what is left in the ledger is a difference in rates too.</summary>

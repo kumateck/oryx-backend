@@ -69,8 +69,9 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
         return await FinanceLedgerPages.Of(sales.OrderByDescending(entry => entry.Date).ThenByDescending(entry => entry.Number).Select(entry => new FinanceTraceStartDto
         {
             Id = entry.Id, Kind = FinanceTraceKind.Sale, Number = entry.Event.Reference ?? entry.Event.Description, Date = entry.Date,
-            Name = entry.Lines.Where(line => line.Account.Control == FinanceAccountRole.Customers).OrderBy(line => line.Order).Select(line => line.Party.Name).FirstOrDefault(),
-            Amount = entry.Lines.Where(line => line.Account.Control == FinanceAccountRole.Customers).Sum(line => line.Debit - line.Credit),
+            Name = entry.Lines.Where(line => line.Account.Control == FinanceAccountRole.Customers).OrderBy(line => line.Order).Select(line => line.Party.Name).FirstOrDefault()
+                ?? db.FinanceDealingPostings.Where(posting => posting.EntryId == entry.Id).Select(posting => posting.Dealing.DebtCompany.LegalName).FirstOrDefault(),
+            Amount = entry.Lines.Where(line => line.Account.Control == FinanceAccountRole.Customers || line.Account.Internal == FinanceAccountRole.OwedByGroup).Sum(line => line.Debit - line.Credit),
         }), page, pageSize);
     }
 
@@ -183,6 +184,7 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
         var facts = await db.FinanceEntries.AsNoTracking().Where(entry => roots.Contains(entry.Id)).Select(entry => new { entry.Id, entry.Event.Stock }).ToDictionaryAsync(item => item.Id, item => item.Stock);
         var names = await Named(goods.SelectMany(group => group).Select(move => move.LotId).ToList());
         var documents = await Documents(roots, [FinanceAccountRole.Customers], 1, asOf);
+        var inside = await WithinGroup(roots, asOf);
         return roots.Select(root =>
         {
             var parts = FinanceBatchProfit.Share(revenue.GetValueOrDefault(root), goods[root].GroupBy(move => move.LotId)
@@ -192,6 +194,7 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
                 BatchId = part.Lot.Id, Batch = part.Lot.Number, Item = part.Lot.ItemName, Unit = part.Lot.Unit, Quantity = part.Quantity, Sales = part.Sales, Cost = cost[(root, part.Lot.Id)],
             }).ToList();
             var sale = Fill(new FinanceTraceSaleDto(), documents[root]);
+            if (inside.TryGetValue(root, out var partner)) partner(sale);
             (sale.Goods, sale.Shared, sale.Sales, sale.Cost) = (here, shared, here.Sum(item => item.Sales), here.Sum(item => item.Cost));
             return sale;
         }).OrderBy(item => item.Date).ThenBy(item => item.Entry.Number).ToList();
@@ -212,6 +215,26 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
             .GroupBy(line => line.Entry.ReversesEntryId ?? line.EntryId).Select(group => new { group.Key, Amount = group.Sum(line => line.Credit - line.Debit) }).ToDictionaryAsync(item => item.Key, item => item.Amount);
     }
 
+    /// <summary>
+    /// For goods sold to or bought from a company of the group, what an invoice shows for others: the name, the shared reference and
+    /// what is still owed. The books of the other company are not opened.
+    /// </summary>
+    private async Task<Dictionary<Guid, Action<FinanceTraceDocumentDto>>> WithinGroup(List<Guid> entries, DateOnly asOf)
+    {
+        var rows = await db.FinanceDealingPostings.AsNoTracking().Where(item => entries.Contains(item.EntryId)).Select(item => new
+        {
+            item.EntryId, item.Dealing.Number, item.Dealing.DueDate, Claims = item.CompanyId == item.Dealing.ClaimCompanyId, Name = item.CompanyId == item.Dealing.ClaimCompanyId ? item.Dealing.DebtCompany.LegalName : item.Dealing.ClaimCompany.LegalName,
+            item.Dealing.ClaimLedger, item.Dealing.DebtLedger, Parts = db.FinanceDealingParts.Where(part => part.SettlesId == item.DealingId && part.Dealing.Date <= asOf
+                && (part.Dealing.Status == FinanceDealingStatus.Accepted || part.Dealing.Status == FinanceDealingStatus.Cancelled && part.Dealing.CancelDate > asOf)).Select(part => new { part.ClaimLedger, part.DebtLedger }).ToList(),
+        }).ToListAsync();
+        return rows.ToDictionary(item => item.EntryId, item => (Action<FinanceTraceDocumentDto>)(document =>
+        {
+            var amount = item.Claims ? item.ClaimLedger : item.DebtLedger;
+            (document.Party, document.Document, document.DueDate, document.Amount) = (item.Name, FinanceDealings.Reference(item.Number), item.DueDate, amount);
+            document.Owed = amount - item.Parts.Sum(part => item.Claims ? part.ClaimLedger : part.DebtLedger);
+        }));
+    }
+
     // ---- Bills and what was paid ----
 
     /// <summary>What the bought batches cost: receipts, freight and duty by their stock moves, and the supplier's bill by the batches it names.</summary>
@@ -228,6 +251,7 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
                 && !db.FinanceEntries.Any(other => other.ReversesEntryId == entry.Id && other.Status == FinanceEntryStatus.Posted && other.Date <= asOf)).Select(entry => new { entry.Id, entry.EventId }).ToListAsync();
         var documents = await Documents([.. found.Select(item => item.Root), .. entries.Select(item => item.Id)], [FinanceAccountRole.Suppliers, FinanceAccountRole.OtherCreditors], -1, asOf);
         var decimals = await Decimals(companyId);
+        var inside = await WithinGroup(found.Select(item => item.Root).ToList(), asOf);
         foreach (var entry in entries)
         {
             var named = bills.Single(item => item.Id == entry.EventId).Stock.Lots;
@@ -240,6 +264,7 @@ public sealed class FinanceTrace(ApplicationDbContext db, FinanceStockValues sto
         return found.Select(item =>
         {
             var bill = Fill(new FinanceTraceBillDto(), documents[item.Root]);
+            if (inside.TryGetValue(item.Root, out var partner)) partner(bill);
             (bill.ForTheseGoods, bill.Batches) = (item.Amount, item.Batches);
             return bill;
         }).OrderBy(item => item.Date).ThenBy(item => item.Entry.Number).ToList();

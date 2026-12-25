@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using DOMAIN.Entities.Currencies;
 using DOMAIN.Entities.Users;
 
@@ -75,6 +76,8 @@ public class FinancePayrollCost
     public string Department { get; set; }
     public string WorkCentre { get; set; }
     public Guid AccountId { get; set; }
+    /// <summary>The ORYX department, when the cost is of that one alone. Its cost centre goes on the entry line.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? DepartmentId { get; set; }
     /// <summary>Pay and employer costs together. Apart, the second could show the pay of a few.</summary>
     public decimal Amount { get; set; }
 }

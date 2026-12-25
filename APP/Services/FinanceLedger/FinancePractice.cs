@@ -82,23 +82,26 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, match, batch, rate, closing and fact of a practice company, with the names the facts brought, and opens its months
-    /// Removes every entry, match, batch, rate, payment, receipt, bank statement and fact of a practice company, with the names the facts brought, and opens its months
-    /// Removes every entry, match, batch, asset, lease, rate and fact of a practice company, with the names the facts brought, and opens its months
-    /// again. Accounts, rules, settings, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
-    /// Removes every entry, match, batch, rate and fact of a practice company, with the names the facts brought, and opens its months
-    /// again. Accounts, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// Removes every entry, match, batch, rate, closing, payment, receipt, bank statement, asset, lease, budget, facility, loan, credit and fact of a practice company, with the names the facts brought, and opens
+    /// its months again. Accounts, cost centres, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
         {
             var company = await db.FinanceCompanies.Include(item => item.Periods).SingleAsync(item => item.Id == companyId);
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
+            // The books of the other company would keep their side, and the two would no longer agree.
+            if (await db.FinanceDealings.AnyAsync(item => item.ClaimCompanyId == companyId || item.DebtCompanyId == companyId) || await db.FinanceOwnershipChanges.AnyAsync(item => item.EntryId != null && item.Entry.CompanyId == companyId))
+                return Error.Conflict("FinanceLedger.InGroup", "This company has dealings or shares in its group. Remove the practice group first.");
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
             await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinancePeriodClosings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceCloseSignatures.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateCredits.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateChanges.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateClaims.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateAgreements.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             // Tax codes and the labels of accounts are setup and stay.
             await db.FinanceTaxReturnLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceTaxPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
@@ -119,6 +122,22 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePaymentHolds.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await FinanceExpenseSetup.Empty(db, companyId);
             await FinanceAssetLedger.Clear(db, companyId);
+            await db.FinanceCommitments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBudgetLines.Where(item => item.Budget.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBudgets.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCovenantTests.Where(item => item.Covenant.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCovenants.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingSteps.Where(item => item.CompanyId == companyId && item.UndoesStepId != null).ExecuteDeleteAsync();
+            await db.FinanceFundingSteps.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingDocuments.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingOrders.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingTerms.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundings.Where(item => item.CompanyId == companyId && item.PaysId != null).ExecuteDeleteAsync();
+            await db.FinanceFundings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFacilityLimits.Where(item => item.Facility.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFacilities.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

@@ -414,7 +414,12 @@ public class FinanceBankLedgerLineDto
 
 public enum FinanceBankCostKind { Charge, InterestReceived, InterestPaid }
 
-public class PostFinanceBankCostRequest { public FinanceBankCostKind Kind { get; set; } }
+public class PostFinanceBankCostRequest
+{
+    public FinanceBankCostKind Kind { get; set; }
+    /// <summary>The part of the company it is for, or empty.</summary>
+    public Guid? CostCentreId { get; set; }
+}
 
 public class RecordFinanceBankTransferRequest
 {

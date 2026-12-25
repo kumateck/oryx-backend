@@ -2,7 +2,7 @@
 
 The finance module so far ([plan](finance-research/FIN-PLAN-03-foundation-build-plan.md), slices 1 to 6, 8, 9 and 11): companies and their setup and settings, accounts, exchange rates, entries, reversals,
 the trial balance, the profit and loss, the balance sheet, open items, the value of stock and the cost of each batch, tax, payments, receipts and the bank, staff expenses, petty cash, service bills and projects,
-assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
+assets and leases, payroll entries, the month and year close, the trace from invoice to supplier, recall value and batch profit, cost centres and budgets, and facts that ORYX posts by itself. It is a **preview, not official books**. It reads nothing from daily work and changes nothing there; packing
 lists, prices, invoices and cost reports are untouched.
 
 ## Switching it on
@@ -34,6 +34,7 @@ and no account made by hand. Version 1 has Ghana, Pharmaceutical manufacturer an
   prepared itself, or one with a version waiting for approval, stays. The person sees which rules get a new version first.
 - An account the company has without a use gets the use the pack gives it, when the number and type are the same and the use holds no open items or stock.
 - Version 7 of both industry packs brings the accounts, uses and rules for payments and the bank, staff expenses, assets and leases, and payroll. Some give an account of the company its first use; the readiness check names the uses that still have no account.
+- Version 8 of both industry packs brings the accounts, uses and rules for dealings with group companies. A company without a group never uses them.
 - A released pack file never changes. To correct one, add the next version (`ghana-v4.json`) and pin its hash in `FinancePackTests`. Companies keep the
   version they used and are told that a newer one exists.
 - A new country or industry is a new file. Account numbers and uses must not clash with the other kind of pack; a test checks every pair.
@@ -68,7 +69,7 @@ accounts one kind of fact debits and credits, from a date. A background worker t
 practice company and the worker posts them. The pharmaceutical story is example 1 of the plan and must end in its exact balances.
 
 `POST companies/{id}/reset` removes every entry, match, batch, rate and fact of one practice company, and the names those facts brought, reopens its months and starts its
-numbers again. Accounts, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
+numbers again. Its budgets and held money go too. Accounts, cost centres, rules, settings, people and names added by hand stay. The database allows these deletions only for a practice company, only for the one named in that transaction.
 
 ## Readiness check
 
@@ -93,6 +94,10 @@ numbers again. Accounts, rules, settings, people and names added by hand stay. T
 | Months of depreciation and of lease interest | | A month that is over has something to charge and is not posted |
 | Payroll setup | A pay item or department goes to a use without an account, or to a closed account | No pay items or departments yet |
 | Payroll debts | | A debt is past its day, or a posted ORYX run was cancelled |
+| Budget | | No budget is approved for this year. A budget is optional |
+| Interest of loans | | A running loan has no interest in the books up to the last month end. Shown once there is a loan |
+| Repayments and papers | | Something for a bank is past its day. Shown once there is a loan, credit or guarantee |
+| Supplier rebates (only with an approved agreement) | Rebates have no accounts or posting rules | A claim is not credited in time |
 
 ## Entries
 
@@ -187,6 +192,34 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
   a change that is already posted.
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
+
+## Supplier rebates
+
+What a supplier gives back when enough is bought. It **lowers the cost of the goods; it is not income** (IAS 2, paragraph 11). `FinanceRebates` keeps the agreement, the recorded
+rebate, the claim, the credit and the difference. Purchasing screens, landed cost and prices do not change.
+
+- **Agreement:** supplier, first and last day, items (or everything it delivers), currency, and up to 10 steps by quantity or by value. A step gives a percentage or an amount for each unit,
+  for all purchases or only for those above the step. With growth, a step is a percentage above earlier purchases. The days to claim and to be credited are terms of the agreement.
+  Another person approves it. Its terms never change; it can end early, once, with a reason.
+- **What counts** is read from posted entries, never from orders: goods received from the supplier in the period and **accepted by quality control**. The day of the receipt decides, also when quality
+  control decides later. Rejected goods, and receipts that were reversed, do not count. A receipt without batches does not count.
+- **Never twice:** two approved agreements of one supplier may not share an item on the same day. The database asks the same. A batch that came in two deliveries is shared by quantity.
+- **Recording** (`accruals`): one person prepares the rebate up to a day, another approves it, and it is posted at once. It is worked out for each batch and follows the goods to where they are now, in the same way as a
+  late cost with a negative amount. Goods still in quarantine keep their full price, because they may go back at it. A month later only the change is posted.
+- **Before a step is reached**, a person may count on it by entering what the whole period will reach, with a reason. The purchases so far then take their share. If the target is missed, the next
+  recording takes the rebate back from the same goods. A rebate that is counted on cannot be claimed.
+- With an average cost, a rebate can be more than the value that is left in stock. What does not fit lowers the cost of sales. An amount for each unit never makes a cheap or free batch cost less than nothing; dearer batches of
+  the agreement then carry more of it. A rebate as high as the goods cost is refused.
+- **Claim:** what is earned and recorded moves to an account of claims, as an open item with a due day. **Credit:** the supplier's credit note settles the claim and lowers what the supplier is owed. The same number is
+  accepted once.
+- **Difference:** when the supplier gives less or more, a person says why and another approves. The amount goes to the goods that brought the rebate.
+- **Late** lists rebates not claimed in time and claims not credited in time. **Proof** compares agreements and claims with their two accounts on any day.
+- An agreement in another currency keeps its amounts in that currency. Changes in rates between recording, claim and credit are exchange differences. Open claims are revalued at the end of a month as receivables.
+- A mistake is reversed through its entry. The rebate then counts as not recorded, the claim as not made, or the credit as not given.
+- **Month close** has a task for it: a change that waits blocks the month, and a rebate that is earned and not recorded needs a signature.
+- Facts `SupplierRebateRecorded`, `SupplierRebateClaimed`, `SupplierRebateCredited` and `SupplierRebateReduced`; uses `SupplierRebates` and `SupplierRebateClaims`. Pharmaceutical manufacturer 8 and Trading company 8
+  bring the accounts and rules. A company from an older pack applies the newer one.
+- **Not covered:** free goods as a rebate (they are a receipt with their own batch), a rebate paid into the bank, tax on the credit note, counting purchases by the date or payment of the bill.
 
 ## Closing a month
 
@@ -480,6 +513,48 @@ the ledger holds a name, a staff number or the pay of one person.
 - **Labour cost** (`payroll/labour-cost`) puts what payrolls cost in each work centre beside what batches took at the approved production rates. It changes no rate and no batch.
   The labour account keeps the difference until it becomes an expense, so labour is recorded here **or** by a labour cost fact, never both for the same wages.
 
+## Cost centres
+
+A cost centre is a part of a company that income and costs are counted for, usually a department. It is **optional**: a line without one posts as before.
+
+- It has a code that never changes, a name, at most one ORYX department and a manager, who may see its budget. A department has one cost centre in a company.
+- An entry line and an amount of a fact can name one (`CostCentreId`). It goes on every line made from that amount except on accounts of customers and suppliers, whose balances belong to the whole company.
+- An account can ask for one (`NeedsCostCentre`). Then an entry made by hand must name it; a fact without one still posts, so daily work never stops.
+- A closed cost centre takes nothing new. A fact that names it waits, and goes through when it is opened again. It cannot close while an entry waiting for approval uses it.
+- A reversal keeps the cost centres of the entry it reverses. `FinanceCostCentres.OfDepartment` finds the one of a department for facts that only know the department.
+- **Who names it now:** each cost of an expense claim, petty cash voucher or service bill can, and otherwise takes the one of the person's department when it is posted; a month of a prepaid cost follows its bill. A payroll cost
+  takes the one of its department; a joined group names none, because it is more than one. A bank charge or interest can name one. Other areas leave it empty.
+
+## Budgets
+
+A budget plans the income and cost accounts of one financial year, month by month, in the ledger currency, for the whole company or by cost centre.
+
+- **Versions.** A year has one original. A revision or a move makes the next version, with a reason. An approved version never changes, so the original, every change and who approved it stay. If another version is approved while one is
+  prepared, the late one cannot be sent: it would undo that change without anyone seeing it.
+- **Where the lines come from.** Empty, last year (its first months as posted, the rest from its budget) with a percentage, another version, or a file. A total is spread evenly or as last year ran, and the months add up to it to the last cent.
+- **File.** The screen reads the sheet and sends its rows as words (`POST budgets/{id}/import`). One bad row loads nothing, and every bad row is named. An export carries the notice, the company, the person and the time.
+- **Moves** (`budget-transfers`) take from one cost line and give to another in the same months. The total stays. The line must have the amount when it is approved, not only when it was asked for.
+- **Forecasts** stand beside the budget: posted months and the budget for the rest, changed by a person. A forecast never allows spending.
+- **Comparison** (`budget-comparison`): original, budget, posted, held and difference for some months, and the budget and forecast of the year. Above zero is better than planned. The posted figures are the posted lines of the ledger and nothing else.
+  The entry that moves the profit of a year is left out, because it is neither income nor cost of the next one; `movements?withoutYearTransfer=true` shows the same lines. Managers have an address of their own (`budget-comparison/own`) that
+  answers only for the cost centres they manage.
+
+### The check before money is spent
+
+`FinanceBudgetControl` answers for a request or an order: within budget, warning, stopped, or **cannot check** with the reason (no cost account, no price, no rate, no line in the budget). "Cannot check" is never shown as within budget and is listed. **No daily screen calls it yet.**
+
+- `Check` only answers. `Hold` checks and holds the money in one go, under the lock of the company, so two people cannot use the same money. Inside a transaction of the caller it is saved or lost with it. `Release` gives money back, or only what is open.
+- Free = budget - posted - ordered - requested. When a request becomes an order, `Replaces` gives the old hold back in the same step. `StepKey` names the action; sent twice it counts once.
+- A warning needs a reason before it holds. A stop needs a reason and another person with `CanApproveFinanceOverBudget`; an automatic approval can never be that person.
+- What is held is a management record. It is not in the ledger. Bills are never refused for a budget.
+- A line for the cost centre counts first. A budget line for the whole company counts only when no cost centre has a line for that account.
+
+### What a company chooses
+
+- **Over budget** (`budget-rules`), from a day, for the company or for one account: do nothing, warn or stop; the months compared (year to date, the month, the quarter, the whole year); and how many percent over is accepted. Every change has a
+  reason and another person approves it. Without a rule ORYX warns, on the year to date, from the first cent. Earlier rules stay and keep counting for earlier days.
+- The second person for budgets, moves, forecasts and these rules (`approval.budget`, `approval.budget-transfer`, `approval.forecast`, `approval.budget-rule`), and how many years ahead a budget can be made (`budget.years-ahead`, 5), are in the settings of the company.
+
 ## Trace, recall value and batch profit
 
 Three pages that read what is already posted. They save nothing and keep no figures of their own.
@@ -502,6 +577,91 @@ sales, quality loss and unabsorbed overhead, what batches carry and what stands 
 
 The [demonstration script](finance-demonstration.md) shows these pages on the sample story.
 
+## Group companies
+
+A group is a parent and the companies it controls. Each keeps its own books. The group has its own accounts, rates and entries, and never changes the books of a company. A company alone never sees any of this.
+
+**Who sees what.** Belonging to a group shows combined figures and opens no company. Belonging to a company shows that company and nothing of the group. Everything a person asks for goes through one place (`FinanceGroupReports.ForReader`): companies the person may not open become one column with their sum, their accounts, names and ids are left out, and adjustments that concern them are added up by kind. Published versions are filtered the same way, by what the reader may open today.
+
+### Dealings between companies
+
+- Kinds: goods, services, a loan, interest, a cost paid for the other, a dividend to the parent, a payment, and a set-off.
+- One company prepares a dealing and another of its people approves it. The other company then accepts it, or disputes it with a reason. Only when it is accepted ORYX posts it, in both books in one transaction with one reference (`IC-0001`), or in neither.
+- The accounts *Owed by group companies* and *Owed to group companies* move only with a dealing. Entries by hand, reversals by hand and rules for other facts are refused, by the service and by the database, so the two sides always agree.
+- Goods: the seller prepares the sale from its own batches and says how the price was set. The buyer gets its own batch with the same number, in the place its rule for bought goods names; in the pharmaceutical pack that is quarantine. The key of that batch is `group:{id of the seller's batch}`.
+- A recall and the trace of the seller name the group company the goods went to; its own books, for people who may open them, lead on to the final customers under the same batch number. The profit of a batch counts what it was sold for inside the group.
+- A payment or a set-off names the accepted dealings it settles, in the same currency, and never more than is open. One on its way keeps its part. Each part leaves at the amount it was recorded at, and the last one takes all that is left.
+- A cost paid for another company goes to a cost account the one that owes chooses. It stays a cost of the group, because an outside company was paid.
+- To cancel, one company asks and another person of the other company agrees. Both entries are reversed at once. A dealing that was settled, or whose goods moved on, cannot be cancelled before that is undone.
+- The month close waits until no dealing dated in the month needs an answer (`group-dealings`). Balances in another currency are revalued with all other money.
+
+### Shares
+
+A share has a date and counts from the start of that day. One person enters it, another approves it, and it never changes, so earlier reports stay the same. ORYX combines companies the group controls: more than 50%. A share of 0 is a sale. ORYX can post the purchase or sale in the books of the parent; a smaller share must be posted by ORYX, because the group replaces the result the parent recorded.
+
+### Combined statements
+
+Inside, debits are above zero. The figures of each company add up to zero and so do the lines of each adjustment, so every figure is the sum of the companies plus the listed adjustments, and the balance sheet balances by itself.
+
+| Step | How |
+|---|---|
+| Accounts | Each account is matched to a group account of the same type. A used account without a match stops the figures and is named. |
+| Another currency | Balances at the rate of the last day. Income, costs and movements in equity at the average of their month. What the group bought at the rate of that day. The rest is the translation reserve (IAS 21). |
+| Purchase | The equity on the day of purchase and the cost of the shares go. What is left is goodwill, at the outside owners' part of the net assets, or a gain when the price was lower. Goodwill follows the currency of the company bought. |
+| More or fewer shares | While control stays, the difference between the price and the part of the net assets is equity, not profit. |
+| Sale | The group gives up its part of the net assets and the goodwill. The result the parent recorded is corrected, and the translation reserve of the company goes to profit. |
+| Outside owners | Their part of the net assets, of the profit, and of the profit left in stock of a seller they own a part of. |
+| Balances | What two companies owe each other goes, with the revaluation of the month close when it was posted that day. What the rates leave is an exchange result of the group (IAS 21.45). |
+| Dealings | Sales, services, interest and dividends inside the group go. |
+| Profit left in stock | The seller's price less the cost in its books, for the part of each batch that is still in the group. ORYX follows the batch through quality control, into batches made from it, and to a third company. Late cost of the seller follows it too. It returns to the result when the goods leave the group, and a loss is counted at the group's cost. |
+| Group entries | An entry in the group's own book, such as a fair value. One person prepares it, another approves it. When it names a company, the outside owners of that company take their part. |
+
+**What stands in the way** is listed. An account without a match, a missing group rate and very high inflation (IAS 29) stop the figures. A dealing not accepted by both, balances that differ, shares in the books that differ from the recorded purchases, a currency nobody judged for inflation, and books that end earlier stop publishing. Entries and facts that wait are only mentioned.
+
+One person saves a version and another publishes it. If the figures changed in between, publishing is refused and a new version is needed. A version never changes.
+
+A practice group can be removed. Its companies can be reset only after that.
+
+Not covered: associates and joint ventures, taking a sold company back, deferred tax on the profit left in stock, books of an official group, and a company outside ORYX that sends its figures in a file.
+
+## Loans and trade credit
+
+A **funding** (`FinanceFundings`) is one promise with one bank: a loan, a trade loan that pays a credit, a letter of credit, a collection of papers
+or a guarantee. A **facility** is the limit it may take room from. Terms (amount, end, rate, repayment dates) are versions with a first day; the
+version that counted on a day stays readable. For letters of credit and guarantees a new version counts only from the day the bank confirmed it.
+
+Only money and promises that are owed make entries. An approved loan, a letter of credit that was issued and a guarantee are **not** in the accounts.
+
+| Step | Fact | What it does |
+| --- | --- | --- |
+| Loan drawn | `LoanDrawn` | Bank or supplier against the loan; the fee the bank kept is a cost or is spread over the loan |
+| Interest and fee of the days up to a date | `LoanInterestAccrued` | One entry for each month; the days are recorded on the step |
+| Repaid | `LoanRepaid` | Principal, interest and charges against the bank |
+| Due within a year | `LoanSplitByDueDate` | Moves between the two loan accounts at the month end |
+| Fee of a bank | `BankFeeCharged` | A cost, a fee to spread, or a cost of the import |
+| Deposit paid or returned | `MarginMoved` | Own money the bank holds |
+| Papers accepted | `ImportBillAccepted` | The supplier's bill becomes a bill owed to the bank; papers paid at once skip this |
+| Papers paid | `ImportBillPaid` | From the bank account, the deposit, a trade loan, or all three |
+| Guarantee called | `GuaranteeCalled` | What the company must claim back |
+
+- **Money needs a second person, always.** What the bank took (repayment, fee, deposit, papers, a called guarantee) is a `FinanceFundingPayment` that
+  another person approves; approving checks everything again and posts it. A drawing, a returned deposit and interest post at once: nothing leaves the company.
+- **One advice counts once.** The same bank reference is refused for the same kind of step on the same loan. The same request gives the same record.
+- **Interest** is worked out for each day at the rate and the principal of that day, on 360, 365 or the real days of the year. The first day counts and
+  the day of repayment does not. The step keeps its first and last day, and neither the service nor the database lets a day be in the books twice.
+  The bank's advice decides what is paid; the difference is a cost of the day, and one above the company's limit must be confirmed.
+- **Other currencies.** Each loan and credit keeps its own value in the ledger currency. Repaying takes that value out and the difference goes to exchange
+  gains and losses. Month close values what is left through `IFinanceMoneyAccounts`; there is no second revaluation here.
+- **Undoing** is the ordinary reversal of the entry, newest first for each loan. It gives back the balance, the papers and the interest days.
+- **Purchase orders** linked to a letter of credit are compared with the terms (total, currency, supplier, delivery date). ORYX lists what changed and
+  asks for an amendment; it changes neither the order nor the credit.
+- **Promises to banks** (`FinanceCovenants`) are worked out from the posted entries on their test date, by kind of account. The bank's own definition
+  may differ, so a person confirms each test and says why a missed one is acceptable.
+- **Agreement.** `funding-proof` compares, for each account and any day, what the loans and credits add up to with the ledger. Entries made by hand are shown apart.
+- **Month close** gets three checks: no payment waits for approval (order 62), interest is booked to the last day (64), and the register agrees (105).
+- `FinanceFundingSettings` holds per company, with a second person: days ahead for the list of what is due (30), and how far the bank's interest (10%)
+  and rate (5%) may differ before a person must confirm.
+
 ## What the database enforces
 
 - An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
@@ -513,6 +673,11 @@ and kind. `FinanceOpenItemSchema` adds: a match takes the same from both sides, 
 more than an item holds on any day, never changes, and is undone only by its exact opposite. `FinanceStockSchema` adds: stock moves and batches never change, belong to a posted entry of the same company, add up to its stock lines, never take more than a batch holds on any day, and are given back exactly by a reversal; a production rate needs a second person; the cost method is fixed once goods moved. `FinanceCloseSchema` adds: a month closes only with the record of its closing, in order, by a person who signed none of its tasks, with no entry waiting and none missed; it opens again only with a request another person approved; signatures and closings never change; the entry that moves the profit is dated on the first day of a year, touches no asset or liability and is never reversed. `FinanceBankSchema` adds: bank accounts and bank details keep their numbers, and need a second person; limits hold for every approved payment; payments never take more of a bill than is open; a payment moves only along its steps and is paid only with its posted fact; the entry of a payment, receipt or transfer is not reversed by hand; statement lines never change, add up to their balances and follow each other; a match has the same amount on both sides and uses no line twice; an agreement needs a second person and locks what it covers. `FinancePaymentSetupSchema` adds: payment settings and file set-ups never change and need a second person; while a company asks for a second person, a receipt or transfer is posted only with its approved request, and an approved request only with its posting; the approver of a run does not confirm it when the company says so; the file of a run is made once, by an approved set-up of its own bank account. `FinanceExpenseSchema` adds: a document waits for a second person, and after it was sent only the decision, the payment of an advance and a reversal change it; its lines, receipts, moves and approved allowances never change; moves belong to a posted entry and a record of the same company, and add up to its lines for petty cash and prepaid costs; a box never holds less than nothing on any day and no more of a prepaid cost is used than was paid; a reversal gives everything back. `FinanceAssetSchema` adds: moves and terms of assets and leases never change and add up to the lines of their entry on the six accounts behind the register; an entry about an asset or a lease needs them; no asset is worth less than nothing on any day; a request needs a second person and never changes once decided; a month has one live run; a reversal gives back exactly what was changed; those accounts keep their use. `FinancePayrollSchema` adds: a payroll, an amount for leave or end of service and a change of the smallest group need a second person, never change once decided and are never deleted; an approved one has its fact; a payroll run is live in one company at most. The one exception to "nothing is deleted" is the reset of a practice company. Posting takes a shared lock on the period row that closing will update, so nothing slips into a month being closed. A refusal has
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 `FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
+`FinanceCostCentreSchema` adds: a cost centre keeps its code, belongs to the company of the entry, and a reversal keeps it. `FinanceBudgetSchema` adds: a decided budget and its lines never change, its approver did not prepare it, held money is only added to, and a
+`FinanceFundingSchema` adds: funding steps and moves never change and belong to a posted entry that carries their amounts; what is owed never goes below zero on any day;
+an interest day is booked once; terms, limits, payments and settings never change after the decision and need a second person.
+`FinanceRebateSchema` adds: the terms of a rebate agreement never change, another person approves it and each change of a rebate, approved agreements of one supplier never cover the same item on the same day, and claims and credits never change.
+budget rule is decided once by another person.
 
 ## Permissions
 
@@ -531,6 +696,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
+| Ledger Supplier Rebates | `CanViewFinanceRebates`, `CanCreateFinanceRebateAgreement`, `CanApproveFinanceRebateAgreement`, `CanRejectFinanceRebateAgreement`, `CanEndFinanceRebateAgreement`, `CanCreateFinanceRebateAccrual`, `CanApproveFinanceRebateAccrual`, `CanRejectFinanceRebateAccrual`, `CanCreateFinanceRebateClaim`, `CanCreateFinanceRebateCredit`, `CanCreateFinanceRebateDifference`, `CanApproveFinanceRebateDifference`, `CanRejectFinanceRebateDifference` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
 | Ledger Bank Accounts | `CanViewFinanceBankAccounts`, `CanCreateFinanceBankAccount`, `CanEditFinanceBankAccountLimits`, `CanApproveFinanceBankAccount`, `CanRejectFinanceBankAccount`, `CanCloseFinanceBankAccount`, `CanViewFinanceBankNumbers` |
 | Ledger Supplier Bank Details | `CanViewFinancePartyBankDetails`, `CanCreateFinancePartyBankDetail`, `CanApproveFinancePartyBankDetail`, `CanRejectFinancePartyBankDetail`, `CanEndFinancePartyBankDetail` |
@@ -557,7 +723,21 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Leases | `CanViewFinanceLeases`, `CanCreateFinanceLease`, `CanApproveFinanceLease`, `CanRejectFinanceLease`, `CanRecordFinanceLeasePayment`, `CanChangeFinanceLease`, `CanEndFinanceLease`, `CanViewFinanceLeaseRules`, `CanChangeFinanceLeaseRules`, `CanApproveFinanceLeaseRules`, `CanRejectFinanceLeaseRules`, `CanApproveFinanceLeaseChange`, `CanRejectFinanceLeaseChange` |
 | Ledger Lease Interest | `CanViewFinanceLeaseInterest`, `CanPrepareFinanceLeaseInterest`, `CanApproveFinanceLeaseInterest`, `CanRejectFinanceLeaseInterest` |
 | Ledger Lease Reports | `CanViewFinanceLeaseReport` |
+| Ledger Cost Centres | `CanViewFinanceCostCentres`, `CanCreateFinanceCostCentre`, `CanEditFinanceCostCentre` |
+| Ledger Budgets | `CanViewFinanceBudgets`, `CanViewFinanceOwnBudget`, `CanCreateFinanceBudget`, `CanEditFinanceBudget`, `CanImportFinanceBudget`, `CanExportFinanceBudget`, `CanSubmitFinanceBudget`, `CanApproveFinanceBudget`, `CanRejectFinanceBudget`, and create, approve and reject for `FinanceBudgetTransfer`; create, edit, submit, approve and reject for `FinanceForecast`; edit, approve and reject for `FinanceBudgetRules`; `CanApproveFinanceOverBudget` |
 | Ledger Payroll | `CanViewFinancePayroll`, `CanImportFinancePayrollRun`, `CanUploadFinancePayrollSheet`, `CanApproveFinancePayroll`, `CanRejectFinancePayroll`, `CanViewFinancePayrollDebts`, `CanViewFinancePayrollMapping`, `CanEditFinancePayrollMapping`, `CanEditFinancePayrollPrivacy`, `CanApproveFinancePayrollPrivacy`, `CanRejectFinancePayrollPrivacy`, `CanViewFinanceStaffProvisions`, `CanCreateFinanceStaffProvision`, `CanApproveFinanceStaffProvision`, `CanRejectFinanceStaffProvision`, `CanViewFinanceLabourCost` |
+| Ledger Groups | `CanViewFinanceGroups`, `CanCreateFinanceGroup`, `CanEditFinanceGroupSettings`, `CanAssignFinanceGroupAccess`, `CanAddFinanceGroupCompany`, `CanDeleteFinancePracticeGroup`, `CanCreateFinanceGroupOwnership`, `CanApproveFinanceGroupOwnership`, `CanRejectFinanceGroupOwnership` |
+| Ledger Group Rates | `CanViewFinanceGroupRates`, `CanCreateFinanceGroupRate`, `CanApproveFinanceGroupRate`, `CanRejectFinanceGroupRate`, `CanDecideFinanceGroupInflation` |
+| Ledger Group Accounts | `CanViewFinanceGroupAccounts`, `CanCreateFinanceGroupAccount`, `CanEditFinanceGroupAccount`, `CanEditFinanceGroupAccountMatches` |
+| Ledger Group Dealings | `CanViewFinanceGroupDealings`, `CanCreateFinanceGroupDealing`, `CanApproveFinanceGroupDealing`, `CanAcceptFinanceGroupDealing`, `CanDisputeFinanceGroupDealing`, `CanWithdrawFinanceGroupDealing`, `CanRequestFinanceGroupDealingCancellation`, `CanAcceptFinanceGroupDealingCancellation`, `CanViewFinanceGroupBalances` |
+| Ledger Group Entries | `CanViewFinanceGroupEntries`, `CanCreateFinanceGroupEntry`, `CanApproveFinanceGroupEntry`, `CanRejectFinanceGroupEntry` |
+| Ledger Group Statements | `CanViewFinanceGroupStatements`, `CanPrepareFinanceGroupReport`, `CanPublishFinanceGroupReport`, `CanRejectFinanceGroupReport`, `CanExportFinanceGroupStatements` |
+| Ledger Bank Facilities | `CanViewFinanceFacilities`, `CanCreateFinanceFacility`, `CanEditFinanceFacilityLimit`, `CanApproveFinanceFacilityLimit`, `CanRejectFinanceFacilityLimit`, `CanCloseFinanceFacility` |
+| Ledger Loans | `CanViewFinanceLoans`, `CanCreateFinanceLoan`, `CanApproveFinanceLoan`, `CanRejectFinanceLoan`, `CanEditFinanceLoanTerms`, `CanApproveFinanceLoanTerms`, `CanRejectFinanceLoanTerms`, `CanCloseFinanceLoan`, `CanRecordFinanceLoanDrawing`, `CanCreateFinanceLoanRepayment`, `CanPostFinanceLoanInterest` |
+| Ledger Trade Credit | `CanViewFinanceTradeCredits`, `CanCreateFinanceTradeCredit`, `CanApproveFinanceTradeCredit`, `CanRejectFinanceTradeCredit`, `CanEditFinanceTradeCreditTerms`, `CanApproveFinanceTradeCreditTerms`, `CanRejectFinanceTradeCreditTerms`, `CanCloseFinanceTradeCredit`, `CanRecordFinanceTradeCreditBankStep`, `CanReceiveFinanceTradeDocuments`, `CanAcceptFinanceTradeDocuments`, `CanAcceptFinanceTradeDocumentDifferences`, `CanRefuseFinanceTradeDocuments`, `CanCreateFinanceTradeDocumentPayment` |
+| Ledger Guarantees | `CanViewFinanceGuarantees`, `CanCreateFinanceGuarantee`, `CanApproveFinanceGuarantee`, `CanRejectFinanceGuarantee`, `CanEditFinanceGuaranteeTerms`, `CanApproveFinanceGuaranteeTerms`, `CanRejectFinanceGuaranteeTerms`, `CanCloseFinanceGuarantee`, `CanRecordFinanceGuaranteeBankStep`, `CanCreateFinanceGuaranteeCall` |
+| Ledger Funding Payments | `CanCreateFinanceBankFee`, `CanCreateFinanceMarginPayment`, `CanRecordFinanceMarginReturn`, `CanViewFinanceFundingPayments`, `CanApproveFinanceFundingPayment`, `CanRejectFinanceFundingPayment` |
+| Ledger Funding Control | `CanViewFinanceFundingDue`, `CanViewFinanceFundingProof`, `CanViewFinanceCovenants`, `CanCreateFinanceCovenant`, `CanConfirmFinanceCovenantTest`, `CanEndFinanceCovenant`, `CanViewFinanceFundingSettings`, `CanEditFinanceFundingSettings`, `CanApproveFinanceFundingSettings`, `CanRejectFinanceFundingSettings` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
 | Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
@@ -574,15 +754,19 @@ database; set `ORYX_FINANCE_LEDGER_TEST_CONNECTION` to a local server and a role
 `FinanceAssetTests` checks after each story that the register and every lease schedule equal the ledger, on each month end. The lease example and the tax
 allowance example give their exact amounts. On PostgreSQL ten people prepare, approve and sell at once, and direct SQL is refused.
 
+`FinanceGroupTests` works the examples of the group paper to the cent, sends a person who belongs to none or one of the companies through every way in, and lets random dealings of three companies in two
+currencies run for four months, comparing the combined figures with sums taken straight from the entry lines. On PostgreSQL many people accept and settle at once, and direct SQL is refused.
+
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, statements to customers, reminders, credit limits,
 items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
-cost centres and budgets, loans and trade credit, rebates, groups of companies,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;
 - payroll: the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff;
 - assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
-- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
+- budgets: buying assets, materials bought into stock, a budget in another currency, a budget worked out from planned batches, carrying open orders into the next year, purchase requests and orders calling the check;
+- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there, those of budgets, group companies, loans, trade credit and rebates among them;
+- loans: bills of exchange sold to a bank, interest capitalised into an asset;
 - reopening an account, and a history of account names (the activity log records each rename).

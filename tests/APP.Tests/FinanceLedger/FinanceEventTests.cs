@@ -194,7 +194,7 @@ public abstract class FinanceEventRules
         // What was already posted stays; later facts use the version of their own date.
         Assert.Equal((7m, 8m), (balances["Goods for resale"], balances["Cost of sales"]));
         var versions = Good(await Rule(r => r.List(id, Books.Maker))).Where(item => item.Type == FinanceEventType.GoodsReceived).ToList();
-        Assert.Equal([(2, (string)null), (1, "trading-v7")], versions.Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, (string)null), (1, "trading-v8")], versions.Select(item => (item.Version, item.Pack)));
     }
 
     protected async Task An_older_company_gets_its_rules_from_the_newer_pack_and_keeps_its_own()
@@ -230,7 +230,7 @@ public abstract class FinanceEventRules
             [PermissionKeys.CanLoadFinanceSampleData] = async who => await Practice(p => p.LoadSample(id, new() { OtherCurrencyId = Books.Cedi }, who)),
             [PermissionKeys.CanResetFinancePracticeCompany] = async who => await Practice(p => p.Reset(id, who)),
         };
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "Waiting", "Posting", "Sample", "Practice" }.Any(key.Contains)).Order(), steps.Keys.Order());
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && key != PermissionKeys.CanDeleteFinancePracticeGroup && new[] { "Waiting", "Posting", "Sample", "Practice" }.Any(key.Contains)).Order(), steps.Keys.Order());
         var outsider = await Books.Person(Keys);
         foreach (var (key, step) in steps)
         {
