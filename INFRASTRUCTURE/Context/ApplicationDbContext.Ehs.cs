@@ -22,6 +22,9 @@ public partial class ApplicationDbContext
     public DbSet<EhsListItem> EhsListItems => Set<EhsListItem>();
     public DbSet<EhsRules> EhsRules => Set<EhsRules>();
 
+    public DbSet<EhsChecklist> EhsChecklists => Set<EhsChecklist>();
+    public DbSet<EhsChecklistQuestion> EhsChecklistQuestions => Set<EhsChecklistQuestion>();
+
     private static void ConfigureEhs(ModelBuilder builder)
     {
         const string OneOwner = "(\"ReportId\" IS NULL) <> (\"InspectionId\" IS NULL)";
@@ -69,7 +72,9 @@ public partial class ApplicationDbContext
             inspection.Property(item => item.Version).IsConcurrencyToken();
             inspection.HasIndex(item => item.Number).IsUnique();
             inspection.HasIndex(item => new { item.Status, item.DueDate });
-            inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).OnDelete(DeleteBehavior.Restrict);
+            inspection.HasOne(item => item.Checklist).WithMany().HasForeignKey(item => item.ChecklistId).OnDelete(DeleteBehavior.Restrict);
+            // Every inspection has an inspector. It is optional here so that a deleted account does not take the inspection out of the lists with it.
+            inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
         });
@@ -131,10 +136,11 @@ public partial class ApplicationDbContext
         });
         builder.Entity<EhsHistory>(line =>
         {
-            line.ToTable("EhsHistory", table => table.HasCheckConstraint("CK_EhsHistory_OneRecord", OneOwner));
+            line.ToTable("EhsHistory", table => table.HasCheckConstraint("CK_EhsHistory_OneRecord", "num_nonnulls(\"ReportId\", \"InspectionId\", \"ChecklistId\") = 1"));
             line.HasQueryFilter(item => !item.DeletedAt.HasValue);
             line.HasOne(item => item.Report).WithMany().HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne(item => item.Inspection).WithMany().HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.Checklist).WithMany().HasForeignKey(item => item.ChecklistId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<EhsFile>(file =>
         {
@@ -144,7 +150,20 @@ public partial class ApplicationDbContext
             file.HasOne(item => item.Inspection).WithMany().HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Finding).WithMany().HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Action).WithMany().HasForeignKey(item => item.ActionId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.Question).WithMany().HasForeignKey(item => item.QuestionId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Comment).WithMany().HasForeignKey(item => item.CommentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsChecklist>(checklist =>
+        {
+            checklist.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            checklist.Property(item => item.Version).IsConcurrencyToken();
+            checklist.HasIndex(item => item.NameKey).IsUnique().HasFilter(Live);
+        });
+        builder.Entity<EhsChecklistQuestion>(question =>
+        {
+            question.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Checklist.DeletedAt.HasValue);
+            question.HasIndex(item => new { item.ChecklistId, item.Order });
+            question.HasOne(item => item.Checklist).WithMany(item => item.Questions).HasForeignKey(item => item.ChecklistId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<EhsListItem>(item =>
         {

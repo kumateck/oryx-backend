@@ -398,8 +398,9 @@ public sealed class EhsClosingTests
     }
 
     [Theory]
-    [InlineData(nameof(EhsWorkController.GetEhsOverview))] [InlineData(nameof(EhsWorkController.GetEhsOverviewRecords))]
-    public void The_overview_needs_a_key_to_see_records(string name) =>
-        Assert.Equal(new[] { PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations }.Order(),
+    [InlineData(nameof(EhsWorkController.GetEhsOverview), true)] [InlineData(nameof(EhsWorkController.GetEhsOverviewRecords), false)]
+    public void The_overview_needs_a_key_to_see_records(string name, bool inspections) =>
+        Assert.Equal(new[] { PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations }
+                .Concat(inspections ? [PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections] : []).Order(),
             typeof(EhsWorkController).GetMethod(name)!.GetCustomAttribute<AnyPermissionAttribute>()!.Keys.Order());
 }

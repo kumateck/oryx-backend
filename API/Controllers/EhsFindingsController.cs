@@ -9,7 +9,7 @@ using SHARED;
 
 namespace API.Controllers;
 
-/// <summary>What the EHS team found wrong in an incident or observation.</summary>
+/// <summary>What the EHS team found wrong in an incident, observation or inspection.</summary>
 [ApiController]
 [Route("api/v{version:apiVersion}/ehs/findings")]
 [Tags("Ehs")]
@@ -27,7 +27,14 @@ public class EhsFindingsController(EhsFindings findings) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsFindings(Guid reportId) => Answer(await findings.List(reportId, Actor));
 
-    /// <summary>Adds a finding to a report the EHS team works on.</summary>
+    /// <summary>The findings of an inspection.</summary>
+    [HttpGet("of-inspection/{inspectionId:guid}")]
+    [AnyPermission(PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsFindingDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsFindingsOfInspection(Guid inspectionId) => Answer(await findings.OfInspection(inspectionId, Actor));
+
+    /// <summary>Adds a finding to a report the EHS team works on, or to a submitted inspection.</summary>
     [HttpPost]
     [Authorize(PermissionKeys.CanCreateEhsFinding)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]

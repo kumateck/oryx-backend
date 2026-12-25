@@ -37,6 +37,15 @@ internal sealed class EhsAccess
             ? allIncidents || teamIncidents && below.Contains(item.ReportedById) : allObservations || teamObservations && below.Contains(item.ReportedById));
     }
 
+    /// <summary>The inspections somebody with these permissions may see whole, for a list. Without a view key there are none.</summary>
+    internal async Task<IQueryable<EhsInspection>> VisibleInspections()
+    {
+        var (all, some) = (Holds(PermissionKeys.CanViewAllEhsInspections), Holds(PermissionKeys.CanViewTeamEhsInspections));
+        var below = some && !all ? team ??= await Below(db, Actor) : [];
+        return db.EhsInspections.AsNoTracking().Where(item => all || below.Contains(item.InspectorId));
+    }
+    internal bool SeesInspections => Holds(PermissionKeys.CanViewAllEhsInspections) || Holds(PermissionKeys.CanViewTeamEhsInspections);
+
     internal static string AllKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanViewAllIncidents : PermissionKeys.CanViewAllObservations;
     internal bool SeesEvery(EhsReportKind kind) => Holds(AllKey(kind));
     internal bool SeesTeam(EhsReportKind kind) => Holds(kind == EhsReportKind.Incident ? PermissionKeys.CanViewTeamIncidents : PermissionKeys.CanViewTeamObservations);

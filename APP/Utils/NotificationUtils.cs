@@ -32,6 +32,9 @@ public class NotificationUtils
             NotificationType.EhsActionAssigned,
             NotificationType.EhsActionReturned,
             NotificationType.EhsActionDue,
+            NotificationType.EhsInspectionAssigned,
+            NotificationType.EhsInspectionReturned,
+            NotificationType.EhsInspectionDue,
             NotificationType.AuditLogEvent,
             NotificationType.BmrBprRequested,
             NotificationType.BmrBprApproved

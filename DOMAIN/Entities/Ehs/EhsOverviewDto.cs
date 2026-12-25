@@ -4,6 +4,8 @@ namespace DOMAIN.Entities.Ehs;
 public class EhsOverviewDto
 {
     public List<EhsOverviewKindDto> Kinds { get; set; } = [];
+    /// <summary>The open inspections, or nothing when this person may see none.</summary>
+    public EhsOverviewInspectionsDto Inspections { get; set; }
     /// <summary>Actions on open records that are not closed or cancelled.</summary>
     public int OpenActions { get; set; }
     /// <summary>Those of them that are not done and past their due date.</summary>
@@ -18,6 +20,17 @@ public class EhsOverviewKindDto
     public EhsReportKind Kind { get; set; }
     public int Reported { get; set; }
     public int InProgress { get; set; }
+    public int AwaitingClosure { get; set; }
+}
+
+public class EhsOverviewInspectionsDto
+{
+    /// <summary>The inspector has not submitted them.</summary>
+    public int ToDo { get; set; }
+    /// <summary>Those of them past their due date.</summary>
+    public int Overdue { get; set; }
+    /// <summary>Submitted, so the EHS team works on what follows.</summary>
+    public int Submitted { get; set; }
     public int AwaitingClosure { get; set; }
 }
 

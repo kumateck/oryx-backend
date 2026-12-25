@@ -33,10 +33,17 @@ public class EhsActionsController(EhsActions actions, EhsActionViews views) : Co
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsActionsOfReport(Guid reportId) => Answer(await views.OfReport(reportId, Actor));
 
-    /// <summary>One action with its comments, files and history: for the responsible person, and for people who may see it or the report behind it.</summary>
+    /// <summary>The actions of an inspection.</summary>
+    [HttpGet("of-inspection/{inspectionId:guid}")]
+    [AnyPermission(PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsActionLineDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsActionsOfInspection(Guid inspectionId) => Answer(await views.OfInspection(inspectionId, Actor));
+
+    /// <summary>One action with its comments, files and history: for the responsible person, and for people who may see it or the record behind it.</summary>
     [HttpGet("{id:guid}")]
     [AnyPermission(PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanViewAllEhsActions, PermissionKeys.CanViewTeamEhsActions, PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents,
-        PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations)]
+        PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsActionDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsAction(Guid id) => Answer(await views.Get(id, Actor));
@@ -47,7 +54,7 @@ public class EhsActionsController(EhsActions actions, EhsActionViews views) : Co
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsPersonChoiceDto>))]
     public async Task<IResult> GetEhsActionPeople() => Answer(await views.People());
 
-    /// <summary>Gives somebody an action on a report the EHS team works on.</summary>
+    /// <summary>Gives somebody an action on a report the EHS team works on, or on a submitted inspection.</summary>
     [HttpPost]
     [Authorize(PermissionKeys.CanCreateEhsAction)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]

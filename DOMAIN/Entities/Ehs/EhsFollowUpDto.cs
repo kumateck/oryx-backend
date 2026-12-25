@@ -12,13 +12,17 @@ public class SaveEhsFindingRequest
     public List<Guid> EffectTypeIds { get; set; } = [];
     public string Criteria { get; set; }
     public string Recommendation { get; set; }
-    /// <summary>The version of the report that was read: a finding is a part of it.</summary>
+    /// <summary>The question of the inspection whose answer led to it, or nothing.</summary>
+    public Guid? QuestionId { get; set; }
+    /// <summary>The version of the record that was read: a finding is a part of it.</summary>
     public int Version { get; set; }
 }
 
 public class CreateEhsFindingRequest : SaveEhsFindingRequest
 {
-    public Guid ReportId { get; set; }
+    /// <summary>What it belongs to: a report, or else an inspection.</summary>
+    public Guid? ReportId { get; set; }
+    public Guid? InspectionId { get; set; }
 }
 
 public class EhsFindingDto
@@ -34,6 +38,9 @@ public class EhsFindingDto
     public List<EhsChoiceDto> EffectTypes { get; set; } = [];
     public string Criteria { get; set; }
     public string Recommendation { get; set; }
+    /// <summary>The question of the inspection whose answer led to it.</summary>
+    public Guid? QuestionId { get; set; }
+    public string Question { get; set; }
     /// <summary>How many actions it has. One that has any is not deleted.</summary>
     public int ActionCount { get; set; }
     public List<EhsReportFileDto> Files { get; set; } = [];
@@ -43,7 +50,7 @@ public class SaveEhsActionRequest
 {
     public string Title { get; set; }
     public string Description { get; set; }
-    /// <summary>One of the report's findings, or nothing.</summary>
+    /// <summary>One of the record's findings, or nothing.</summary>
     public Guid? FindingId { get; set; }
     /// <summary>The user who must do it.</summary>
     public Guid ResponsibleId { get; set; }
@@ -52,7 +59,9 @@ public class SaveEhsActionRequest
 
 public class CreateEhsActionRequest : SaveEhsActionRequest
 {
-    public Guid ReportId { get; set; }
+    /// <summary>What it belongs to: a report, or else an inspection.</summary>
+    public Guid? ReportId { get; set; }
+    public Guid? InspectionId { get; set; }
 }
 
 public class UpdateEhsActionRequest : SaveEhsActionRequest
@@ -115,6 +124,12 @@ public class EhsActionLineDto
     public string ReportNumber { get; set; }
     public string ReportTitle { get; set; }
     public EhsReportStatus? ReportStatus { get; set; }
+    /// <summary>The inspection behind it, when that is no report.</summary>
+    public Guid? InspectionId { get; set; }
+    public string InspectionNumber { get; set; }
+    public string InspectionTitle { get; set; }
+    public EhsInspectionStatus? InspectionStatus { get; set; }
+    /// <summary>The site of the record, or all of them.</summary>
     public string Site { get; set; }
 }
 

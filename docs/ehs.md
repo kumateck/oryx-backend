@@ -2,7 +2,7 @@
 
 Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-closing a report, and the overview. Inspections follow.
+checklists with the inspections made from them, closing, and the overview.
 
 ## Set-up
 
@@ -58,6 +58,45 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
 - The person who reported keeps seeing what they sent themselves, not what the EHS team wrote afterwards.
 - Every change is a line in the history with the old and the new value, who made it and when.
 
+## Checklists
+
+| Address | Key |
+| --- | --- |
+| `GET /api/v1/ehs/checklists`, `GET checklists/{id}`, `GET checklists/{id}/history` | `CanViewEhsChecklists` |
+| `POST /api/v1/ehs/checklists` | `CanCreateEhsChecklist` |
+| `PUT /api/v1/ehs/checklists/{id}` (also switches it on or off) | `CanEditEhsChecklist` |
+| `DELETE /api/v1/ehs/checklists/{id}?version=` | `CanDeleteEhsChecklist` |
+
+- Checklists have their own tables and keys. They are not forms of the quality department: those addresses accept any one of several quality keys, and a form there changes for everybody who uses it.
+- A checklist has 1 to 200 questions in order, each with an optional section. Saving sends all of them; one that is left out is removed, and one that keeps its `id` is changed.
+- A question is answered with "compliant, not compliant or not applicable", a text, a date, one option, several options, files or a signature. Questions with options have 2 to 30 of them. Formulas and tables do not exist here.
+- An inspection copies the questions when it is made, so a later change never reaches it. The checklist is locked meanwhile, so an inspection never gets half of a change.
+- A checklist that an inspection was made from cannot be deleted (`Ehs.ChecklistUsed`), also when that inspection was cancelled. Switch it off instead.
+
+## Inspections
+
+All addresses are under `/api/v1/ehs`. "All or team" means `CanViewAllEhsInspections` or `CanViewTeamEhsInspections`; the team is that of the inspector's managers.
+
+| Address | Key |
+| --- | --- |
+| `GET inspections`, `GET inspections/{id}`, `GET inspections/{id}/history` | all or team |
+| `POST inspections`, `GET inspections/checklists` (names only) | `CanCreateEhsInspection` |
+| `GET inspections/people` (name and department only) | a key to create, edit or view inspections |
+| `PUT inspections/{id}` | `CanEditEhsInspection` |
+| `PUT inspections/{id}/return` (reason) | `CanReturnEhsInspection` |
+| `PUT inspections/{id}/cancel` (reason) | `CanCancelEhsInspection` |
+| `GET my-work/inspections`, `GET my-work/inspections/{id}`, `PUT my-work/inspections/{id}/answers`, `PUT my-work/inspections/{id}/submit` | `CanViewOwnEhsWork`, only for one's own |
+
+- Numbers look like `INS-2026-0001`, count per year and are never used twice.
+- Status: Assigned → In progress → Submitted → Awaiting closure → Closed, or Cancelled. For the end of it see [closing](#closing-opening-again-and-cancelling). "Overdue" is worked out when it is read: past its due date and not submitted.
+- The inspector must be a user who can sign in and holds `CanViewOwnEhsWork`. Only the inspector answers, adds or removes answer files, and submits. The key to edit does not change answers.
+- `answers` keeps a draft and asks for nothing yet. Questions that are left out keep their answer. `submit` takes the last answers and is refused with `Ehs.Unanswered` while a required one is missing,
+  and with `Ehs.NeedsComment` while something is "not compliant" without a comment.
+- Until it is submitted, title, sites, notes, inspector and due date can be changed. Another inspector or due date needs a reason; the answers stay and go to the new inspector.
+- After it is submitted the answers are locked. It can be returned with a reason as long as no finding or action follows from it (`Ehs.FollowedUp`).
+  The history then keeps each answer that changes, with the old and the new one. Before the first return it keeps only how many answers were saved.
+- Cancelling is final and cancels the unfinished actions with it.
+
 ## Findings and actions
 
 All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole record behind it; without that the record or action is "not found".
@@ -65,6 +104,7 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | Address | Key |
 | --- | --- |
 | `GET findings/of-report/{reportId}`, `GET actions/of-report/{reportId}` | all or team, for the kind of the report |
+| `GET findings/of-inspection/{inspectionId}`, `GET actions/of-inspection/{inspectionId}` | all or team, inspections |
 | `POST findings` | `CanCreateEhsFinding` |
 | `PUT findings/{id}` | `CanEditEhsFinding` |
 | `DELETE findings/{id}` | `CanDeleteEhsFinding` |
@@ -77,10 +117,11 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | `PUT actions/{id}/cancel` | `CanCancelEhsAction` |
 | `GET my-work/actions`, `PUT my-work/actions/{id}/start`, `PUT my-work/actions/{id}/done`, `POST my-work/actions/{id}/comments` | `CanViewOwnEhsWork`, one's own actions only |
 
-- Findings and actions change only while the report is "In progress". Afterwards they are locked with their comments and files.
-- A finding is a part of the report: saving one sends the `version` of the report. A finding with actions cannot be deleted.
-- An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same report.
-- The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the report only its number, title, site and status.
+- They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`. A finding of an inspection may name the question whose answer led to it.
+- Findings and actions change only while the report is "In progress" or the inspection is "Submitted". Afterwards they are locked with their comments and files.
+- A finding is a part of its record: saving one sends the `version` of the report or inspection. A finding with actions cannot be deleted.
+- An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same record.
+- The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the record only its number, title, site and status.
 - Status: Open → In progress → Done → Closed, or Cancelled. "Overdue" is not a status: it is worked out from the due date when an action is read.
 - Only the responsible person starts and finishes an action. Done needs a comment or a file of theirs; after a return, a new one.
 - While the rule "a second person checks actions" is on, somebody else must close or return a finished action (`Ehs.OwnAction`). While it is off, Done closes it at once.
@@ -109,6 +150,10 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 - `mayDecideClosure` says whether the reader is one of the people whose turn it is. The server checks it again when they decide.
 - From "Awaiting closure" on, the record, its people, findings, actions, comments and files are locked. After a return they can be changed again.
 - Opening again leaves the closed actions closed; new ones can be given. The record then goes through closing again.
+- An inspection follows the same rules at `PUT inspections/{id}/request-closure` (`CanRequestEhsInspectionClosure`), `/close` and `/return-closure` (`CanCloseEhsInspection`), and
+  `/reopen` (`CanReopenEhsInspection`), as the approval document `EhsInspectionClosure`. It can be asked for once it is submitted and every action is closed or cancelled.
+  After a returned closing, or when it is opened again, it is "Submitted": findings and actions can be added, the answers stay locked. `/return` is another step: it sends the answers back to the inspector.
+- The inspector reads the status on their own page, not the closing details or reasons of the EHS team. Carrying out an inspection gives no right to decide about it.
 - A record that waits to be closed is returned first and then cancelled. Cancelling is final and cancels the unfinished actions with it.
 - Reasons have at most 1000 characters. They are in the history of the record, not in the approval log, which is read outside EHS.
 
@@ -116,7 +161,7 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 
 | Address | Key |
 | --- | --- |
-| `GET overview` (numbers) | any view key of incidents or observations |
+| `GET overview` (numbers; inspections are counted for those who may see some) | any view key of incidents, observations or inspections |
 | `GET overview/records` (open records with their actions; filters `kind`, `status`, `overdue`) | any view key of incidents or observations |
 
 Both count only the records the reader may see whole. Nothing about injuries is in them, not even that somebody was hurt.
@@ -129,14 +174,16 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 | 202 action given | the responsible person |
 | 203 action returned | the responsible person |
 | 204 action due or late | the responsible person; when it is late also their manager, if the rules say so |
+| 205 inspection given, 206 inspection returned | the inspector |
+| 207 inspection due or late | the inspector; when it is late also their manager, if the rules say so |
 
 - When closing is returned, the person who asked gets the usual "approval rejected" alert, without the reason. When closing has stages in Settings, their approvers are alerted as for other documents. Without stages it waits in "My pending approvals" of those who may decide.
 - The usual alert rules add recipients and channels to these. A report has no department yet when it is sent.
 - An alert can leave Oryx by email, so it carries only numbers, titles, sites and dates: no person, injury or reason.
   When somebody was hurt, the title of the report is left out too, because it is still in the reporter's own words.
 - An alert is stored in the same transaction as the change it is about. A correction tells people again only when the report becomes urgent by it.
-- `EhsRemindersService` looks every hour. An action is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
-  Each reminder has a key with the action, the person, the due date and the day, so a restart or a second server sends nothing twice.
+- `EhsRemindersService` looks every hour. An action, or an inspection that is not submitted, is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
+  Each reminder has a key with the action or inspection, the person, the due date and the day, so a restart or a second server sends nothing twice.
 
 ## Files
 
@@ -146,6 +193,7 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 | `GET /api/v1/ehs/files/{id}` | `CanViewEhsFile` |
 | `DELETE /api/v1/ehs/files/{id}` | `CanRemoveEhsFile` |
 
+A file that answers a question of an inspection is added to the owner `Inspection` with `?questionId=`. A signature is one picture; it must be removed before somebody signs again.
 The record decides who may open its files, beside the key. EHS files have their own storage bucket, and the shared file address refuses that bucket.
 Allowed are PNG, JPG, WebP, PDF, `.docx` and `.xlsx` without macros, up to 10 MB. The content decides the type, not the name.
 Storage has no delete: a removed file can no longer be opened, but its content stays in storage.
