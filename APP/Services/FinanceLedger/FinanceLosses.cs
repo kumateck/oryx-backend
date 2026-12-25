@@ -106,7 +106,7 @@ public sealed class FinanceLosses(ApplicationDbContext db, FinanceEvents events,
             if (request.Date > FinanceCreditWork.Today) return Error.Validation("FinanceLedger.LossDate", "This month is not over yet.");
             var others = db.FinanceLossRuns.Where(item => item.CompanyId == companyId);
             if (await others.AnyAsync(item => item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.ChangeWaits", "Another proposal waits for approval. Decide it first.");
-            if (await others.AnyAsync(item => item.Status == FinanceDecision.Approved && item.Event.Status == FinanceEventStatus.Waiting)) return Error.Conflict("FinanceLedger.LossWaits", "The last approved amount is not posted yet. This one follows it.");
+            if (await others.AnyAsync(item => item.Status == FinanceDecision.Approved && item.Event != null && item.Event.Status == FinanceEventStatus.Waiting)) return Error.Conflict("FinanceLedger.LossWaits", "The last approved amount is not posted yet. This one follows it.");
             // An earlier day would change what the later amounts were worked out from.
             if (await others.Where(item => item.Status == FinanceDecision.Approved).MaxAsync(item => (DateOnly?)item.Date) is { } last && request.Date < last) return Error.Conflict("FinanceLedger.LossDate", $"There is already an approved amount for {last:d MMMM yyyy}. Choose that month or a later one.");
             var draft = await Draft(companyId, request.Date, request.Assessed ?? []);
@@ -233,7 +233,7 @@ public sealed class FinanceLosses(ApplicationDbContext db, FinanceEvents events,
             if (await db.FinanceWriteOffRecoveries.Where(item => item.CompanyId == companyId && item.RequestId == request.RequestId).Select(item => (Guid?)item.Id).FirstOrDefaultAsync() is { } sent) return sent;
             var reason = request.Reason?.Trim();
             if ((FinanceLedgerService.ReasonRefused(true, reason) ?? FinanceCreditWork.Amount(request.Amount)) is { } refused) return refused;
-            var from = await db.FinanceWriteOffs.AsNoTracking().Where(item => item.Id == request.WriteOffId && item.CompanyId == companyId).Select(item => new { item.Amount, item.Date, item.Status, Posted = item.Event.Status == FinanceEventStatus.Posted }).FirstOrDefaultAsync();
+            var from = await db.FinanceWriteOffs.AsNoTracking().Where(item => item.Id == request.WriteOffId && item.CompanyId == companyId).Select(item => new { item.Amount, item.Date, item.Status, Posted = item.Event != null && item.Event.Status == FinanceEventStatus.Posted }).FirstOrDefaultAsync();
             if (from is null) return Error.NotFound("FinanceLedger.WriteOff", "The write-off was not found.");
             if (from.Status != FinanceDecision.Approved || !from.Posted) return Error.Conflict("FinanceLedger.WriteOff", "Only a write-off that is posted can come back.");
             if (request.Date < from.Date || request.Date > FinanceCreditWork.Today) return Error.Validation("FinanceLedger.RecoveryDate", $"Choose a day from {from.Date:d MMMM yyyy} to today.");
