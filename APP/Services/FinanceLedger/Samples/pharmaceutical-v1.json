@@ -1,0 +1,364 @@
+{
+  "industry": "pharmaceutical",
+  "rates": [
+    {
+      "month": 1,
+      "day": 12,
+      "otherForOneLedger": 12
+    },
+    {
+      "month": 1,
+      "day": 20,
+      "otherForOneLedger": 12
+    },
+    {
+      "month": 2,
+      "day": 18,
+      "otherForOneLedger": 12.5
+    }
+  ],
+  "productionRates": [
+    {
+      "kind": "Labour",
+      "workCentre": "Tablet line",
+      "monthlyCost": 800,
+      "normalHours": 160
+    },
+    {
+      "kind": "Overhead",
+      "workCentre": "Tablet line",
+      "monthlyCost": 600,
+      "normalHours": 120
+    }
+  ],
+  "events": [
+    {
+      "type": "MoneyIntroduced",
+      "month": 1,
+      "day": 2,
+      "reference": "SAMPLE-01",
+      "description": "Owners pay in the opening money",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 20000
+        }
+      ]
+    },
+    {
+      "type": "GoodsReceived",
+      "month": 1,
+      "day": 5,
+      "reference": "SAMPLE-02",
+      "description": "1,000 kg of material received into quarantine at 10.00",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10000
+        }
+      ],
+      "party": "Example Chemicals Ltd",
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "number": "RM-2601-A",
+            "itemKey": "sample:active-ingredient",
+            "itemName": "Active ingredient",
+            "unit": "kg",
+            "quantity": 900,
+            "amount": 9000
+          },
+          {
+            "key": "sample:RM-B",
+            "number": "RM-2601-B",
+            "itemKey": "sample:active-ingredient",
+            "itemName": "Active ingredient",
+            "unit": "kg",
+            "quantity": 100,
+            "amount": 1000
+          }
+        ]
+      }
+    },
+    {
+      "type": "SupplierInvoiced",
+      "month": 1,
+      "day": 6,
+      "reference": "SAMPLE-03",
+      "description": "Supplier invoice for the 1,000 kg",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10000
+        }
+      ],
+      "party": "Example Chemicals Ltd",
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          { "key": "sample:RM-A", "quantity": 900, "amount": 9000 },
+          { "key": "sample:RM-B", "quantity": 100, "amount": 1000 }
+        ]
+      }
+    },
+    {
+      "type": "QualityDecided",
+      "month": 1,
+      "day": 9,
+      "reference": "SAMPLE-04",
+      "description": "Quality control accepts 900 kg and rejects 100 kg",
+      "party": "Example Chemicals Ltd",
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "quantity": 900
+          },
+          {
+            "key": "sample:RM-B",
+            "quantity": 100,
+            "rejected": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "PurchaseCostAdded",
+      "month": 1,
+      "day": 12,
+      "reference": "SAMPLE-05",
+      "description": "Clearing agent's charge for the material",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 10800,
+          "inOther": true
+        }
+      ],
+      "party": "Example Clearing Agency",
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A"
+          }
+        ]
+      }
+    },
+    {
+      "type": "LabourCostIncurred",
+      "month": 1,
+      "day": 20,
+      "reference": "SAMPLE-06",
+      "description": "Production wages for the month, paid",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 9600,
+          "inOther": true
+        }
+      ]
+    },
+    {
+      "type": "OverheadCostIncurred",
+      "month": 1,
+      "day": 20,
+      "reference": "SAMPLE-07",
+      "description": "Production overhead for the month",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 600
+        }
+      ],
+      "party": "Example Power Company",
+      "dueInDays": 14
+    },
+    {
+      "type": "BatchCharged",
+      "month": 1,
+      "day": 21,
+      "reference": "SAMPLE-08",
+      "description": "Batch uses 450 kg of material, 160 hours of labour and 110 machine hours",
+      "stock": {
+        "batch": {
+          "key": "sample:TB-1",
+          "number": "TB-2601",
+          "itemKey": "sample:tablets",
+          "itemName": "Example tablets, packs",
+          "unit": "pack"
+        },
+        "lots": [
+          {
+            "key": "sample:RM-A",
+            "quantity": 450
+          }
+        ],
+        "hours": [
+          {
+            "kind": "Labour",
+            "workCentre": "Tablet line",
+            "hours": 160
+          },
+          {
+            "kind": "Overhead",
+            "workCentre": "Tablet line",
+            "hours": 110
+          }
+        ]
+      }
+    },
+    {
+      "type": "BatchCompleted",
+      "month": 1,
+      "day": 23,
+      "reference": "SAMPLE-09",
+      "description": "9,000 packs completed",
+      "stock": {
+        "batch": {
+          "key": "sample:TB-1",
+          "quantity": 9000
+        }
+      }
+    },
+    {
+      "type": "FinishedGoodsRejected",
+      "month": 1,
+      "day": 24,
+      "reference": "SAMPLE-10",
+      "description": "Quality control rejects 500 packs",
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:TB-1",
+            "quantity": 500
+          }
+        ]
+      }
+    },
+    {
+      "type": "GoodsDelivered",
+      "month": 1,
+      "day": 27,
+      "reference": "SAMPLE-11",
+      "description": "6,000 packs delivered at 1.50",
+      "amounts": [
+        {
+          "name": "sales",
+          "amount": 9000
+        }
+      ],
+      "party": "Example Pharmacy Group",
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:TB-1",
+            "quantity": 6000
+          }
+        ]
+      }
+    },
+    {
+      "type": "OverheadNotShared",
+      "month": 1,
+      "day": 31,
+      "reference": "SAMPLE-12",
+      "description": "Month end: labour and overhead that no batch used",
+      "stock": {}
+    },
+    {
+      "type": "LateCostAdded",
+      "month": 2,
+      "day": 5,
+      "reference": "SAMPLE-13",
+      "description": "Late freight bill for the 900 kg",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 180
+        }
+      ],
+      "party": "Example Clearing Agency",
+      "dueInDays": 30,
+      "stock": {
+        "lots": [
+          {
+            "key": "sample:RM-A"
+          }
+        ]
+      }
+    },
+    {
+      "type": "SupplierPaid",
+      "month": 2,
+      "day": 10,
+      "reference": "SAMPLE-14",
+      "description": "Supplier paid for the accepted goods",
+      "amounts": [
+        {
+          "name": "paid",
+          "amount": 9000
+        }
+      ],
+      "party": "Example Chemicals Ltd",
+      "settles": [
+        "SAMPLE-03"
+      ]
+    },
+    {
+      "type": "SupplierCredited",
+      "month": 2,
+      "day": 12,
+      "reference": "SAMPLE-15",
+      "description": "Supplier credit for the rejected goods",
+      "amounts": [
+        {
+          "name": "value",
+          "amount": 1000
+        }
+      ],
+      "party": "Example Chemicals Ltd",
+      "settles": [
+        "SAMPLE-03",
+        "SAMPLE-04"
+      ]
+    },
+    {
+      "type": "CreditorPaid",
+      "month": 2,
+      "day": 18,
+      "reference": "SAMPLE-16",
+      "description": "Clearing agent paid at a newer exchange rate",
+      "amounts": [
+        {
+          "name": "paid",
+          "amount": 10800,
+          "inOther": true
+        }
+      ],
+      "party": "Example Clearing Agency",
+      "settles": [
+        "SAMPLE-05"
+      ]
+    },
+    {
+      "type": "CustomerPaid",
+      "month": 2,
+      "day": 20,
+      "reference": "SAMPLE-17",
+      "description": "Customer pays part of the invoice",
+      "amounts": [
+        {
+          "name": "received",
+          "amount": 5000
+        }
+      ],
+      "party": "Example Pharmacy Group",
+      "settles": [
+        "SAMPLE-11"
+      ]
+    }
+  ]
+}

@@ -10,8 +10,10 @@ using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
+using DOMAIN.Entities.Materials.StockMigrations;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Products;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
@@ -96,7 +98,7 @@ public sealed class DirectApprovalTests
         (await Repository(db).GetPendingApprovalKeys(person, await db.UserRoles.Where(link => link.UserId == person).Select(link => link.RoleId).ToListAsync(), viewer))
             .Where(item => item.ModelType == Raw).Select(item => item.Id).ToList();
 
-    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged).Select(type => type.Name)];
+    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged && !type.NeverAutomatic).Select(type => type.Name)];
 
     [Theory]
     [MemberData(nameof(Staged))]
@@ -116,6 +118,19 @@ public sealed class DirectApprovalTests
         db.Add(new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = workflow, Order = 1, Required = true, UserId = person });
         await db.SaveChangesAsync();
         Assert.False(await DirectApprovals.Automatic(db, type, id, person));
+    }
+
+    [Theory]
+    [InlineData(DirectApprovalTypes.PackingYield)] [InlineData(DirectApprovalTypes.EhsIncident)] [InlineData(DirectApprovalTypes.EhsObservation)] [InlineData(DirectApprovalTypes.EhsInspection)] [InlineData(DirectApprovalTypes.EhsAudit)]
+    public async Task Some_documents_wait_for_a_person_also_without_a_workflow(string type)
+    {
+        await using var db = Db();
+        Assert.False(await DirectApprovals.Automatic(db, type, Guid.NewGuid(), Guid.NewGuid()));
+        await db.SaveChangesAsync();
+        Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
+        Assert.Equal([DirectApprovalTypes.PackingYield, DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection, DirectApprovalTypes.EhsAudit], DirectApprovalTypes.All.Where(item => item.NeverAutomatic).Select(item => item.Name));
+        // Only the EHS documents follow the sight of the record instead of the department and shared role rules.
+        Assert.Equal([DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation, DirectApprovalTypes.EhsInspection, DirectApprovalTypes.EhsAudit], DirectApprovalTypes.All.Where(item => item.Private).Select(item => item.Name));
     }
 
     [Fact]
@@ -140,16 +155,82 @@ public sealed class DirectApprovalTests
     }
 
     [Fact]
-    public async Task Nobody_decides_their_own_request_even_when_the_workflow_names_them()
+    public async Task Opening_balance_submitter_can_approve_their_own_assigned_stage()
+    {
+        await using var db = Db();
+        var stores = await Department(db, "Stores", DepartmentType.Production);
+        var submitter = await Person(db, stores, PermissionKeys.CanApproveOpeningBalances);
+        var other = await Person(db, stores, PermissionKeys.CanApproveOpeningBalances);
+        var type = DirectApprovalTypes.OpeningBalances;
+        var draft = new StockMigration { Id = Guid.NewGuid(), DepartmentId = stores.Id, FileName = "Count",
+            Lines = [new StockMigrationLine { Status = StockMigrationLineStatus.Ok }] };
+        db.Add(draft);
+        await db.SaveChangesAsync();
+        draft.CreatedById = submitter;
+        await db.SaveChangesAsync();
+        await TestWorkflow.Set(db, type, other, submitter);
+        var repository = Repository(db);
+
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter, []), entry => entry.Id == draft.Id);
+        var early = await DirectApprovals.Decide(db, type, draft.Id, submitter, ApprovalStatus.Approved);
+        Assert.Equal("Approval.Unauthorized", early.Error.Code);
+        var initial = await DirectApprovals.Decide(db, type, draft.Id, other, ApprovalStatus.Approved);
+        Assert.False(initial.Value);
+        await db.SaveChangesAsync();
+
+        Assert.Contains(await repository.GetPendingApprovalKeys(submitter, []), entry => entry.Id == draft.Id);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(submitter, [], other), entry => entry.Id == draft.Id);
+        var last = await DirectApprovals.Decide(db, type, draft.Id, submitter, ApprovalStatus.Approved);
+        Assert.True(last.IsSuccess && last.Value);
+        await db.SaveChangesAsync();
+        Assert.Equal(submitter, (await db.DocumentApprovals.SingleAsync(stage => stage.ModelId == draft.Id && stage.Order == 2)).ApprovedById);
+    }
+
+    [Fact]
+    public async Task A_submitter_decides_a_material_disposal_only_when_the_workflow_names_them()
     {
         await using var db = Db();
         var quality = await Department(db, "Quality", DepartmentType.NonProduction);
-        var raiser = await Person(db, quality, Keys);
-        await TestWorkflow.Set(db, Raw, raiser);
+        var (raiser, other) = (await Person(db, quality, Keys), await Person(db, quality, Keys));
         var id = await Disposal(db, quality, raiser);
+        // No workflow: holding the permission is not enough for one's own request.
         Assert.Empty(await Queue(db, raiser));
-        Assert.NotEqual("", (await Decide(db, id, raiser)).Error);
-        Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
+        Assert.Equal(("Approval.OwnWork", false), await Decide(db, id, raiser));
+        await TestWorkflow.Set(db, Raw, other, raiser);
+        Assert.Empty(await Queue(db, raiser));
+        Assert.False(await DirectApprovals.Named(db, Raw, id, raiser));
+        Assert.Equal(("Approval.Unauthorized", false), await Decide(db, id, raiser));
+        Assert.Equal(("", false), await Decide(db, id, other));
+        Assert.True(await DirectApprovals.Named(db, Raw, id, raiser));
+        Assert.Equal([id], await Queue(db, raiser));
+        Assert.Equal(("", true), await Decide(db, id, raiser));
+    }
+
+    [Fact]
+    public async Task Shared_role_can_decide_only_its_open_stage_across_departments_and_loses_access_when_removed()
+    {
+        await using var db = Db();
+        var home = await Department(db, "Tablets", DepartmentType.Production);
+        var away = await Department(db, "Syrups", DepartmentType.Production);
+        var author = await Person(db, away);
+        var reviewer = await Person(db, home, Keys.Where(key => key != PermissionKeys.CanViewExpiryAcrossDepartments).ToArray());
+        var workflow = await TestWorkflow.Set(db, Raw);
+        var role = new Role { Id = Guid.NewGuid(), Name = "Disposal approver", Type = DepartmentType.NonProduction };
+        db.AddRange(role, new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = workflow, Order = 1, Required = true, RoleId = role.Id });
+        var first = await Disposal(db, away, author);
+        var second = await Disposal(db, away, author);
+        Assert.Empty(await Queue(db, reviewer));
+        var link = new IdentityUserRole<Guid> { UserId = reviewer, RoleId = role.Id };
+        db.Add(link);
+        await db.SaveChangesAsync();
+        Assert.Equal(2, (await Queue(db, reviewer)).Count);
+        Assert.True(await DirectApprovals.SharedStage(db, Raw, first, reviewer));
+        Assert.Equal(("", true), await Decide(db, first, reviewer));
+        db.Remove(link);
+        await db.SaveChangesAsync();
+        Assert.False(await DirectApprovals.SharedStage(db, Raw, second, reviewer));
+        Assert.Empty(await DirectApprovals.Waiting(db, reviewer, [role.Id], only: Raw));
+        Assert.Equal(("Approval.Department", false), await Decide(db, second, reviewer));
     }
 
     [Fact]
@@ -240,6 +321,40 @@ public sealed class DirectApprovalTests
     }
 
     [Fact]
+    public async Task A_transfer_raised_before_its_workflow_waits_for_the_workflow_set_up_later()
+    {
+        await using var db = Db();
+        var stores = await Department(db, "Stores", DepartmentType.NonProduction);
+        var production = await Department(db, "Production", DepartmentType.NonProduction);
+        string[] keys = [PermissionKeys.CanApproveIncomingStockTransferRequest, PermissionKeys.CanRejectIncomingStockTransferRequest];
+        var (raiser, named, other) = (await Person(db, production, keys), await Person(db, stores, keys), await Person(db, stores, keys));
+        var material = new Material { Id = Guid.NewGuid(), Name = "Lactose", Kind = MaterialKind.Raw };
+        var transfer = new DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransfer { Id = Guid.NewGuid(), Code = "ST-001", MaterialId = material.Id, Material = material, CreatedById = raiser };
+        var source = new DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransferSource { Id = Guid.NewGuid(), StockTransferId = transfer.Id,
+            FromDepartmentId = stores.Id, ToDepartmentId = production.Id, Quantity = 5, Status = DOMAIN.Entities.ProductionSchedules.StockTransfers.StockTransferStatus.InProgress };
+        db.AddRange(transfer, source);
+        await db.SaveChangesAsync();
+        async Task<List<Guid>> Transfers(Guid person) =>
+            (await Repository(db).GetPendingApprovalKeys(person, await db.UserRoles.Where(link => link.UserId == person).Select(link => link.RoleId).ToListAsync(), null))
+                .Where(item => item.ModelType == DirectApprovalTypes.Transfer).Select(item => item.Id).ToList();
+
+        // Waiting with no workflow: anyone in the supplying store with the keys may decide.
+        Assert.Equal([source.Id], await Transfers(named));
+        Assert.Equal([source.Id], await Transfers(other));
+
+        // The workflow set up afterwards applies at once, because no stages are stored before the first signature.
+        await TestWorkflow.Set(db, DirectApprovalTypes.Transfer, named);
+        Assert.Equal([source.Id], await Transfers(named));
+        Assert.Empty(await Transfers(other));
+        var refused = await DirectApprovals.Decide(db, DirectApprovalTypes.Transfer, source.Id, other, ApprovalStatus.Approved);
+        Assert.Equal("Approval.Unauthorized", refused.Error.Code);
+        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.Transfer, source.Id, named, ApprovalStatus.Approved);
+        Assert.True(decided.IsSuccess && decided.Value);
+        await db.SaveChangesAsync();
+        Assert.Equal(named, (await db.DocumentApprovals.SingleAsync(row => row.ModelId == source.Id)).ApprovedById);
+    }
+
+    [Fact]
     public async Task The_shared_approve_and_reject_leave_these_to_their_own_page()
     {
         await using var db = Db();
@@ -303,6 +418,11 @@ public sealed class DirectApprovalTests
             Assert.Empty(await type.Waiting(db, null).AsNoTracking().ToListAsync());
             Assert.Null(await type.Waiting(db, Guid.NewGuid()).AsNoTracking().FirstOrDefaultAsync());
         }
+        var shared = Guid.NewGuid();
+        var scope = new ApprovalDepartmentScope(Guid.NewGuid()) { Division = Division.BetaLactam };
+        var queues = new PendingApprovalQueries(db, Guid.NewGuid(), [shared], scope, sharedRoleIds: [shared]).Keys().ToList();
+        Assert.Equal(28, queues.Count);
+        foreach (var queue in queues) Assert.Empty(await queue.ToListAsync());
 
         var quality = await Department(db, "Quality", DepartmentType.NonProduction);
         var (raiser, one, two) = (await Person(db, quality, Keys), await Person(db, quality, Keys), await Person(db, quality, Keys));

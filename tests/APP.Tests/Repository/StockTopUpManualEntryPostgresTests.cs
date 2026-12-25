@@ -70,13 +70,25 @@ public sealed class StockTopUpManualEntryPostgresTests
             var retest = Day(2027, 8, 2);
             var request = new CreateStockTopUpRequest { DepartmentId = department.Id, Reason = "Received in August; missed by the migration", ExactDates = true, MassUnit = "kg", Lines = [
                 new() { MaterialId = material.Id, ShelfId = shelf.Id, BatchNumber = "LOT-NEW", UnitSymbol = "mg", QuantityInSheet = 25,
-                    ArNumber = "AR/RM/0912", ManufacturingDate = made, ExpiryDate = expires, RetestDate = retest },
+                    ArNumber = "AR/RM/0912", ManufacturerName = "  Historic Manufacturing  ", SupplierName = "Accra Supply",
+                    ManufacturingDate = made, ExpiryDate = expires, RetestDate = retest },
                 new() { MaterialId = material.Id, ShelfId = shelf.Id, BatchNumber = "lot-old", UnitSymbol = "mg", QuantityInSheet = 1, ArNumber = "AR/RM/0913" },
             ] };
+            var refused = await repository.CreateTopUp(request, actor.UserId.Value);
+            Assert.Equal(ErrorType.Forbidden, refused.Error.Type);
+            Assert.False(await db.StockMigrations.AnyAsync());
+
+            StockTopUpTests.GrantDraftPermissions(db, actor.UserId.Value);
+            await db.SaveChangesAsync();
             var draft = await repository.CreateTopUp(request, actor.UserId.Value);
             Assert.True(draft.IsSuccess, draft.Error?.Description);
             var lines = await db.StockMigrationLines.AsNoTracking().Where(l => l.StockMigrationId == draft.Value).OrderBy(l => l.RowNumber).ToListAsync();
             Assert.All(lines, line => Assert.False(line.ExactDates));
+            var reviewed = await repository.GetLines(draft.Value, new StockMigrationLineFilter());
+            var reviewedLines = reviewed.Value.Data.OrderBy(line => line.RowNumber).ToList();
+            Assert.Equal(("Historic Manufacturing", "Accra Supply"), (reviewedLines[0].ManufacturerName, reviewedLines[0].SupplierName));
+            Assert.Null(reviewedLines[1].ManufacturerName);
+            Assert.Null(reviewedLines[1].SupplierName);
             Assert.Equal((Day(2026, 8, 1), Day(2029, 7, 1), Day(2027, 8, 31)), (lines[0].ManufacturingDate!.Value, lines[0].ExpiryDate!.Value, lines[0].RetestDate!.Value));
             Assert.Equal("2029-07-14", lines[0].SheetExpiryDate);
             Assert.Equal(StockMigrationLineStatus.Ok, lines[0].Status);
@@ -123,6 +135,9 @@ public sealed class StockTopUpManualEntryPostgresTests
             Assert.True(approval.IsSuccess, approval.Error?.Description);
             var lot = await db.MaterialBatches.AsNoTracking().SingleAsync(b => b.BatchNumber == "LOT-NEW");
             Assert.Equal((Day(2029, 7, 31), Day(2027, 8, 31), Day(2026, 8, 1)), (lot.ExpiryDate!.Value, lot.RetestDate!.Value, lot.ManufacturingDate!.Value));
+            var posted = (await repository.GetLines(draft.Value, new StockMigrationLineFilter())).Value.Data.Single(line => line.BatchNumber == "LOT-NEW");
+            Assert.Equal(lot.Id, posted.ImportedBatchId);
+            Assert.Equal(("Historic Manufacturing", "Accra Supply"), (posted.ManufacturerName, posted.SupplierName));
             Assert.Equal(25_000_000, await db.ShelfMaterialBatches.Where(s => s.MaterialBatchId == lot.Id).SumAsync(s => s.Quantity));
             Assert.Equal(2, await db.MaterialBatches.CountAsync(b => b.BatchNumber.ToUpper() == "LOT-OLD"));
 

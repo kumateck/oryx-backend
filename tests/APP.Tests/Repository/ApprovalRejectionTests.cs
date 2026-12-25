@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.JobRequests;
@@ -6,6 +7,8 @@ using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.OvertimeRequests;
 using DOMAIN.Entities.Payroll;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.PurchaseOrders;
@@ -17,6 +20,7 @@ using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -25,7 +29,7 @@ using Xunit;
 
 namespace APP.Tests.Repository;
 
-/// <summary>Nobody decides what they raised, a rejection is marked and reported, and a rejected document can be sent again.</summary>
+/// <summary>Whoever raised a document decides it only with their own stage, a rejection is marked and reported, and a rejected document can be sent again.</summary>
 public sealed class ApprovalRejectionTests
 {
     private sealed class Nobody : ICurrentUserService
@@ -76,26 +80,131 @@ public sealed class ApprovalRejectionTests
     }
 
     [Fact]
-    public async Task Nobody_approves_or_rejects_what_they_raised_even_through_a_delegation()
+    public async Task Requester_is_told_the_open_role_then_the_next_named_approver()
     {
         await using var db = Db();
-        await Workflow(db, nameof(JobRequest), (1, Raiser, true));
-        var job = await Job(db);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])).Error.Code);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Raiser, [], "No")).Error.Code);
-        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Raiser, []));
+        People(db);
+        var role = new Role { Id = Guid.NewGuid(), Name = "qa", DisplayName = "QA Manager" };
+        var configuration = new Approval { Id = Guid.NewGuid(), ItemType = nameof(JobRequest) };
+        db.AddRange(role, configuration, new IdentityUserRole<Guid> { UserId = Optional, RoleId = role.Id });
+        var requesterRole = new Role { Id = Guid.NewGuid(), Name = "Requesters" };
+        const string key = PermissionKeys.CanViewOwnApprovalRouting;
+        db.AddRange(requesterRole,
+            new IdentityUserRole<Guid> { UserId = Raiser, RoleId = requesterRole.Id },
+            new IdentityUserRole<Guid> { UserId = Approver, RoleId = requesterRole.Id },
+            new IdentityRoleClaim<Guid> { Id = 1, RoleId = requesterRole.Id, ClaimType = AppConstants.Permission, ClaimValue = key },
+            new PermissionType { Id = Guid.NewGuid(), RoleClaimId = 1, Key = key, Type = "Access" });
+        db.ApprovalStages.AddRange(
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 1, RoleId = role.Id, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 2, UserId = Approver, Required = true },
+            new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = configuration.Id, Order = 3, UserId = Optional });
+        await db.SaveChangesAsync();
 
-        // Somebody else raised it, but the approver handed their approvals to the person who did.
-        var other = await Job(db, Approver);
-        Assert.Equal("Approval.OwnWork", (await Repository(db, Approver).ApproveItem(nameof(JobRequest), other.Id, Raiser, [])).Error.Code);
-        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Raiser, [], Approver));
-        Assert.Equal(other.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
-        Assert.False(job.Approved || other.Approved);
+        var job = await Job(db);
+        var repository = Repository(db);
+        await repository.CreateInitialApprovalsAsync(nameof(JobRequest), job.Id);
+        var initial = await db.Notifications.SingleAsync();
+        Assert.Equal(NotificationType.ApprovalRouted, initial.Type);
+        Assert.Equal("Job request J1 is awaiting approval from QA Manager (role).", initial.Message);
+        Assert.Equal(Raiser, Assert.Single(initial.Recipients));
+        Assert.Equal(job.Id, initial.RelatedEntityId);
+        Assert.Equal(initial.Id, (await db.Set<NotificationDelivery>().SingleAsync()).NotificationId);
+        var routing = new ApprovalRoutingQuery(db);
+        var firstAssignment = await routing.Read(nameof(JobRequest), job.Id, Raiser);
+        Assert.True(firstAssignment.Value.Pending);
+        Assert.Equal("QA Manager (role)", Assert.Single(firstAssignment.Value.Assignees));
+        Assert.Equal("ApprovalRouting.NotFound", (await routing.Read(nameof(JobRequest), job.Id, Approver)).Error.Code);
+        Assert.Equal("ApprovalRouting.Permission", (await routing.Read(nameof(JobRequest), job.Id, Optional)).Error.Code);
+
+        var early = await repository.ApproveItem(nameof(JobRequest), job.Id, Approver, []);
+        Assert.False(early.IsSuccess);
+        Assert.Equal(1, await db.Notifications.CountAsync());
+        var first = await repository.ApproveItem(nameof(JobRequest), job.Id, Optional, [role.Id]);
+        Assert.True(first.IsSuccess, first.Error.Description);
+        var next = await db.Notifications.SingleAsync(item => item.Id != initial.Id);
+        Assert.Equal("Job request J1 is awaiting approval from Ama Mensah.", next.Message);
+        Assert.Equal(Raiser, Assert.Single(next.Recipients));
+        var nextAssignment = await routing.Read(nameof(JobRequest), job.Id, Raiser);
+        Assert.Equal("Ama Mensah", Assert.Single(nextAssignment.Value.Assignees));
+        var done = await repository.ApproveItem(nameof(JobRequest), job.Id, Approver, []);
+        Assert.True(done.IsSuccess, done.Error.Description);
+        Assert.Equal(2, await db.Notifications.CountAsync());
+        Assert.False((await routing.Read(nameof(JobRequest), job.Id, Raiser)).Value.Pending);
+    }
+
+    [Fact]
+    public async Task An_automatically_approved_request_has_no_pending_approver_notice()
+    {
+        await using var db = Db();
+        var job = await Job(db);
+        Assert.True(job.Approved);
+        Assert.Empty(await db.Notifications.ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_raiser_named_on_the_open_stage_approves_or_rejects_their_own_document()
+    {
+        foreach (var approve in new[] { true, false })
+        {
+            await using var db = Db();
+            await Workflow(db, nameof(JobRequest), (1, Raiser, true));
+            var job = await Job(db);
+            Assert.Equal(job.Id, Assert.Single(await Repository(db).GetPendingApprovalKeys(Raiser, [])).Id);
+            var decided = approve ? await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])
+                : await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Raiser, [], "No");
+            Assert.True(decided.IsSuccess, decided.IsSuccess ? "" : decided.Error.ToString());
+            Assert.Equal((approve, !approve), (job.Approved, job.ApprovalRejectedAt.HasValue));
+            Assert.Equal(Raiser, Assert.Single(db.ApprovalActionLogs).UserId);
+        }
+    }
+
+    [Fact]
+    public async Task A_raiser_the_workflow_does_not_name_cannot_decide_even_through_a_delegation()
+    {
+        await using var db = Db();
+        await Workflow(db, nameof(JobRequest), (1, Approver, true));
+        var job = await Job(db);
+        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Raiser, []));
+        Assert.False((await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Raiser, [])).IsSuccess);
+
+        // The approver handed their approvals to the person who raised it.
+        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).ApproveItem(nameof(JobRequest), job.Id, Approver, [])).Error.Code);
+        Assert.Equal("Approval.OwnWork", (await Repository(db, Raiser).RejectItem(nameof(JobRequest), job.Id, Approver, [], "No")).Error.Code);
+        Assert.Empty(await Repository(db).GetPendingApprovalKeys(Approver, [], Raiser));
+        Assert.False(job.Approved);
         Assert.Empty(db.ApprovalActionLogs);
     }
 
     [Fact]
-    public async Task The_person_who_prepared_payroll_takes_it_back_but_does_not_approve_it()
+    public async Task Production_order_submitter_needs_the_active_assignment_and_current_approval_grant()
+    {
+        await using var db = Db();
+        People(db);
+        var order = new ProductionOrder { Id = Guid.NewGuid(), Code = "PO-SELF" };
+        await Save(db, order, Raiser);
+        await Workflow(db, nameof(ProductionOrder), (1, Raiser, true));
+        var repository = Repository(db, Raiser);
+        await repository.CreateInitialApprovalsAsync(nameof(ProductionOrder), order.Id);
+        Assert.Contains(await repository.GetPendingApprovalKeys(Raiser, []), entry => entry.Id == order.Id);
+        Assert.Equal("Approval.Permission", (await repository.ApproveItem(nameof(ProductionOrder), order.Id, Raiser, [])).Error.Code);
+        Assert.False(order.Approved);
+        Assert.DoesNotContain(await repository.GetPendingApprovalKeys(Raiser, [], Approver), entry => entry.Id == order.Id);
+
+        var role = new Role { Id = Guid.NewGuid(), Name = "Production approver" };
+        var claim = new IdentityRoleClaim<Guid> { Id = 1, RoleId = role.Id, ClaimType = AppConstants.Permission,
+            ClaimValue = PermissionKeys.CanApprovePendingApproval };
+        db.AddRange(role, claim, new IdentityUserRole<Guid> { UserId = Raiser, RoleId = role.Id },
+            new PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = claim.ClaimValue, Type = "Access" });
+        await db.SaveChangesAsync();
+
+        var approved = await repository.ApproveItem(nameof(ProductionOrder), order.Id, Raiser, []);
+        Assert.True(approved.IsSuccess, approved.Error.Description);
+        Assert.True(order.Approved);
+        Assert.Equal(Raiser, (await db.ApprovalActionLogs.SingleAsync()).UserId);
+    }
+
+    [Fact]
+    public async Task The_person_who_prepared_payroll_may_take_it_back_when_named()
     {
         await using var db = Db();
         var run = new PayrollRun
@@ -104,7 +213,6 @@ public sealed class ApprovalRejectionTests
             Approvals = [new PayrollRunApproval { Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), Order = 1, Required = true, UserId = Raiser, ActivatedAt = DateTime.UtcNow }],
         };
         await Save(db, run, Raiser);
-        Assert.True((await Repository(db, Raiser).ApproveItem(nameof(PayrollRun), run.Id, Raiser, [])).IsFailure);
         Assert.True((await Repository(db, Raiser).RejectItem(nameof(PayrollRun), run.Id, Raiser, [], "Wrong month")).IsSuccess);
         Assert.Equal(PayrollRunStatus.Draft, run.Status);
         // They rejected it themselves, so nothing is sent to them.
@@ -217,6 +325,28 @@ public sealed class ApprovalRejectionTests
         Assert.Equal((PurchaseOrderStatus.PendingCheck, (DateTime?)null), (order.Status, order.ApprovalRejectedAt));
         Assert.Equal(DocumentReviewStatus.AwaitingReview, Assert.Single(db.DocumentReviews).Status);
         Assert.False(order.Approved);
+    }
+
+    [Fact]
+    public async Task Whoever_raised_a_requisition_may_approve_it_with_their_own_stage()
+    {
+        await using var db = Db();
+        People(db);
+        await Workflow(db, "RawStockRequisition", (1, Raiser, true));
+        await Workflow(db, "PurchaseRequisition", (1, Raiser, true));
+        var stock = new Requisition { Id = Guid.NewGuid(), Code = "RM1", RequisitionType = RequisitionType.Stock, RequestedById = Raiser };
+        var purchase = new Requisition { Id = Guid.NewGuid(), Code = "PR1", RequisitionType = RequisitionType.Purchase, RequestedById = Raiser };
+        await Save(db, stock, Raiser);
+        await Save(db, purchase, Raiser);
+        await Repository(db).CreateInitialApprovalsAsync("RawStockRequisition", stock.Id);
+        await Repository(db).CreateInitialApprovalsAsync("PurchaseRequisition", purchase.Id);
+
+        Assert.Equal(new[] { stock.Id, purchase.Id }.Order(), (await Repository(db).GetPendingApprovalKeys(Raiser, [])).Select(key => key.Id).Order());
+        Assert.True((await Repository(db, Raiser).ApproveItem("PurchaseRequisition", purchase.Id, Raiser, [])).IsSuccess);
+        var approved = await Repository(db, Raiser).ApproveItem("StockRequisition", stock.Id, Raiser, []);
+        Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
+        Assert.True(stock.Approved);
+        Assert.True(purchase.Approved);
     }
 
     [Fact]

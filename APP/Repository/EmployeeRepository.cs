@@ -281,12 +281,11 @@ public partial class EmployeeRepository(ApplicationDbContext context,
 
         if (employee is null) return Error.NotFound("Employee.NotFound", "Employee not found");
 
-        var showPrivate = employee.UserId == actorId
-            || (await CurrentPermissionSet.Load(context, actorId)).Contains(PermissionKeys.CanViewEmployeePrivateDetails);
+        var shown = employee.UserId == actorId ? PrivateDetails.All : EmployeePrivacy.Visible(await CurrentPermissionSet.Load(context, actorId));
         return mapper.Map<EmployeeDto>(employee, opts =>
         {
             opts.Items[AppConstants.ModelType] = nameof(Employee);
-            if (showPrivate) opts.IncludePrivateDetails();
+            opts.IncludePrivateDetails(shown);
         });
     }
     public async Task<Result<Paginateable<IEnumerable<EmployeeDto>>>> GetEmployees(int page, int pageSize,
@@ -560,6 +559,30 @@ public partial class EmployeeRepository(ApplicationDbContext context,
     public Task<Result> UpdateEmployeeEmail(Guid id, string newEmail, Guid actorId) =>
         SaveEmployeeUpdate(id, newEmail, actorId, profile: null);
 
+    public Task<Result> UpdateEmployeeBankDetails(Guid id, UpdateEmployeeBankDetailsRequest request, Guid actorId) =>
+        SavePrivateDetails(id, actorId, PermissionKeys.CanEditEmployeeBankDetails,
+            employee => employee.BankAccountNumber = Clean(request.BankAccountNumber));
+
+    public Task<Result> UpdateEmployeeIdentityNumbers(Guid id, UpdateEmployeeIdentityNumbersRequest request, Guid actorId) =>
+        SavePrivateDetails(id, actorId, PermissionKeys.CanEditEmployeeIdentityNumbers,
+            employee => (employee.SsnitNumber, employee.GhanaCardNumber) = (Clean(request.SsnitNumber), Clean(request.GhanaCardNumber)));
+
+    private static string Clean(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Changes one group of private details and nothing else, so it needs no right to edit the rest of the record.</summary>
+    private async Task<Result> SavePrivateDetails(Guid id, Guid actorId, string permission, Action<Employee> change)
+    {
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(permission))
+            return Error.Forbidden("Employee.Permission", "You do not have permission to make this employee update.");
+        var employee = await context.Employees.FirstOrDefaultAsync(row => row.Id == id);
+        if (employee is null) return Error.NotFound("Employee.NotFound", "Employee not found");
+        change(employee);
+        await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
+        return Result.Success();
+    }
+
     private async Task<Result> SaveEmployeeUpdate(Guid id, string requestedEmail, Guid actorId, UpdateEmployeeRequest profile)
     {
         try
@@ -611,8 +634,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
             if (profile is not null)
             {
                 if (profile.Status == EmployeeStatus.Inactive && EndingOwnEmployment(employee, actorId) is { } self) return self;
-                if (!grants.Contains(PermissionKeys.CanViewEmployeePrivateDetails))
-                    EmployeePrivacy.KeepStored(profile, employee, mapper);
+                EmployeePrivacy.KeepStored(profile, employee, mapper, EmployeePrivacy.Editable(grants));
                 mapper.Map(profile, employee);
                 if (EmploymentStatus.Apply(employee, profile, DateTime.UtcNow) is { } invalid) return invalid;
             }

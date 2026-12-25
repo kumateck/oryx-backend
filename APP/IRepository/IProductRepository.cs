@@ -27,6 +27,8 @@ public interface IProductRepository
     Task<Result> DeleteProduct(Guid productId, Guid userId);
     Task<Result<ProductBillOfMaterialDto>> GetBillOfMaterialByProductId(Guid productId);
     Task<Result> CreateRoute(List<CreateRouteRequest> request, Guid productId, Guid userId, string permissionContext = null);
+    Task<Result<List<ProcedureAtrMatchDto>>> GetProcedureAtrMatches(Guid productId, List<Guid> sourceArdIds);
+    Task<Result> RequestProcedureAtr(RequestProcedureAtrRequest request, Guid productId, Guid userId, string permissionContext = null);
     Task<Result<RouteDto>> GetRoute(Guid routeId);
     Task<Result<IEnumerable<RouteDto>>> GetRoutes(Guid productId);
     Task<Result> DeleteRoute(Guid routeId, Guid userId);

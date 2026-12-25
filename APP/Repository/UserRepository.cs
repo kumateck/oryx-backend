@@ -199,77 +199,90 @@ public class UserRepository(ApplicationDbContext context, UserManager<User> user
         return mapper.Map<List<UserWithRoleDto>>(usersInThisRole);
     }
 
-    public async Task<Result> UpdateUser(UpdateUserRequest request, Guid id, Guid userId)
-    {
-        var actor = await CurrentPermissionSet.Load(context, userId);
-        if (AccessGuard.Missing(actor, PermissionKeys.CanEditUser, "edit users") is { } cannotEdit) return cannotEdit;
-        if (!string.IsNullOrEmpty(request.RoleName))
-        {
-            if (AccessGuard.Missing(actor, PermissionKeys.CanAssignUserRole, "change a user's role") is { } cannotAssign) return cannotAssign;
-            if (AccessGuard.Self(userId, id, "change the role") is { } self) return self;
-            var roleIds = await context.Roles.Where(item => item.Name == request.RoleName).Select(item => item.Id).ToListAsync();
-            if (roleIds.Count == 0) return Error.Validation("Role.Name", $"Could not find role {request.RoleName}");
-            if (await AccessGuard.RoleAssignment(context, actor, roleIds, userId) is { } escalation) return escalation;
-        }
-        var user = await context.Users.FirstOrDefaultAsync(item => item.Id == id);
-        if (user != null)
-        {
-            user.FirstName = request.FirstName;
-            user.LastName = request.LastName;
-            user.DateOfBirth = request.DateOfBirth;
-            user.PhoneNumber = request.PhoneNumber;
-            user.DepartmentId = request.DepartmentId;
-            user.LastUpdatedById = userId;
-            user.UpdatedAt = DateTime.UtcNow;
-
-            context.Users.Update(user);
-            await context.SaveChangesAsync();
-
-            if (!string.IsNullOrEmpty(request.Avatar))
-            {
-                var image = request.Avatar.ConvertFromBase64();
-                var reference = $"{user.Id}.{image.FileName.Split(".").Last()}";
-                await blobStorage.UploadBlobAsync("avatar", image, reference, user.Avatar);
-
-                user.Avatar = reference;
-                context.Users.Update(user);
-                await context.SaveChangesAsync();
-            }
-
-            if (!string.IsNullOrEmpty(request.RoleName))
-            {
-                var existingRoles = await userManager.GetRolesAsync(user);
-                await userManager.RemoveFromRolesAsync(user, existingRoles);
-                await userManager.AddToRoleAsync(user, request.RoleName);
-                await context.SaveChangesAsync();
-            }
-        }
-        return Result.Success();
-    }
+    public Task<Result> UpdateUser(UpdateUserRequest request, Guid id, Guid userId) =>
+        SaveUserChanges(id, userId, request.RoleName, request);
 
     public async Task<Result> UpdateRolesOfUser(UpdateUserRoleRequest request, Guid id, Guid actorId)
     {
         if (request.RoleNames is not { Count: 1 })
             return Error.Validation("RoleNames.Count", "Only one role per user");
-        if (AccessGuard.Self(actorId, id, "change the role") is { } self) return self;
+        if (string.IsNullOrWhiteSpace(request.RoleNames[0]))
+            return Error.Validation("Role.Name", "Select a role.");
+        return await SaveUserChanges(id, actorId, request.RoleNames[0]);
+    }
 
-        var role = await context.Roles.FirstOrDefaultAsync(item => item.Name == request.RoleNames[0]);
-        if (role == null) return Error.Validation("Role.Name",
-            $"Could not find role for {request.RoleNames[0]}");
-        // Checked again here, immediately before the change, from current data.
-        var actor = await CurrentPermissionSet.Load(context, actorId);
-        if (AccessGuard.Missing(actor, PermissionKeys.CanAssignUserRole, "change a user's role") is { } cannotAssign) return cannotAssign;
-        if (await AccessGuard.RoleAssignment(context, actor, [role.Id], actorId) is { } escalation) return escalation;
+    private async Task<Result> SaveUserChanges(Guid id, Guid actorId, string roleName, UpdateUserRequest profile = null)
+    {
+        var assignRole = !string.IsNullOrEmpty(roleName);
+        if (assignRole && AccessGuard.Self(actorId, id, "change the role") is { } self) return self;
 
+        await using var transaction = await context.Database.BeginTransactionAsync();
         var user = await context.Users.FirstOrDefaultAsync(item => item.Id == id);
-        if (user == null)
-            return Error.NotFound("User", $"Could not find user {id}");
-        
-        var existingRoles = await userManager.GetRolesAsync(user);
-        await userManager.RemoveFromRolesAsync(user, existingRoles);
-        await userManager.AddToRoleAsync(user, role.Name ?? "");
-        await context.SaveChangesAsync();
-        return Result.Success();
+        if (user == null) return UserErrors.NotFound(id);
+
+        Guid? roleId = null;
+        List<IdentityUserRole<Guid>> links = [];
+        if (assignRole)
+        {
+            var ids = await context.Roles.Where(role => role.Name == roleName).Select(role => role.Id).Take(2).ToListAsync();
+            if (ids.Count == 0) return Error.Validation("Role.Name", $"Could not find role {roleName}");
+            if (ids.Count > 1) return Error.Conflict("Role.Name", "More than one role has this name.");
+            roleId = ids[0];
+            links = await context.UserRoles.Where(link => link.UserId == id).ToListAsync();
+        }
+
+        async Task<Error> CheckAccess()
+        {
+            var actor = await CurrentPermissionSet.Load(context, actorId);
+            if (profile != null && AccessGuard.Missing(actor, PermissionKeys.CanEditUser, "edit users") is { } cannotEdit) return cannotEdit;
+            if (roleId is not { } selected) return null;
+            return AccessGuard.Missing(actor, PermissionKeys.CanAssignUserRole, "change a user's role")
+                ?? await AccessGuard.RoleAssignment(context, actor, [selected], actorId);
+        }
+
+        var avatar = user.Avatar;
+        if (!string.IsNullOrEmpty(profile?.Avatar))
+        {
+            if (await CheckAccess() is { } denied) return denied;
+            var image = profile.Avatar.ConvertFromBase64();
+            var reference = $"{user.Id}.{image.FileName.Split(".").Last()}";
+            var upload = await blobStorage.UploadBlobAsync("avatar", image, reference, user.Avatar);
+            if (upload.IsFailure) return upload;
+            avatar = reference;
+        }
+
+        if (await CheckAccess() is { } refused) return refused;
+        if (profile != null)
+        {
+            user.Avatar = avatar;
+            user.FirstName = profile.FirstName;
+            user.LastName = profile.LastName;
+            user.DateOfBirth = profile.DateOfBirth;
+            user.PhoneNumber = profile.PhoneNumber;
+            user.DepartmentId = profile.DepartmentId;
+        }
+
+        if (roleId is { } selected)
+        {
+            // Legacy roles can have mixed-case NormalizedName values. Use the exact ID we authorized.
+            context.UserRoles.RemoveRange(links.Where(link => link.RoleId != selected));
+            if (!links.Any(link => link.RoleId == selected))
+                context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = id, RoleId = selected });
+            user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        }
+
+        user.LastUpdatedById = actorId;
+        user.UpdatedAt = DateTime.UtcNow;
+        try
+        {
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return Result.Success();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Error.Conflict("User.Changed", "This account changed while you were editing it. Refresh and try again.");
+        }
     }
 
     public async Task<Result> DeleteUser(Guid id, Guid userId)
@@ -368,7 +381,6 @@ public class UserRepository(ApplicationDbContext context, UserManager<User> user
         context.Users.Update(user);
         await context.SaveChangesAsync();
 
-        // Invalidate the cache for this token to force reload in JwtMiddleware
         cache.Remove(token);
 
         return Result.Success();

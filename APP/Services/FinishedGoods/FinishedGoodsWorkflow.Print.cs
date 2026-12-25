@@ -8,6 +8,7 @@ public sealed partial class FinishedGoodsWorkflow
 {
     public async Task<Result<FinishedGoodsWaybillPrintDto>> WaybillPrint(Guid id)
     {
+        using var allProducts = db.SeeProductsOfAllDepartments();
         var documents = await Documents(id);
         if (documents.IsFailure) return documents.Error;
         if (!documents.Value.WaybillId.HasValue) return Error.NotFound("FinishedGoods.Waybill", "Waybill not found.");
@@ -34,6 +35,7 @@ public sealed partial class FinishedGoodsWorkflow
     }
     public async Task<List<FinishedGoodsBatchOptionDto>> ReplacementOrders(Guid id, Guid invoiceId, string search)
     {
+        using var allProducts = db.SeeProductsOfAllDepartments();
         var recall = await db.FinishedGoodsRecalls.Where(r => r.Id == id).Select(r => new { r.BatchManufacturingRecordId, ProductId = r.BatchManufacturingRecord.ProductionScheduleProduct.ProductId }).SingleOrDefaultAsync();
         if (recall is null) return [];
         var customer = await db.Invoices.Where(i => i.Id == invoiceId && !i.Voided && i.ProformaInvoice.AllocateProductionOrder.Products.Any(p => p.FulfilledQuantities.Any(q => q.FinishedGoodsTransferNote.BatchManufacturingRecordId == recall.BatchManufacturingRecordId)))

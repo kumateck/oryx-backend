@@ -14,7 +14,7 @@ namespace APP.Tests.Repository;
 public class PaymentApprovalQueueTests
 {
     [Fact]
-    public async Task Queue_ReturnsOnlyActiveAssignedPendingPaymentsFromOtherRecorders()
+    public async Task Queue_ReturnsActiveAssignedPendingPayments_IncludingTheRecordersOwn()
     {
         await using var context = CreateContext();
         var approverId = Guid.NewGuid();
@@ -22,6 +22,7 @@ public class PaymentApprovalQueueTests
         var currency = new Currency { Id = Guid.NewGuid(), Name = "Cedi" };
         context.Currencies.Add(currency);
         context.Users.Add(new User { Id = approverId });
+        context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = approverId, RoleId = roleId });
         context.Roles.Add(new Role { Id = roleId, Name = "Finance approver" });
         AddPayment(context, currency.Id, Guid.NewGuid(), approverId, null, true, "USER-ACTIVE");
         AddPayment(context, currency.Id, Guid.NewGuid(), null, roleId, true, "ROLE-ACTIVE");
@@ -43,7 +44,7 @@ public class PaymentApprovalQueueTests
 
         var results = await PaymentApprovalQueue.GetAsync(context, approverId, [roleId]);
 
-        Assert.Equal(["ROLE-ACTIVE", "USER-ACTIVE"], results.Select(item => item.Reference).Order());
+        Assert.Equal(["OWN", "ROLE-ACTIVE", "USER-ACTIVE"], results.Select(item => item.Reference).Order());
     }
 
     private static void AddPayment(

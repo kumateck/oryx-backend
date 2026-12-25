@@ -45,6 +45,16 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     needs: build
+    outputs:
+      pending: ${{ steps.pending.outputs.pending }}
+    # Keep compiling the EF migration history within the runner's memory, as demo.Dockerfile does.
+    # MSBuild reads the last two as properties, so dotnet test and dotnet ef build the same way.
+    env:
+      DOTNET_gcServer: "0"
+      DOTNET_gcConcurrent: "0"
+      DOTNET_GCConserveMemory: "5"
+      UseSharedCompilation: "false"
+      RunAnalyzers: "false"
 
     services:
       migration-postgres:
@@ -64,6 +74,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.5.4
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Check for pending migrations
+        id: pending
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: bash .github/scripts/pending-migrations.sh entrancedb
 
       - name: Add compiler swap space
         run: bash .github/scripts/add-demo-compiler-swap.sh
@@ -90,6 +115,7 @@ jobs:
           --verbosity minimal
 
       - name: Generate idempotent migration script
+        if: steps.pending.outputs.pending == 'true'
         run: |
           dotnet ef migrations script --idempotent \
             --project INFRASTRUCTURE/INFRASTRUCTURE.csproj \
@@ -97,6 +123,7 @@ jobs:
             -o migration.sql
 
       - name: Upload migration script
+        if: steps.pending.outputs.pending == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: migration-script
@@ -109,6 +136,7 @@ jobs:
 
     steps:
       - name: Download migration script
+        if: needs.migrate.outputs.pending == 'true'
         uses: actions/download-artifact@v4
         with:
           name: migration-script
@@ -122,11 +150,13 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
       - name: Copy migration script to server
+        if: needs.migrate.outputs.pending == 'true'
         run: |
           scp -o StrictHostKeyChecking=no -P "${{ secrets.SSH_PORT }}" migration.sql \
             "${{ secrets.SSH_USERNAME }}"@"${{ secrets.SSH_HOST }}":/tmp/migration_${{ github.run_id }}.sql
 
       - name: Apply database migration
+        if: needs.migrate.outputs.pending == 'true'
         run: |
           ssh -o StrictHostKeyChecking=no "${{ secrets.SSH_USERNAME }}"@"${{ secrets.SSH_HOST }}" -p "${{ secrets.SSH_PORT }}" << EOF
             set -e

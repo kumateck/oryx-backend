@@ -112,6 +112,8 @@ public static partial class ErrorLogRequestSnapshot
     {
         try
         {
+            if (ActivityLogContent.IsBank(request.Path)) return ActivityLogContent.BankBody;
+            if (ActivityLogContent.IsEhs(request.Path)) return ActivityLogContent.EhsBody;
             if (!request.Body.CanSeek || request.ContentLength is 0 || !IsText(request.ContentType)) return null;
             request.Body.Position = 0;
             using var reader = new StreamReader(request.Body, Encoding.UTF8, false, 4096, leaveOpen: true);

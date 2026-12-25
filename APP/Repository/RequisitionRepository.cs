@@ -167,6 +167,18 @@ public class RequisitionRepository(
                 request.ProductionScheduleProductId.Value, rawItems.Count > 0, packageItems.Count > 0);
             if (allowed.IsFailure) return allowed;
 
+            // Raise nothing that nobody could approve: checked for both kinds before either requisition is created.
+            if (rawItems.Count > 0)
+            {
+                var reach = await StockRequisitionApproverReach.Check(context, "RawStockRequisition", "raw material requisition", department.Id);
+                if (reach.IsFailure) return reach;
+            }
+            if (packageItems.Count > 0)
+            {
+                var reach = await StockRequisitionApproverReach.Check(context, "PackageStockRequisition", "packaging requisition", department.Id);
+                if (reach.IsFailure) return reach;
+            }
+
             var packagingReady = await ProductionPackagingFirstRequest.Prepare(context, request.ProductionScheduleProductId.Value,
                 request.ProductionActivityStepId.Value, userId, packageItems);
             if (packagingReady.IsFailure) return packagingReady;
@@ -956,7 +968,7 @@ public class RequisitionRepository(
         {
             var shelf = shelfMaterialBatches.SingleOrDefault(item => item.MaterialBatchId == reservation.MaterialBatchId
                 && item.WarehouseLocationShelfId == reservation.WarehouseLocationShelfId);
-            if (shelf is null || shelf.UoMId != reservation.UoMId || shelf.Quantity < reservation.Quantity
+            if (shelf is null || shelf.UoMId != reservation.UoMId || !StockIssueQuantityValidator.ShelfCovers(shelf.Quantity, reservation.Quantity)
                 || reservation.MaterialBatch.Status != BatchStatus.Available
                 || MaterialValidity.IsExpired(reservation.MaterialBatch, DateTime.UtcNow))
                 return Error.Conflict("Stock.AllocationChanged", "An allocated shelf, batch status, expiry or quantity changed. Reconcile allocations before issuing.");
@@ -979,7 +991,7 @@ public class RequisitionRepository(
                 .GetValueOrDefault(reservedBatch.Key.MaterialBatchId, [])
                 .Where(shelf => shelf.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.WarehouseId == sourceWarehouseId)
                 .Sum(shelf => shelf.Quantity);
-            if (availableOnShelf < reservedBatch.Sum(reservation => reservation.Quantity))
+            if (!StockIssueQuantityValidator.ShelfCovers(availableOnShelf, reservedBatch.Sum(reservation => reservation.Quantity)))
                 return Error.Validation(
                     "Stock.InsufficientShelfQuantity",
                     $"The source shelf no longer has the reserved quantity for {reservedBatch.First().MaterialBatch.BatchNumber}."
@@ -1962,12 +1974,16 @@ public class RequisitionRepository(
             ? query.Where(s => s.SentQuotationRequestAt != null)
             : query.Where(s => s.SentQuotationRequestAt == null);
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        var requests = await PaginationHelper.GetPaginatedResultAsync(
             query,
             page,
             pageSize,
             mapper.Map<SupplierQuotationRequest>
         );
+        var rows = requests.Data.ToList();
+        await ApprovedDefaultManufacturers.Apply(context, mapper, rows);
+        requests.Data = rows;
+        return requests;
     }
 
     public async Task<Result<SupplierQuotationRequest>> GetSuppliersWithSourceRequisitionItems(
@@ -1997,10 +2013,12 @@ public class RequisitionRepository(
             );
         }
 
-        return mapper.Map<SupplierQuotationRequest>(query);
+        var request = mapper.Map<SupplierQuotationRequest>(query);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [request]);
+        return request;
     }
 
-    public async Task<Result> SendQuotationToSupplier(Guid supplierId)
+    public async Task<Result> SendQuotationToSupplier(Guid supplierId, bool sendEmail = true)
     {
         var sourceRequisition = await context
             .SourceRequisitions.AsSplitQuery()
@@ -2034,6 +2052,7 @@ public class RequisitionRepository(
         }
 
         var supplierQuotationDto = mapper.Map<SupplierQuotationRequest>(sourceRequisition);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [supplierQuotationDto]);
 
         var sourceRequisitionDto = mapper.Map<SourceRequisitionDto>(sourceRequisition);
 
@@ -2050,13 +2069,14 @@ public class RequisitionRepository(
 
         try
         {
-            emailService.SendMail(
-                supplierQuotationDto.Supplier.Name,
-                supplierQuotationDto.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    supplierQuotationDto.Supplier.Name,
+                    supplierQuotationDto.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {
@@ -2105,6 +2125,8 @@ public class RequisitionRepository(
             .Include(s => s.Items)
                 .ThenInclude(s => s.UoM)
             .Include(s => s.Supplier)
+                .ThenInclude(s => s.AssociatedManufacturers)
+                    .ThenInclude(m => m.Manufacturer)
             .Where(s => s.Supplier.Type == supplierType)
             .AsQueryable();
 
@@ -2112,12 +2134,16 @@ public class RequisitionRepository(
             ? query.Where(s => s.ReceivedQuotation)
             : query.Where(s => !s.ReceivedQuotation);
 
-        return await PaginationHelper.GetPaginatedResultAsync(
+        var quotations = await PaginationHelper.GetPaginatedResultAsync(
             supplierQuotations,
             page,
             pageSize,
             mapper.Map<SupplierQuotationDto>
         );
+        var rows = quotations.Data.ToList();
+        await ApprovedDefaultManufacturers.Apply(context, mapper, rows);
+        quotations.Data = rows;
+        return quotations;
     }
 
     public async Task<Result<SupplierQuotationDto>> GetSupplierQuotation(Guid supplierQuotationId)
@@ -2141,7 +2167,9 @@ public class RequisitionRepository(
             );
         }
 
-        return mapper.Map<SupplierQuotationDto>(supplierQuotation);
+        var quotation = mapper.Map<SupplierQuotationDto>(supplierQuotation);
+        await ApprovedDefaultManufacturers.Apply(context, mapper, [quotation]);
+        return quotation;
     }
 
     public Task<Result> ReceiveQuotationFromSupplier(
@@ -2171,6 +2199,7 @@ public class RequisitionRepository(
                 && s.SupplierQuotation.Supplier.Type == supplierType
             )
             .ToListAsync();
+        var defaults = await ApprovedDefaultManufacturers.Load(context, sourceRequisitionItemSuppliers.Select(s => (Guid?)s.MaterialId));
 
         return sourceRequisitionItemSuppliers
             .GroupBy(s => new { s.Material, s.UoM })
@@ -2187,10 +2216,12 @@ public class RequisitionRepository(
                         SourceRequisition = mapper.Map<CollectionItemDto>(
                             s.SupplierQuotation.SourceRequisition
                         ),
+                        // A supplier may have no default manufacturer for the material; its price is still compared.
                         DefaultManufacturer = mapper.Map<ManufacturerListDto>(
-                            s.SupplierQuotation.Supplier.AssociatedManufacturers.First(m =>
-                                m.MaterialId == item.Key.Material.Id && m.Default
-                            ).Manufacturer
+                            defaults.For(s.SupplierQuotation.SupplierId, s.MaterialId)
+                            ?? s.SupplierQuotation.Supplier.AssociatedManufacturers.FirstOrDefault(m =>
+                                m.MaterialId == s.MaterialId && m.Default
+                            )?.Manufacturer
                         ),
                         Status = s.Status,
                         Price = s.QuotedPrice,

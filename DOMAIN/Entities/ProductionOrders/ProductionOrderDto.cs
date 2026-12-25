@@ -72,6 +72,14 @@ public class AllocateProductionOrderRequest
     public string FefoExceptionReason { get; set; }
 
     public Guid ProductionOrderId { get; set; }
+    /// <summary>The department whose products the list holds. Every product must be of this department.</summary>
+    public Guid? DepartmentId { get; set; }
+    /// <summary>The customer request (CPO) being fulfilled; it must be the order's request for the department.</summary>
+    public Guid? DepartmentProductionOrderId { get; set; }
+    public DateTime? PackingDate { get; set; }
+    public string Notes { get; set; }
+    /// <summary>True for Submit to Costing; false saves a draft.</summary>
+    public bool Submit { get; set; }
     public List<AllocateProductionOrderProductRequest> Products { get; set; } = [];
 }
 
@@ -99,6 +107,8 @@ public class AllocateProductQuantityRequest
 
 public class AllocateProductionOrderDto
 {
+    /// <summary>The packing list's code (PL Ref).</summary>
+    public string Code { get; set; }
     public DateTime? ApprovalRejectedAt { get; set; }
     public string FefoExceptionReason { get; set; }
 
@@ -130,6 +140,28 @@ public class AllocateProductionOrderDto
     public DateTime CreatedAt { get; set; }
     public bool HasInvoice { get; set; }
     public bool HasWayBill { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public string CancellationReason { get; set; }
+    public DateTime? RevisionRequiredAt { get; set; }
+    public Guid? RevisionRequiredByQuotationId { get; set; }
+    public string RevisionRequiredReason { get; set; }
+    public DateTime? RevisedAt { get; set; }
+    public Guid? RevisionOfId { get; set; }
+    public int RevisionNumber { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public string DepartmentName { get; set; }
+    public Guid? DepartmentProductionOrderId { get; set; }
+    /// <summary>The customer request's code (CPO-001).</summary>
+    public string DepartmentProductionOrderCode { get; set; }
+    public DateTime? PackingDate { get; set; }
+    public string Notes { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    /// <summary>Packs on every line.</summary>
+    public decimal TotalPacks { get; set; }
+    /// <summary>The live commercial transaction holding the list (Costed), if any.</summary>
+    public string CommercialTransactionCode { get; set; }
+    /// <summary>The customer's PO is matched, so the list can no longer be edited. Before that an edit makes Costing cost it again.</summary>
+    public bool CustomerPoMatched { get; set; }
 }
 
 public class AllocateProductionOrderProductDto

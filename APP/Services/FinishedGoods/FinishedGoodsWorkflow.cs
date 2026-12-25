@@ -10,7 +10,7 @@ using SHARED;
 
 namespace APP.Services.FinishedGoods;
 
-public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.IRepository.IApprovalRepository approvals = null)
+public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.IRepository.IApprovalRepository approvals = null, APP.Services.FinanceLedger.IDeliveryCredit credit = null)
 {
     private Task<Result> Write(string key, Func<Task<Result>> action) => FinishedGoodsStock.Write(db, key, null, action);
     private async Task<Result> Save(string key)
@@ -30,6 +30,8 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         if (allocation is null) return Error.NotFound("FinishedGoods.Allocation", "Packing list not found.");
         if (allocation.ProductionOrder?.Customer is null) return Error.Validation("FinishedGoods.Customer", "The customer record must be active before this consignment progresses.");
         if (allocation.CancelledAt.HasValue) return Error.Validation("FinishedGoods.Cancelled", "This packing list has been cancelled.");
+        if (allocation.RevisionRequiredAt.HasValue)
+            return Error.Validation("FinishedGoods.RevisionRequired", "The customer's order changed. Revise this packing list before it goes any further.");
         var gate = allocation.EnsureApprovedForProgression("Packing list");
         if (gate.IsFailure) return gate.Error;
         if (allocation.Products.Count == 0 || allocation.Products.Any(p => p.FulfilledQuantities.Count == 0))
@@ -134,7 +136,14 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         return await Save(PermissionKeys.CanClearFinishedGoodsDispatch);
     });
 
-    public Task<Result> Dispatch(Guid id, DispatchFinishedGoodsRequest request) => Write(PermissionKeys.CanDispatchFinishedGoods, async () =>
+    public async Task<Result> Dispatch(Guid id, DispatchFinishedGoodsRequest request)
+    {
+        // Only a company that chose to stop deliveries of customers on hold can refuse here.
+        if (credit is not null && await credit.Refused(DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind.PackingList, id) is { } held) return held;
+        return await Leave(id, request);
+    }
+
+    private Task<Result> Leave(Guid id, DispatchFinishedGoodsRequest request) => Write(PermissionKeys.CanDispatchFinishedGoods, async () =>
     {
         var allocation = await Allocation(id); var problem = Ready(allocation); if (problem is not null) return problem;
         if (!allocation.LoadedAt.HasValue || !allocation.CommercialClearedAt.HasValue || !allocation.CostingConfirmedAt.HasValue)

@@ -14,6 +14,9 @@ public class OpeningBalancePermissionTests
         Assert.Equal(PermissionKeys.CanViewOpeningBalances, Assert.Single(typeof(StockMigrationController).GetCustomAttributes<AuthorizeAttribute>()).Policy);
         var actions = new Dictionary<string, string>
         {
+            [nameof(StockMigrationController.Get)] = PermissionKeys.CanViewOpeningBalances,
+            [nameof(StockMigrationController.GetLines)] = PermissionKeys.CanViewOpeningBalances,
+            [nameof(StockMigrationController.Comparison)] = PermissionKeys.CanViewOpeningBalances,
             [nameof(StockMigrationController.Upload)] = PermissionKeys.CanUploadOpeningBalances,
             [nameof(StockMigrationController.UpdateLine)] = PermissionKeys.CanCorrectOpeningBalances,
             [nameof(StockMigrationController.BulkUpdate)] = PermissionKeys.CanCorrectOpeningBalances,
@@ -25,6 +28,7 @@ public class OpeningBalancePermissionTests
         foreach (var (name, permission) in actions)
         {
             var method = typeof(StockMigrationController).GetMethod(name) ?? throw new InvalidOperationException(name);
+            Assert.Empty(method.GetCustomAttributes<AllowAnonymousAttribute>());
             Assert.Equal(permission, Assert.Single(method.GetCustomAttributes<AuthorizeAttribute>()).Policy);
         }
         var keys = actions.Values.Append(PermissionKeys.CanViewOpeningBalances).Distinct();

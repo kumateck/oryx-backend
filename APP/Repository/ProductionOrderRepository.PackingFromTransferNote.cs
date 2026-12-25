@@ -59,6 +59,15 @@ public partial class ProductionOrderRepository
             .OrderBy(order => order.PromisedDeliveryDate ?? DateTime.MaxValue).ThenBy(order => order.CreatedAt)
             .ToListAsync();
 
+        // Each list is of the product's department and, when the customer's request exists there, fulfils it.
+        var departmentId = await context.Products.IgnoreQueryFilters().Where(product => product.Id == productId)
+            .Select(product => product.DepartmentId).FirstOrDefaultAsync();
+        var orderIds = orders.Select(order => order.Id).ToList();
+        var requests = await context.DepartmentProductionOrderDemands.AsNoTracking()
+            .Where(demand => orderIds.Contains(demand.ProductionOrderId) && demand.ProductId == productId && demand.ProductPackingId == packingId
+                && demand.DepartmentProductionOrder.DeletedAt == null && demand.DepartmentProductionOrder.DepartmentId == departmentId)
+            .Select(demand => new { demand.ProductionOrderId, demand.DepartmentProductionOrderId }).ToListAsync();
+
         var created = new List<Guid>();
         foreach (var order in orders)
         {
@@ -71,6 +80,10 @@ public partial class ProductionOrderRepository
             var allocation = await CreateProductOrderAllocationCore(new AllocateProductionOrderRequest
             {
                 ProductionOrderId = order.Id,
+                DepartmentId = departmentId,
+                DepartmentProductionOrderId = requests.FirstOrDefault(item => item.ProductionOrderId == order.Id)?.DepartmentProductionOrderId,
+                // Nothing is chosen by hand, so the list goes straight to Costing instead of waiting as a draft.
+                Submit = true,
                 FefoExceptionReason = request?.FefoExceptionReason,
                 Products =
                 [

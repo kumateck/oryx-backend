@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Utils;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Forms;
@@ -8,16 +9,20 @@ using DOMAIN.Entities.LeaveTypes;
 using DOMAIN.Entities.Materials;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.OvertimeRequests;
+using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Procurement.Suppliers;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.ProductionSchedules;
 using DOMAIN.Entities.ProformaInvoices;
 using DOMAIN.Entities.PurchaseOrders;
+using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Shipments;
 using DOMAIN.Entities.StaffRequisitions;
 using DOMAIN.Entities.StockAdjustments;
+using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using INFRASTRUCTURE.Migrations;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -712,6 +717,11 @@ public class ApprovalAutomaticPolicyTests
         await using var context = CreateContext();
         var requiredRole = Guid.NewGuid();
         var optionalRole = Guid.NewGuid();
+        var requiredReviewer = new User { Id = Guid.NewGuid(), UserName = "required-reviewer" };
+        var optionalReviewer = new User { Id = Guid.NewGuid(), UserName = "optional-reviewer" };
+        context.AddRange(requiredReviewer, optionalReviewer);
+        GrantResponseApproval(context, requiredRole, 1, requiredReviewer.Id);
+        GrantResponseApproval(context, optionalRole, 2, optionalReviewer.Id);
         var form = new Form { Id = Guid.NewGuid() };
         var response = new Response { Id = Guid.NewGuid(), FormId = form.Id };
         var approval = new Approval
@@ -734,17 +744,17 @@ public class ApprovalAutomaticPolicyTests
         Assert.NotNull(optional.ActivatedAt);
         if (optionalSigns)
         {
-            var optionalDecision = await repository.ApproveItem(nameof(Response), response.Id, Guid.NewGuid(), [optionalRole]);
+            var optionalDecision = await repository.ApproveItem(nameof(Response), response.Id, optionalReviewer.Id, [optionalRole]);
             Assert.True(optionalDecision.IsSuccess, optionalDecision.Error.Description);
             Assert.False(response.Approved);
         }
 
-        var decision = await repository.ApproveItem(nameof(Response), response.Id, Guid.NewGuid(), [requiredRole]);
+        var decision = await repository.ApproveItem(nameof(Response), response.Id, requiredReviewer.Id, [requiredRole]);
         Assert.True(decision.IsSuccess, decision.Error.Description);
         Assert.True(response.Approved);
         Assert.Equal(optionalSigns ? ApprovalStatus.Approved : ApprovalStatus.Pending, optional.Status);
 
-        var lateDecision = await repository.ApproveItem(nameof(Response), response.Id, Guid.NewGuid(), [optionalRole]);
+        var lateDecision = await repository.ApproveItem(nameof(Response), response.Id, optionalReviewer.Id, [optionalRole]);
         Assert.Equal("Response.ApprovalClosed", lateDecision.Error.Code);
         Assert.Equal(optionalSigns ? 2 : 1, context.ApprovalActionLogs.Count());
         var resubmission = await ResponseApprovalSubmission.ValidateAsync(context, response.Id);
@@ -759,6 +769,10 @@ public class ApprovalAutomaticPolicyTests
         await using var context = CreateContext();
         var optionalRole = Guid.NewGuid();
         var requiredRole = Guid.NewGuid();
+        var reviewer = new User { Id = Guid.NewGuid(), UserName = "reviewer" };
+        context.Add(reviewer);
+        GrantResponseApproval(context, requiredRole, 1, reviewer.Id);
+        GrantResponseApproval(context, optionalRole, 2, reviewer.Id);
         var response = new Response { Form = new Form() };
         var approval = new Approval
         {
@@ -774,7 +788,7 @@ public class ApprovalAutomaticPolicyTests
 
         var repository = CreateRepository(context);
         await repository.CreateInitialApprovalsAsync(nameof(Response), response.Id);
-        var decision = await repository.ApproveItem(nameof(Response), response.Id, Guid.NewGuid(), [optionalRole, requiredRole]);
+        var decision = await repository.ApproveItem(nameof(Response), response.Id, reviewer.Id, [optionalRole, requiredRole]);
 
         Assert.True(decision.IsSuccess, decision.Error.Description);
         Assert.True(response.Approved);
@@ -880,6 +894,15 @@ public class ApprovalAutomaticPolicyTests
         Assert.False(result.IsSuccess);
         Assert.Equal("Approval.StageAssignment", Assert.Single(result.Errors).Code);
         Assert.Empty(context.Approvals);
+    }
+
+    private static void GrantResponseApproval(ApplicationDbContext context, Guid role, int claimId, Guid reviewer)
+    {
+        const string permission = PermissionKeys.CanApproveResponse;
+        context.AddRange(new Role { Id = role, Name = $"Reviewer {claimId}" },
+            new IdentityUserRole<Guid> { RoleId = role, UserId = reviewer },
+            new IdentityRoleClaim<Guid> { Id = claimId, RoleId = role, ClaimType = AppConstants.Permission, ClaimValue = permission },
+            new PermissionType { Id = Guid.NewGuid(), RoleClaimId = claimId, Key = permission, Type = "Access" });
     }
 
     private static ApprovalRepository CreateRepository(ApplicationDbContext context) =>

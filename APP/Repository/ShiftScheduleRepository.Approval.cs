@@ -46,7 +46,7 @@ public partial class ShiftScheduleRepository
         {
             Status = schedule.RosterStatus, Version = schedule.RosterVersion, ApprovalRequired = rules.ApprovalRequired && await DirectApprovals.Configured(context, DirectApprovalTypes.Roster), Swaps = rules.Swaps,
             PublishBy = ShiftRoster.Utc(schedule.StartDate).AddDays(-rules.NoticeDays),
-            ApprovalBlock = schedule.RosterStatus == RosterStatus.Submitted && await Planned(id, planner.UserId) ? PreparedIt.Description : null,
+            ApprovalBlock = schedule.RosterStatus == RosterStatus.Submitted && await MustLeaveToOthers(id, planner.UserId) ? PreparedIt.Description : null,
             Conflicts = conflicts, HolidaysRostered = holidays, History = history, Gaps = await Gaps(schedule), StopShortRosters = rules.StopShortRosters,
         };
     }
@@ -96,11 +96,11 @@ public partial class ShiftScheduleRepository
     {
         if (TooLong(request?.Reason) is { } tooLong) return tooLong;
         await using var transaction = await context.Database.BeginTransactionAsync();
-        var opened = await OpenSchedule(id);
+        var opened = await OpenSchedule(id, deciding: true);
         if (opened.IsFailure) return opened.Error;
         var schedule = opened.Value;
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
-        if (await Planned(id, currentUser.UserId)) return PreparedIt;
+        if (await MustLeaveToOthers(id, currentUser.UserId)) return PreparedIt;
         if (await Unready(schedule) is { } unready) return unready;
         var decided = await DirectApprovals.Decide(context, DirectApprovalTypes.Roster, id, currentUser.UserId.GetValueOrDefault(), ApprovalStatus.Approved, request?.Reason);
         if (decided.IsFailure) return decided.Error;
@@ -119,7 +119,7 @@ public partial class ShiftScheduleRepository
     {
         if (NeedsReason(request?.Reason, "Say what should change before it is approved.") is { } missing) return missing;
         await using var transaction = await context.Database.BeginTransactionAsync();
-        var opened = await OpenSchedule(id);
+        var opened = await OpenSchedule(id, deciding: true);
         if (opened.IsFailure) return opened.Error;
         var schedule = opened.Value;
         if (schedule.RosterStatus != RosterStatus.Submitted) return NotSubmitted;
@@ -147,15 +147,21 @@ public partial class ShiftScheduleRepository
     private Task<ShiftPlanner> Planner() => ShiftPlanner.Load(context, currentUser.UserId);
 
     /// <summary>Anyone who put people on the draft, took them off or submitted it took part in preparing it.</summary>
+    /// <summary>Whoever helped prepare a roster approves it only when the workflow's open stage is theirs.</summary>
+    private async Task<bool> MustLeaveToOthers(Guid id, Guid? userId) => await Planned(id, userId)
+        && !(userId is { } person && await DirectApprovals.Named(context, DirectApprovalTypes.Roster, id, person));
+
     private Task<bool> Planned(Guid id, Guid? userId) => context.ShiftRosterEvents.AnyAsync(item => item.ShiftScheduleId == id
         && (item.Kind == RosterEventKind.Planned || item.Kind == RosterEventKind.Submitted) && item.CreatedById == userId);
 
     /// <summary>The schedule under the department's lock, when the signed-in person may work on it and it is still open.</summary>
-    private async Task<Result<ShiftSchedule>> OpenSchedule(Guid id)
+    private async Task<Result<ShiftSchedule>> OpenSchedule(Guid id, bool deciding = false)
     {
         var schedule = await LockSchedule(id);
         if (schedule is null) return ScheduleNotFound;
-        if ((await Planner()).Outside(schedule.DepartmentId) is { } outside) return outside;
+        if ((await Planner()).Outside(schedule.DepartmentId) is { } outside
+            && !(deciding && currentUser.UserId is { } actor
+                && await DirectApprovals.SharedStage(context, DirectApprovalTypes.Roster, id, actor))) return outside;
         return Closed(schedule) is { } closed ? closed : schedule;
     }
 

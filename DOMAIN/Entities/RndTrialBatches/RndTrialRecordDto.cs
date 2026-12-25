@@ -155,6 +155,8 @@ public class RndSignatureDto
     public Guid? RndTestRequestId { get; set; }
     public RndSignatureMeaning Meaning { get; set; }
     public string SignerName { get; set; }
+    /// <summary>The signature the signer saved in their settings, for the printed record.</summary>
+    public string Signature { get; set; }
     public DateTime SignedAt { get; set; }
 }
 

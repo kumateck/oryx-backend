@@ -45,8 +45,10 @@ public sealed class ReportPermissionTests
     [InlineData("purchase-orders", PermissionKeys.CanViewPurchaseOrdersReport)]
     [InlineData("finished-goods-transfer-summary", PermissionKeys.CanViewFinishedGoodsTransferSummaryReport)]
     [InlineData("finished-goods-transfer-detailed", PermissionKeys.CanViewFinishedGoodsTransferDetailReport)]
+    [InlineData("finished-goods-transfers-by-department", PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport)]
     [InlineData("product-stock-detailed", PermissionKeys.CanViewProductStockDetailReport)]
     [InlineData("invoiced-products-summary", PermissionKeys.CanViewInvoicedProductsReport)]
+    [InlineData("customer-invoices", PermissionKeys.CanViewCustomerInvoicesReport)]
     [InlineData("stock-summary-per-store-type", PermissionKeys.CanViewStoreStockReport)]
     [InlineData("vendor-item", PermissionKeys.CanViewVendorItemMappingDetailReport)]
     [InlineData("vendor-item/summary", PermissionKeys.CanViewVendorItemMappingSummaryReport)]
@@ -82,6 +84,7 @@ public sealed class ReportPermissionTests
     [InlineData("hr-kpi/employee-gender-ratio", "CanViewHrDashboard,CanViewHrExecutiveSummary")]
     [InlineData("hr-kpi/employee-headcount", "CanViewHrExecutiveSummary")]
     [InlineData("kpi/fgtn-pending-approval", "CanViewProductionHealthDashboard,CanViewFgtnDashboard")]
+    [InlineData("finished-goods-dashboard", "CanViewFgtnDashboard")]
     [InlineData("product-stock-summary", "CanViewFgtnDashboard,CanViewProductStockSummaryReport")]
     [InlineData("warehouse-kpi/expiry-risk-index", "CanViewWarehouseDashboard,CanViewInventoryCommandCenter")]
     [InlineData("warehouse/slow-moving-inventory", "CanViewInventoryCommandCenter")]
@@ -194,7 +197,7 @@ public sealed class ReportPermissionTests
     public void Every_hub_report_key_is_registered_once_under_reports()
     {
         var catalog = PermissionUtils.GeneratePermissions().ToList();
-        Assert.Equal(45, ReportPermissions.Hub.Count);
+        Assert.Equal(47, ReportPermissions.Hub.Count);
         Assert.Equal(ReportPermissions.Hub.Count, ReportPermissions.Hub.Distinct().Count());
         Assert.All(ReportPermissions.Hub, key =>
             Assert.Equal(PermissionModules.Reports, Assert.Single(catalog, permission => permission.Key == key).Module));
@@ -205,13 +208,17 @@ public sealed class ReportPermissionTests
     {
         var registered = PermissionUtils.GeneratePermissions().Select(permission => permission.Key).ToHashSet();
         // Keys added after the first grant come from their own later migration.
-        var pairs = new[] { typeof(GrantPerReportViewKeys), typeof(GrantProductionMonthlyReportKeys) }
+        var pairs = new[] { typeof(GrantPerReportViewKeys), typeof(GrantProductionMonthlyReportKeys), typeof(GrantTransfersByDepartmentReportKey), typeof(GrantCustomerInvoicesReportKey) }
             .SelectMany(migration => System.Text.RegularExpressions.Regex.Matches(
                 (string)migration.GetField("Pairs", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!,
                 @"\('(\w+)', '(\w+)'\)"))
             .Select(match => (Group: match.Groups[1].Value, Report: match.Groups[2].Value))
             .Concat(GrantAttendanceReportPermissions.Grants.Select(grant => (Group: grant.Existing, grant.Report))).ToList();
-        Assert.Equal(ReportPermissions.Hub.Order(), pairs.Select(pair => pair.Report).Order());
+        // The transfers by department report opens for either of the two transfer reports it sits beside.
+        Assert.Equal(ReportPermissions.Hub.Order(), pairs.Select(pair => pair.Report)
+            .Except([PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport]).Append(PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport).Order());
+        Assert.Equal(2, pairs.Count(pair => pair.Report == PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport));
+        Assert.Equal(pairs.Count - 1, pairs.Select(pair => pair.Report).Distinct().Count());
         Assert.All(pairs, pair => Assert.Contains(pair.Group, registered));
         Assert.Contains((PermissionKeys.CanViewProcurementReport, PermissionKeys.CanViewApprovedManufacturerListReport), pairs);
         Assert.Contains((PermissionKeys.CanViewQcAndQaReport, PermissionKeys.CanViewBmrIssuedReport), pairs);

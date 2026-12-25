@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Customers;
+using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Products;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +90,8 @@ public class ProductionOrderProductQuantity
 
 public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
 {
+    /// <summary>The packing list's own code (PL Ref): PL-yyMMdd-nnn, and a revision keeps it with -R and its number.</summary>
+    [System.ComponentModel.DataAnnotations.StringLength(50)] public string Code { get; set; }
     /// <summary>When its approval was rejected. Empty again once it is sent for approval.</summary>
     public DateTime? ApprovalRejectedAt { get; set; }
     public DateTime? CostingConfirmedAt { get; set; }
@@ -127,6 +130,29 @@ public class AllocateProductionOrder : BaseEntity, IRequireApproval, IRejectable
     public string DeliveryCondition { get; set; }
     public List<FinishedGoodsDeliveryLine> DeliveryLines { get; set; } = [];
 
+    /// <summary>When an approved quotation amendment changed the customer order; the list must be revised before it progresses.</summary>
+    public DateTime? RevisionRequiredAt { get; set; }
+    public Guid? RevisionRequiredByQuotationId { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(500)] public string RevisionRequiredReason { get; set; }
+    /// <summary>When the list was retired for revision (it is also cancelled, its stock released).</summary>
+    public DateTime? RevisedAt { get; set; }
+    public Guid? RevisedById { get; set; }
+    /// <summary>The retired list this one replaces, and its revision number (0 for a first list).</summary>
+    public Guid? RevisionOfId { get; set; }
+    public int RevisionNumber { get; set; }
+
+    /// <summary>The department whose finished goods the list holds; each list is per customer and department.</summary>
+    public Guid? DepartmentId { get; set; }
+    public Department Department { get; set; }
+    /// <summary>The customer request (Customer Production Order, CPO-001) the list fulfils.</summary>
+    public Guid? DepartmentProductionOrderId { get; set; }
+    public DepartmentProductionOrder DepartmentProductionOrder { get; set; }
+    /// <summary>The packing list's date, as entered.</summary>
+    public DateTime? PackingDate { get; set; }
+    [System.ComponentModel.DataAnnotations.StringLength(2000)] public string Notes { get; set; }
+    /// <summary>When it was submitted to Costing. Empty while it is a draft.</summary>
+    public DateTime? SubmittedAt { get; set; }
+    public Guid? SubmittedById { get; set; }
 }
 
 public enum AllocateProductionOrderStatus

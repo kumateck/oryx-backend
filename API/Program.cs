@@ -48,6 +48,10 @@ builder.Logging.AddSimpleConsole(o =>
     o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
 
+builder.Services.Configure<APP.Services.FinanceLedger.FinanceLedgerOptions>(
+    builder.Configuration.GetSection(APP.Services.FinanceLedger.FinanceLedgerOptions.Section));
+builder.Services.AddScoped<API.Controllers.FinanceLedgerSwitchFilter>();
+
 var errorLogOptions = builder.Configuration.GetSection(ErrorLogOptions.Section).Get<ErrorLogOptions>() ?? new ErrorLogOptions();
 const string defaultSentryDsn =
     "https://a2211e70914a3e5d12bfc5840da8fc2f@o4507771832762368.ingest.de.sentry.io/4507771836301392";
@@ -147,7 +151,10 @@ builder
         // Department scope runs first, outside any historical snapshot the history filter opens.
         options.Filters.Add<API.Filters.ReportDepartmentScopeFilter>();
         options.Filters.Add<API.Filters.ReportHistoryFilter>();
+        // Dates in query strings and routes are read as UTC, like those in request bodies.
+        options.ModelBinderProviders.Insert(0, new API.Dates.UtcDateTimeModelBinderProvider());
     })
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new API.Dates.UtcDateTimeJsonConverter()))
     .ConfigureApiBehaviorOptions(options =>
     {
         options.InvalidModelStateResponseFactory = context =>
@@ -222,6 +229,9 @@ ApplicationDbContext.EnforcePriceUoM = builder.Configuration.GetValue(
     "Procurement:EnforcePriceUoM",
     true
 );
+
+// Saves of daily work look for a connected company only while the finance ledger is on.
+ApplicationDbContext.KeepsFinanceDailyFacts = builder.Configuration.GetValue("FinanceLedger:Enabled", false);
 
 builder
     .Services.AddIdentityCore<User>(options =>
@@ -345,8 +355,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseStaticFiles();
-
-app.UseMiddleware<JwtMiddleware>();
 
 app.MapControllers();
 

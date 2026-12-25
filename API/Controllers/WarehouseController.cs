@@ -1061,6 +1061,7 @@ public class WarehouseController(IWarehouseRepository repository) : ControllerBa
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Stock movements of a finished product, newest first, for every batch or for one.</summary>
     [HttpGet("bincardinformation/{productId}/product")]
     [AnyPermission("CanViewApprovedProducts")]
     [Authorize]
@@ -1072,14 +1073,16 @@ public class WarehouseController(IWarehouseRepository repository) : ControllerBa
         [FromRoute] Guid productId,
         [FromQuery] int page,
         [FromQuery] int pageSize,
-        [FromQuery] string searchQuery
+        [FromQuery] string searchQuery,
+        [FromQuery] Guid? batchId
     )
     {
         var result = await repository.GetProductBinCardInformation(
             page,
             pageSize,
             searchQuery,
-            productId
+            productId,
+            batchId
         );
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }

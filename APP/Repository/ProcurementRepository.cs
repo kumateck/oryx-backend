@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.ApprovedVendorLists;
 using APP.Services.Documents;
 using APP.Extensions;
@@ -1030,7 +1031,8 @@ public class ProcurementRepository(
 
     public async Task<Result> SendPurchaseOrderToSupplier(
         SendPurchaseOrderRequest request,
-        Guid purchaseOrderId
+        Guid purchaseOrderId,
+        bool sendEmail = true
     )
     {
         var purchaseOrder = await context
@@ -1059,13 +1061,14 @@ public class ProcurementRepository(
 
         try
         {
-            emailService.SendMail(
-                purchaseOrder.Supplier.Name,
-                purchaseOrder.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    purchaseOrder.Supplier.Name,
+                    purchaseOrder.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {
@@ -1073,8 +1076,8 @@ public class ProcurementRepository(
             return Error.Validation("Supplier.Quotation", e.Message);
         }
 
-        // Marked sent only once the supplier has been emailed. Until then the order stays on
-        // the Approved purchase orders page.
+        // Marked sent only once the supplier has been emailed, or when the user chose to save without
+        // emailing. Until then the order stays on the Approved purchase orders page.
         purchaseOrder.Status = PurchaseOrderStatus.Completed;
         context.PurchaseOrders.Update(purchaseOrder);
         await context.SaveChangesAsync();
@@ -1082,7 +1085,7 @@ public class ProcurementRepository(
         return Result.Success();
     }
 
-    public async Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId)
+    public async Task<Result> SendProformaInvoiceToSupplier(Guid purchaseOrderId, bool sendEmail = true)
     {
         var purchaseOrder = await context
             .PurchaseOrders.AsSplitQuery()
@@ -1104,13 +1107,14 @@ public class ProcurementRepository(
 
         try
         {
-            emailService.SendMail(
-                purchaseOrder.Supplier.Name,
-                purchaseOrder.Supplier.Email,
-                email.Subject,
-                email.RenderBody(),
-                email.Attachments(pdfService)
-            );
+            if (sendEmail)
+                emailService.SendMail(
+                    purchaseOrder.Supplier.Name,
+                    purchaseOrder.Supplier.Email,
+                    email.Subject,
+                    email.RenderBody(),
+                    email.Attachments(pdfService)
+                );
         }
         catch (Exception e)
         {
@@ -1483,7 +1487,10 @@ public class ProcurementRepository(
             return Error.Validation("BillingSheet.Pending", "Billing sheet is pending approval");
         }
 
-        existingBillingSheet.Charges.AddRange(mapper.Map<List<BillingSheetCharge>>(request));
+        var added = mapper.Map<List<BillingSheetCharge>>(request);
+        foreach (var charge in added)
+            (charge.AddedAt, charge.IsTopUp) = (DateTime.UtcNow, existingBillingSheet.Approved || existingBillingSheet.Status == BillingSheetStatus.Paid);
+        existingBillingSheet.Charges.AddRange(added);
         existingBillingSheet.LastUpdatedById = userId;
         context.BillingSheets.Update(existingBillingSheet);
         await context.SaveChangesAsync();
@@ -1844,6 +1851,7 @@ public class ProcurementRepository(
             ?? [];
 
         await ApplyShipmentInvoiceItemPricing(items);
+        result.Signers = await DocumentSigners.Of(context, shipmentDocument);
 
         return result;
     }
@@ -1965,6 +1973,7 @@ public class ProcurementRepository(
         );
 
         await ApplyShipmentInvoiceItemPricing(result.ShipmentInvoice?.Items ?? []);
+        result.Signers = await DocumentSigners.Of(context, shipmentDocument);
 
         return result;
     }
@@ -2180,6 +2189,7 @@ public class ProcurementRepository(
 
         var result = mapper.Map<ShipmentInvoiceDto>(shipmentInvoice);
         await ApplyShipmentInvoiceItemPricing(result.Items);
+        result.Signers = await DocumentSigners.Of(context, shipmentInvoice);
 
         if (shipmentInvoice.CurrencyId.HasValue)
         {

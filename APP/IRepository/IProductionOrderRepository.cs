@@ -10,8 +10,9 @@ public interface IProductionOrderRepository
     // Production Orders
     Task<Result<Guid>> CreateProductionOrder(CreateProductionOrderRequest request);
     Task<Result<Paginateable<IEnumerable<ProductionOrderDto>>>>
-        GetProductionOrders(int page, int pageSize, string searchQuery, ProductionOrderStatus? status, bool ownDepartment = false);
-    Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id, bool ownDepartment = false);
+        GetProductionOrders(int page, int pageSize, string searchQuery, ProductionOrderStatus? status);
+    Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id);
+    Task<Result<List<Guid>>> GeneratePackingListsFromTransferNote(Guid transferNoteId, GeneratePackingListFromTransferNoteRequest request);
     Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request);
     Task<Result> DeleteProductionOrder(Guid id, Guid userId);
 
@@ -46,10 +47,14 @@ public interface IProductionOrderRepository
     Task<Result> MarkAllocationProductionOrderAsDelivered(Guid id);
 
     Task<Result<Guid>> CreateProductOrderAllocation(AllocateProductionOrderRequest request);
-    Task<Result<List<Guid>>> GeneratePackingListsFromTransferNote(Guid transferNoteId, GeneratePackingListFromTransferNoteRequest request);
     Task<Result> UpdateProductOrderAllocation(Guid id, AllocateProductionOrderRequest request, Guid? actorId = null);
     Task<Result<Paginateable<IEnumerable<AllocateProductionOrderDto>>>> GetProductAllocations(
         bool? onlyApproved, int page,
-        int pageSize, string searchQuery, Guid? productionOrderId);
+        int pageSize, string searchQuery, Guid? productionOrderId, Guid? customerId = null, Guid? departmentId = null);
     Task<Result<AllocateProductionOrderDto>> GetProductAllocation(Guid id);
+    Task<Result<DepartmentProductionOrderSourcesDto>> GetDepartmentOrderSources();
+    Task<Result<List<DepartmentProductionOrderDto>>> PreviewDepartmentOrders(GenerateDepartmentProductionOrdersRequest request);
+    Task<Result<DepartmentProductionOrderGenerationDto>> GenerateDepartmentOrders(GenerateDepartmentProductionOrdersRequest request, Guid userId);
+    Task<Result<Paginateable<IEnumerable<DepartmentProductionOrderListDto>>>> GetDepartmentOrders(int page, int pageSize, string searchQuery, Guid? departmentId, bool? fulfilled);
+    Task<Result<DepartmentProductionOrderDto>> GetDepartmentOrder(Guid id);
 }

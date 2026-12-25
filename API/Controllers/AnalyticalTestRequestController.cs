@@ -42,14 +42,16 @@ public class AnalyticalTestRequestController(IAnalyticalTestRequestRepository re
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string searchQuery = null,
-        [FromQuery] AnalyticalTestStatus? status = null
+        [FromQuery] AnalyticalTestStatus? status = null,
+        [FromQuery] Guid? batchManufacturingRecordId = null
     )
     {
         var result = await repository.GetAnalyticalTestRequests(
             page,
             pageSize,
             searchQuery,
-            status
+            status,
+            batchManufacturingRecordId
         );
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }

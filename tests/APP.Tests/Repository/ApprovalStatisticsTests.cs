@@ -83,6 +83,8 @@ public class ApprovalStatisticsTests
         var reviewer = Guid.NewGuid();
         var role = Guid.NewGuid();
         var other = Guid.NewGuid();
+        db.Roles.Add(new DOMAIN.Entities.Roles.Role { Id = role, Name = "Order approver" });
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = reviewer, RoleId = role });
         ProductionOrder Order(Guid? assignedUser, Guid? assignedRole, bool active = true,
             ApprovalStatus status = ApprovalStatus.Pending, bool deleted = false) => new()
         {

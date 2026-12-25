@@ -1,3 +1,4 @@
+using APP.Services.Reviews;
 using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
 using System.Data;
@@ -1163,7 +1164,9 @@ public class WarehouseRepository(
             );
         }
 
-        return Result.Success(mapper.Map<ChecklistDto>(checklist));
+        var dto = mapper.Map<ChecklistDto>(checklist);
+        dto.Signers = await DocumentSigners.Of(context, checklist);
+        return Result.Success(dto);
     }
 
     public async Task<Result<List<MaterialBatchDto>>> GetMaterialBatchByDistributedMaterials(
@@ -1218,14 +1221,16 @@ public class WarehouseRepository(
         }
 
         var checklistDto = mapper.Map<ChecklistDto>(checklist);
+        checklistDto.Signers = await DocumentSigners.Of(context, checklist);
         return Result.Success(checklistDto);
     }
 
     public async Task<Result<Guid>> CreateGrn(CreateGrnRequest request, List<Guid> materialBatchIds)
     {
-        var grn = mapper.Map<Grn>(request);
-        await context.Grns.AddAsync(grn);
-        await context.SaveChangesAsync();
+        // The GRN and its batches' move to quarantine are saved together or not at all.
+        await using var transaction = context.Database.IsRelational() && context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync()
+            : null;
 
         var materialBatches = await context
             .MaterialBatches.Where(mb => materialBatchIds.Contains(mb.Id))
@@ -1240,6 +1245,10 @@ public class WarehouseRepository(
             );
         }
 
+        var grn = mapper.Map<Grn>(request);
+        await context.Grns.AddAsync(grn);
+        await context.SaveChangesAsync();
+
         foreach (var batch in materialBatches)
         {
             batch.GrnId = grn.Id;
@@ -1251,6 +1260,8 @@ public class WarehouseRepository(
 
         context.MaterialBatches.UpdateRange(materialBatches);
         await context.SaveChangesAsync();
+
+        if (transaction is not null) await transaction.CommitAsync();
 
         return Result.Success(grn.Id);
     }
@@ -1283,8 +1294,9 @@ public class WarehouseRepository(
             return Error.NotFound("Grn.NotFound", "GRN not found");
         }
 
-        var dtos = await MapGrnDtos<GrnDto>([grn]);
-        return dtos.First();
+        var dto = (await MapGrnDtos<GrnDto>([grn])).First();
+        dto.Signers = await DocumentSigners.Of(context, grn);
+        return dto;
     }
 
     public Task<Result<Paginateable<IEnumerable<GrnSummaryDto>>>> GetGrns(
@@ -1551,7 +1563,7 @@ public class WarehouseRepository(
 
     public async Task<
         Result<Paginateable<IEnumerable<ProductBinCardInformationDto>>>
-    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId)
+    > GetProductBinCardInformation(int page, int pageSize, string searchQuery, Guid productId, Guid? batchId = null)
     {
         var query = context
             .ProductBinCardInformation
@@ -1564,13 +1576,15 @@ public class WarehouseRepository(
             .Where(bci =>
                 bci.Batch.ProductionScheduleProduct.ProductId == productId
                 && !bci.DeletedAt.HasValue
+                && (batchId == null || bci.BatchId == batchId)
             )
-            .OrderBy(b => b.CreatedAt)
+            // Newest first: the latest movement carries the balance in stock now.
+            .OrderByDescending(b => b.CreatedAt).ThenByDescending(b => b.Id)
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(searchQuery))
         {
-            query = query.WhereSearch(searchQuery, b => b.Description);
+            query = query.WhereSearch(searchQuery, b => b.Description, b => b.WayBill, b => b.Batch.BatchNumber);
         }
 
         return await PaginationHelper.GetPaginatedResultAsync(
@@ -2083,10 +2097,10 @@ public class WarehouseRepository(
             return Error.Forbidden("Swap.Permission", "You do not have permission to swap this material.");
 
         await context.SwapRequests.AddAsync(swapRequest);
+        var awaitingApproval = await DirectApprovals.AnnounceSubmissions(context, DirectApprovalTypes.BatchSwap, [swapRequest.Id], userId);
         await context.SaveChangesAsync();
 
-        return await DirectApprovals.Configured(context, DirectApprovalTypes.BatchSwap)
-            ? Result.Success() : await ApproveSwap(swapRequest.Id, userId, bySystem: true);
+        return awaitingApproval ? Result.Success() : await ApproveSwap(swapRequest.Id, userId, bySystem: true);
     }
 
     public async Task<Result<Paginateable<IEnumerable<SwapRequestDto>>>> GetSwapRequests(

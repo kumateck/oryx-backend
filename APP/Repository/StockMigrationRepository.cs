@@ -111,6 +111,9 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
         return migrations;
     }
 
+    public Task<bool> AssignedForApproval(Guid id, Guid actor) =>
+        DirectApprovals.SharedStage(context, DirectApprovalTypes.OpeningBalances, id, actor);
+
     public async Task<Guid?> DepartmentOf(Guid id) =>
         await context.StockMigrations.Where(m => m.Id == id).Select(m => (Guid?)m.DepartmentId).FirstOrDefaultAsync();
 
@@ -213,6 +216,8 @@ public partial class StockMigrationRepository(ApplicationDbContext context) : IS
                         SheetExpiryDate = l.SheetExpiryDate,
                         Grn = l.Grn,
                         ArNumber = l.ArNumber,
+                        ManufacturerName = l.ManufacturerName,
+                        SupplierName = l.SupplierName,
                         MaterialCode = l.MaterialCode,
                         MaterialId = l.MaterialId,
                         WarehouseName = l.WarehouseName,

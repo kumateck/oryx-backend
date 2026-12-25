@@ -14,7 +14,7 @@ public class MaterialRetestAcceptanceTests
         var stp = new DOMAIN.Entities.MaterialStandardTestProcedures.MaterialStandardTestProcedure { Id = Guid.NewGuid(), MaterialId = batch.MaterialId, StpNumber = "STP-RT" };
         var form = new DOMAIN.Entities.Forms.Form { Id = Guid.NewGuid(), Name = "Retest worksheet" };
         harness.Db.AddRange(stp, form, new DOMAIN.Entities.MaterialARD.MaterialAnalyticalRawData { Id = Guid.NewGuid(), StpId = stp.Id,
-            FormId = form.Id, SpecNumber = "SPEC-RT", AnalysisType = DOMAIN.Entities.QualityRoutines.AnalysisType.Chemical, IsVerified = true });
+            FormId = form.Id, LegacySpecNumber = "SPEC-RT", AnalysisType = DOMAIN.Entities.QualityRoutines.AnalysisType.Chemical, IsVerified = true });
         await harness.Db.SaveChangesAsync();
     }
 

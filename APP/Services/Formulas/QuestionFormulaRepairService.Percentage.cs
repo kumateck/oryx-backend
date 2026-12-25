@@ -104,7 +104,7 @@ public sealed partial class QuestionFormulaRepairService
                     db.LegacyFormulaConfigurationPins.Add(pin);
                     var evaluation = new LegacyFormulaRepairEvaluation { Id = Guid.NewGuid(), PinId = pin.Id, ActorId = identity.UserId!.Value,
                         InputHash = calculation.InputHash, ResultsJson = calculation.ResultsJson, EngineBuildHash = calculation.EngineBuildHash,
-                        EvidenceJson = calculation.EvidenceJson, EvaluatedAt = now };
+                        EvidenceJson = calculation.EvidenceJson, BasisHash = calculation.BasisHash, EvaluatedAt = now };
                     db.LegacyFormulaRepairEvaluations.Add(evaluation);
                     // A result the analyst's submission had made final stays final with its corrected value.
                     if (candidate.Finalized)
@@ -166,7 +166,8 @@ public sealed partial class QuestionFormulaRepairService
                 .OrderByDescending(item => item.CreatedAt).FirstOrDefault();
             if (answer is null) continue;
             var inputHash = LegacyFormulaConfigurationReader.SafeInputHash(answer.Value);
-            var evaluation = evaluations.FirstOrDefault(item => item.PinId == pin.Id && item.InputHash == inputHash);
+            // The newest result for these readings: a later approved revision may have been calculated after an earlier one.
+            var evaluation = evaluations.Where(item => item.PinId == pin.Id && item.InputHash == inputHash).MaxBy(item => item.EvaluatedAt);
             if (evaluation is null || PercentageFormulaScale.Recorded(evaluation.EvidenceJson)) continue;
             var atr = atrs.Where(item => item.BatchManufacturingRecordId == response.BatchManufacturingRecordId
                     && item.ProductionActivityStepId == response.ProductionActivityStepId)

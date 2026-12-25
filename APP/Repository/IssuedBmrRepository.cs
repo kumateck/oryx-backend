@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Services.Authorization;
 using APP.Utils;
 using DOMAIN.Entities.Products.Production;
@@ -152,6 +153,10 @@ public sealed partial class IssuedBmrRepository(ApplicationDbContext context)
                     .Select(user => user.FirstName + " " + user.LastName).FirstOrDefault(), ReviewedAt = revision.ReviewedAt,
                 ReviewReason = revision.ReviewReason, IsRequester = revision.RequestedById == actor
             }).ToListAsync();
+        // Their own request offers no decision, unless the workflow's open stage is theirs.
+        var named = await DirectApprovals.Named(context, DirectApprovalTypes.BmrChange,
+            revisions.Where(revision => revision.IsRequester && revision.Status == IssuedBmrRevisionStatus.Pending).Select(revision => revision.Id).ToList(), actor);
+        foreach (var revision in revisions.Where(revision => named.Contains(revision.Id))) revision.IsRequester = false;
         var current = await Access(actor, PermissionKeys.CanViewIssuedBmrRecords);
         if (current.IsFailure || current.Value != access.Value) return Error.Forbidden("IssuedBmr.Permission", "Your access changed. Reload this page.");
         return new IssuedBmrHistory { Changes = changes, Revisions = revisions };

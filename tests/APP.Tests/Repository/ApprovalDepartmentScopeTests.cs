@@ -1,7 +1,12 @@
+using System.Security.Claims;
+using API.Authorization;
 using APP.Repository;
+using APP.Services.Approvals;
 using AutoMapper;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Forms;
+using DOMAIN.Entities.FullProcedures;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.ProductionOrders;
 using DOMAIN.Entities.ProductionSchedules;
@@ -13,7 +18,12 @@ using DOMAIN.Entities.Users;
 using DOMAIN.Entities.StockAdjustments;
 using DOMAIN.Entities.Warehouses;
 using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SHARED;
 using SHARED.Services.Identity;
@@ -21,7 +31,7 @@ using Xunit;
 
 namespace APP.Tests.Repository;
 
-/// <summary>An approver in Production can only reach their department's work, and finished goods of their division.</summary>
+/// <summary>Checks department, division and current role boundaries for pending work.</summary>
 public class ApprovalDepartmentScopeTests
 {
     private readonly Department beta = new() { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production, Division = Division.BetaLactam };
@@ -32,7 +42,224 @@ public class ApprovalDepartmentScopeTests
     private readonly Role procurement = new() { Id = Guid.NewGuid(), Name = "Procurement Manager", Type = DepartmentType.NonProduction };
 
     [Fact]
-    public async Task Production_users_only_see_their_departments_approvals_regardless_of_role_assignment()
+    public async Task Existing_role_work_follows_membership_on_the_next_request_with_the_same_sign_in()
+    {
+        await using var db = Context();
+        var reviewer = User(beta);
+        var colleague = User(beta);
+        var author = User(beta);
+        var otherAuthor = User(syrup);
+        var shared = Order(author, role: manager.Id);
+        var personal = Order(author, user: colleague.Id);
+        var outside = Order(otherAuthor, role: manager.Id);
+        var previous = Order(author, role: procurement.Id);
+        db.AddRange(beta, syrup, manager, procurement, reviewer, colleague, author, otherAuthor,
+            shared, personal, outside, previous);
+        db.UserRoles.AddRange(new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = procurement.Id },
+            new IdentityUserRole<Guid> { UserId = colleague.Id, RoleId = manager.Id });
+        await Save(db, (shared, author), (personal, author), (outside, otherAuthor), (previous, author));
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, reviewer.Id.ToString()),
+            new Claim(ClaimTypes.Role, procurement.Name!)
+        ], "Bearer"));
+        await using var services = new ServiceCollection().AddSingleton(db).BuildServiceProvider();
+        var repository = Repository(db);
+        var queue = new ApprovalDelegationService(db);
+
+        async Task<Guid[]> Waiting()
+        {
+            var http = new DefaultHttpContext { RequestServices = services };
+            var validation = new TokenValidatedContext(http,
+                new AuthenticationScheme("Bearer", null, typeof(JwtBearerHandler)), new JwtBearerOptions())
+                { Principal = principal };
+            await ActiveAccount.Require(validation);
+            Assert.Null(validation.Result?.Failure);
+            Assert.Equal(reviewer.Id.ToString(), http.Items["Sub"]);
+            Assert.Equal(beta.Id.ToString(), http.Items["Department"]);
+            var roles = Assert.IsType<List<Guid>>(http.Items["Roles"]);
+            var rows = await queue.Pending(repository, reviewer.Id, roles, nameof(BillingSheet), DateTime.UtcNow);
+            var counts = await queue.Statistics(repository, reviewer.Id, roles, DateTime.UtcNow);
+            Assert.Equal(rows.Count, counts.GetValueOrDefault(nameof(BillingSheet)));
+            return rows.Select(row => row.Entity.Id).ToArray();
+        }
+
+        Assert.Equal(previous.Id, Assert.Single(await Waiting()));
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync(link => link.UserId == reviewer.Id));
+        var membership = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id };
+        db.UserRoles.Add(membership);
+        await db.SaveChangesAsync();
+        Assert.Equal(shared.Id, Assert.Single(await Waiting()));
+        Assert.True(await db.UserRoles.AnyAsync(link => link.UserId == colleague.Id && link.RoleId == manager.Id));
+
+        db.UserRoles.Remove(membership);
+        await db.SaveChangesAsync();
+        Assert.Empty(await Waiting());
+    }
+
+    [Fact]
+    public async Task Pending_work_follows_the_current_role_across_departments_and_divisions_and_revokes_old_decisions()
+    {
+        await using var db = Context();
+        var reviewer = User(beta);
+        var author = User(tablet);
+        var product = Product(Division.NonBetaLactam, tablet);
+        var sheet = Order(author, role: procurement.Id);
+        var localAuthor = User(beta);
+        var local = Order(localAuthor, role: procurement.Id);
+        var personal = Order(author, user: reviewer.Id);
+        var future = Order(author, role: procurement.Id);
+        future.Approvals.Single().ActivatedAt = null;
+        var note = Note(product);
+        note.Approvals.Single().RoleId = procurement.Id;
+        var order = CustomerOrder(product);
+        order.Approvals.Single().RoleId = procurement.Id;
+        var count = FinishedGoodsCount(reviewer, author, note);
+        count.Approvals.Single().UserId = null;
+        count.Approvals.Single().RoleId = procurement.Id;
+        db.AddRange(beta, tablet, manager, procurement, reviewer, author, localAuthor, product, sheet, local, personal, future, note, order, count);
+        await Save(db, (sheet, author), (local, localAuthor), (personal, author), (future, author),
+            (note, author), (order, author), (count, author));
+        var repo = Repository(db);
+        async Task<HashSet<Guid>> Seen() =>
+            (await repo.GetPendingApprovalKeys(reviewer.Id, [procurement.Id])).Select(x => x.Id).ToHashSet();
+
+        Assert.Empty(await Seen());
+        var link = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = procurement.Id };
+        db.UserRoles.Add(link);
+        await db.SaveChangesAsync();
+        Assert.Equal(new HashSet<Guid> { sheet.Id, local.Id, note.Id, order.Id, count.Id }, await Seen());
+        Assert.Equal(2, (await repo.GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, [procurement.Id]))[nameof(BillingSheet)]);
+        Assert.Equal(2, (await repo.GetEntitiesRequiringApproval(reviewer.Id, [procurement.Id], nameof(BillingSheet))).Count);
+
+        db.UserRoles.Remove(link);
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id });
+        await db.SaveChangesAsync();
+        Assert.Empty(await Seen());
+        foreach (var decision in new[] { ApprovalStatus.Approved, ApprovalStatus.Rejected })
+        {
+            var result = await ApprovalDecision.Make(db, nameof(BillingSheet), sheet.Id, reviewer.Id, [procurement.Id], "Reviewed", decision);
+            Assert.Equal("Approval.Unauthorized", result.Error.Code);
+        }
+        Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
+    }
+
+    [Fact]
+    public async Task An_optional_shared_assignment_cannot_sign_a_personal_stage_outside_the_department()
+    {
+        await using var db = Context();
+        var reviewer = User(beta);
+        var author = User(syrup);
+        var sheet = Order(author, user: reviewer.Id);
+        sheet.Approvals.Single().Required = true;
+        sheet.Approvals.Add(new BillingSheetApproval
+        {
+            Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = procurement.Id, Order = 2, ActivatedAt = DateTime.UtcNow
+        });
+        db.AddRange(beta, syrup, procurement, reviewer, author, sheet,
+            new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = procurement.Id });
+        await Save(db, (sheet, author));
+
+        var result = await ApprovalDecision.Make(db, nameof(BillingSheet), sheet.Id, reviewer.Id,
+            [procurement.Id], "Checked", ApprovalStatus.Approved);
+        Assert.True(result.IsSuccess, result.Error.Description);
+        var stages = (await db.BillingSheets.Include(x => x.Approvals).SingleAsync()).Approvals;
+        Assert.Equal(ApprovalStatus.Approved, stages.Single(stage => stage.RoleId == procurement.Id).Status);
+        Assert.Equal(ApprovalStatus.Pending, stages.Single(stage => stage.UserId == reviewer.Id).Status);
+        Assert.Empty(await Repository(db).GetPendingApprovalKeys(reviewer.Id, [procurement.Id]));
+    }
+
+    [Fact]
+    public async Task Template_publication_across_departments_requires_the_actual_publishers_role()
+    {
+        await using var db = Context();
+        var reviewer = User(beta);
+        var author = User(syrup);
+        var area = new TemplateArea { Id = Guid.NewGuid(), OwnerRoleId = manager.Id, Name = "Quality" };
+        var revision = new TemplateQuestionRevision
+        {
+            Id = Guid.NewGuid(), Status = TemplateQuestionRevisionStatus.InReview, ReviewedById = author.Id,
+            TemplateQuestion = new TemplateQuestion { Id = Guid.NewGuid(), TemplateArea = area }
+        };
+        var link = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = procurement.Id };
+        db.AddRange(beta, syrup, reviewer, author, procurement, manager, area, revision, link,
+            new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id });
+        await Save(db, (revision, author));
+        async Task<IReadOnlyList<PendingRevisionApprovalDto>> Waiting() => await PendingRevisionApprovals.GetAsync(
+            db, reviewer.Id, [manager.Id, procurement.Id], new(false, false, false, true, false, false, false),
+            default, "TemplateQuestionRevision");
+        Assert.Empty(await Waiting());
+        db.Add(new TemplateAreaRoleGrant { Id = Guid.NewGuid(), TemplateAreaId = area.Id,
+            RoleId = procurement.Id, AccessLevel = TemplateAreaAccessLevel.Publisher });
+        await db.SaveChangesAsync();
+        Assert.Equal(revision.Id, Assert.Single(await Waiting()).RevisionId);
+        db.Remove(link);
+        await db.SaveChangesAsync();
+        Assert.Empty(await Waiting());
+    }
+
+    [Fact]
+    public async Task Certificate_assigned_to_a_nonproduction_role_reaches_its_members_in_production()
+    {
+        await using var db = Context();
+        var quality = new Department { Id = Guid.NewGuid(), Name = "Quality control", Type = DepartmentType.NonProduction };
+        var signer = new Role { Id = Guid.NewGuid(), Name = "Certificate signers", Type = DepartmentType.NonProduction };
+        var reviewer = User(syrup);
+        var colleague = User(quality);
+        var analyst = User(quality);
+        db.AddRange(quality, syrup, signer, manager, reviewer, colleague, analyst);
+        db.UserRoles.AddRange(new IdentityUserRole<Guid> { UserId = colleague.Id, RoleId = signer.Id },
+            new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id });
+
+        var form = new Form { Id = Guid.NewGuid(), Name = "Test result" };
+        Response Certificate(Guid? role, Guid? person = null) => new()
+        {
+            Id = Guid.NewGuid(), Form = form, FormId = form.Id,
+            Approvals = [new ResponseApproval {
+                Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), RoleId = role, UserId = person,
+                Order = 1, Required = true, ActivatedAt = DateTime.UtcNow
+            }]
+        };
+
+        var shared = Certificate(signer.Id);
+        var personal = Certificate(null, reviewer.Id);
+        var production = Certificate(manager.Id);
+        var own = Certificate(signer.Id);
+        var held = Certificate(signer.Id);
+        held.Approvals[0].ActivatedAt = null;
+        var returned = Certificate(signer.Id);
+        returned.CoaReturnKind = CertificateReturnKind.Review;
+        var stale = Certificate(signer.Id);
+        stale.Approvals.Add(new ResponseApproval {
+            Id = Guid.NewGuid(), ApprovalId = Guid.NewGuid(), ApprovalRound = 2,
+            UserId = reviewer.Id, ActivatedAt = DateTime.UtcNow
+        });
+        db.AddRange(shared, personal, production, own, held, returned, stale);
+        await Save(db, (shared, analyst), (personal, analyst), (production, analyst),
+            (own, reviewer), (held, analyst), (returned, analyst), (stale, analyst));
+
+        var repository = Repository(db);
+        List<Guid> roles = [manager.Id, signer.Id];
+        async Task<List<ApprovalEntity>> Queue() =>
+            await repository.GetEntitiesRequiringApproval(reviewer.Id, roles, nameof(Response));
+
+        // Every one of these follows the role, so nothing shows until the reviewer is a current member, not even their own.
+        Assert.Empty(await Queue());
+        var membership = new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = signer.Id };
+        db.UserRoles.Add(membership);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(new[] { shared.Id, own.Id }.Order(), (await Queue()).Select(item => item.Id).Order());
+        Assert.Equal(2, (await repository.GetStatisticsOfEntitiesRequiringApproval(reviewer.Id, roles))[nameof(Response)]);
+        Assert.Empty(await repository.GetEntitiesRequiringApproval(colleague.Id, [signer.Id], nameof(Response), viewerId: reviewer.Id));
+
+        db.UserRoles.Remove(membership);
+        await db.SaveChangesAsync();
+        Assert.Empty(await Queue());
+    }
+
+    [Fact]
+    public async Task Production_roles_and_unverified_role_ids_do_not_cross_departments()
     {
         await using var db = Context();
         var reviewer = User(beta);
@@ -41,6 +268,7 @@ public class ApprovalDepartmentScopeTests
         var salesAuthor = User(sales);
         var noDepartment = User(null);
         db.AddRange(beta, syrup, sales, manager, procurement, reviewer, betaAuthor, syrupAuthor, salesAuthor, noDepartment);
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = reviewer.Id, RoleId = manager.Id });
         var own = Order(betaAuthor, role: manager.Id);
         var otherDepartment = Order(syrupAuthor, role: manager.Id);
         var namedInOther = Order(syrupAuthor, user: reviewer.Id);
@@ -70,6 +298,7 @@ public class ApprovalDepartmentScopeTests
         var head = User(sales);
         var syrupAuthor = User(syrup);
         db.AddRange(syrup, sales, manager, head, syrupAuthor);
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = head.Id, RoleId = manager.Id });
         var order = Order(syrupAuthor, role: manager.Id);
         db.BillingSheets.Add(order);
         await Save(db, (order, syrupAuthor));
@@ -150,8 +379,9 @@ public class ApprovalDepartmentScopeTests
         using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql("Host=localhost;Database=sql_translation_only;Username=unused").Options, new Actor());
         var user = Guid.NewGuid();
-        var scope = new ApprovalDepartmentScope(Guid.NewGuid());
-        var queries = new PendingApprovalQueries(db, user, [Guid.NewGuid()], scope).Keys().ToList();
+        var scope = new ApprovalDepartmentScope(Guid.NewGuid()) { Division = Division.BetaLactam };
+        var role = Guid.NewGuid();
+        var queries = new PendingApprovalQueries(db, user, [role], scope, sharedRoleIds: [role]).Keys().ToList();
         Assert.Equal(28, queries.Count);
         foreach (var query in queries) Assert.Contains("EXISTS", query.ToQueryString());
         foreach (var query in FinishedGoodsDivision.Queries(db, Division.NonBetaLactam)) Assert.Contains("EXISTS", query.ToQueryString());
@@ -192,6 +422,8 @@ public class ApprovalDepartmentScopeTests
         var betaProduct = Product(Division.BetaLactam, beta);
         var tabletProduct = Product(Division.NonBetaLactam, tablet);
         db.AddRange(beta, syrup, tablet, sales, manager, syrupReviewer, betaReviewer, salesReviewer, author, betaProduct, tabletProduct);
+        foreach (var person in new[] { syrupReviewer, betaReviewer, salesReviewer })
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = person.Id, RoleId = manager.Id });
         var tabletNote = Note(tabletProduct);
         var betaNote = Note(betaProduct);
         var mixedOrder = CustomerOrder(betaProduct, tabletProduct);

@@ -67,8 +67,11 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
             section.AnalysisType == null || section.AnalysisType == request.AnalysisType))
             return Error.Validation("MaterialArd.Worksheet",
                 "The worksheet form has no sections configured for the requested analysis type.");
+        var specification = await ArdSpecificationLink.ForMaterial(context, request.MaterialId);
+        if (specification.IsFailure) return specification.Errors;
         var analyticalRawData = mapper.Map<MaterialAnalyticalRawData>(request);
         analyticalRawData.Id = Guid.NewGuid();
+        analyticalRawData.MaterialSpecificationId = specification.Value;
         var coaItems = CommercialCoaConfiguration.Build(
             form, request.AnalysisType, request.CoaItems,
             materialArdId: analyticalRawData.Id,
@@ -95,12 +98,13 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         var query = context
             .MaterialAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.MaterialSpecification)
             .Include(ad => ad.MaterialStandardTestProcedure)
                 .ThenInclude(ad => ad.Material)
             .Include(ad => ad.Form)
             .Where(ad => ad.MaterialStandardTestProcedure.Material.Kind == materialKind)
             .OrderBy(ad => ad.MaterialStandardTestProcedure.StpNumber)
-            .ThenBy(ad => ad.SpecNumber)
+            .ThenBy(ad => ad.MaterialSpecification.SpecificationNumber)
             .AsQueryable();
 
         if (isVerified.HasValue)
@@ -112,7 +116,7 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         {
             query = query.WhereSearch(
                 searchQuery,
-                ad => ad.SpecNumber,
+                ad => ad.MaterialSpecification.SpecificationNumber,
                 ad => ad.MaterialStandardTestProcedure.StpNumber,
                 ad => ad.MaterialStandardTestProcedure.Material.Name,
                 ad => ad.MaterialStandardTestProcedure.Material.Code
@@ -136,6 +140,7 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         var analyticalRawData = await context
             .MaterialAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.MaterialSpecification)
             .Include(ad => ad.MaterialStandardTestProcedure)
                 .ThenInclude(ad => ad.Material)
             .Include(ad => ad.Form)
@@ -157,6 +162,7 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         var analyticalRawData = await context
             .MaterialAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.MaterialSpecification)
             .Include(ad => ad.MaterialStandardTestProcedure)
                 .ThenInclude(ad => ad.Material)
             .Include(ad => ad.Form)
@@ -189,6 +195,7 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         var analyticalRawData = await context
             .MaterialAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.MaterialSpecification)
             .Include(ad => ad.MaterialStandardTestProcedure)
                 .ThenInclude(ad => ad.Material)
             .Include(ad => ad.Form)
@@ -250,6 +257,7 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         var materialArd = await context
             .MaterialAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.MaterialSpecification)
             .IgnoreQueryFilters()
             .Include(ad => ad.MaterialStandardTestProcedure)
             .Where(ad=>ad.DeletedAt==null)
@@ -273,13 +281,14 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
             WorksheetFormId = worksheet?.FormId,
             MaterialBatch = mapper.Map<MaterialBatchReducedDto>(materialBatch),
             ArNumber = materialSampling?.ArNumber,
-            GrnNumber = materialBatch.Grn.GrnNumber,
-            SpecNumber = materialArd?.SpecNumber ?? materialSpec?.SpecificationNumber,
+            // Migrated opening stock has no receipt note or checklist; it keeps the note number it came with.
+            GrnNumber = materialBatch.Grn is null ? materialBatch.MigrationGrnNumber : materialBatch.Grn.GrnNumber,
+            SpecNumber = materialArd?.MaterialSpecification?.SpecificationNumber ?? materialSpec?.SpecificationNumber,
             StpNumber =
                 materialArd?.MaterialStandardTestProcedure?.StpNumber ?? materialStp?.StpNumber,
             SampledDate = materialSampling?.SampleDate,
-            Supplier = mapper.Map<CollectionItemDto>(checkList.Supplier),
-            Manufacturer = mapper.Map<CollectionItemDto>(checkList.Manufacturer),
+            Supplier = mapper.Map<CollectionItemDto>(checkList?.Supplier),
+            Manufacturer = mapper.Map<CollectionItemDto>(checkList?.Manufacturer),
             SampledBy = mapper.Map<UserDto>(materialSampling?.CreatedBy),
             QuantitySampled = materialSampling?.SampleQuantity ?? 0,
             QuantityReceived = materialBatch.TotalQuantity,
@@ -313,7 +322,11 @@ public class MaterialAnalyticalRawDataRepository(ApplicationDbContext context, I
         if (requiredForm.HasValue && requiredForm != request.FormId)
             return Error.Validation("MaterialArd.MicrobialForm",
                 "A microbial ARD must use the microbial template named on the material's specification.");
+        // The procedure may have changed, so the worksheet follows the specification of the material it now belongs to.
+        var specification = await ArdSpecificationLink.ForMaterial(context, request.MaterialId);
+        if (specification.IsFailure && analyticalRawData.MaterialSpecificationId.HasValue) return specification.Errors;
         mapper.Map(request, analyticalRawData);
+        analyticalRawData.MaterialSpecificationId = specification.IsSuccess ? specification.Value : null;
 
         context.MaterialAnalyticalRawData.Update(analyticalRawData);
         await context.SaveChangesAsync();

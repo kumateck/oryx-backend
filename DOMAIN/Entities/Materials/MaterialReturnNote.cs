@@ -52,6 +52,8 @@ public class MaterialReturnNotePartialReturn : BaseEntity
 
 public class MaterialReturnNoteDto : BaseDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public DateTime ReturnDate { get; set; }
     public string BatchNumber { get; set; }
     public ProductionScheduleProductDto ProductionScheduleProduct { get; set; }

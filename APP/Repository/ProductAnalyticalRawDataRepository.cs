@@ -76,8 +76,11 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
             section.AnalysisType == null || section.AnalysisType == request.AnalysisType))
             return Error.Validation("ProductArd.Worksheet",
                 "The worksheet form has no sections configured for the requested analysis type.");
+        var specification = await ArdSpecificationLink.ForProduct(context, productId, request.Stage);
+        if (specification.IsFailure) return specification.Errors;
         var analyticalRawData = mapper.Map<ProductAnalyticalRawData>(request);
         analyticalRawData.Id = Guid.NewGuid();
+        analyticalRawData.ProductSpecificationId = specification.Value;
         var coaItems = CommercialCoaConfiguration.Build(
             form, request.AnalysisType, request.CoaItems,
             materialArdId: null,
@@ -98,6 +101,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         var query = context
             .ProductAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.ProductSpecification)
             .IgnoreQueryFilters()
             // The list shows each record's template, as the material list does.
             .Include(ad => ad.Form)
@@ -105,7 +109,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
                 .ThenInclude(p => p.Product)
             .Where(ad => !ad.DeletedAt.HasValue)
             .OrderBy(ad => ad.ProductStandardTestProcedure.StpNumber)
-            .ThenBy(ad => ad.SpecNumber)
+            .ThenBy(ad => ad.ProductSpecification.SpecificationNumber)
             .AsQueryable();
 
         if (isVerified.HasValue)
@@ -117,7 +121,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         {
             query = query.WhereSearch(
                 searchQuery,
-                ad => ad.SpecNumber,
+                ad => ad.ProductSpecification.SpecificationNumber,
                 ad => ad.ProductStandardTestProcedure.StpNumber,
                 ad => ad.ProductStandardTestProcedure.Product.Name,
                 ad => ad.ProductStandardTestProcedure.Product.Code
@@ -150,6 +154,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         var analyticalRawData = await context
             .ProductAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.ProductSpecification)
             .IgnoreQueryFilters()
             .Include(ad => ad.Form)
             .Include(ad => ad.ProductStandardTestProcedure)
@@ -182,6 +187,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         var analyticalRawData = await context
             .ProductAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.ProductSpecification)
             .IgnoreQueryFilters()
             .Include(ad => ad.Form)
                 .ThenInclude(f => f.Sections.OrderBy(s => s.Order))
@@ -231,6 +237,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         var productArd = await context
             .ProductAnalyticalRawData.AsSplitQuery()
             .Include(ad => ad.CoaItems)
+            .Include(ad => ad.ProductSpecification)
             .IgnoreQueryFilters()
             .Include(p => p.ProductStandardTestProcedure)
             .Where(p => !p.DeletedAt.HasValue)
@@ -242,6 +249,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
 
         var productSpec = await context.ProductSpecifications
             .IgnoreQueryFilters()
+            .Where(ps => ps.DeletedAt == null && (!testStage.HasValue || ps.TestStage == testStage.Value))
             .FirstOrDefaultAsync(ps => ps.ProductId == bmr.ProductionScheduleProduct.ProductId);
 
         var stps = await context
@@ -254,7 +262,7 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         {
             BatchManufacturingRecord = mapper.Map<BatchManufacturingRecordDto>(bmr),
             ArNumber = atr?.ArNumber,
-            SpecNumber = productArd?.SpecNumber ?? productSpec?.SpecificationNumber,
+            SpecNumber = productArd?.ProductSpecification?.SpecificationNumber ?? productSpec?.SpecificationNumber,
             ProductStandardTestProcedures = mapper.Map<List<ProductStandardTestProcedureDto>>(stps),
             SampledDate = atr?.SampledAt,
             SampledBy = mapper.Map<UserDto>(atr?.SampledBy),
@@ -301,7 +309,11 @@ public class ProductAnalyticalRawDataRepository(ApplicationDbContext context, IM
         if (requiredForm.HasValue && requiredForm != request.FormId)
             return Error.Validation("ProductArd.MicrobialForm",
                 "A microbial ARD must use the microbial template named on the product stage's specification.");
+        // The stage or procedure may have changed, so the worksheet follows the specification of where it now belongs.
+        var specification = await ArdSpecificationLink.ForProduct(context, requestProductId ?? Guid.Empty, request.Stage);
+        if (specification.IsFailure && analyticalRawData.ProductSpecificationId.HasValue) return specification.Errors;
         mapper.Map(request, analyticalRawData);
+        analyticalRawData.ProductSpecificationId = specification.IsSuccess ? specification.Value : null;
 
         context.ProductAnalyticalRawData.Update(analyticalRawData);
         await context.SaveChangesAsync();

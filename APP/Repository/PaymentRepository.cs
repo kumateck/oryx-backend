@@ -85,6 +85,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         };
 
         await context.Payments.AddAsync(payment);
+        await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}", [userId], payment.Approvals);
 
         if (isAutoApproved)
         {
@@ -135,12 +136,10 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
             return Error.NotFound("Payment.NotFound", "Payment not found.");
         if (payment.Status != PaymentStatus.Pending)
             return Error.Validation("Payment.AlreadyReviewed", "Payment is no longer pending review.");
-        if (payment.RecordedById == userId)
-            return Error.Validation("Payment.MakerChecker", "The recorder cannot approve or reject their own payment.");
 
         if (!payment.Approvals.Any(stage => stage.Status == ApprovalStatus.Pending && stage.ActivatedAt.HasValue))
             return Error.Validation("Payment.ApprovalStage", "No active payment approval stage was found.");
-        var current = ApprovalSteps.Current(payment.Approvals, userId, roleIds);
+        var current = await PendingApprovalQueries.CurrentStage(context, payment, payment.Approvals, userId, roleIds);
         if (current is null)
             return Error.Validation("Payment.Approver", "The current user is not assigned to this approval stage.");
 
@@ -155,7 +154,11 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
                 return Error.Validation("Payment.Overpayment", "Outstanding balance changed; approving this payment would overpay the payable.");
         }
 
-        var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, now);
+        if (!completes && request.Status == ApprovalStatus.Approved)
+            await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}",
+                [payment.RecordedById], payment.Approvals, now);
 
         await context.ApprovalActionLogs.AddAsync(new ApprovalActionLog
         {

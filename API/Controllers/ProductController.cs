@@ -190,6 +190,37 @@ public class ProductController(IProductRepository repository) : ControllerBase
     }
 
     /// <summary>
+    /// For each ATR of a procedure being copied, the receiving product's own analytical raw data for the same stage and kind of test.
+    /// </summary>
+    [HttpGet("{productId}/procedure-atr-matches")]
+    [AnyPermission(PermissionKeys.CanAddProductionProductProcedure, PermissionKeys.CanEditProductionProductProcedure, PermissionKeys.CanDeleteProductionProductProcedure,
+        PermissionKeys.CanAddQaProductProcedure, PermissionKeys.CanEditQaProductProcedure, PermissionKeys.CanDeleteQaProductProcedure)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<ProcedureAtrMatchDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetProcedureAtrMatches(Guid productId, [FromQuery] List<Guid> sourceArdIds)
+    {
+        var result = await repository.GetProcedureAtrMatches(productId, sourceArdIds);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Asks QC to create the analytical raw data a product needs before a procedure can be copied to it.
+    /// </summary>
+    [HttpPost("{productId}/procedure-atr-requests")]
+    [PermissionCheckedInAction("Needs an add, edit or delete key for the product's procedure, in the context the request names.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> RequestProcedureAtr([FromBody] RequestProcedureAtrRequest request, Guid productId, [FromQuery] string context = null)
+    {
+        var userId = (string)HttpContext.Items["Sub"];
+        if (userId == null)
+            return TypedResults.Unauthorized();
+
+        var result = await repository.RequestProcedureAtr(request, productId, Guid.Parse(userId), context);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Retrieves a specific route by its ID.
     /// </summary>
     [HttpGet("routes/{routeId}")]

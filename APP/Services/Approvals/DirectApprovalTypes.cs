@@ -1,10 +1,13 @@
+using DOMAIN.Entities.ProductionSchedules.Packing;
 using DOMAIN.Entities.Materials.Batch;
 using APP.Repository;
 using APP.Services.Authorization;
+using APP.Services.Ehs;
 using APP.Services.Shifts;
 using APP.Services.Stores;
 using APP.Utils;
 using DOMAIN.Entities.Approvals;
+using DOMAIN.Entities.Ehs;
 using DOMAIN.Entities.Items;
 using DOMAIN.Entities.JobRequests;
 using DOMAIN.Entities.Materials;
@@ -31,7 +34,7 @@ internal sealed class DirectDocument
     public string Code { get; init; }
     /// <summary>Whose it is, for the production department rule.</summary>
     public Guid? DepartmentId { get; init; }
-    /// <summary>Everyone who may not decide it, because they asked for it or prepared it.</summary>
+    /// <summary>People who asked for it or prepared it.</summary>
     public List<Guid?> RaisedBy { get; init; } = [];
     public Guid? RequestedById { get; init; }
     public DateTime RaisedAt { get; init; }
@@ -54,6 +57,18 @@ internal sealed record DirectType(string Name, string Label, Func<ApplicationDbC
     public bool HandedInByApproving { get; init; }
     /// <summary>True when nothing else tells the requester about a rejection.</summary>
     public bool TellsRequester { get; init; }
+    /// <summary>
+    /// The document belongs to no one department, so a production approver's own-department limit does not hide it.
+    /// Who decides is still set by the keys and the workflow stages.
+    /// </summary>
+    public bool SpansDepartments { get; init; }
+    /// <summary>Always waits for a person: with no workflow in Settings the system does not approve it, and anybody else with the key decides.</summary>
+    public bool NeverAutomatic { get; init; }
+    /// <summary>
+    /// Only somebody who may see the record behind it may decide it, whatever their role or whoever they decide for. Then
+    /// <see cref="Reach"/> says who sees it, and no department or shared role widens or narrows that.
+    /// </summary>
+    public bool Private { get; init; }
     /// <summary>A narrower limit the document already had on who may decide.</summary>
     public Func<ApplicationDbContext, Guid, HashSet<string>, Task<Func<DirectDocument, bool>>> Reach { get; init; }
 }
@@ -67,7 +82,12 @@ internal static class DirectApprovalTypes
 {
     internal const string Roster = nameof(ShiftSchedule);
     internal const string ShiftSwap = nameof(ShiftSwapRequest);
+    internal const string PackingYield = nameof(PackingDeviation);
     internal const string StepExceptions = nameof(StepException);
+    internal const string EhsIncident = "EhsIncidentClosure";
+    internal const string EhsObservation = "EhsObservationClosure";
+    internal const string EhsInspection = "EhsInspectionClosure";
+    internal const string EhsAudit = "EhsAuditClosure";
     internal const string RawDisposal = "RawMaterialDisposal";
     internal const string PackagingDisposal = "PackagingMaterialDisposal";
     internal const string BmrChange = nameof(IssuedBmrRevision);
@@ -79,6 +99,9 @@ internal static class DirectApprovalTypes
     internal const string StaffCases = nameof(StaffCase);
     internal const string FinishedJob = nameof(JobExecution);
     internal const string FinishedJobOrder = nameof(JobOrderExecution);
+    internal const string CustomerOrder = APP.Services.CommercialTransactions.CommercialTransactionService.ModelType;
+    internal const string CreditNotes = APP.Services.Costing.CreditNoteService.ModelType;
+    internal const string FinishedGoodsBatchSwap = APP.Services.Shipping.ShippingService.SubstitutionModelType;
 
     internal static readonly IReadOnlyList<DirectType> All =
     [
@@ -106,6 +129,21 @@ internal static class DirectApprovalTypes
                     DepartmentId = item.ShiftSchedule.DepartmentId, RaisedBy = new List<Guid?> { item.Requester.UserId, item.Colleague.UserId },
                     RequestedById = item.Requester.UserId, RaisedAt = item.CreatedAt,
                 })) with { Reach = Planner },
+        new(PackingYield, "Packing yield deviation", (context, id) =>
+            context.PackingDeviations.Where(item => (id == null || item.Id == id) && item.Status == ApprovalStatus.Pending)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.ProductName + " · batch " + item.BatchNumber,
+                    DepartmentId = item.DepartmentId, RaisedBy = new List<Guid?> { item.RequestedById },
+                    RequestedById = item.RequestedById, RaisedAt = item.RequestedAt,
+                }),
+            _ => [PermissionKeys.CanViewQaPackingDeviations, PermissionKeys.CanApproveQaPackingDeviation],
+            _ => [PermissionKeys.CanViewQaPackingDeviations, PermissionKeys.CanRejectQaPackingDeviation])
+            { TellsRequester = true, NeverAutomatic = true },
+        EhsClosure(EhsReportKind.Incident, "Incident closure", PermissionKeys.CanCloseIncident),
+        EhsClosure(EhsReportKind.Observation, "Observation closure", PermissionKeys.CanCloseObservation),
+        EhsClosure(EhsInspectionKind.Inspection, "Inspection closure"),
+        EhsClosure(EhsInspectionKind.Audit, "Audit closure"),
         Same(StepExceptions, "Batch step exception", [PermissionKeys.CanApproveStepException], (context, id) =>
             context.StepExceptions.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Status == StepExceptionStatus.Waiting)
                 .Select(item => new DirectDocument
@@ -168,6 +206,37 @@ internal static class DirectApprovalTypes
                     Id = item.Id, ParentId = item.JobOrderId, Code = item.InvoiceNumber ?? item.JobOrder.Code, DepartmentId = item.RequestedBy.DepartmentId,
                     RaisedBy = new List<Guid?> { item.RequestedById }, RequestedById = item.RequestedById, RaisedAt = item.ResponseReceivedDate ?? item.CreatedAt,
                 })),
+        // One approval of a commercial transaction's PFI, invoice and packing lists, before the customer sees them. It spans departments, so none limits it.
+        new(CustomerOrder, "Customer order (PFI, invoice and packing lists)", (context, id) =>
+            context.CommercialTransactions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.AwaitingApproval)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.Code + " · " + item.Customer.Name,
+                    RaisedBy = new List<Guid?> { item.CustomerPoReconciledById ?? item.InvoiceGeneratedById }, RequestedById = item.CustomerPoReconciledById ?? item.InvoiceGeneratedById,
+                    RaisedAt = item.CustomerPoReconciledAt ?? item.InvoiceGeneratedAt ?? item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveCommercialTransaction], _ => [PermissionKeys.CanRejectCommercialTransaction])
+            { TellsRequester = true, SpansDepartments = true },
+        // A customer's returns can come from several departments, so none limits it.
+        new(CreditNotes, "Credit note", (context, id) =>
+            context.CreditNotes.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.Costing.CreditNoteStatus.AwaitingApproval)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.CustomerName + " · waybill " + item.WaybillNumbers,
+                    RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveCreditNote], _ => [PermissionKeys.CanRejectCreditNote])
+            { TellsRequester = true, SpansDepartments = true },
+        // A finished goods batch substitution on a packing list. The store serves every department, so none limits it.
+        new(FinishedGoodsBatchSwap, "Batch substitution", (context, id) =>
+            context.BatchSubstitutions.Where(item => (id == null || item.Id == id) && item.Status == DOMAIN.Entities.Shipping.BatchSubstitutionStatus.Pending)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, ParentId = item.AllocateProductionOrderId, Code = item.Code + " · " + item.AllocateProductionOrder.Code,
+                    RaisedBy = new List<Guid?> { item.CreatedById }, RequestedById = item.CreatedById, RaisedAt = item.CreatedAt,
+                }),
+            _ => [PermissionKeys.CanApproveBatchSubstitution], _ => [PermissionKeys.CanRejectBatchSubstitution])
+            { TellsRequester = true },
         // The outcome is chosen at the hearing, so there are no stages. The person the case is about never sees it, and an appeal is
         // answered by somebody who did not make the decision.
         Same(StaffCases, "Staff case", [PermissionKeys.CanViewStaffCases, PermissionKeys.CanDecideStaffCase], (context, id) =>
@@ -200,6 +269,46 @@ internal static class DirectApprovalTypes
 
     private static DirectType Same(string name, string label, string[] keys, Func<ApplicationDbContext, Guid?, IQueryable<DirectDocument>> waiting) =>
         new(name, label, waiting, _ => keys, _ => keys);
+
+    internal static string EhsClosureType(EhsReportKind kind) => kind == EhsReportKind.Incident ? EhsIncident : EhsObservation;
+
+    // The name is the number and site only: a title or reason may name somebody who was hurt.
+    private static DirectType EhsClosure(EhsReportKind kind, string label, string key) =>
+        Same(EhsClosureType(kind), label, [key], (context, id) =>
+            // A site that was deleted later must not hide the record from the people who decide.
+            context.EhsReports.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Kind == kind && item.Status == EhsReportStatus.AwaitingClosure)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.Number + " · " + item.Site.Name, RaisedBy = new List<Guid?> { item.ClosureRequestedById },
+                    RequestedById = item.ClosureRequestedById, RaisedAt = item.ClosureRequestedAt ?? item.CreatedAt,
+                })) with
+        {
+            NeverAutomatic = true, SpansDepartments = true, Private = true,
+            Reach = async (context, userId, keys) =>
+            {
+                var seen = await (await new EhsAccess(context, userId, keys).Visible()).Where(item => item.Kind == kind && item.Status == EhsReportStatus.AwaitingClosure).Select(item => item.Id).ToListAsync();
+                return document => seen.Contains(document.Id);
+            },
+        };
+
+    internal static string EhsClosureType(EhsInspectionKind kind) => kind == EhsInspectionKind.Audit ? EhsAudit : EhsInspection;
+
+    private static DirectType EhsClosure(EhsInspectionKind kind, string label) =>
+        Same(EhsClosureType(kind), label, [EhsInspectionKeys.Of(kind).Close], (context, id) =>
+            context.EhsInspections.IgnoreQueryFilters().Where(item => item.DeletedAt == null && (id == null || item.Id == id) && item.Kind == kind && item.Status == EhsInspectionStatus.AwaitingClosure)
+                .Select(item => new DirectDocument
+                {
+                    Id = item.Id, Code = item.Number + " · " + string.Join(", ", item.Sites.Where(link => link.DeletedAt == null).OrderBy(link => link.Site.Name).Select(link => link.Site.Name)),
+                    RaisedBy = new List<Guid?> { item.ClosureRequestedById }, RequestedById = item.ClosureRequestedById, RaisedAt = item.ClosureRequestedAt ?? item.CreatedAt,
+                })) with
+        {
+            NeverAutomatic = true, SpansDepartments = true, Private = true,
+            Reach = async (context, userId, keys) =>
+            {
+                var seen = await (await new EhsAccess(context, userId, keys).VisibleInspections(kind)).Where(item => item.Status == EhsInspectionStatus.AwaitingClosure).Select(item => item.Id).ToListAsync();
+                return document => seen.Contains(document.Id);
+            },
+        };
 
     private static DirectType Disposal(string name, string label, MaterialKind kind) =>
         new(name, label, (context, id) => context.MaterialDisposals

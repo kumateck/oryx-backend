@@ -105,18 +105,26 @@ public interface IProductionScheduleRepository
     Task<Result<List<FinishedGoodsTransferNoteDto>>> GetFinishedGoodsTransferNotesByBmr(
         Guid batchManufacturingRecordId);
     Task<Result> ApproveTransferNote(Guid id, ApproveTransferNoteRequest request);
+    Task<Result> AdjustTransferNoteReceipt(Guid id, AdjustTransferNoteReceiptRequest request);
+    Task<Result> ReturnTransferNote(Guid id, DOMAIN.Entities.FinishedGoods.ReturnTransferNoteRequest request);
 
     Task<Result> UpdateTransferNote(Guid id, CreateFinishedGoodsTransferNoteRequest request);
     Task<Result<IEnumerable<ApprovedProductDto>>> GetApprovedProducts(Guid roleId,
         Guid departmentId);
     Task<Result<ApprovedProductDetailDto>> GetApprovedProduct(Guid productId);
     Task<Result<IEnumerable<FinishedGoodsTransferNoteDto>>> GetApprovedProductDetails(Guid productId);
+    Task<Result<PackingDeviationDto>> GetPackingDeviationStatus(Guid batchId, Guid actor);
+    Task<Result<PackingDeviationDto>> GetQaPackingDeviation(Guid id, Guid actor);
+    Task<Result> DecidePackingDeviation(Guid id, Guid actor, bool approve, string comments);
     Task<Result<Guid>> CreateFinalPacking(CreateFinalPacking request, Guid? signedBy = null);
     Task<Result<FinalPackingDto>> GetFinalPacking(Guid finalPackingId);
     Task<Result<FinalPackingDto>> GetFinalPackingByScheduleProduct(Guid productionScheduleProductId);
     Task<Result<Paginateable<IEnumerable<FinalPackingDto>>>> GetFinalPackings(int page, int pageSize, string searchQuery);
     Task<Result> UpdateFinalPacking(CreateFinalPacking request, Guid finalPackingId);
     Task<Result> DeleteFinalPacking(Guid finalPackingId, Guid userId);
+    Task<Result<List<Guid>>> RecordRawMaterialReconciliation(Guid stepId, RecordRawMaterialReconciliationRequest request, Guid actor);
+    Task<Result> ConfirmRawMaterialReconciliation(Guid stepId, ConfirmRawMaterialReconciliationRequest request, Guid actor);
+    Task<Result> SendBackRawMaterialReconciliation(Guid id, string reason, Guid actor);
     Task<Result<RequisitionDto>> GetStockRequisitionForRaw(Guid productionScheduleProductId);
     Task<Result<RequisitionDto>> GetStockRequisitionForPackaging(Guid productionScheduleProductId);
     Task<Result<ProductionScheduleProductDto>> GetProductDetailsInProductionSchedule(
@@ -152,7 +160,7 @@ public interface IProductionScheduleRepository
         Division? division = null,
         bool? onlyApproved = null,
         bool? partial = null,
-        bool? fulfilled = null);
+        bool? fulfilled = null, Guid? productDepartmentId = null, bool? returned = null);
     Task<Result<Paginateable<IEnumerable<ProductBinCardInformationDto>>>> GetProductBinCardInformation(
         int page, int pageSize,
         string searchQuery, Guid productId);

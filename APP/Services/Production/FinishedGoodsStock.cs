@@ -14,8 +14,14 @@ namespace APP.Services.Production;
 /// <summary>One stock basis for receipt, adjustment and departure. All quantities are yield.</summary>
 public static class FinishedGoodsStock
 {
-    public static async Task<Result> Write(ApplicationDbContext db, string key, Guid? actor, Func<Task<Result>> action)
+    /// <summary>
+    /// Runs a finished goods task in one transaction. The store, sales and dispatch handle every department's
+    /// products, so queries inside are not limited to the actor's own department. Pass
+    /// <paramref name="ownDepartmentOnly"/> for a task that belongs to the department that made the product.
+    /// </summary>
+    public static async Task<Result> Write(ApplicationDbContext db, string key, Guid? actor, Func<Task<Result>> action, bool ownDepartmentOnly = false)
     {
+        using var allProducts = ownDepartmentOnly ? null : db.SeeProductsOfAllDepartments();
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable) : null;
         try
@@ -63,6 +69,12 @@ public static class FinishedGoodsStock
         return null;
     }
 
+    /// <summary>Why these goods cannot serve the customer: the transfer note holds them for another one. Nothing for general stock.</summary>
+    public static Error HeldForAnother(FinishedGoodsTransferNote note, Guid? customerId) =>
+        note?.HeldForCustomerId is { } heldFor && heldFor != customerId
+            ? Error.Validation("FinishedGoodsTransferNote.OtherCustomer", $"Transfer note {note.TransferNoteNumber ?? note.Id.ToString()} is held for another customer.")
+            : null;
+
     public static async Task Post(ApplicationDbContext db, FinishedGoodsTransferNote note, decimal change,
         string type, string reference, Guid actor, string description, string waybill = null)
     {
@@ -83,7 +95,8 @@ public static class FinishedGoodsStock
             Notes = description.Length <= 1000 ? description : description[..1000], CreatedById = actor, CreatedAt = DateTime.UtcNow,
         });
         var productId = note.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId
-            ?? await db.BatchManufacturingRecords.Where(b => b.Id == note.BatchManufacturingRecordId)
+            // The person moving stock is often outside the department that made the product.
+            ?? await db.BatchManufacturingRecords.IgnoreQueryFilters().Where(b => b.Id == note.BatchManufacturingRecordId)
                 .Select(b => b.ProductionScheduleProduct.ProductId).SingleAsync();
         if (change != 0) db.FinishedProductBatchMovements.Add(new FinishedProductBatchMovement
         {

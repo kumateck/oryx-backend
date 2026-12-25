@@ -181,6 +181,7 @@ public partial class ApplicationDbContext(
     public DbSet<MaterialSpecification> MaterialSpecifications { get; set; }
     public DbSet<SpecificationMicrobialLimit> SpecificationMicrobialLimits { get; set; }
     public DbSet<SpecificationCoaReporting> SpecificationCoaReportings { get; set; }
+    public DbSet<SpecificationCoaOutput> SpecificationCoaOutputs { get; set; }
 
     public DbSet<MaterialReject> MaterialRejects { get; set; }
     public DbSet<DistributeMaterial> DistributeMaterials { get; set; }
@@ -251,6 +252,8 @@ public partial class ApplicationDbContext(
     public DbSet<StockTransfer> StockTransfers { get; set; }
     public DbSet<StockTransferSource> StockTransferSources { get; set; }
 
+    public DbSet<PackingDeviation> PackingDeviations { get; set; }
+    public DbSet<RawMaterialReconciliation> RawMaterialReconciliations { get; set; }
     public DbSet<FinalPacking> FinalPackings { get; set; }
     public DbSet<FinalPackingMaterial> FinalPackingMaterials { get; set; }
     public DbSet<ProductionExtraPacking> ProductionExtraPackings { get; set; }
@@ -477,6 +480,8 @@ public partial class ApplicationDbContext(
     public DbSet<ErrorLog> ErrorLogs { get; set; }
 
     public DbSet<ProductionOrder> ProductionOrders { get; set; }
+    public DbSet<DepartmentProductionOrder> DepartmentProductionOrders => Set<DepartmentProductionOrder>();
+    public DbSet<DepartmentProductionOrderDemand> DepartmentProductionOrderDemands => Set<DepartmentProductionOrderDemand>();
     public DbSet<ProductionOrderApprovals> ProductionOrderApprovals { get; set; }
     public DbSet<AllocateProductionOrder> AllocateProductionOrders { get; set; }
     public DbSet<AllocateProductionOrderApprovals> AllocateProductionOrderApprovals { get; set; }
@@ -686,6 +691,8 @@ public partial class ApplicationDbContext(
 
     #region Attendance Records
     public DbSet<AttendanceRecords> AttendanceRecords { get; set; }
+    public DbSet<AttendanceCorrection> AttendanceCorrections { get; set; }
+    public DbSet<AttendanceSettings> AttendanceSettings { get; set; }
 
     #endregion
 
@@ -1087,8 +1094,9 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        NormaliseDatesToUtc();
         ValidatePriceUoM();
-        return base.SaveChanges();
+        return SaveWithFinanceDailyFacts();
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -1106,8 +1114,9 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        NormaliseDatesToUtc();
         ValidatePriceUoM();
-        return await base.SaveChangesAsync(cancellationToken);
+        return await SaveWithFinanceDailyFactsAsync(cancellationToken);
     }
 
     /// <summary>
@@ -1232,8 +1241,8 @@ public partial class ApplicationDbContext(
     private bool productsOfAllDepartments;
 
     /// <summary>
-    /// Customer quotations and the production orders made from them cover every product, whatever the department
-    /// of the person preparing them (often the general manager). Inside the returned scope a production user's
+    /// Customer pricing agreements, quotations and the production orders made from them, and finished goods
+    /// receipts, cover every product, whatever the department of the person handling them. Inside the returned scope a production user's
     /// queries are not limited to their own department's products. Dispose it to restore the limit.
     /// </summary>
     public IDisposable SeeProductsOfAllDepartments()
@@ -1291,6 +1300,15 @@ public partial class ApplicationDbContext(
             .HasForeignKey(adjustment => adjustment.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         ConfigureStpRevisions(modelBuilder);
         ConfigureCostingPriceLists(modelBuilder);
+        ConfigureLandedCosts(modelBuilder);
+        ConfigureCreditNotes(modelBuilder);
+        ConfigureFinanceLedger(modelBuilder);
+        ConfigureFinanceDaily(modelBuilder);
+        ConfigureFinanceTax(modelBuilder);
+        ConfigureEhs(modelBuilder);
+        ConfigureFinishedGoodsExceptions(modelBuilder);
+        ConfigureCommercialTransactions(modelBuilder);
+        ConfigureShipping(modelBuilder);
         ConfigureFinishedGoodsControls(modelBuilder);
         ConfigureDocumentReviews(modelBuilder);
         modelBuilder.Entity<DOMAIN.Entities.Forms.PendingCertificateChange>(change =>
@@ -1796,6 +1814,24 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<ProductionScheduleItem>()
             .HasQueryFilter(mps => !mps.ProductionSchedule.DeletedAt.HasValue);
+        modelBuilder.Entity<PackingDeviation>(entity =>
+        {
+            entity.HasIndex(row => new { row.BatchId, row.RequestedAt });
+            entity.HasOne(row => row.Batch).WithMany().HasForeignKey(row => row.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Step).WithMany().HasForeignKey(row => row.StepId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RawMaterialReconciliation>(entity =>
+        {
+            entity.Ignore(row => row.ChecksPassed);
+            // Sent-back records are kept, so only one that still stands is allowed for a material on a step.
+            entity.Property(row => row.Quantity).HasColumnType("numeric");
+            entity.HasOne(row => row.Material).WithMany().HasForeignKey(row => row.MaterialId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(row => new { row.ProductionActivityStepId, row.MaterialId }).IsUnique().HasFilter("\"Status\" <> 2");
+            entity.HasOne(row => row.ProductionActivityStep).WithMany().HasForeignKey(row => row.ProductionActivityStepId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.ReceivedBy).WithMany().HasForeignKey(row => row.ReceivedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Supervisor).WithMany().HasForeignKey(row => row.SupervisorId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         // modelBuilder.Entity<FinalPacking>()
         //     .HasQueryFilter(mps => mps.Product != null && !mps.ProductionSchedule.DeletedAt.HasValue);
         modelBuilder
@@ -2474,6 +2510,12 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<MaterialAnalyticalRawData>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder
+            .Entity<MaterialAnalyticalRawData>()
+            .HasOne(entity => entity.MaterialSpecification)
+            .WithMany()
+            .HasForeignKey(entity => entity.MaterialSpecificationId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         #endregion
 
@@ -2482,6 +2524,12 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<ProductAnalyticalRawData>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder
+            .Entity<ProductAnalyticalRawData>()
+            .HasOne(entity => entity.ProductSpecification)
+            .WithMany()
+            .HasForeignKey(entity => entity.ProductSpecificationId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         #endregion
 
@@ -2584,6 +2632,22 @@ public partial class ApplicationDbContext(
         #region Production Orders
 
         modelBuilder.Entity<ProductionOrder>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(item => item.GenerationId);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasIndex(item => item.DepartmentId);
+        modelBuilder.Entity<DepartmentProductionOrder>().HasOne(item => item.Department).WithMany()
+            .HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.DepartmentProductionOrder).WithMany(item => item.Demands)
+            .HasForeignKey(item => item.DepartmentProductionOrderId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.ProductionOrder).WithMany()
+            .HasForeignKey(item => item.ProductionOrderId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.Product).WithMany()
+            .HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasOne(item => item.ProductPacking).WithMany()
+            .HasForeignKey(item => item.ProductPackingId).OnDelete(DeleteBehavior.Restrict);
+        // A customer's demand for a product in one packing style goes to one department order only.
+        modelBuilder.Entity<DepartmentProductionOrderDemand>().HasIndex(item => new { item.ProductionOrderId, item.ProductId, item.ProductPackingId })
+            .IsUnique().AreNullsDistinct(false);
 
         #endregion
 
@@ -2661,6 +2725,15 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<AttendanceRecords>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceSettings>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceCorrection>(entity =>
+        {
+            entity.HasQueryFilter(correction => !correction.DeletedAt.HasValue && !correction.Employee.DeletedAt.HasValue);
+            entity.HasIndex(correction => correction.TimeStamp);
+            // One correction of a kind for a minute while it counts, whoever enters it.
+            entity.HasIndex(correction => new { correction.EmployeeId, correction.TimeStamp, correction.WorkState }).IsUnique()
+                .HasFilter("\"WithdrawnAt\" IS NULL AND \"DeletedAt\" IS NULL");
+        });
 
         #endregion
 
@@ -2712,7 +2785,20 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<SpecificationCoaReporting>().HasOne(item => item.MaterialSpecification)
             .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<SpecificationCoaReporting>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
+        // A cleared choice is only marked deleted; readers must not apply it.
+        modelBuilder.Entity<SpecificationCoaReporting>().HasQueryFilter(item => item.DeletedAt == null);
         modelBuilder.Entity<SpecificationCoaReporting>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaReportings_OneSpecification",
+            "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.FormField)
+            .WithMany().HasForeignKey(item => item.FormFieldId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.ProductSpecification)
+            .WithMany().HasForeignKey(item => item.ProductSpecificationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasIndex(item => new { item.ProductSpecificationId, item.FormFieldId }).IsUnique();
+        modelBuilder.Entity<SpecificationCoaOutput>().HasOne(item => item.MaterialSpecification)
+            .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SpecificationCoaOutput>().HasIndex(item => new { item.MaterialSpecificationId, item.FormFieldId }).IsUnique();
+        modelBuilder.Entity<SpecificationCoaOutput>().HasQueryFilter(item => item.DeletedAt == null);
+        modelBuilder.Entity<SpecificationCoaOutput>().ToTable(table => table.HasCheckConstraint("CK_SpecificationCoaOutputs_OneSpecification",
             "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<DOMAIN.Entities.RndProjects.RndProject>().HasOne(item => item.QtppForm)
             .WithMany().HasForeignKey(item => item.QtppFormId).OnDelete(DeleteBehavior.Restrict);
@@ -2780,6 +2866,13 @@ public partial class ApplicationDbContext(
             .WithMany().HasForeignKey(item => item.CustomerId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CustomerQuotation>().HasOne(item => item.Currency)
             .WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+        // An amendment points at the quotation made into the customer order; one revision number each.
+        modelBuilder.Entity<CustomerQuotation>().HasOne(item => item.AmendsQuotation)
+            .WithMany().HasForeignKey(item => item.AmendsQuotationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CustomerQuotation>().HasIndex(item => new { item.AmendsQuotationId, item.Revision }).IsUnique()
+            .HasFilter("\"AmendsQuotationId\" IS NOT NULL");
+        modelBuilder.Entity<AllocateProductionOrder>().HasIndex(item => item.RevisionOfId);
+        modelBuilder.Entity<AllocateProductionOrder>().HasIndex(item => item.Code).IsUnique().HasFilter("\"Code\" IS NOT NULL");
         modelBuilder.Entity<CustomerQuotationItem>().HasOne(item => item.ProductPacking)
             .WithMany().HasForeignKey(item => item.ProductPackingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<ProductionOrder>().HasOne(item => item.SourceCustomerQuotation)

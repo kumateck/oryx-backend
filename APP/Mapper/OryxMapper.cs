@@ -1070,7 +1070,7 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.Avatar, opt => opt.MapFrom<EmployeeAvatarResolver>())
             .AfterMap((_, dest, context) =>
             {
-                if (!context.IncludesPrivateDetails()) EmployeePrivacy.Hide(dest);
+                EmployeePrivacy.Hide(dest, context.ShownPrivateDetails());
             });
 
         CreateMap<EmployeeUserDto, Employee>();
@@ -1330,6 +1330,8 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.CoaItems, opt => opt.Ignore());
 
         CreateMap<MaterialAnalyticalRawData, MaterialAnalyticalRawDataDto>()
+            .ForMember(dest => dest.SpecNumber, opt => opt.MapFrom(src => src.MaterialSpecificationId == null
+                ? src.LegacySpecNumber : src.MaterialSpecification.SpecificationNumber))
             .ForMember(dest => dest.Attachments, opt => opt.MapFrom<AttachmentsResolver>());
 
         #endregion
@@ -1342,6 +1344,8 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.CoaItems, opt => opt.Ignore());
 
         CreateMap<ProductAnalyticalRawData, ProductAnalyticalRawDataDto>()
+            .ForMember(dest => dest.SpecNumber, opt => opt.MapFrom(src => src.ProductSpecificationId == null
+                ? src.LegacySpecNumber : src.ProductSpecification.SpecificationNumber))
             .ForMember(dest => dest.Attachments, opt => opt.MapFrom<AttachmentsResolver>());
 
         #endregion
@@ -1508,6 +1512,7 @@ public class OryxMapper : Profile
                     line.PriceCurrencyId = saved?.PriceCurrencyId;
                     line.PriceListRevisionId = saved?.PriceListRevisionId;
                 }
+                destination.TotalPacks = source.Products.SelectMany(product => product.FulfilledQuantities).Sum(line => line.Quantity);
             })
             .ForMember(
                 dest => dest.HasInvoice,

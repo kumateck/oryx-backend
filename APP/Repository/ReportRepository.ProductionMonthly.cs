@@ -104,7 +104,7 @@ public partial class ReportRepository
             .GroupBy(packing => packing.ProductionScheduleProductId)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(packing => packing.CreatedAt).First());
         var transfers = (await context.FinishedGoodsTransferNotes.IgnoreAutoIncludes().AsNoTracking()
-                .Where(note => ids.Contains(note.BatchManufacturingRecord.ProductionScheduleProductId))
+                .Where(note => ids.Contains(note.BatchManufacturingRecord.ProductionScheduleProductId) && note.ReturnedAt == null && note.RepackagingId == null)
                 .Select(note => new { note.BatchManufacturingRecord.ProductionScheduleProductId, note.TotalQuantity, Unit = note.UoM.Symbol })
                 .ToListAsync(cancellationToken))
             .GroupBy(note => note.ProductionScheduleProductId).ToDictionary(group => group.Key, group => group.ToList());

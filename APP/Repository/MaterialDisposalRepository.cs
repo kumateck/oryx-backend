@@ -56,11 +56,17 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
         var access = await Access(actor, ViewPermission(kind));
         if (access.IsFailure) return access.Error;
         var scope = access.Value;
+        List<Guid> assigned = status == MaterialDisposalStatus.Pending && !scope.CanViewAcrossDepartments
+            ? (await DirectApprovals.Waiting(context, actor, null, only: DirectApprovalTypes.DisposalType(kind), sharedOnly: true))
+                .Select(item => item.Document.Id).ToList() : [];
         var query = context.MaterialDisposals.AsNoTracking().Where(row => row.Kind == kind && row.Status == status
-            && (row.DepartmentId == scope.DepartmentId || scope.CanViewAcrossDepartments));
+            && (row.DepartmentId == scope.DepartmentId || scope.CanViewAcrossDepartments || assigned.Contains(row.Id)));
         var count = await query.CountAsync();
         var rows = await query.OrderByDescending(row => row.DisposedAt ?? row.ReviewedAt ?? row.RequestedAt).ThenBy(row => row.Id)
             .Skip((page - 1) * 50).Take(50).ToListAsync();
+        // Their own request offers no decision, unless the workflow's open stage is theirs.
+        var named = await DirectApprovals.Named(context, DirectApprovalTypes.DisposalType(kind),
+            rows.Where(row => row.Status == MaterialDisposalStatus.Pending && row.RequestedById == actor).Select(row => row.Id).ToList(), actor);
         var ids = rows.SelectMany(row => new Guid?[] { row.RequestedById, row.ReviewedById, row.DisposedById }).OfType<Guid>().Distinct().ToArray();
         var people = await context.Users.IgnoreQueryFilters().AsNoTracking().Where(user => ids.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.FirstName + " " + user.LastName);
@@ -70,7 +76,7 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             return Error.Forbidden("MaterialDisposal.Permission", "Your disposal access changed. Reload the register.");
         return new MaterialDisposalPage(rows.Select(row => new MaterialDisposalRow(row.Id, row.Status, row.MaterialName,
             row.MaterialCode, row.BatchNumber, row.ArNumber, row.WarehouseName, row.ShelfName, row.Quantity, row.Unit,
-            row.ExpiredAt, row.RequestedAt, row.RequestReason, row.RequestedById == actor, Person(row.RequestedById),
+            row.ExpiredAt, row.RequestedAt, row.RequestReason, row.RequestedById == actor && !named.Contains(row.Id), Person(row.RequestedById),
             row.ReviewedAt, Person(row.ReviewedById), row.ReviewReason, row.DisposedAt, Person(row.DisposedById), row.DisposalReference)).ToArray(), count);
     }
 
@@ -120,8 +126,8 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             if (access.IsFailure) return access.Error;
             var completing = next == MaterialDisposalStatus.Disposed;
             var row = await context.MaterialDisposals.SingleOrDefaultAsync(item => item.Id == id && item.Kind == kind);
-            if (row is null || !CanActIn(access.Value, row, completing)) return Missing;
-            if (!completing && row.RequestedById == actor)
+            if (row is null || !await CanActIn(access.Value, row, completing, actor)) return Missing;
+            if (!completing && row.RequestedById == actor && !await DirectApprovals.Named(context, DirectApprovalTypes.DisposalType(kind), id, actor))
                 return Error.Forbidden("MaterialDisposal.SelfReview", "Someone else must review this disposal request.");
             var expected = completing ? MaterialDisposalStatus.Approved : MaterialDisposalStatus.Pending;
             if (row.Status != expected)
@@ -147,7 +153,7 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
                 }
             }
             var current = await Access(actor, permission);
-            if (current.IsFailure || !CanActIn(current.Value, row, completing))
+            if (current.IsFailure || !await CanActIn(current.Value, row, completing, actor))
                 return Error.Forbidden("MaterialDisposal.Permission", "Your disposal access changed.");
             if (!completing)
             {
@@ -175,8 +181,9 @@ public sealed class MaterialDisposalRepository(ApplicationDbContext context)
             return Result.Success();
         });
 
-    private static bool CanActIn(Scope scope, MaterialDisposal row, bool completing) =>
-        row.DepartmentId == scope.DepartmentId || (!completing && scope.CanViewAcrossDepartments);
+    private async Task<bool> CanActIn(Scope scope, MaterialDisposal row, bool completing, Guid actor) =>
+        row.DepartmentId == scope.DepartmentId || !completing && (scope.CanViewAcrossDepartments
+            || await DirectApprovals.SharedStage(context, DirectApprovalTypes.DisposalType(row.Kind), row.Id, actor));
 
     private async Task<Result<Stock>> EligibleStock(Guid id, MaterialKind kind, decimal quantity)
     {

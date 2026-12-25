@@ -8,13 +8,15 @@ using SHARED;
 namespace APP.Repository;
 
 /// <summary>
-/// Production users may act only on work owned by their own department, and nobody is asked to approve what they raised.
+/// Production users normally act on work owned by their own department.
+/// Open stages assigned directly to non-production roles follow the role across departments.
 /// Finished goods follow the division instead (<see cref="FinishedGoodsDivision"/>).
 /// </summary>
 internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool Denied = false)
 {
     /// <summary>The approver, and whoever is looking at the queue for them.</summary>
     private Guid[] People { get; init; } = [];
+    internal bool IsDelegated => People.Length > 1;
 
     internal static async Task<ApprovalDepartmentScope> For(ApplicationDbContext context, Guid assigneeId, Guid? viewerId = null)
     {
@@ -52,11 +54,23 @@ internal sealed record ApprovalDepartmentScope(Guid? DepartmentId = null, bool D
     /// <summary>The same rule for one record that is already loaded.</summary>
     internal bool Covers(Guid? department) => !Denied && (DepartmentId is not { } home || department == home);
 
-    /// <summary>Leaves out what these people raised. The decision itself checks this again, with everyone who raised the document.</summary>
+    /// <summary>
+    /// An approver named on the open stage sees a document they raised. When somebody looks at the queue for them, what either of
+    /// the two raised is left out. The decision itself checks this again, with everyone who raised the document.
+    /// </summary>
     internal IQueryable<T> NotOwn<T>(IQueryable<T> query) where T : BaseEntity =>
-        People.Length == 0 ? query : query.Where(item => item.CreatedById == null || !People.Contains(item.CreatedById.Value));
+        !IsDelegated ? query : query.Where(item => item.CreatedById == null || !People.Contains(item.CreatedById.Value));
 
-    private sealed class Replace(Expression from, Expression to) : ExpressionVisitor
+    /// <summary>The same, except for documents whose raiser may decide them (<see cref="ApprovalDocument.RaiserMayDecide"/>).</summary>
+    internal IQueryable<T> NotOwn<T>(IQueryable<T> query, Expression<Func<T, bool>> raiserMayDecide) where T : BaseEntity
+    {
+        if (!IsDelegated) return query;
+        Expression<Func<T, bool>> notOwn = item => item.CreatedById == null || !People.Contains(item.CreatedById.Value);
+        var exempt = new Replace(raiserMayDecide.Parameters[0], notOwn.Parameters[0]).Visit(raiserMayDecide.Body);
+        return query.Where(Expression.Lambda<Func<T, bool>>(Expression.OrElse(exempt, notOwn.Body), notOwn.Parameters));
+    }
+
+    internal sealed class Replace(Expression from, Expression to) : ExpressionVisitor
     {
         public override Expression Visit(Expression node) => node == from ? to : base.Visit(node);
     }

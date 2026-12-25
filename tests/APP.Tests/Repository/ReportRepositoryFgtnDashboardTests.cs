@@ -134,6 +134,7 @@ public class ReportRepositoryFgtnDashboardTests
             BatchManufacturingRecordId = batch.Id,
             BatchManufacturingRecord = batch,
             TotalQuantity = total,
+            QuantityReceived = total,
             AllocatedQuantity = allocated,
             IsApproved = true,
             CreatedAt = DateTime.UtcNow,

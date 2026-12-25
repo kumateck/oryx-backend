@@ -6,6 +6,14 @@ namespace APP.Repository;
 
 internal static class StockIssueQuantityValidator
 {
+    /// <summary>
+    /// Whether a shelf still holds a reservation. Unit conversions leave reservations that take a whole shelf a few
+    /// parts in 10^20 above it (6066.0000000000000999999999685 against 6066.00000000000009999999995 mg), so the
+    /// converted-quantity allowance applies; anything genuinely short is still refused.
+    /// </summary>
+    internal static bool ShelfCovers(decimal onShelf, decimal reserved) =>
+        onShelf >= reserved || MaterialDensity.ConvertedQuantitiesMatch(reserved, onShelf);
+
     public static Result Validate(
         Requisition requisition,
         IReadOnlyCollection<MaterialBatchReservedQuantity> reservations

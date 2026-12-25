@@ -35,13 +35,14 @@ public sealed partial class FinishedGoodsWorkflow
             DeliveryAddress = waybill?.DeliveryAddress, StorageConditions = waybill?.StorageConditions, Seal = waybill?.SealNumber,
         };
     }
-    public Task<List<FinishedGoodsBatchOptionDto>> RecallBatches(string search)
+    public async Task<List<FinishedGoodsBatchOptionDto>> RecallBatches(string search)
     {
+        using var allProducts = db.SeeProductsOfAllDepartments();
         var query = db.BatchManufacturingRecords.IgnoreAutoIncludes().AsNoTracking()
             .Where(b => db.FinishedGoodsTransferNotes.Any(n => n.BatchManufacturingRecordId == b.Id));
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(b => b.BatchNumber.ToLower().Contains(search.ToLower())
             || b.ProductionScheduleProduct.Product.Name.ToLower().Contains(search.ToLower()));
-        return query.OrderBy(b => b.BatchNumber).ThenBy(b => b.Id).Select(b => new FinishedGoodsBatchOptionDto {
+        return await query.OrderBy(b => b.BatchNumber).ThenBy(b => b.Id).Select(b => new FinishedGoodsBatchOptionDto {
             Id = b.Id, BatchNumber = b.BatchNumber, ProductName = b.ProductionScheduleProduct.Product.Name }).Take(50).ToListAsync();
     }
     public Task<List<FinishedGoodsReconciliationAllocationDto>> ReconciliationOptions(Guid noteId) =>

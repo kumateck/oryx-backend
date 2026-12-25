@@ -1,5 +1,8 @@
 using System.Data;
 using APP.Services.Approvals;
+using APP.Services.Authorization;
+using APP.Utils;
+using DOMAIN.Entities.StockAdjustments;
 using APP.Services.NotificationService;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
@@ -35,12 +38,31 @@ internal static class ApprovalDecision
             // The queue check before this may have read the stages earlier in the request.
             foreach (var row in document.Stages.ToList()) await context.Entry(row).ReloadAsync();
             if (document.Refused is not null && await document.Refused() is { } refused) return refused;
-            if (!(document.RaiserMayReject && decision == ApprovalStatus.Rejected)
-                && OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId, actorId) is { } own) return own;
-            // Withdrawing a stock request uses the person's roles as they are now, not as they were at sign-in.
-            if (modelType == "StockRequisition" && decision == ApprovalStatus.Rejected)
-                roleIds = await context.UserRoles.Where(role => role.UserId == userId).Select(role => role.RoleId).ToListAsync();
-            var stage = ApprovalSteps.Current(document.Stages, userId, roleIds);
+            if (document.AboutUserId is { } about && (about == userId || about == actorId)) return AboutYou;
+            if (!document.RaiserMayDecide && DelegatedOwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId, actorId) is { } own) return own;
+            // Whoever raised it decides with their own stage only. Their roles, record scope and permission are read again.
+            if (actorId is null || actorId == userId)
+            {
+                if (OwnWork([document.Entity.CreatedById, .. document.RaisedBy], userId) is not null)
+                {
+                    var pending = await PendingApprovalQueries.For(context, userId, roleIds);
+                    if (pending.SubmittedProductionOrWarehouseApprovals(modelType) is { } assigned)
+                    {
+                        if (!await assigned.AnyAsync(id => id == modelId))
+                            return Error.Forbidden("Approval.Unauthorized", "You are not assigned to an active approval stage for this document.");
+                        var approving = decision == ApprovalStatus.Approved;
+                        var permission = modelType == nameof(StockDiscrepancy)
+                            ? approving ? PermissionKeys.CanApproveStockDiscrepancy : PermissionKeys.CanRejectStockDiscrepancy
+                            : approving ? PermissionKeys.CanApprovePendingApproval : PermissionKeys.CanRejectPendingApproval;
+                        if (!(await CurrentPermissionSet.Load(context, userId)).Contains(permission))
+                            return Error.Forbidden("Approval.Permission", "You do not have permission to decide this document.");
+                    }
+                }
+            }
+            // An open page or a role carried from the queue cannot authorize a signature after reassignment.
+            var withdrawal = modelType == "StockRequisition" && decision == ApprovalStatus.Rejected;
+            var stage = await PendingApprovalQueries.CurrentStage(context, document.Entity, document.Stages,
+                userId, withdrawal ? null : roleIds, actorId);
             if (stage is null)
                 return Error.Validation("Approval.Unauthorized", "You are not authorized to approve or reject this at this time.");
             if (decision == ApprovalStatus.Rejected && ApprovalSteps.Complete(document.Stages)) return AlreadyApproved;
@@ -60,6 +82,9 @@ internal static class ApprovalDecision
             }
             if (decision == ApprovalStatus.Rejected)
                 TellRequester(context, modelType, modelId, document.Name, [document.Entity.CreatedById, .. document.RaisedBy], actorId ?? userId, comments);
+            else if (!completes)
+                await ApprovalRoutingNotice.Stage(context, modelType, modelId, document.Name,
+                    [document.Entity.CreatedById, .. document.RaisedBy], document.Stages, now);
             await context.SaveChangesAsync();
             if (document.Recheck is not null && await document.Recheck() is { } changed) { Abandon(context, owned); return changed; }
             if (transaction is not null) await transaction.CommitAsync();
@@ -75,9 +100,16 @@ internal static class ApprovalDecision
     internal static readonly Error AlreadyApproved =
         Error.Conflict("Approval.Closed", "This has already been approved, so it can no longer be rejected.");
 
+    private static readonly Error AboutYou = Error.Forbidden("Approval.AboutYou", "This is about you, so another approver must decide it.");
+
     /// <summary>
-    /// Nobody approves or rejects what they raised, whether the stage is theirs or was delegated to them. Null when they did not raise it.
+    /// A person named on the open stage may decide what they raised. Deciding for somebody else is different: the workflow did not
+    /// name the delegate, so neither of the two may have raised it.
     /// </summary>
+    internal static Error DelegatedOwnWork(IEnumerable<Guid?> raisedBy, Guid userId, Guid? actorId) =>
+        actorId.HasValue && actorId != userId ? OwnWork(raisedBy, userId, actorId) : null;
+
+    /// <summary>Whether the assignee or their delegate raised the document, where that stops the decision.</summary>
     internal static Error OwnWork(IEnumerable<Guid?> raisedBy, Guid userId, Guid? actorId = null) =>
         raisedBy.Any(person => person == userId || (person.HasValue && person == actorId))
             ? Error.Forbidden("Approval.OwnWork", "You raised this, so another approver must decide it.") : null;

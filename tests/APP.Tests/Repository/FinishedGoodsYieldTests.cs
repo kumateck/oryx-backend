@@ -69,6 +69,33 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
+    public async Task A_production_user_sees_every_division_and_the_tab_chooses_one()
+    {
+        await using var context = CreateContext();
+        var style = Style(18, "Tube", ("Shipper", "s", 18, 1), ("Outer Carton", "Out ctn", 20, 2));
+        await SeedAsync(context, 1000, 3_500_005, unitsPerPackOnNote: 1, style: style);
+        // Signed in from a Beta production department; the product belongs to Non-Beta.
+        var beta = new Department { Id = Guid.NewGuid(), Name = "Beta", Type = DepartmentType.Production, Division = Division.BetaLactam };
+        context.Departments.Add(beta);
+        var role = await context.Roles.SingleAsync(); role.Type = DepartmentType.Production;
+        var product = await context.Products.IgnoreQueryFilters().SingleAsync(); product.Division = Division.NonBetaLactam;
+        await context.SaveChangesAsync(); context.ChangeTracker.Clear();
+        var mapping = new MapperConfiguration(config =>
+        {
+            config.CreateMap<Product, ProductListDto>().ConvertUsing(item => new ProductListDto { Id = item.Id, Name = item.Name, Code = item.Code });
+            config.CreateMap<FinishedGoodsTransferNote, FinishedGoodsTransferNoteDto>().ConvertUsing(note => new FinishedGoodsTransferNoteDto { Id = note.Id });
+        }).CreateMapper();
+        var repository = new ProductionScheduleRepository(context, mapping, null!, null!, null!, NoApprovals.Create(), new NoOpProductionActivityStepEventPublisher());
+        var products = await repository.GetApprovedProducts(role.Id, beta.Id);
+        Assert.True(products.IsSuccess, products.Error.Description);
+        Assert.Single(products.Value);
+        var nonBeta = await repository.GetFinishedGoodsTransferNote(role.Id, beta.Id, 1, 10, division: Division.NonBetaLactam);
+        Assert.True(nonBeta.IsSuccess, nonBeta.Error.Description);
+        Assert.Single(nonBeta.Value.Data);
+        Assert.Empty((await repository.GetFinishedGoodsTransferNote(role.Id, beta.Id, 1, 10, division: Division.BetaLactam)).Value.Data);
+    }
+
+    [Fact]
     public async Task A_new_allocation_uses_the_updated_pack_size_without_changing_the_receipt_snapshot()
     {
         await using var context = CreateContext();
@@ -192,16 +219,16 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
-    public async Task An_order_line_cannot_get_more_packs_than_it_still_needs()
+    public async Task A_packing_list_can_hold_more_packs_than_were_ordered()
     {
         await using var context = CreateContext();
         var seed = await SeedAsync(context, orderedPacks: 40, noteYield: 1_600_000m);
 
         var result = await CreateOrders(context).CreateProductOrderAllocation(Request(seed, (seed.NoteId, 41m)));
 
-        Assert.True(result.IsFailure);
-        Assert.Equal("ProductionOrder.ProductOverAllocate", result.Error.Code);
-        await AssertNothingSaved(context, seed);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var line = Assert.Single((await context.ProductionOrders.Include(order => order.Products).ThenInclude(product => product.FulfilledQuantities).SingleAsync()).Products);
+        Assert.Equal((40, 41m, true), (line.TotalOrderQuantity, line.FulfilledQuantities.Sum(taken => taken.Quantity), line.Fulfilled));
     }
 
     [Fact]
@@ -333,7 +360,7 @@ public class FinishedGoodsYieldTests
     }
 
     [Fact]
-    public async Task An_approved_packing_list_cannot_be_edited()
+    public async Task A_packing_list_whose_customer_PO_is_matched_cannot_be_edited()
     {
         await using var context = CreateContext();
         var seed = await SeedAsync(context, orderedPacks: 1000, noteYield: 1_600_000m);
@@ -341,6 +368,8 @@ public class FinishedGoodsYieldTests
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Description : null);
         var list = await context.AllocateProductionOrders.SingleAsync();
         list.Approved = true;
+        context.Add(new DOMAIN.Entities.CommercialTransactions.CommercialTransaction { Id = Guid.NewGuid(), Code = "CT-1", CustomerId = Guid.NewGuid(),
+            Status = DOMAIN.Entities.CommercialTransactions.CommercialTransactionStatus.Approved, PackingLists = [new() { Id = Guid.NewGuid(), AllocateProductionOrderId = list.Id }] });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -439,7 +468,7 @@ public class FinishedGoodsYieldTests
         context.AddRange(actor, role);
         context.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = ActorId, RoleId = role.Id });
         var claimId = 0;
-        foreach (var key in new[] { PermissionKeys.CanGeneratePackingList, PermissionKeys.CanApproveFgtn }) {
+        foreach (var key in new[] { PermissionKeys.CanGeneratePackingList, PermissionKeys.CanEditPackingList, PermissionKeys.CanApproveFgtn }) {
             var claim = new Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid> { Id = ++claimId, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = key };
             context.RoleClaims.Add(claim);
             context.PermissionTypes.Add(new DOMAIN.Entities.Permissions.PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = key, Type = "Edit" });

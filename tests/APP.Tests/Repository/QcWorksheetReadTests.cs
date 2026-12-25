@@ -76,6 +76,12 @@ public sealed class QcWorksheetReadTests
         var queue = await repository.GetAnalyticalTestRequests(1, 10, "", AnalyticalTestStatus.Testing);
         var details = await repository.GetAnalyticalTestRequest(atr.Id);
 
+        // One batch's requests only, as its finished test asks for them to find the bulk test.
+        var ofBatch = await repository.GetAnalyticalTestRequests(1, 10, "", null, batch.Id);
+        var ofAnother = await repository.GetAnalyticalTestRequests(1, 10, "", null, Guid.NewGuid());
+        Assert.Equal(atr.Id, Assert.Single(ofBatch.Value.Data).Id);
+        Assert.Empty(ofAnother.Value.Data);
+
         Assert.Equal(replacement.Id, Assert.Single(Assert.Single(queue.Value.Data).Assignees).Id);
         // The queue shows who took the sample, and when.
         Assert.Equal(other.Id, Assert.Single(queue.Value.Data).SampledBy?.Id);
@@ -144,6 +150,38 @@ public sealed class QcWorksheetReadTests
         Assert.Equal(currentResponse.Id, current.WorksheetResponseId);
         Assert.Equal(form.Id, current.WorksheetFormId);
         Assert.Equal(currentAssignment.Id, (await forms.GetFormAssigneeByBatch(batch.Id, null, null)).Value.Id);
+    }
+
+    [Theory]
+    [InlineData(MaterialKind.Raw)]
+    [InlineData(MaterialKind.Package)]
+    public async Task Migrated_opening_stock_opens_its_worksheet_without_a_receipt_note_or_checklist(MaterialKind kind)
+    {
+        await using var db = NewContext();
+        using var services = MapperServices(db);
+        var batch = new MaterialBatch
+        {
+            Id = Guid.NewGuid(), Material = new Material { Id = Guid.NewGuid(), Kind = kind },
+            MigrationGrnNumber = "OLD-GRN-7", TotalQuantity = 25,
+            UoM = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Gram", Symbol = "g" }
+        };
+        // A retest sample: taken from stock already held, so it has no receipt note either.
+        db.Add(new MaterialSampling
+        {
+            Id = Guid.NewGuid(), MaterialBatch = batch, ArNumber = "RETEST-1",
+            SampleDate = DateTime.UtcNow, ChemicalArdId = Guid.NewGuid()
+        });
+        await db.SaveChangesAsync();
+
+        var result = await new MaterialAnalyticalRawDataRepository(db, services.GetRequiredService<IMapper>())
+            .GetRelevantMaterialInfoForArd(batch.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("RETEST-1", result.Value.ArNumber);
+        Assert.Equal("OLD-GRN-7", result.Value.GrnNumber);
+        Assert.Equal(25, result.Value.QuantityReceived);
+        Assert.Null(result.Value.Supplier);
+        Assert.Null(result.Value.Manufacturer);
     }
 
     [Fact]

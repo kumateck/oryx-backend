@@ -2,6 +2,7 @@ using APP.Extensions;
 using APP.Utils;
 using DOMAIN.Entities.Customers;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -65,6 +66,21 @@ public partial class CustomerController
         if (!userId.HasValue) return TypedResults.Unauthorized();
         var result = await repository.SendQuotation(quotationId, userId.Value);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Records the customer's change to a quotation already made into their customer order, as its next revision,
+    /// and sends it for approval. Approval changes the customer order and flags its packing lists still on site.
+    /// </summary>
+    [HttpPost("quotations/{quotationId:guid}/amendments")]
+    [Authorize(PermissionKeys.CanAmendCustomerQuotation)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    public async Task<IResult> AmendQuotation([FromRoute] Guid quotationId, [FromBody] AmendCustomerQuotationRequest request)
+    {
+        var userId = CurrentUserId();
+        if (!userId.HasValue) return TypedResults.Unauthorized();
+        var result = await repository.AmendQuotation(quotationId, request, userId.Value);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
     [HttpPost("quotations/{quotationId:guid}/convert")]

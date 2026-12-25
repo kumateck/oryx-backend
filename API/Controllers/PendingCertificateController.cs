@@ -11,7 +11,7 @@ namespace API.Controllers;
 
 [ApiController]
 [Route("api/v{version:apiVersion}/pending-certificates/{responseId:guid}")]
-public sealed class PendingCertificateController(PendingCertificateService service, ICurrentUserService actor) : ControllerBase
+public sealed class PendingCertificateController(PendingCertificateService service, TestCorrectionService corrections, ICurrentUserService actor) : ControllerBase
 {
     [HttpPut("product", Name = "SavePendingProductCertificate")]
     [Authorize(PermissionKeys.CanEditProductCertificateOfAnalysis)]
@@ -31,6 +31,12 @@ public sealed class PendingCertificateController(PendingCertificateService servi
     public Task<IResult> RequestProductCorrection(Guid responseId, RequestCertificateChange request) =>
         Write(userId => service.Request(responseId, userId, TemplateRepairTestKind.Product, CertificateReturnKind.Correction, request));
 
+    [HttpPost("product/worksheet-return", Name = "ReturnProductCertificateToWorksheet")]
+    [Authorize(PermissionKeys.CanReturnProductCertificateToWorksheet)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public Task<IResult> ReturnProductToWorksheet(Guid responseId, RequestCertificateChange request) =>
+        Write(async _ => await corrections.ReturnFromCertificate(responseId, TemplateRepairTestKind.Product, request));
+
     [HttpPut("raw-material", Name = "SavePendingRawMaterialCertificate")]
     [Authorize(PermissionKeys.CanEditRawMaterialCertificateOfAnalysis)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -49,6 +55,12 @@ public sealed class PendingCertificateController(PendingCertificateService servi
     public Task<IResult> RequestRawMaterialCorrection(Guid responseId, RequestCertificateChange request) =>
         Write(userId => service.Request(responseId, userId, TemplateRepairTestKind.RawMaterial, CertificateReturnKind.Correction, request));
 
+    [HttpPost("raw-material/worksheet-return", Name = "ReturnRawMaterialCertificateToWorksheet")]
+    [Authorize(PermissionKeys.CanReturnRawMaterialCertificateToWorksheet)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public Task<IResult> ReturnRawMaterialToWorksheet(Guid responseId, RequestCertificateChange request) =>
+        Write(async _ => await corrections.ReturnFromCertificate(responseId, TemplateRepairTestKind.RawMaterial, request));
+
     [HttpPut("packaging-material", Name = "SavePendingPackagingMaterialCertificate")]
     [Authorize(PermissionKeys.CanEditPackagingMaterialCertificateOfAnalysis)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -66,6 +78,12 @@ public sealed class PendingCertificateController(PendingCertificateService servi
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public Task<IResult> RequestPackagingMaterialCorrection(Guid responseId, RequestCertificateChange request) =>
         Write(userId => service.Request(responseId, userId, TemplateRepairTestKind.PackagingMaterial, CertificateReturnKind.Correction, request));
+
+    [HttpPost("packaging-material/worksheet-return", Name = "ReturnPackagingMaterialCertificateToWorksheet")]
+    [Authorize(PermissionKeys.CanReturnPackagingMaterialCertificateToWorksheet)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public Task<IResult> ReturnPackagingMaterialToWorksheet(Guid responseId, RequestCertificateChange request) =>
+        Write(async _ => await corrections.ReturnFromCertificate(responseId, TemplateRepairTestKind.PackagingMaterial, request));
 
     private async Task<IResult> Write(Func<Guid, Task<Result>> action)
     {

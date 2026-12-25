@@ -151,9 +151,7 @@ public partial class SupplierRelationshipRepository
             return Error.NotFound("Material.NotFound", "Material not found.");
         if (!await context.UnitOfMeasures.AnyAsync(item => item.Id == request.UoMId))
             return Error.NotFound("UnitOfMeasure.NotFound", "Unit of measure not found.");
-        if (!await context.SupplierManufacturers.AnyAsync(item =>
-                item.SupplierId == supplierId && item.MaterialId == request.MaterialId
-                && item.UoMId == request.UoMId))
+        if (!await SupplierMaterialAssociation.Exists(context, supplierId, request.MaterialId, request.UoMId))
             return Error.Validation("SupplierPricingAgreement.Association",
                 "Material and unit are not associated with this supplier.");
         var quantityUnit = await context.UnitOfMeasures.Where(unit => unit.Id == request.UoMId).Select(unit => unit.Symbol).FirstAsync();
@@ -168,6 +166,19 @@ public partial class SupplierRelationshipRepository
             && item.UoMId == request.UoMId && (!existingId.HasValue || item.Id != existingId)
             && (!item.EffectiveTo.HasValue || item.EffectiveTo.Value.Date >= request.EffectiveFrom.Date)
             && (!request.EffectiveTo.HasValue || item.EffectiveFrom.Date <= request.EffectiveTo.Value.Date));
+        // A price for the same material counted in another unit of the same family (mg and kg) is the same standing price.
+        if (!overlaps && !existingId.HasValue)
+        {
+            var otherUnits = await context.SupplierPricingAgreements.Where(item =>
+                item.SupplierId == supplierId && item.MaterialId == request.MaterialId
+                && item.Status != SupplierPricingAgreementStatus.Rejected
+                && item.ChangeKind != SupplierPricingAgreementChangeKind.Archive
+                && item.UoMId != request.UoMId
+                && (!item.EffectiveTo.HasValue || item.EffectiveTo.Value.Date >= request.EffectiveFrom.Date)
+                && (!request.EffectiveTo.HasValue || item.EffectiveFrom.Date <= request.EffectiveTo.Value.Date))
+                .Select(item => item.UoM.Symbol).ToListAsync();
+            overlaps = otherUnits.Any(symbol => UomConverter.CanPrice(quantityUnit, symbol));
+        }
         return overlaps
             ? Error.Conflict("SupplierPricingAgreement.Overlap", "An overlapping pricing agreement already exists.")
             : Result.Success();

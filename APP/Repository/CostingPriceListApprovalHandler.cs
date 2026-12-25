@@ -20,8 +20,16 @@ internal static class CostingPriceListApprovalHandler
         if (await context.CostingPriceListApprovals.AnyAsync(stage => stage.CostingPriceListId == id)) return;
         if (!actor.HasValue || !(await CurrentPermissionSet.Load(context, actor.Value)).Contains(PermissionKeys.CanReviewCostingPriceList))
             throw new UnauthorizedAccessException("The price-list reviewer grant changed before approval stages could be created.");
-        context.CostingPriceListApprovals.AddRange(ApprovalSteps.Start(stages,
-            () => new CostingPriceListApproval { Id = Guid.NewGuid(), CostingPriceListId = id, ApprovalId = approval.Id }, DateTime.UtcNow));
+        var rows = ApprovalSteps.Start(stages,
+            () => new CostingPriceListApproval { Id = Guid.NewGuid(), CostingPriceListId = id, ApprovalId = approval.Id }, DateTime.UtcNow);
+        context.CostingPriceListApprovals.AddRange(rows);
+        var list = await context.CostingPriceLists.Where(item => item.Id == id)
+            .Select(item => new { item.CreatedById, item.DocumentNumber, item.RevisionNumber }).SingleAsync();
+        var review = await DocumentReviewGate.LatestAsync(context, ModelType, id);
+        await ApprovalRoutingNotice.Stage(context, ModelType, id, $"Costing price list {list.DocumentNumber} revision {list.RevisionNumber}",
+            [list.CreatedById, review?.PreparedById, actor], rows);
+        if (!(await CurrentPermissionSet.Load(context, actor.Value)).Contains(PermissionKeys.CanReviewCostingPriceList))
+            throw new UnauthorizedAccessException("The price-list reviewer grant changed before approval stages could be created.");
         await context.SaveChangesAsync();
     }
 

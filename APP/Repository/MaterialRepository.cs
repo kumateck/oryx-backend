@@ -1,3 +1,4 @@
+using APP.Services.Documents;
 using System.Globalization;
 using System.Linq.Expressions;
 using APP.Extensions;
@@ -1443,9 +1444,10 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
         Guid userId
     )
     {
-        if (request.MaterialReturnNoteId.HasValue && await context.MaterialReturnNoteFullReturns.IgnoreQueryFilters()
-            .AnyAsync(row => row.MaterialReturnNoteId == request.MaterialReturnNoteId.Value))
-            return await ReceiveFullReturn(request, userId);
+        if (request.MaterialReturnNoteId.HasValue)
+            return await context.MaterialReturnNoteFullReturns.IgnoreQueryFilters().AnyAsync(row => row.MaterialReturnNoteId == request.MaterialReturnNoteId.Value)
+                ? await ReceiveFullReturn(request, userId)
+                : await ReceiveLeftover(request, userId);
         var materialBatch = await context
             .MaterialBatches.AsSplitQuery()
             .Include(materialBatch => materialBatch.Material)
@@ -1654,53 +1656,6 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
             }
         }
 
-        if (!request.MaterialReturnNoteId.HasValue)
-        {
-            await context.SaveChangesAsync();
-            return Result.Success();
-        }
-
-        var materialReturnNote = await context
-            .MaterialReturnNotes.AsSplitQuery()
-            .IgnoreQueryFilters()
-            .Include(m => m.FullReturns)
-                .ThenInclude(fr => fr.MaterialBatchReservedQuantity)
-            .Include(m => m.PartialReturns)
-            .FirstOrDefaultAsync(m => m.Id == request.MaterialReturnNoteId.Value);
-
-        if (materialReturnNote is null)
-            return Error.NotFound("Material.Return", "Material return note not found");
-
-        if (materialReturnNote.IsFullReturn)
-        {
-            var fullReturn = materialReturnNote.FullReturns.FirstOrDefault(fr =>
-                fr.MaterialBatchReservedQuantity.MaterialBatchId == request.MaterialBatchId
-            );
-
-            if (fullReturn is not null)
-                fullReturn.Returned = true;
-
-            if (materialReturnNote.FullReturns.All(fr => fr.Returned))
-                materialReturnNote.Status = MaterialReturnStatus.Completed;
-        }
-        else
-        {
-            var partialReturn = materialReturnNote.PartialReturns.FirstOrDefault(pr =>
-                pr.MaterialBatchId == request.MaterialBatchId
-            );
-
-            if (partialReturn is not null)
-                partialReturn.Returned = true;
-
-            if (materialReturnNote.PartialReturns.All(pr => pr.Returned))
-                materialReturnNote.Status = MaterialReturnStatus.Completed;
-        }
-
-        // mark the batch as returned
-        materialBatch.ReturnDate = DateTime.UtcNow;
-
-        context.MaterialReturnNotes.Update(materialReturnNote);
-        context.MaterialBatches.Update(materialBatch);
         await context.SaveChangesAsync();
         return Result.Success();
     }
@@ -4139,18 +4094,19 @@ public partial class MaterialRepository(ApplicationDbContext context, IMapper ma
             }
             else
             {
-                if (batch.ExpiryDate != ParseDate(expiryDateStr))
+                // Batch dates are month and year, so rows that differ only by the day are the same batch.
+                if (DocumentText.MonthYear(batch.ExpiryDate) != DocumentText.MonthYear(ParseDate(expiryDateStr)))
                     return Error.Validation(
                         "Batch.Consistency",
-                        $"Row {row}: Expiry mismatch. Expected {batch.ExpiryDate:d}. "
-                            + $"Got: {ParseDate(expiryDateStr):d}"
+                        $"Row {row}: Expiry mismatch. Expected {DocumentText.MonthYear(batch.ExpiryDate)}. "
+                            + $"Got: {DocumentText.MonthYear(ParseDate(expiryDateStr))}"
                     );
 
-                if (batch.ManufacturingDate != ParseDate(mfgDateStr))
+                if (DocumentText.MonthYear(batch.ManufacturingDate) != DocumentText.MonthYear(ParseDate(mfgDateStr)))
                     return Error.Validation(
                         "Batch.Consistency",
-                        $"Row {row}: MFG date mismatch. Expected {batch.ManufacturingDate:d}. "
-                            + $"Got: {ParseDate(expiryDateStr):d}"
+                        $"Row {row}: MFG date mismatch. Expected {DocumentText.MonthYear(batch.ManufacturingDate)}. "
+                            + $"Got: {DocumentText.MonthYear(ParseDate(mfgDateStr))}"
                     );
             }
 

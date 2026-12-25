@@ -1,3 +1,4 @@
+using APP.Services.Attendance;
 using APP.IRepository;
 using APP.Services.Leave;
 using APP.Utils;
@@ -414,7 +415,7 @@ public partial class ReportRepository(
             NumberOfStaffRequisitions = staffRequisitionCount,
 
             EmployeeGenderRatio = ratio,
-            AttendanceStats = await GetAttendanceStatsAsync(filter.StartDate, filter.EndDate),
+            AttendanceStats = await GetAttendanceStatsAsync(filter.StartDate, filter.EndDate, filter.DepartmentId, await employees.Select(e => e.Id).ToListAsync()),
         };
     }
 
@@ -470,27 +471,27 @@ public partial class ReportRepository(
         return new PermanentStaffGradeReportDto { Departments = groupedResults, Totals = total };
     }
 
-    private async Task<AttendanceStatsDto> GetAttendanceStatsAsync(
-        DateTime? startDate,
-        DateTime? endDate
-    )
+    /// <summary>
+    /// People, not clock-ins. Absent means they missed every shift they were expected for in the period without an approved
+    /// reason; people on leave, without a shift or no longer employed are neither. A long period uses its last 366 days.
+    /// </summary>
+    private async Task<AttendanceStatsDto> GetAttendanceStatsAsync(DateTime? startDate, DateTime? endDate, Guid? departmentId, List<Guid> employeeIds)
     {
-        // People, not clock-ins: someone who clocks in after a break is still one person.
-        var presentEmployees = await context.AttendanceRecords
-            .Where(a => a.TimeStamp >= startDate && a.TimeStamp < endDate && a.WorkState == WorkState.CheckIn)
-            .Select(a => a.EmployeeId).Distinct().CountAsync();
+        var now = DateTime.UtcNow;
+        var last = endDate is { } end && end.Date < now.Date ? end.Date : now.Date;
+        var first = startDate?.Date ?? last;
+        if (first < last.AddDays(-365)) first = last.AddDays(-365);
+        if (first > last) return new AttendanceStatsDto();
 
-        var totalEmployees = await context.Employees.ToListAsync();
-
-        var absentEmployees = totalEmployees.Count - presentEmployees;
-
-        var rate = totalEmployees.Count == 0 ? 0 : presentEmployees * 100 / totalEmployees.Count;
-
+        var counted = employeeIds.ToHashSet();
+        var days = (await AttendanceBook.Load(context, first, last, now, departmentId)).Days.Where(day => counted.Contains(day.EmployeeId)).ToList();
+        var present = days.Where(day => day.ClockIn is not null || day.ClockOut is not null).Select(day => day.EmployeeId).ToHashSet();
+        var absent = days.Where(day => day.Status == AttendanceDayStatus.Absent && !present.Contains(day.EmployeeId)).Select(day => day.EmployeeId).Distinct().Count();
+        var expected = present.Count + absent;
         return new AttendanceStatsDto
         {
-            NumberOfPresentEmployees = presentEmployees,
-            NumberOfAbsentEmployees = absentEmployees,
-            AttendanceRate = rate,
+            NumberOfPresentEmployees = present.Count, NumberOfAbsentEmployees = absent,
+            AttendanceRate = expected == 0 ? 0 : present.Count * 100 / expected,
         };
     }
 
@@ -2326,7 +2327,7 @@ public partial class ReportRepository(
             .Include(f => f.BatchManufacturingRecord)
                 .ThenInclude(bmr => bmr.ProductionScheduleProduct)
                     .ThenInclude(psp => psp.Product)
-            .Where(f => !f.DeletedAt.HasValue);
+            .Where(f => !f.DeletedAt.HasValue && f.ReturnedAt == null);
 
         if (filter.DepartmentId.HasValue)
         {
@@ -2387,12 +2388,12 @@ public partial class ReportRepository(
         var totalFgtn = pendingFgtn + acceptedFgtn;
 
         var inventorySummary = await fgtnQuery
-            .Where(f => f.IsApproved && f.TotalQuantity - f.AllocatedQuantity > 0)
+            .Where(f => f.IsApproved && f.QuantityReceived + f.AdjustmentQuantity + f.ReleasedReturnQuantity - f.AllocatedQuantity > 0)
             .GroupBy(f => f.UoM == null ? "Unspecified" : f.UoM.Symbol)
             .Select(g => new FgtnInventoryQuantityDto
             {
                 Uom = g.Key,
-                AvailableQuantity = g.Sum(f => f.TotalQuantity - f.AllocatedQuantity),
+                AvailableQuantity = g.Sum(f => f.QuantityReceived + f.AdjustmentQuantity + f.ReleasedReturnQuantity - f.AllocatedQuantity),
                 BatchCount = g.Select(f => f.BatchManufacturingRecordId).Distinct().Count(),
             })
             .OrderBy(x => x.Uom)
@@ -5707,7 +5708,7 @@ public partial class ReportRepository(
             .Select(e => new BatchTraceabilityDto
             {
                 No = 0,
-                EventType = "Consumed",
+                EventType = e.Quantity < 0 ? "Consumption reversed" : "Consumed",
                 EventDate = e.ConsumedAt ?? e.CreatedAt,
                 ToLocation = e.ConsumptionWarehouse.Name,
                 Quantity = e.Quantity,
@@ -7280,7 +7281,7 @@ public partial class ReportRepository(
     {
         var query = context
             .FinishedGoodsTransferNotes.IgnoreQueryFilters()
-            .Where(f => f.DeletedAt == null);
+            .Where(f => f.DeletedAt == null && f.ReturnedAt == null);
 
         if (filter.DepartmentId.HasValue)
             query = query.Where(f => f.FromWarehouse.DepartmentId == filter.DepartmentId.Value);
@@ -8453,81 +8454,22 @@ public partial class ReportRepository(
         return Result.Success(results.AsEnumerable());
     }
 }
-    public async Task<Result<IEnumerable<DailyAttendanceRateDto>>> GetDailyAttendanceRate(
-        HrKpiFilterDto filter, Guid? departmentId)
+    /// <summary>Those expected are the people who came and those absent without an approved reason.</summary>
+    public async Task<Result<IEnumerable<DailyAttendanceRateDto>>> GetDailyAttendanceRate(HrKpiFilterDto filter, Guid? departmentId)
     {
-        var targetDate = filter.StartDate?.Date ?? DateTime.UtcNow.Date;
-
-        var presentStaffNumbers = await context.AttendanceRecords
-            .IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.TimeStamp.Date == targetDate && a.WorkState == WorkState.CheckIn)
-            .Select(a => a.EmployeeId)
-            .Distinct()
-            .ToListAsync();
-
-        var employeeQuery = context.Employees.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => !e.DeletedAt.HasValue && e.Status == EmployeeStatus.Active);
-
-        if (departmentId.HasValue)
-            employeeQuery = employeeQuery.Where(e => e.DepartmentId == departmentId.Value);
-
-        if (departmentId.HasValue)
-        {
-            var deptName = await employeeQuery
-                .Select(e => e.Department.Name)
-                .FirstOrDefaultAsync() ?? "Unassigned Department";
-
-            var expectedTotal = await employeeQuery.CountAsync();
-            var present = await employeeQuery
-                .CountAsync(e => presentStaffNumbers.Contains(e.StaffNumber));
-            var absent = expectedTotal - present;
-            var rate = expectedTotal > 0 ? Math.Round((decimal)present / expectedTotal * 100, 2) : 0;
-
-            return Result.Success(new List<DailyAttendanceRateDto>
+        var now = DateTime.UtcNow;
+        var people = await AttendanceStandings.On(context, filter.StartDate ?? now, now, departmentId);
+        return Result.Success(people.GroupBy(person => person.Department == "Unassigned" ? "Unassigned Department" : person.Department).OrderBy(group => group.Key)
+            .Select(group =>
             {
-                new DailyAttendanceRateDto
+                var present = group.Count(person => person.Standing == Standing.Present);
+                var absent = group.Count(person => person.Standing == Standing.Absent);
+                return new DailyAttendanceRateDto
                 {
-                    Department = deptName,
-                    Present = present,
-                    Absent = absent,
-                    ExpectedTotal = expectedTotal,
-                    AttendanceRatePercent = rate,
-                }
-            }.AsEnumerable());
-        }
-        else
-        {
-            var expectedByDept = await employeeQuery
-                .GroupBy(e => e.Department.Name)
-                .Select(g => new { Department = g.Key, Expected = g.Count() })
-                .ToListAsync();
-
-            var presentByDept = await employeeQuery
-                .Where(e => presentStaffNumbers.Contains(e.StaffNumber))
-                .GroupBy(e => e.Department.Name)
-                .Select(g => new { Department = g.Key, Present = g.Count() })
-                .ToListAsync();
-
-            var results = expectedByDept
-                .Select(e =>
-                {
-                    var present = presentByDept.FirstOrDefault(p => p.Department == e.Department)?.Present ?? 0;
-                    return new DailyAttendanceRateDto
-                    {
-                        Department = e.Department ?? "Unassigned Department",
-                        Present = present,
-                        Absent = e.Expected - present,
-                        ExpectedTotal = e.Expected,
-                        AttendanceRatePercent = e.Expected > 0
-                            ? Math.Round((decimal)present / e.Expected * 100, 2)
-                            : 0,
-                    };
-                })
-                .OrderBy(r => r.Department)
-                .ToList();
-
-            return Result.Success(results.AsEnumerable());
-        }
+                    Department = group.Key, Present = present, Absent = absent, ExpectedTotal = present + absent,
+                    AttendanceRatePercent = present + absent == 0 ? 0 : Math.Round((decimal)present / (present + absent) * 100, 2),
+                };
+            }).ToList().AsEnumerable());
     }
 
     public async Task<Result<IEnumerable<StaffRequisitionPipelineDto>>> GetStaffRequisitionPipeline(

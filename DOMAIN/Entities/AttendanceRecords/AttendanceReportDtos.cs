@@ -29,6 +29,7 @@ public enum AttendanceDayStatus
 /// <summary>One person against one rostered shift, or a day they worked without one.</summary>
 public class AttendanceDayDto
 {
+    public Guid EmployeeId { get; set; }
     public DateTime Date { get; set; }
     public string StaffNumber { get; set; }
     public string StaffName { get; set; }
@@ -42,6 +43,10 @@ public class AttendanceDayDto
     public AttendanceDayStatus Status { get; set; }
     public int LateMinutes { get; set; }
     public int LeftEarlyMinutes { get; set; }
+    /// <summary>Later than the company allows, without approved permission.</summary>
+    public bool Late { get; set; }
+    /// <summary>Left sooner than the company allows, without approved permission.</summary>
+    public bool LeftEarly { get; set; }
     public int MinutesBeforeShift { get; set; }
     public int MinutesAfterShift { get; set; }
     public double PlannedHours { get; set; }
@@ -49,6 +54,8 @@ public class AttendanceDayDto
     public double WorkedHours { get; set; }
     public bool MissingClockIn { get; set; }
     public bool MissingClockOut { get; set; }
+    /// <summary>HR entered at least one of the times.</summary>
+    public bool Corrected { get; set; }
 }
 
 /// <summary>A day with no attendance at all, and how many shifts were planned on it.</summary>

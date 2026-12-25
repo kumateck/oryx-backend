@@ -84,9 +84,11 @@ public partial class ShiftSwapRepository
         var swap = await LockSwap(id);
         if (swap is null) return SwapNotFound;
         var planner = await ShiftPlanner.Load(context, currentUser.UserId);
-        if (planner.Outside(swap.ShiftSchedule.DepartmentId) is not null)
+        if (planner.Outside(swap.ShiftSchedule.DepartmentId) is not null
+            && !(planner.UserId is { } actor && await DirectApprovals.SharedStage(context, DirectApprovalTypes.ShiftSwap, id, actor)))
             return Error.Forbidden("ShiftSwap.OtherDepartment", "You can decide swaps only for your own department.");
-        if (planner.UserId is null || planner.UserId == swap.Requester.UserId || planner.UserId == swap.Colleague.UserId)
+        if (planner.UserId is not { } person || (person == swap.Requester.UserId || person == swap.Colleague.UserId)
+            && !await DirectApprovals.Named(context, DirectApprovalTypes.ShiftSwap, id, person))
             return Error.Forbidden("ShiftSwap.Own", "You are part of this swap, so someone else must decide it.");
         return swap;
     }

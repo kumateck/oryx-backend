@@ -36,6 +36,48 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Records the check of the raw materials received at a stage, signed by the person who received them.</summary>
+    [HttpPost("activity-step/{stepId:guid}/raw-material-reconciliation", Name = "RecordRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanRecordRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<Guid>))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecordRawMaterialReconciliation(Guid stepId, [FromBody] RecordRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.RecordRawMaterialReconciliation(stepId, request, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>The supervisor's signature. Never the person who received the materials.</summary>
+    [HttpPut("activity-step/{stepId:guid}/raw-material-reconciliation/confirm", Name = "ConfirmRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanConfirmRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ConfirmRawMaterialReconciliation(Guid stepId, [FromBody] ConfirmRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.ConfirmRawMaterialReconciliation(stepId, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>Returns the reconciliation with a reason, so it is corrected and recorded again.</summary>
+    [HttpPut("raw-material-reconciliation/{id:guid}/send-back", Name = "SendBackRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanSendBackRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> SendBackRawMaterialReconciliation(Guid id, [FromBody] SendBackRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.SendBackRawMaterialReconciliation(id, request.Reason, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     #region Production Schedule
 
     /// <summary>
@@ -649,7 +691,9 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         [FromQuery] Division? division = null,
         [FromQuery] bool? onlyApproved = null,
         [FromQuery] bool? partial = null,
-        [FromQuery] bool? fulfilled = null
+        [FromQuery] bool? fulfilled = null,
+        [FromQuery] Guid? productDepartmentId = null,
+        [FromQuery] bool? returned = null
         )
     {
         var departmentId = (string)HttpContext.Items["Department"];
@@ -659,7 +703,7 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         
         var result = await repository
             .GetFinishedGoodsTransferNote(roleIds[0], Guid.Parse(departmentId), 
-                page, pageSize, searchQuery, division, onlyApproved, partial, fulfilled);
+                page, pageSize, searchQuery, division, onlyApproved, partial, fulfilled, productDepartmentId, returned);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
@@ -714,6 +758,34 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         [FromBody] ApproveTransferNoteRequest quantityReceived)
     {
         var result = await repository.ApproveTransferNote(id, quantityReceived);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// "Adjust" a received transfer: the corrected physical count, damaged and unlabelled packs, and the reason.
+    /// </summary>
+    [HttpPut("finished-goods-transfer-note/{id:guid}/receipt")]
+    [Authorize(PermissionKeys.CanAdjustFgtnReceipt)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> AdjustTransferNoteReceipt([FromRoute] Guid id, [FromBody] AdjustTransferNoteReceiptRequest request)
+    {
+        var result = await repository.AdjustTransferNoteReceipt(id, request);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Sends a whole transfer back to the department because it was sent by mistake. Only before it is received.
+    /// </summary>
+    [HttpPut("finished-goods-transfer-note/{id:guid}/return")]
+    [Authorize(PermissionKeys.CanReturnFgtn)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnTransferNote([FromRoute] Guid id, [FromBody] DOMAIN.Entities.FinishedGoods.ReturnTransferNoteRequest request)
+    {
+        var result = await repository.ReturnTransferNote(id, request);
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
@@ -1038,6 +1110,46 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
     #endregion
 
     #region Final Packing
+
+    [HttpGet("packing-deviations/batch/{batchId:guid}", Name = "GetPackingDeviationStatus")]
+    [Authorize(PermissionKeys.CanViewPackingDeviationStatus)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PackingDeviationDto))]
+    public async Task<IResult> GetPackingDeviationStatus(Guid batchId)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.GetPackingDeviationStatus(batchId, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpGet("packing-deviations/{id:guid}", Name = "GetQaPackingDeviation")]
+    [Authorize(PermissionKeys.CanViewQaPackingDeviations)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PackingDeviationDto))]
+    public async Task<IResult> GetQaPackingDeviation(Guid id)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.GetQaPackingDeviation(id, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    [HttpPost("packing-deviations/{id:guid}/approve", Name = "ApprovePackingDeviation")]
+    [Authorize(PermissionKeys.CanApproveQaPackingDeviation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> ApprovePackingDeviation(Guid id, [FromBody] PackingDeviationDecision request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.DecidePackingDeviation(id, actor, true, request.Comments);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    [HttpPost("packing-deviations/{id:guid}/reject", Name = "RejectPackingDeviation")]
+    [Authorize(PermissionKeys.CanRejectQaPackingDeviation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> RejectPackingDeviation(Guid id, [FromBody] PackingDeviationDecision request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.DecidePackingDeviation(id, actor, false, request.Comments);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
 
     /// <summary>
     /// Creates a new Final Packing entry.

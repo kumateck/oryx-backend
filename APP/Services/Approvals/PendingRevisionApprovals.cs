@@ -27,29 +27,25 @@ public static class PendingRevisionApprovals
     {
         var rows = new List<PendingRevisionApprovalDto>();
         var scope = await ApprovalDepartmentScope.For(context, actorId);
-        if (resourceType is null or "FormulaRevision" &&
-            (permissions.FormulaReview || permissions.FormulaApprove))
-            await AddFormulasAsync(context, actorId, permissions, scope, rows, cancellationToken);
+        if (resourceType is null or "FormulaRevision" && permissions.FormulaApprove)
+            await AddFormulasAsync(context, actorId, rows, cancellationToken);
+        var roles = await ApprovalRoles.Load(context, actorId, roleIds ?? []);
         if (permissions.TemplateReview || permissions.TemplatePublish)
-            await AddTemplatesAsync(context, actorId, roleIds, permissions, scope, rows, cancellationToken, resourceType);
+            await AddTemplatesAsync(context, actorId, roles, permissions, scope, rows, cancellationToken, resourceType);
         if (resourceType is null or "ProcedureRevision" &&
             (permissions.ProcedureReview || permissions.ProcedureApprove))
-            await AddProceduresAsync(context, actorId, roleIds, permissions, scope, rows, cancellationToken);
+            await AddProceduresAsync(context, actorId, roles, permissions, scope, rows, cancellationToken);
         if (resourceType is null or "QcOosCase" && permissions.OosDisposition)
             await AddUnconfiguredOosAsync(context, scope, rows, cancellationToken);
         return rows.OrderByDescending(item => item.CreatedAt).ToArray();
     }
 
     private static async Task AddFormulasAsync(ApplicationDbContext context, Guid actorId,
-        PendingRevisionPermissions permissions, ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows,
-        CancellationToken cancellationToken)
+        List<PendingRevisionApprovalDto> rows, CancellationToken cancellationToken)
     {
-        var canReview = permissions.FormulaReview &&
-            await FormulaApprovalAssignment.AllowsAsync(context, actorId, false, cancellationToken);
-        var canApprove = permissions.FormulaApprove &&
-            await FormulaApprovalAssignment.AllowsAsync(context, actorId, true, cancellationToken);
-        if (!canReview && !canApprove) return;
-        var candidates = await scope.Apply(context.Set<FormulaRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var revisions = await FormulaApprovalAssignment.ForApproval(context, actorId,
+            context.FormulaRevisions.AsNoTracking(), requireWorkflow: true, cancellationToken);
+        var candidates = await revisions
             .Where(item => item.Status == FormulaRevisionStatus.InReview)
             .Join(context.Set<QuestionFormulaDefinition>().AsNoTracking(),
                 revision => revision.FormulaDefinitionId,
@@ -60,17 +56,11 @@ public static class PendingRevisionApprovals
         {
             var revision = item.revision;
             // A revision waiting for its review is listed in Pending reviews; only approvals are listed here.
-            if (!revision.ReviewedById.HasValue) continue;
-            var action = "approve";
-            if (action == "review" && !canReview ||
-                action == "approve" && (!canApprove ||
-                    !FormulaRevisionParticipation.AllowsApproval(
-                        revision.CreatedById, revision.ReviewedById, actorId)))
-                continue;
+            if (!revision.ReviewedById.HasValue || !FormulaRevisionParticipation.AllowsApproval(
+                revision.CreatedById, revision.ReviewedById, actorId)) continue;
             rows.Add(new PendingRevisionApprovalDto(revision.Id, item.QuestionId,
-                "FormulaRevision", action, item.Label, revision.DefinitionHash,
-                revision.CreatedAt,
-                $"qa/formula-{(action == "review" ? "reviews" : "approvals")}/{item.QuestionId}?revisionId={revision.Id}"));
+                "FormulaRevision", "approve", item.Label, revision.DefinitionHash,
+                revision.CreatedAt, $"qa/formula-approvals/{item.QuestionId}?revisionId={revision.Id}"));
         }
     }
 
@@ -93,7 +83,7 @@ public static class PendingRevisionApprovals
     }
 
     private static async Task AddTemplatesAsync(ApplicationDbContext context, Guid actorId,
-        IReadOnlyCollection<Guid> roleIds, PendingRevisionPermissions permissions,
+        ApprovalRoles roles, PendingRevisionPermissions permissions,
         ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows, CancellationToken token,
         string? resourceType)
     {
@@ -102,12 +92,13 @@ public static class PendingRevisionApprovals
             "TemplateActivityRevision" or "TemplateWorkflowRevision")) return;
         if (resourceType is null or "TemplateQuestionRevision")
         {
-        var questions = await scope.Apply(context.Set<TemplateQuestionRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var questions = await context.Set<TemplateQuestionRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.TemplateQuestion).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateQuestionRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in questions)
-            AddTemplate(rows, actorId, roleIds, permissions, x.TemplateQuestion.TemplateArea,
+            AddTemplate(rows, actorId, scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared, permissions, x.TemplateQuestion.TemplateArea,
                 x.Id, x.TemplateQuestionId, x.CreatedById, x.ReviewedById,
                 "TemplateQuestionRevision", x.Wording, x.ContentHash, x.CreatedAt,
                 $"settings/full-procedures/templates/questions/{x.TemplateQuestionId}/review?revisionId={x.Id}");
@@ -116,12 +107,13 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateSectionRevision")
         {
-        var sections = await scope.Apply(context.Set<TemplateSectionRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var sections = await context.Set<TemplateSectionRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.TemplateSection).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateSectionRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in sections)
-            AddTemplate(rows, actorId, roleIds, permissions, x.TemplateSection.TemplateArea,
+            AddTemplate(rows, actorId, scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared, permissions, x.TemplateSection.TemplateArea,
                 x.Id, x.TemplateSectionId, x.CreatedById, x.ReviewedById,
                 "TemplateSectionRevision", x.Title, x.ContentHash, x.CreatedAt,
                 $"settings/full-procedures/templates/sections/{x.TemplateSectionId}/review?revisionId={x.Id}");
@@ -130,12 +122,13 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateFormRevision")
         {
-        var forms = await scope.Apply(context.Set<TemplateFormRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var forms = await context.Set<TemplateFormRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.TemplateForm).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateFormRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in forms)
-            AddTemplate(rows, actorId, roleIds, permissions, x.TemplateForm.TemplateArea,
+            AddTemplate(rows, actorId, scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared, permissions, x.TemplateForm.TemplateArea,
                 x.Id, x.TemplateFormId, x.CreatedById, x.ReviewedById,
                 "TemplateFormRevision", x.Name, x.ContentHash, x.CreatedAt,
                 $"settings/full-procedures/templates/forms/{x.TemplateFormId}/review?revisionId={x.Id}");
@@ -144,12 +137,13 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateActivityRevision")
         {
-        var activities = await scope.Apply(context.Set<TemplateActivityRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var activities = await context.Set<TemplateActivityRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.TemplateActivity).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateActivityRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in activities)
-            AddTemplate(rows, actorId, roleIds, permissions, x.TemplateActivity.TemplateArea,
+            AddTemplate(rows, actorId, scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared, permissions, x.TemplateActivity.TemplateArea,
                 x.Id, x.TemplateActivityId, x.CreatedById, x.ReviewedById,
                 "TemplateActivityRevision", x.Name, x.ContentHash, x.CreatedAt,
                 $"settings/full-procedures/templates/activities/{x.TemplateActivityId}/review?revisionId={x.Id}");
@@ -158,12 +152,13 @@ public static class PendingRevisionApprovals
 
         if (resourceType is null or "TemplateWorkflowRevision")
         {
-        var workflows = await scope.Apply(context.Set<TemplateWorkflowRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var workflows = await context.Set<TemplateWorkflowRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.TemplateWorkflow).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == TemplateWorkflowRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in workflows)
-            AddTemplate(rows, actorId, roleIds, permissions, x.TemplateWorkflow.TemplateArea,
+            AddTemplate(rows, actorId, scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared, permissions, x.TemplateWorkflow.TemplateArea,
                 x.Id, x.TemplateWorkflowId, x.CreatedById, x.ReviewedById,
                 "TemplateWorkflowRevision", x.Name, x.ContentHash, x.CreatedAt,
                 $"settings/full-procedures/workflows/{x.TemplateWorkflowId}/review?revisionId={x.Id}");
@@ -171,16 +166,18 @@ public static class PendingRevisionApprovals
     }
 
     private static async Task AddProceduresAsync(ApplicationDbContext context, Guid actorId,
-        IReadOnlyCollection<Guid> roleIds, PendingRevisionPermissions permissions,
+        ApprovalRoles roles, PendingRevisionPermissions permissions,
         ApprovalDepartmentScope scope, List<PendingRevisionApprovalDto> rows, CancellationToken token)
     {
-        var revisions = await scope.Apply(context.Set<ProcedureRevision>().AsNoTracking(), revision => revision.CreatedBy.DepartmentId)
+        var revisions = await context.Set<ProcedureRevision>().AsNoTracking().Include(x => x.CreatedBy)
+            .Where(x => roles.Shared.Count > 0 || scope.DepartmentId == null || x.CreatedBy.DepartmentId == scope.DepartmentId)
             .Include(x => x.ProcedureDefinition).ThenInclude(x => x.TemplateArea)
             .ThenInclude(x => x.RoleGrants)
             .Where(x => x.Status == ProcedureRevisionStatus.InReview).ToListAsync(token);
         foreach (var x in revisions)
         {
             var area = x.ProcedureDefinition.TemplateArea;
+            var roleIds = scope.Covers(x.CreatedBy?.DepartmentId) ? roles.Current : roles.Shared;
             if (!area.IsActive || x.CreatedById == actorId) continue;
             var action = x.ReviewedById.HasValue ? "approve" : "review";
             var operation = x.ReviewedById.HasValue

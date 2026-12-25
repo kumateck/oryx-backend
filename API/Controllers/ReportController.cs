@@ -101,6 +101,48 @@ public class ReportController(IReportRepository repository) : ControllerBase
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Packs each department sent to the finished goods store in one month, by product and packing style.</summary>
+    [ReportDepartmentScope]
+    [HttpGet("finished-goods-transfers-by-department", Name = "GetFinishedGoodsTransfersByDepartment")]
+    [Authorize(PermissionKeys.CanViewFinishedGoodsTransferByDepartmentReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinishedGoodsTransfersByDepartmentReportDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetFinishedGoodsTransfersByDepartment([FromQuery] FinishedGoodsTransfersByDepartmentFilter filter, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.GetFinishedGoodsTransfersByDepartment(filter, userId, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>One customer's invoices for a year, or for one month of it, with the amount of each department.</summary>
+    [HttpGet("customer-invoices", Name = "GetCustomerInvoicesReport")]
+    [Authorize(PermissionKeys.CanViewCustomerInvoicesReport)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(DOMAIN.Entities.Reports.CustomerInvoicesReportDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetCustomerInvoicesReport([FromQuery] DOMAIN.Entities.Reports.CustomerInvoicesFilter filter, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var userId)) return TypedResults.Unauthorized();
+        var result = await repository.GetCustomerInvoices(filter, userId, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>The finished goods dashboard: what waits at each step from transfer to delivery, transfers by department in the period, and stock.</summary>
+    [HttpGet("finished-goods-dashboard", Name = "GetFinishedGoodsDashboard")]
+    [AnyPermission(PermissionKeys.CanViewFgtnDashboard)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FinishedGoodsDashboardDto))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> GetFinishedGoodsDashboard([FromQuery] FinishedGoodsDashboardFilter filter, CancellationToken cancellationToken)
+    {
+        var result = await repository.GetFinishedGoodsDashboard(filter, cancellationToken);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>Stock issued to production batches: each material batch issued against a stock requisition, and extra packing issues.</summary>
     [ReportDepartmentScope]
     [HttpGet("stock-issued", Name = "GetStockIssuedReport")]
@@ -1823,8 +1865,14 @@ public class ReportController(IReportRepository repository) : ControllerBase
             Status = status,
         };
         var result = await repository.GetEmployeeMasterList(filter);
-        if (result.IsSuccess && !(await authorization.AuthorizeAsync(User, PermissionKeys.CanViewEmployeePrivateDetails)).Succeeded)
-            result.Value.ForEach(APP.Services.Employees.EmployeePrivacy.Hide);
+        if (result.IsSuccess)
+        {
+            var held = new HashSet<string>();
+            foreach (var key in new[] { PermissionKeys.CanViewEmployeePrivateDetails, PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanViewEmployeeIdentityNumbers })
+                if ((await authorization.AuthorizeAsync(User, key)).Succeeded) held.Add(key);
+            var shown = APP.Services.Employees.EmployeePrivacy.Visible(held);
+            result.Value.ForEach(row => APP.Services.Employees.EmployeePrivacy.Hide(row, shown));
+        }
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

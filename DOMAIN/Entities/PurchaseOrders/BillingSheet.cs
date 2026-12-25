@@ -53,6 +53,10 @@ public class BillingSheetCharge
     public Guid? LastUpdatedById { get; set; }
     public User LastUpdatedBy { get; set; }
     public DateTime? LastUpdatedOn { get; set; }
+    /// <summary>When it was added. Empty on charges older than this field.</summary>
+    public DateTime? AddedAt { get; set; }
+    /// <summary>Added after the billing sheet was approved: a top-up to the original consignment.</summary>
+    public bool IsTopUp { get; set; }
     public List<Payment> Payments { get; set; } = [];
 }
 
@@ -103,5 +107,7 @@ public class BillingSheetChargeDto
     public CurrencyDto Currency { get; set; }
     public decimal Amount { get; set; }
     public bool Paid { get; set; }
+    public DateTime? AddedAt { get; set; }
+    public bool IsTopUp { get; set; }
     public PaymentStatus? PaymentStatus { get; set; }
 }

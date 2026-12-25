@@ -21,6 +21,8 @@ public sealed class AttachmentPermissionAttribute : Attribute, IAsyncActionFilte
     public static readonly IReadOnlyDictionary<string, string[]> Keys = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
         ["BillingSheet"] = ["CanCreateBillingSheet", "CanEditBillingSheet"],
+        // The customer's purchase order, attached when it is recorded against a commercial transaction's PFI.
+        ["CommercialTransaction"] = ["CanVerifyFinishedGoodsCustomerPo"],
         ["Department"] = ["CanCreateNewDepartment", "CanEditDepartment"],
         ["Employee"] = ["CanRegisterEmployee", "CanUpdateEmployeeInfo"],
         ["GrnNumber"] = ["CanCreateGrnForRawMaterials", "CanCreateGrnForPackagingMaterials"],
@@ -34,7 +36,7 @@ public sealed class AttachmentPermissionAttribute : Attribute, IAsyncActionFilte
         ["ProductBatchNumber"] = ["CanIssueBmr"],
         ["ProductSTPNumber"] = ["CanCreateProductStp", "CanEditProductStp"],
         ["ProformaInvoice"] = ["CanGenerateProformaInvoice"],
-        ["PurchaseOrder"] = ["CanCreateForeignPurchaseOrder", "CanCreateLocalPurchaseOrder", "CanSendForeignProformaRequest", "CanSendLocalProformaRequest"],
+        ["PurchaseOrder"] = ["CanCreateForeignPurchaseOrder", "CanCreateLocalPurchaseOrder", "CanSendForeignProformaRequest", "CanSendLocalProformaRequest", "CanSendForeignProformaInvoice", "CanSendLocalProformaInvoice"],
         ["Service"] = ["CanCreateService", "CanEditService"],
         ["ShipmentDocument"] = ["CanCreateShipmentDocument", "CanEditShipmentDocument"],
         ["Signature"] = ["CanCreateSignatureSettings"],

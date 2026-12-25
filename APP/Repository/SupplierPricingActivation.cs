@@ -15,9 +15,7 @@ internal static class SupplierPricingActivation
         if (proposal.Status != SupplierPricingAgreementStatus.Pending)
             return Error.Conflict("SupplierPricingAgreement.Status", "Agreement proposal is not pending.");
         if (proposal.ChangeKind != SupplierPricingAgreementChangeKind.Archive
-            && !await context.SupplierManufacturers.AnyAsync(item =>
-                item.SupplierId == proposal.SupplierId && item.MaterialId == proposal.MaterialId
-                && item.UoMId == proposal.UoMId))
+            && !await SupplierMaterialAssociation.Exists(context, proposal.SupplierId, proposal.MaterialId, proposal.UoMId))
             return Error.Conflict("SupplierPricingAgreement.Association",
                 "Material and unit are no longer associated with this supplier.");
         SupplierPricingAgreement target = null;

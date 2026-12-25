@@ -30,6 +30,8 @@ public class Checklist : BaseEntity
 
 public class ChecklistDto
 {
+    /// <summary>Who signed the printed document so far; filled on the detail only.</summary>
+    public List<DOMAIN.Entities.Reviews.DocumentSignerDto> Signers { get; set; } = [];
     public DistributedRequisitionMaterialDto DistributedRequisitionMaterial { get; set; }
     public MaterialDto Material { get; set; }
     public DateTime? CheckedAt { get; set; }

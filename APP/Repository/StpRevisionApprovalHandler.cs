@@ -22,8 +22,13 @@ internal static class StpRevisionApprovalHandler
     internal static async Task CreateAsync(ApplicationDbContext context, Guid revisionId, List<ApprovalStage> stages, Approval approval)
     {
         if (await context.StpRevisionApprovals.AnyAsync(item => item.StpRevisionId == revisionId && item.ApprovalId == approval.Id)) return;
-        context.StpRevisionApprovals.AddRange(ApprovalSteps.Start(stages,
-            () => new StpRevisionApproval { Id = Guid.NewGuid(), StpRevisionId = revisionId, ApprovalId = approval.Id }, DateTime.UtcNow));
+        var rows = ApprovalSteps.Start(stages,
+            () => new StpRevisionApproval { Id = Guid.NewGuid(), StpRevisionId = revisionId, ApprovalId = approval.Id }, DateTime.UtcNow);
+        context.StpRevisionApprovals.AddRange(rows);
+        var revision = await context.StpRevisions.Where(item => item.Id == revisionId)
+            .Select(item => new { item.CreatedById, item.StpNumber, item.RevisionNumber }).SingleAsync();
+        await ApprovalRoutingNotice.Stage(context, ModelType, revisionId, $"STP {revision.StpNumber} revision {revision.RevisionNumber}",
+            [revision.CreatedById, context.CurrentActorId], rows);
         await context.SaveChangesAsync();
     }
 

@@ -18,6 +18,10 @@ public partial class ApplicationDbContext
         list.HasIndex(item => item.Division).IsUnique().HasFilter("\"DeletedAt\" IS NULL AND \"Status\" IN (0, 4)")
             .HasDatabaseName("IX_CostingPriceLists_OneOpenPerDivision");
         list.HasIndex(item => new { item.Division, item.Status, item.EffectiveFrom });
+        // The consolidated master has no division; its revision numbers are unique among themselves.
+        // Migration AddConsolidatedPriceListMaster also adds IX_CostingPriceLists_OneOpenMaster, an expression index EF does not model.
+        list.HasIndex(item => item.RevisionNumber).IsUnique().HasFilter("\"CorrectionOfId\" IS NULL AND \"Division\" IS NULL")
+            .HasDatabaseName("IX_CostingPriceLists_MasterRevision");
         list.HasOne(item => item.PreviousRevision).WithMany().HasForeignKey(item => item.PreviousRevisionId).OnDelete(DeleteBehavior.Restrict);
         list.HasOne(item => item.CorrectionOf).WithMany().HasForeignKey(item => item.CorrectionOfId).OnDelete(DeleteBehavior.Restrict);
         list.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);

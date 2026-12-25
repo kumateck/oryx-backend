@@ -253,6 +253,23 @@ public sealed partial class ShiftRosterTests
     }
 
     [Fact]
+    public async Task A_safety_certificate_counts_for_a_step_like_any_training_whoever_records_it()
+    {
+        await using var w = await World.Create();
+        var ama = await w.Login(w.Ama); var step = await Step(w); var officer = await w.User(null, PermissionKeys.CanViewSafetyCertificates, PermissionKeys.CanRecordSafetyCertificate, PermissionKeys.CanWithdrawSafetyCertificate);
+        await Check(w, StepSigningMode.Stop, shift: false);
+        var skill = await SkillFor(w, "Working with solvents", operations: step.OperationId);
+        Assert.True((await Training(w).UpdateSkill(skill, new SaveSkillRequest { Name = "Working with solvents", IsSafetyCertificate = true, OperationIds = [step.OperationId] })).IsSuccess);
+        Assert.Equal("ProductionStep.ExceptionNeeded", await Sign(w, step, ama, w.Monday));
+        var made = await new APP.Services.Ehs.EhsCertificates(w.Db).Record(new CreateTrainingRecordsRequest { SkillId = skill, CompletedOn = LongAgo, ExpiresOn = w.Monday, EmployeeIds = [w.Ama.Id] }, officer);
+        Assert.True(made.IsSuccess);
+        Assert.Null(await Sign(w, step, ama, w.Monday));
+        Assert.Equal("ProductionStep.ExceptionNeeded", await Sign(w, step, ama, w.Monday.AddDays(1)));
+        Assert.True((await new APP.Services.Ehs.EhsCertificates(w.Db).Withdraw(made.Value.Single(), new WithdrawTrainingRecordRequest { Reason = "Wrong" }, officer)).IsSuccess);
+        Assert.Equal("ProductionStep.ExceptionNeeded", await Sign(w, step, ama, w.Monday));
+    }
+
+    [Fact]
     public async Task Approved_overtime_counts_as_being_on_shift()
     {
         await using var w = await World.Create();
@@ -319,6 +336,22 @@ public sealed partial class ShiftRosterTests
         Assert.Null(await Sign(w, step, ama, DateTime.UtcNow));
         Assert.Equal("ProductionStep.ExceptionNeeded", await Sign(w, step, ama, DateTime.UtcNow));
         Assert.Equal(StepExceptionStatus.Used, (await w.Db.StepExceptions.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Whoever_asked_for_an_exception_decides_it_when_the_workflow_names_them()
+    {
+        await using var w = await World.Create();
+        var ama = await w.Login(w.Ama);
+        var step = await Step(w);
+        await Check(w, StepSigningMode.Stop);
+        await TestWorkflow.Set(w.Db, nameof(StepException), ama);
+        await SharedDensityTransferTests.Grant(w.Db, ama, PermissionKeys.CanApproveStepException);
+        w.Actor.UserId = ama;
+        var id = (await Signing(w).RequestException(new() { ProductionActivityStepId = step.Id, Action = StepSigningAction.Start, Reason = "Called in" })).Value;
+        Assert.False(Assert.Single((await Signing(w).GetExceptions(1, 10, null)).Value.Data).IsOwn);
+        var approved = await Signing(w).ApproveException(id, null);
+        Assert.True(approved.IsSuccess, approved.IsSuccess ? "" : approved.Error.ToString());
     }
 
     [Fact]

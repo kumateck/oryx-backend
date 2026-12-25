@@ -42,10 +42,12 @@ internal sealed class ApprovalDocument
     public required BaseEntity Entity { get; init; }
     /// <summary>What the requester knows it by, for messages.</summary>
     public required string Name { get; init; }
-    /// <summary>Who else raised it, besides the person who created the record. None of them may decide it.</summary>
+    /// <summary>Who else raised it, besides the person who created the record. They may decide it only with their own stage.</summary>
     public Guid?[] RaisedBy { get; init; } = [];
-    /// <summary>Whether the person who raised it may still reject it, to take it back.</summary>
-    public bool RaiserMayReject { get; init; }
+    /// <summary>The person it is about, who never decides it even when their name is on the stage.</summary>
+    public Guid? AboutUserId { get; init; }
+    /// <summary>Whether the person who raised it may also decide it for somebody who delegated to them.</summary>
+    public bool RaiserMayDecide { get; init; }
     /// <summary>What happens to the document when its last required stage is approved, or why it cannot be.</summary>
     public required Func<Task<Error>> Approved { get; init; }
     /// <summary>Whether the signature must be in the database before <see cref="Approved"/> runs.</summary>
@@ -87,7 +89,7 @@ internal sealed class ApprovalDocument
                     {
                         Entity = leave, Stages = leave.Approvals, Name = $"Leave request from {leave.StartDate:d MMM yyyy}",
                         RaisedBy = [leave.Employee?.UserId],
-                        Refused = () => Task.FromResult(LeaveDecision.Refused(leave, userId)),
+                        Refused = () => Task.FromResult(LeaveDecision.Refused(leave)),
                         Approved = Then(() => (leave.Approved, leave.LeaveStatus) = (true, LeaveStatus.Approved)),
                         Rejected = async () =>
                         {
@@ -111,7 +113,7 @@ internal sealed class ApprovalDocument
                 return await context.PayrollRuns.Include(item => item.Approvals).FirstOrDefaultAsync(item => item.Id == id) is { } run
                     ? new ApprovalDocument
                     {
-                        Entity = run, Stages = run.Approvals, Name = "Payroll run", RaiserMayReject = true,
+                        Entity = run, Stages = run.Approvals, Name = "Payroll run",
                         Refused = async () => decision == ApprovalStatus.Approved ? await PayrollControls.MayNotApprove(context, run, userId)
                             : run.Status == PayrollRunStatus.PendingApproval ? null
                             : Error.Conflict("PayrollRun.InvalidStatus", "Only a payroll run waiting for approval can be rejected."),
@@ -124,9 +126,9 @@ internal sealed class ApprovalDocument
                     ? new ApprovalDocument
                     {
                         Entity = review, Stages = review.Approvals, Name = "Performance review",
-                        // Neither the manager who wrote it nor the person it is about signs it off.
-                        RaisedBy = [review.ReviewerId, await context.Employees.IgnoreQueryFilters().Where(person => person.Id == review.EmployeeId)
-                            .Select(person => person.UserId).FirstOrDefaultAsync()],
+                        RaisedBy = [review.ReviewerId],
+                        AboutUserId = await context.Employees.IgnoreQueryFilters().Where(person => person.Id == review.EmployeeId)
+                            .Select(person => person.UserId).FirstOrDefaultAsync(),
                         Approved = Then(() => (review.Approved, review.Status) = (true, PerformanceReviewStatus.Completed)),
                         Rejected = Do(() => review.Status = PerformanceReviewStatus.ManagerReview),
                     }
@@ -210,7 +212,12 @@ internal sealed class ApprovalDocument
                             ? Error.Conflict("CustomerQuotation.Status", "Only a sent quotation can be reviewed.")
                             : quotation.ValidUntil < DateTime.UtcNow
                                 ? Error.Validation("CustomerQuotation.Expired", "An expired quotation cannot be reviewed.") : null),
-                        Approved = Then(() => (quotation.Approved, quotation.Status) = (true, CustomerQuotationStatus.Accepted)),
+                        // An approved amendment changes the customer order it amends, or is refused if it no longer can.
+                        Approved = async () =>
+                        {
+                            (quotation.Approved, quotation.Status) = (true, CustomerQuotationStatus.Accepted);
+                            return Failure(await QuotationAmendments.Apply(context, quotation, userId));
+                        },
                         Rejected = Do(() => (quotation.Approved, quotation.Status) = (false, CustomerQuotationStatus.Rejected)),
                     }
                     : Error.NotFound("CustomerQuotation.NotFound", "Quotation not found.");
@@ -305,6 +312,8 @@ internal sealed class ApprovalDocument
         {
             Entity = request, Stages = request.Approvals, RaisedBy = [request.RequestedById],
             Name = $"{expected} requisition {request.Code}",
+            // A production manager who raises a stock requisition may approve it when their role is on the stage.
+            RaiserMayDecide = stock,
             Refused = async () =>
             {
                 if (!stock) return null;

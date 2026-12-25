@@ -13,7 +13,7 @@ public static class ReportHistoryCatalog
         "FinishedGoodsTransferNotes", "FinishedGoodsTransferNoteQuantities", "FinishedProducts", "DistributedFinishedProducts",
         "Items", "ItemCategories", "Vendors", "VendorItems", "ItemTransactionLogs", "Suppliers", "Manufacturers",
         "SupplierManufacturers", "ManufacturerMaterials", "SupplierMaterials", "PurchaseOrders", "PurchaseOrderItems",
-        "AttendanceRecords", "ShiftAssignments", "ShiftTypes", "ShiftSchedules", "ShiftCategories",
+        "AttendanceRecords", "AttendanceCorrections", "AttendanceSettings", "ShiftAssignments", "ShiftTypes", "ShiftSchedules", "ShiftCategories",
         "LeaveRequests", "LeaveTypes", "LeaveEntitlements", "LeaveEntries", "LeaveRules", "LeaveGradeRules", "OvertimeRequests", "OvertimeRequestEmployees", "Holidays", "CompanyWorkingDays",
     ];
 }

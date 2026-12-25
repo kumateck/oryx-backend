@@ -149,7 +149,8 @@ public static class DocumentReviewGate
     /// </summary>
     public static async Task<ReviewEligibility> EligibilityAsync(ApplicationDbContext context, ReviewTarget target, Guid actorId, HashSet<string> grants)
     {
-        var theirs = target.PreparedById == actorId
+        // A price list sets prices for a whole division, so it belongs to no one department.
+        var theirs = target.PreparedById == actorId || target.ModelType == ReviewDocumentTypes.CostingPriceList
             || (await ApprovalDepartmentScope.For(context, actorId)).Covers(target.DepartmentId);
         var confirmKeys = target.ConfirmKeys.All(grants.Contains);
         var returnKeys = target.ReturnKeys.All(grants.Contains);

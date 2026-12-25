@@ -13,6 +13,7 @@ public interface IStockMigrationRepository
     Task<Result<Guid>> UploadTopUp(IFormFile file, Guid departmentId, string massUnit, string volumeUnit, string reason, Guid userId);
     Task<Result<Guid>> CreateTopUp(CreateStockTopUpRequest request, Guid userId);
     Task<Result<List<StockMigrationDto>>> List(Guid? departmentId);
+    Task<bool> AssignedForApproval(Guid id, Guid actor);
     Task<Guid?> DepartmentOf(Guid id);
     Task<Result<StockMigrationDto>> Get(Guid id);
     Task<Result<Paginateable<IEnumerable<StockMigrationLineDto>>>> GetLines(Guid id, StockMigrationLineFilter filter);

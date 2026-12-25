@@ -1,3 +1,5 @@
+using APP.Services.Reviews;
+using APP.Services.Documents;
 using System.Globalization;
 using APP.Extensions;
 using APP.Services.Authorization;
@@ -36,7 +38,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (request.Price < 0)
             return Error.Validation("Product.Price", "Product price cannot be negative");
 
-        if (request.Price > 0 && await context.CostingPriceLists.AnyAsync(list => list.Division == request.Division))
+        if (request.Price > 0 && await context.CostingPriceLists.AnyAsync(list => list.Division == null || list.Division == request.Division))
             return Error.Conflict("ListPrice.Versioned", "Prepare pack prices through a Finance costing revision.");
         var priceCurrency = await ListPriceCurrency(request.PriceCurrencyId, null);
         if (priceCurrency.Error is not null) return priceCurrency.Error;
@@ -110,9 +112,10 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             .Include(p => p.CreatedBy)
             .FirstOrDefaultAsync(p => p.Id == productId && !p.DeletedAt.HasValue);
 
-        return product is null
-            ? ProductErrors.NotFound(productId)
-            : mapper.Map<ProductDto>(product);
+        if (product is null) return ProductErrors.NotFound(productId);
+        var dto = mapper.Map<ProductDto>(product);
+        dto.Signers = await DocumentSigners.Of(context, product);
+        return dto;
     }
 
     public async Task<Result<Paginateable<IEnumerable<ProductListDto>>>> GetProducts(
@@ -190,7 +193,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (request.Price > 0
             && (existingProduct.Price != request.Price || existingProduct.PriceCurrencyId != priceCurrency.CurrencyId))
         {
-            if (await context.CostingPriceLists.AnyAsync(list => list.Division == existingProduct.Division))
+            if (await context.CostingPriceLists.AnyAsync(list => list.Division == null || list.Division == existingProduct.Division))
                 return Error.Conflict("ListPrice.Versioned", "Change pack prices through a Finance costing revision.");
             existingProduct.Prices.Add(
                 new ProductPrices
@@ -353,7 +356,31 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         OperationAction.TransferFinishedProducts,
         OperationAction.Dispatch,
         OperationAction.Atr,
+        OperationAction.RawMaterialReconciliation,
     ];
+
+    /// <summary>Actions whose own record finishes the step, so nobody would be asked for the reconciliation first.</summary>
+    private static readonly OperationAction[] ActionsThatFinishTheStep =
+    [
+        OperationAction.BmrAndBprRequisitionOrIssue,
+        OperationAction.StockRequisitionOrIssue,
+        OperationAction.FinalPackingAndPartialReturn,
+        OperationAction.TransferFinishedProducts,
+        OperationAction.Atr,
+    ];
+
+    private static Result ValidateReconciliationSteps(List<CreateRouteRequest> request)
+    {
+        foreach (var step in request)
+        {
+            var actions = step.ResponsibleUsers.Select(user => user.Action).Concat(step.ResponsibleRoles.Select(role => role.Action)).ToList();
+            if (actions.Contains(OperationAction.RawMaterialReconciliation) && actions.Any(ActionsThatFinishTheStep.Contains))
+                return Error.Validation("Route.Validation",
+                    $"Step at order {step.Order} has raw material reconciliation together with an action that finishes the step by itself "
+                        + "(BMR, stock requisition, final packing, finished goods transfer or ATR). Put the reconciliation on its own step.");
+        }
+        return Result.Success();
+    }
 
     private static Result ValidateAutomatedStepsHaveNoMainAction(List<CreateRouteRequest> request)
     {
@@ -390,17 +417,19 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (deletedProduct is not null) return deletedProduct;
         var validation = ValidateAutomatedStepsHaveNoMainAction(request);
         if (validation.IsFailure) return validation;
+        var reconciliation = ValidateReconciliationSteps(request);
+        if (reconciliation.IsFailure) return reconciliation;
 
         await using var transaction = context.Database.IsRelational()
             ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;
         var product = await context.Products.IgnoreAutoIncludes().Include(p => p.Routes).FirstOrDefaultAsync(p => p.Id == productId);
         if (product is null) return ProductErrors.NotFound(productId);
 
-        // Copy the action and its stage, then resolve the target's own ARD. Never save a
-        // different product's quality document or silently discard an ATR instruction.
-        var resolved = await ProductProcedureCopy.Resolve(context, productId, request);
-        if (resolved.IsFailure) return resolved.Error;
-        var changes = await ProductSectionChanges.Procedure(context, productId, resolved.Value);
+        // Every ATR must be this product's own. Another product's document is refused, never replaced silently.
+        var atr = await ProductProcedureCopy.Check(context, productId, product.Name, request);
+        if (atr.IsFailure) return atr;
+        var rows = ProductProcedureCopy.Clean(request);
+        var changes = await ProductSectionChanges.Procedure(context, productId, rows);
         var grants = await CurrentPermissionSet.Load(context, userId);
         var denied = changes.Select(verb => ProductPermissions.Key(ProductPermissions.Parse(permissionContext), ProductSection.Procedure, verb))
             .Where(key => key is null || !grants.Contains(key)).ToList();
@@ -408,7 +437,7 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
 
         context.Routes.RemoveRange(product.Routes);
         product.Routes.Clear();
-        foreach (var routeRequest in resolved.Value.DistinctBy(r => r.OperationId))
+        foreach (var routeRequest in rows.DistinctBy(r => r.OperationId))
         {
             var route = mapper.Map<Route>(routeRequest);
             route.ProductId = productId; route.CreatedById = userId;
@@ -439,9 +468,15 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             .Include(r => r.ResponsibleUsers)
                 .ThenInclude(r => r.ProductAnalyticalRawData)
                     .ThenInclude(r => r.ProductStandardTestProcedure)
+            .Include(r => r.ResponsibleUsers)
+                .ThenInclude(r => r.ProductAnalyticalRawData)
+                    .ThenInclude(r => r.ProductSpecification)
             .Include(r => r.ResponsibleRoles)
                 .ThenInclude(r => r.ProductAnalyticalRawData)
                     .ThenInclude(r => r.ProductStandardTestProcedure)
+            .Include(r => r.ResponsibleRoles)
+                .ThenInclude(r => r.ProductAnalyticalRawData)
+                    .ThenInclude(r => r.ProductSpecification)
             .Include(r => r.Resources)
                 .ThenInclude(rr => rr.Resource)
             .FirstOrDefaultAsync(r => r.Id == routeId);
@@ -468,50 +503,21 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             .Include(r => r.ResponsibleUsers)
                 .ThenInclude(r => r.ProductAnalyticalRawData)
                     .ThenInclude(r => r.ProductStandardTestProcedure)
+            .Include(r => r.ResponsibleUsers)
+                .ThenInclude(r => r.ProductAnalyticalRawData)
+                    .ThenInclude(r => r.ProductSpecification)
             .Include(r => r.ResponsibleRoles)
                 .ThenInclude(r => r.ProductAnalyticalRawData)
                     .ThenInclude(r => r.ProductStandardTestProcedure)
+            .Include(r => r.ResponsibleRoles)
+                .ThenInclude(r => r.ProductAnalyticalRawData)
+                    .ThenInclude(r => r.ProductSpecification)
             .Include(r => r.Resources)
                 .ThenInclude(rr => rr.Resource)
             .Where(r => r.ProductId == productId)
             .ToListAsync();
 
         return mapper.Map<List<RouteDto>>(query);
-    }
-
-    public async Task<Result> UpdateRoute(UpdateRouteRequest request, Guid routeId, Guid userId)
-    {
-        var route = await context
-            .Routes.AsSplitQuery()
-            .Include(r => r.Resources)
-            .Include(route => route.ResponsibleRoles)
-            .Include(route => route.ResponsibleUsers)
-            .Include(route => route.WorkCenters)
-            .FirstOrDefaultAsync(r => r.Id == routeId);
-
-        if (route == null)
-            return Error.NotFound("Route.NotFound", $"Route with ID {routeId} not found.");
-
-        var deletedProduct = await DeletedProductGuard.Refuse(context, route.ProductId);
-        if (deletedProduct is not null) return deletedProduct;
-
-        await context.RouteResources.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteResponsibleRoles.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteResponsibleUsers.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-        await context.RouteWorkCenters.Where(x => x.RouteId == routeId).ExecuteDeleteAsync();
-
-        route.Resources.Clear();
-        route.ResponsibleRoles.Clear();
-        route.ResponsibleUsers.Clear();
-        route.WorkCenters.Clear();
-
-        mapper.Map(request, route);
-        route.LastUpdatedById = userId;
-
-        context.Routes.Update(route);
-        await context.SaveChangesAsync();
-
-        return Result.Success();
     }
 
     public async Task<Result> DeleteRoute(Guid routeId, Guid userId)
@@ -1750,10 +1756,8 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
             worksheet.Cells[row, 8].Value = fgtn.TransferNoteNumber;
             worksheet.Cells[row, 9].Value = fgtn.QarNumber;
             worksheet.Cells[row, 10].Value =
-                fgtn.BatchManufacturingRecord?.ManufacturingDate?.ToString("yyyy-MM-dd");
-            worksheet.Cells[row, 11].Value = fgtn.BatchManufacturingRecord?.ExpiryDate?.ToString(
-                "yyyy-MM-dd"
-            );
+                DocumentText.MonthYear(fgtn.BatchManufacturingRecord?.ManufacturingDate);
+            worksheet.Cells[row, 11].Value = DocumentText.MonthYear(fgtn.BatchManufacturingRecord?.ExpiryDate);
             row++;
         }
 

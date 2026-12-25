@@ -5,9 +5,20 @@ do the warehouses inside them. A role of the **Production** type is held by peop
 those departments (for example nine General Manager Production users across four departments),
 so anything assigned to that role is meant for the holders in the record's own department.
 
-My Pending Approvals uses the approver's current department type. A Production user
-only sees approvals for their own department, including named and delegated
-assignments. Users outside Production see their assigned approvals across departments.
+My Pending Approvals uses the approver's current department type. Production users
+normally see work from their own department. Users outside Production see their
+assigned approvals across departments.
+
+**Non-production roles.** When an open stage names a role of the **Non-production** type, the role's
+current members see and decide that document whichever department or division it belongs to. This covers
+every approval type (`ApprovalRoles`), including documents that were waiting before they joined the role.
+Membership is read again at each decision, so leaving the role ends the access. A named user, a production
+role or a delegate still follows the department rule. Only the document waiting for that role opens; the
+rest of the other department's records stay closed. Approving and rejecting still require their permissions.
+
+**Customer orders** (`CommercialTransaction`). One approval covers packing lists of several
+departments, so the department rule does not apply. A Production user sees and decides them when the
+workflow names them or their role and they hold the approve or reject permission.
 
 Finished goods are approved by **division**, not by department (2026-12-14). Beta work goes to the
 Beta department, and non-Beta work to every non-Beta production department together. A Production
