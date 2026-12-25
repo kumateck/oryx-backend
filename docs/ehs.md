@@ -2,7 +2,7 @@
 
 Incidents, observations, inspections, audits, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-checklists with the inspections and audits made from them, closing, regulations with their checks, licences and permits with their terms, and the overview.
+checklists with the inspections and audits made from them, closing, regulations with their checks, licences and permits with their terms, the safety certificates of employees, and the overview.
 
 ## Set-up
 
@@ -182,6 +182,29 @@ These belong to the company. They are not permits to work, and not certificates 
 An ended regulation or licence is locked with its actions and files, is not reminded, and its unfinished actions are cancelled. Putting it back leaves those cancelled.
 Neither has findings. The overview does not count them yet.
 
+## Safety certificates
+
+A safety certificate is a training record of HR (`TrainingRecord`) for a skill that is marked `IsSafetyCertificate`. There is no second table: what HR records shows here, and what is recorded here counts for HR,
+for the roster and for signing batch steps. See [production staffing](production-staffing.md) for skills and training.
+
+| Address | Key |
+| --- | --- |
+| `GET certificates` | `CanViewSafetyCertificates` |
+| `GET certificates/options` (kinds of certificate and departments) | a key to view or record certificates |
+| `GET certificates/people` (name and department only), `POST certificates` | `CanRecordSafetyCertificate` |
+| `PUT certificates/{id}/withdraw` (reason) | `CanWithdrawSafetyCertificate`, with `CanViewSafetyCertificates` |
+| `GET my-work/certificates` | `CanViewOwnEhsWork`, only one's own |
+
+- **EHS only ever touches safety certificates.** A record or skill without the mark is "not found" at these addresses, whatever keys somebody holds. When HR takes the mark off a skill, its records disappear from EHS and stay at HR.
+  HR sets the mark with `CanCreateSkill` and `CanEditSkill`.
+- When a marked skill is also needed for a batch step, a certificate recorded or withdrawn here decides who may sign that step.
+- Records are never changed. A renewal is the next record and the older one shows as replaced. A wrong one is withdrawn with a reason and stays in the list; the person themself no longer sees it.
+- `TrainingRecords` holds the rules for HR and EHS together. Both change the records of a skill under the same lock, so a mark that is taken off and a certificate that is recorded cannot pass each other.
+- One recording can be for several people; it returns the new records, so files can be added to each.
+- The list puts people who still work here first, and what ends within 30 days before what has ended. A certificate counts on its last day and is expired the day after.
+- The warning before it ends is HR's daily job, not `EhsRemindersService`. For safety certificates it also goes to holders of `CanRecordSafetyCertificate`. It is sent once for each record and once to each person,
+  so marking a skill later does not send it again. Its related status is `EndingCertificate`, for other training `Ending`; the desktop chooses the page from it.
+
 ## Findings and actions
 
 All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole record behind it; without that the record or action is "not found".
@@ -291,6 +314,9 @@ A file that answers a question of an inspection is added to the owner `Inspectio
 Other owners are `Regulation` (`CanEditEhsRegulation` to add or remove), `Assessment` (added by the person who recorded the check, while it is the newest) and `LicenceTerm` (added with `CanRenewEhsLicence`, until it is withdrawn).
 Files of a check or a term are proof and cannot be removed (`Ehs.Kept`).
 The record decides who may open its files, beside the key. EHS files have their own storage bucket, and the shared file address refuses that bucket.
+The files of a training record use the owner `TrainingRecord`. The EHS team opens them with `CanViewSafetyCertificates` and adds them with `CanRecordSafetyCertificate`, a person opens their own, each beside the file key above, and only for safety certificates.
+HR has its own addresses for the files of any training, with HR's keys: `POST training/records/{id}/files` and `GET training/files/{id}`.
+These files stay with the record: nobody can remove one. A withdrawn record takes no more files, and the person can no longer open those it has.
 Allowed are PNG, JPG, WebP, PDF, `.docx` and `.xlsx` without macros, up to 10 MB. The content decides the type, not the name.
 Storage has no delete: a removed file can no longer be opened, but its content stays in storage.
 
@@ -301,7 +327,7 @@ The activity log and the error log keep that something happened, but not the con
 ## Keys at the start
 
 The migration gives every active role `CanReportIncident`, `CanReportObservation`, `CanViewOwnEhsWork`, `CanAddEhsFile`, `CanViewEhsFile`
-and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits and the eleven for regulations and licences, go to nobody; an administrator gives them on the Roles page.
+and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, the eleven for regulations and licences and the three for safety certificates, go to nobody; an administrator gives them on the Roles page.
 
 ## Tests
 

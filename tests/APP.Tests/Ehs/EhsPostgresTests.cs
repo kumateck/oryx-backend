@@ -47,7 +47,7 @@ public sealed class EhsDatabase : IAsyncLifetime
         var migrations = db.Database.GetMigrations().ToList();
         await db.Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL)""");
         var migrator = db.GetService<IMigrator>();
-        string[] names = only is null ? ["_AddEhs", "_AddEhsChecklists", "_AddEhsAudits", "_AddEhsCompliance"] : [only];
+        string[] names = only is null ? ["_AddEhs", "_AddEhsChecklists", "_AddEhsAudits", "_AddEhsCompliance", "_AddEhsCertificates"] : [only];
         foreach (var index in (up ? names : names.Reverse()).Select(name => migrations.FindIndex(id => id.EndsWith(name))))
             await db.Database.ExecuteSqlRawAsync((up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1])).Replace("{", "{{").Replace("}", "}}"));
     }

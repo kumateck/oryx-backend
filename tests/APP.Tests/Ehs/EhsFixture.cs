@@ -48,6 +48,7 @@ internal sealed class EhsFixture
     internal EhsRegulations Regulations(Guid person) => new(Db(person));
     internal EhsLicences Licences(Guid person) => new(Db(person));
     internal EhsComplianceViews Compliance(Guid person) => new(Db(person));
+    internal EhsCertificates Certificates(Guid person) => new(Db(person));
     internal EhsOverview Overview(Guid person) => new(Db(person));
 
     internal async Task<Guid> Person(params string[] keys)

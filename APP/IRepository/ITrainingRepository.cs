@@ -15,6 +15,6 @@ public interface ITrainingRepository
 
     Task<Result<Paginateable<IEnumerable<TrainingRecordDto>>>> GetRecords(int page, int pageSize, string searchQuery, Guid? skillId, Guid? departmentId, TrainingState? state);
     Task<Result<List<TraineeDto>>> GetTrainees(Guid departmentId);
-    Task<Result> CreateRecords(CreateTrainingRecordsRequest request);
+    Task<Result<List<Guid>>> CreateRecords(CreateTrainingRecordsRequest request);
     Task<Result> WithdrawRecord(Guid id, WithdrawTrainingRecordRequest request);
 }

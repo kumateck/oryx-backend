@@ -178,7 +178,7 @@ public partial class ApplicationDbContext
         });
         builder.Entity<EhsFile>(file =>
         {
-            file.ToTable(table => table.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"RegulationId\", \"AssessmentId\", \"LicenceTermId\") = 1"));
+            file.ToTable(table => table.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"RegulationId\", \"AssessmentId\", \"LicenceTermId\", \"TrainingRecordId\") = 1"));
             file.HasQueryFilter(item => !item.DeletedAt.HasValue);
             file.HasOne(item => item.Report).WithMany().HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Inspection).WithMany().HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
@@ -187,6 +187,7 @@ public partial class ApplicationDbContext
             file.HasOne(item => item.Regulation).WithMany().HasForeignKey(item => item.RegulationId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Assessment).WithMany().HasForeignKey(item => item.AssessmentId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.LicenceTerm).WithMany().HasForeignKey(item => item.LicenceTermId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.TrainingRecord).WithMany().HasForeignKey(item => item.TrainingRecordId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Question).WithMany().HasForeignKey(item => item.QuestionId).OnDelete(DeleteBehavior.Restrict);
             file.HasOne(item => item.Comment).WithMany().HasForeignKey(item => item.CommentId).OnDelete(DeleteBehavior.Restrict);
         });
