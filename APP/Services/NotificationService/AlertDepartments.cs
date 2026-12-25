@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Services.Ehs;
 using DOMAIN.Entities.EmploymentContracts;
 using DOMAIN.Entities.LeaveRequests;
 using DOMAIN.Entities.Leavers;
@@ -84,6 +85,8 @@ public class AlertDepartments(ApplicationDbContext context)
         // Contract alerts carry the employee's id, because the contract itself may be missing.
         nameof(EmploymentContract) => context.Employees.IgnoreQueryFilters().Where(item => item.Id == key)
             .Select(item => item.DepartmentId),
+        EhsAlerts.Incident or EhsAlerts.Observation => context.EhsReports.IgnoreQueryFilters().Where(item => item.Id == key).Select(item => item.DepartmentId),
+        EhsAlerts.Action => context.EhsActions.IgnoreQueryFilters().Where(item => item.Id == key).Select(item => item.Report.DepartmentId),
         nameof(ShipmentDocument) => ShipmentDepartments(key),
         nameof(MaterialBatch) => StockDepartments(key),
         _ => null,

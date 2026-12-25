@@ -21,8 +21,7 @@ internal static class EhsWork
         try
         {
             // The lock comes first, so everything read below is what the previous change left.
-            var name = $"ehs:{subject}";
-            if (transaction is not null) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))");
+            await Lock(db, subject);
             var grants = await CurrentPermissionSet.Load(db, actor);
             var result = grants.Contains(key) ? await action(grants) : Refused(key);
             if (result.IsFailure) { db.ChangeTracker.Clear(); return result; }
@@ -30,6 +29,16 @@ internal static class EhsWork
             return result;
         }
         catch (Exception error) when (IsClash(error)) { db.ChangeTracker.Clear(); return Changed; }
+    }
+
+    /// <summary>
+    /// Waits for others who change the same thing, until the transaction ends. Take a second lock only in this order, so that nobody
+    /// waits for each other: a record, then "lists", then "numbers".
+    /// </summary>
+    internal static async Task Lock(ApplicationDbContext db, string subject)
+    {
+        var name = $"ehs:{subject}";
+        if (db.Database.IsRelational()) await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({name}, 0))");
     }
 
     private static bool IsClash(Exception error) => error is DbUpdateConcurrencyException

@@ -33,6 +33,10 @@ public class EhsFile : BaseEntity
     public Guid? CommentId { get; set; }
     public EhsComment Comment { get; set; }
 
+    /// <summary>The question of the inspection it answers.</summary>
+    public Guid? QuestionId { get; set; }
+    public EhsInspectionQuestion Question { get; set; }
+
     [StringLength(200)] public string Name { get; set; }
     [StringLength(100)] public string ContentType { get; set; }
     public long Size { get; set; }

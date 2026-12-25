@@ -18,18 +18,23 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
     private static readonly Error NoRecord = Error.NotFound("Ehs.Record", "The record was not found.");
     private static readonly Error WrongKind = Error.Validation("Ehs.File", "Choose a photo (PNG, JPG or WebP), a PDF, or a Word or Excel file without macros.");
 
-    public async Task<Result<EhsFileDto>> Add(EhsFileOwner owner, Guid recordId, IFormFile file, bool showsInjury, Guid actor)
+    public async Task<Result<EhsFileDto>> Add(EhsFileOwner owner, Guid recordId, IFormFile file, bool showsInjury, Guid actor, Guid? commentId = null, Guid? questionId = null)
     {
         if (!Enum.IsDefined(owner)) return NoRecord;
         if (file is null || file.Length is 0 or > Largest) return Error.Validation("Ehs.File", "Choose a file of at most 10 MB.");
         // The file goes to the store before the record, so nobody without the right may get this far.
         if (await MayWorkOn(owner, recordId, await EhsAccess.For(db, actor), PermissionKeys.CanAddEhsFile) is { } refused) return refused;
+        if (commentId is not null && (owner != EhsFileOwner.Action || !await db.EhsComments.AnyAsync(item => item.Id == commentId && item.ActionId == recordId && item.CreatedById == actor)))
+            return Error.Validation("Ehs.Comment", "Files can only be added to your own comment on this action.");
+
+        if (await AnswerProblem(owner, recordId, questionId, actor) is { } wrong) return wrong;
 
         using var copy = new MemoryStream();
         await file.CopyToAsync(copy);
         var bytes = copy.ToArray();
         if (KindOf(bytes) is not { } kind) return WrongKind;
-        var row = new EhsFile { Id = Guid.NewGuid(), Name = NameOf(file.FileName, kind.Ending), ContentType = kind.Type, Size = bytes.Length, ShowsInjury = showsInjury };
+        if (questionId is not null && !kind.Type.StartsWith("image/") && await db.EhsInspectionQuestions.AnyAsync(item => item.Id == questionId && item.Type == EhsQuestionType.Signature)) return Error.Validation("Ehs.File", "A signature must be a picture.");
+        var row = new EhsFile { Id = Guid.NewGuid(), Name = NameOf(file.FileName, kind.Ending), ContentType = kind.Type, Size = bytes.Length, ShowsInjury = showsInjury, CommentId = commentId, QuestionId = questionId };
         switch (owner)
         {
             case EhsFileOwner.Report: row.ReportId = recordId; break;
@@ -42,10 +47,12 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
         var stored = await storage.UploadBlobAsync(EhsFile.Bucket,
             new FormFile(copy, 0, bytes.Length, "file", row.Id + kind.Ending) { Headers = new HeaderDictionary(), ContentType = kind.Type }, row.Id.ToString());
         if (stored.IsFailure) return Error.Failure("Ehs.File", "The file could not be stored. Try again in a moment.");
-        return await EhsWork.Write<EhsFileDto>(db, recordId.ToString(), PermissionKeys.CanAddEhsFile, actor, async grants =>
+        return await EhsWork.Write<EhsFileDto>(db, await LockOf(owner, recordId), PermissionKeys.CanAddEhsFile, actor, async grants =>
         {
             // The record may have been closed while the file was on its way.
             if (await MayWorkOn(owner, recordId, new EhsAccess(db, actor, grants), PermissionKeys.CanAddEhsFile) is { } late) return late;
+            // Two signatures may have been on their way at once, or the inspection went to somebody else.
+            if (await AnswerProblem(owner, recordId, questionId, actor) is { } second) return second;
             db.EhsFiles.Add(row);
             await db.SaveChangesAsync();
             return new EhsFileDto { Id = row.Id, Name = row.Name, ContentType = row.ContentType, Size = row.Size, ShowsInjury = row.ShowsInjury };
@@ -66,18 +73,39 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
     public async Task<Result<Guid>> Remove(Guid id, Guid actor)
     {
         var (owner, recordId) = OwnerOf(await Load(id));
-        return await EhsWork.Write<Guid>(db, recordId.ToString(), PermissionKeys.CanRemoveEhsFile, actor, async grants =>
+        return await EhsWork.Write<Guid>(db, await LockOf(owner, recordId), PermissionKeys.CanRemoveEhsFile, actor, async grants =>
         {
             var access = new EhsAccess(db, actor, grants);
             var row = await Load(id);
             if (row is null || !await MaySee(row, access) && row.CreatedById != actor) return NoFile;
             if (await MayWorkOn(owner, recordId, access, PermissionKeys.CanRemoveEhsFile) is { } refused) return refused;
-            if (row.CreatedById != actor && !access.Holds(await EditKey(owner, recordId))) return Error.Forbidden("Ehs.File", "Only the person who added this file, or the EHS team, can remove it.");
+            // What answers a question is the inspector's, whoever added it before the inspection was given to them.
+            var answers = row.QuestionId is not null;
+            if (answers && row.Inspection.InspectorId != actor) return Error.Forbidden("Ehs.File", "Only the inspector can change the answers.");
+            if (!answers && row.CreatedById != actor && !access.Holds(await EditKey(owner, recordId))) return Error.Forbidden("Ehs.File", "Only the person who added this file, or the EHS team, can remove it.");
             db.EhsFiles.Remove(row);
             await db.SaveChangesAsync();
             return id;
         });
     }
+
+    /// <summary>Why this file cannot answer that question, or nothing when it can or answers none.</summary>
+    private async Task<Error> AnswerProblem(EhsFileOwner owner, Guid recordId, Guid? questionId, Guid actor)
+    {
+        if (questionId is null) return null;
+        var question = owner != EhsFileOwner.Inspection ? null : await db.EhsInspectionQuestions.AsNoTracking().Include(item => item.Inspection).FirstOrDefaultAsync(item => item.Id == questionId && item.InspectionId == recordId);
+        if (question is null || !EhsChecklists.Filed(question.Type)) return Error.Validation("Ehs.Question", "This question is not answered with a file.");
+        if (question.Inspection.InspectorId != actor) return Error.Forbidden("Ehs.File", "Only the inspector can change the answers.");
+        return question.Type == EhsQuestionType.Signature && await db.EhsFiles.AnyAsync(item => item.QuestionId == questionId) ? Error.Conflict("Ehs.Signed", "This is signed already. Remove that signature first.") : null;
+    }
+
+    /// <summary>What a change to these files locks: for a finding or an action the record it belongs to, like every other change to them.</summary>
+    private async Task<string> LockOf(EhsFileOwner owner, Guid id) => (owner switch
+    {
+        EhsFileOwner.Finding => await db.EhsFindings.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? id,
+        EhsFileOwner.Action => await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? id,
+        _ => id,
+    }).ToString();
 
     private Task<EhsFile> Load(Guid id) => db.EhsFiles.Include(item => item.Report).Include(item => item.Inspection)
         .Include(item => item.Finding).ThenInclude(item => item.Report).Include(item => item.Finding).ThenInclude(item => item.Inspection)
@@ -140,6 +168,7 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
             {
                 var action = await db.EhsActions.AsNoTracking().Include(item => item.Report).Include(item => item.Inspection).FirstOrDefaultAsync(item => item.Id == id);
                 if (action is null || !await access.Sees(action)) return NoRecord;
+                if (action.Report?.Status is EhsReportStatus.AwaitingClosure or EhsReportStatus.Closed or EhsReportStatus.Cancelled || action.Inspection is not null and not { Status: EhsInspectionStatus.Submitted }) return locked;
                 if (action.ResponsibleId == access.Actor && action.Status is EhsActionStatus.Open or EhsActionStatus.InProgress) return null;
                 if (!access.Holds(PermissionKeys.CanEditEhsAction)) return action.ResponsibleId == access.Actor ? locked : EhsWork.Refused(PermissionKeys.CanEditEhsAction);
                 return action.Status is EhsActionStatus.Closed or EhsActionStatus.Cancelled ? locked : null;
