@@ -143,6 +143,55 @@ public sealed class ShippingTests
         Assert.Equal((ShipmentWaybillStatus.Dispatched, ShipmentStatus.InTransit, 20m), (listed.Status, listed.ShipmentStatus, listed.TotalLoaded));
     }
 
+    private sealed class Credit(Error? answer) : APP.Services.FinanceLedger.IDeliveryCredit
+    {
+        public List<(DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind Kind, Guid Id)> Asked { get; } = [];
+        public Task<Error> Refused(DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind kind, Guid id) { Asked.Add((kind, id)); return Task.FromResult(answer!); }
+    }
+
+    private sealed class NoScopes : Microsoft.Extensions.DependencyInjection.IServiceScopeFactory
+    {
+        public int Asked { get; private set; }
+        public Microsoft.Extensions.DependencyInjection.IServiceScope CreateScope() { Asked++; throw new InvalidOperationException("Finance is away."); }
+    }
+
+    /// <summary>Finance off, finance broken and finance without a hold: dispatch does exactly what it did before finance was asked.</summary>
+    [Theory]
+    [InlineData("none")]
+    [InlineData("off")]
+    [InlineData("broken")]
+    [InlineData("free")]
+    [InlineData("hold")]
+    public async Task Only_a_hold_that_finance_reports_stops_a_dispatch(string finance)
+    {
+        var world = await Seed(Everything);
+        var loading = (await Shipping.CreateLoadingRecord(Load(world, 20, "Vehicle full"))).Value;
+        var waybill = (await Shipping.IssueWaybill(new IssueWaybillRequest { LoadingRecordId = loading.Id, DeliveryMethod = DeliveryMethod.CompanyTransport })).Value.Id;
+        var scopes = new NoScopes();
+        APP.Services.FinanceLedger.FinanceDeliveryCredit Real(bool enabled) => new(scopes, Microsoft.Extensions.Options.Options.Create(new APP.Services.FinanceLedger.FinanceLedgerOptions { Enabled = enabled }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<APP.Services.FinanceLedger.FinanceDeliveryCredit>.Instance);
+        var fake = new Credit(finance == "hold" ? Error.Conflict("FinanceLedger.CreditHold", "On hold.") : null);
+        APP.Services.FinanceLedger.IDeliveryCredit? credit = finance switch { "none" => null, "off" => Real(false), "broken" => Real(true), _ => fake };
+
+        var result = await new ShippingService(db, null, credit).Dispatch(waybill);
+
+        db.ChangeTracker.Clear();
+        var (note, paper) = (await db.FinishedGoodsTransferNotes.SingleAsync(item => item.Id == world.Early.Id), await db.ShipmentWaybills.SingleAsync());
+        if (finance == "hold")
+        {
+            Assert.Equal("FinanceLedger.CreditHold", result.Error.Code);
+            Assert.Equal((0m, ShipmentWaybillStatus.ReadyForDispatch), (note.DispatchedQuantity, paper.Status));
+        }
+        else
+        {
+            Assert.True(result.IsSuccess);
+            Assert.Equal((2000m, ShipmentWaybillStatus.Dispatched, ShipmentStatus.InTransit), (note.DispatchedQuantity, paper.Status, paper.ShipmentStatus));
+            Assert.Equal("Waybill.Dispatched", (await new ShippingService(db, null, credit).Dispatch(waybill)).Error.Code);
+        }
+        Assert.Equal(finance == "broken" ? 2 : 0, scopes.Asked);
+        if (finance is "hold" or "free") Assert.All(fake.Asked, asked => Assert.Equal((DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind.Waybill, waybill), asked));
+    }
+
     [Fact]
     public async Task The_POD_must_reconcile_with_its_status_and_a_fully_delivered_list_is_marked_delivered()
     {

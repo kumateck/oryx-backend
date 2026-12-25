@@ -189,10 +189,11 @@ public abstract class FinancePayrollBase : FinanceOpenItemRules
         Assert.NotEmpty(text);
         foreach (var person in people)
             foreach (var id in new[] { person.Id, person.Slip.Id }) Assert.False(text.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{where} names a person: {id}");
-        // The other ids are random letters and digits, in which any figure can turn up.
+        // The other ids and the 64-digit fingerprints are random letters and digits, in which any figure can turn up.
         text = System.Text.RegularExpressions.Regex.Replace(text, "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "id");
-        // So is the fingerprint that recognises the same payroll again: letters around digits can look like a figure.
-        text = System.Text.RegularExpressions.Regex.Replace(text, "\\b[0-9A-F]{64}\\b", "fingerprint");
+        text = System.Text.RegularExpressions.Regex.Replace(text, "(?<![0-9a-zA-Z])[0-9a-fA-F]{64}(?![0-9a-zA-Z])", "fingerprint");
+        // So are the ends of the names the tests make: six or more of such letters and digits, with at least one letter. A figure has none.
+        text = System.Text.RegularExpressions.Regex.Replace(text, "(?<![0-9a-zA-Z.])(?=[0-9]*[a-f])[0-9a-f]{6,}(?![0-9a-zA-Z])", "random");
         foreach (var person in people)
         {
             foreach (var word in new[] { person.First, person.Last, person.Number }) Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{where} names a person: {word}");
