@@ -354,11 +354,12 @@ public abstract class FinanceStockRules : FinanceEventRules
         CreateFinancePostingRuleRequest own = new() { Type = FinanceEventType.LateCostAdded, FromDate = Day(1, 1), Lines = old.Rules.Single(rule => rule.Type == FinanceEventType.LateCostAdded).Lines };
         var rule = Good(await Rule(r => r.Create(made, own, Books.Maker))); Good(await Rule(r => r.Decide(made, rule, FinanceDecision.Approved, null, Books.Checker)));
         var shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker)));
-        Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared], shown.RulesUpdated.Order());
-        Assert.Equal([FinanceEventType.MaterialReturned, FinanceEventType.StockWrittenOff], shown.RulesAdded.Order());
-        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = 5, Version = 0 }, Books.Maker)));
+        Assert.Equal([FinanceEventType.PurchaseCostAdded, FinanceEventType.BatchCompleted, FinanceEventType.OverheadNotShared, FinanceEventType.SettlementDifference], shown.RulesUpdated.Order());
+        // Every kind of fact that came after version 4. The rule for tax comes with the pack of a country.
+        Assert.Equal(Enum.GetValues<FinanceEventType>().Except(old.Rules.Select(item => item.Type)).Except([FinanceEventType.TaxCharged]), shown.RulesAdded.Order());
+        Good(await Books.Begin(s => s.ApplyPack(made, new() { Key = "pharmaceutical", PackVersion = FinancePacks.Latest("pharmaceutical").Version, Version = 0 }, Books.Maker)));
         var rules = Good(await Rule(r => r.List(made, Books.Maker)));
-        Assert.Equal([(2, "pharmaceutical-v5"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, "pharmaceutical-v7"), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.BatchCompleted).Select(item => (item.Version, item.Pack)));
         Assert.Equal([(2, (string)null), (1, "pharmaceutical-v4")], rules.Where(item => item.Type == FinanceEventType.LateCostAdded).Select(item => (item.Version, item.Pack)));
         shown = Good(await Books.Begin(s => s.PackChange(made, "pharmaceutical", Books.Maker))); Assert.Empty(shown.RulesUpdated); Assert.Empty(shown.RulesAdded);
         // The own rule knows no place for goods in quarantine, so the bill waits instead of going somewhere wrong.
@@ -403,7 +404,7 @@ public abstract class FinanceStockRules : FinanceEventRules
     /// Random receipts, use, output, sales, losses, returns and late bills. Afterwards each unit of a batch must have the same cost, which the
     /// test works out in one line without the code under test: all that was paid for a batch, divided by its quantity.
     /// </summary>
-    protected async Task Random_work_equals_the_ledger_and_a_cost_worked_out_another_way(int seed)
+    protected async Task<Guid> Random_work_equals_the_ledger_and_a_cost_worked_out_another_way(int seed)
     {
         var random = new Random(seed);
         var id = await Company("pharmaceutical", Books.Dollar);
@@ -488,6 +489,7 @@ public abstract class FinanceStockRules : FinanceEventRules
                 Near(expected * unit, places.GetValueOrDefault(place).Cost, 0.25m);
             }
         }
+        return id;
         async Task<FinanceEventDto> Read2(Guid company, string key)
         {
             await using var db = Books.Open();
@@ -618,7 +620,7 @@ public class FinanceStockPostgresTests(FinanceLedgerDatabase database) : Finance
             await Say(Received(id, "OLD", 40, date: Day(1, 6)));
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>(); var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinanceStockValue")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceOpenItems")), all.Single(name => name.EndsWith("_AddFinanceTaxBankAndOperations")));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before)); await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             Assert.Equal((40m, 40m, true), (Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.WithoutBatch, Good(await Stock(s => s.Value(id, End, Books.Maker))).Total.Ledger, Good(await Stock(s => s.Value(id, End, Books.Maker))).Agrees));
             await Say(Arrive(id, "A", Day(1, 7), 10, 100)); await Agrees(id, Day(1, 5), Day(1, 6), Day(1, 7));

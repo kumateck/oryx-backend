@@ -129,7 +129,7 @@ public class SpecificationMicrobialTemplateTests
         var material = new Material { Id = Guid.NewGuid(), Name = "Maize starch", Code = "RM-900" };
         var stp = new MaterialStandardTestProcedure { Id = Guid.NewGuid(), StpNumber = "QCD/STP/RM/900", MaterialId = material.Id };
         var spec = new MaterialSpecification { Id = Guid.NewGuid(), SpecificationNumber = "QCD/SPC/RM/900", RevisionNumber = "01", SupersedesNumber = "00", FormId = chemical.Id, MicrobialFormId = micro.Id, MaterialId = material.Id };
-        var ard = new MaterialAnalyticalRawData { Id = Guid.NewGuid(), StpId = stp.Id, FormId = micro.Id, AnalysisType = AnalysisType.Microbial, SpecNumber = spec.SpecificationNumber };
+        var ard = new MaterialAnalyticalRawData { Id = Guid.NewGuid(), StpId = stp.Id, FormId = micro.Id, AnalysisType = AnalysisType.Microbial, MaterialSpecificationId = spec.Id };
         context.AddRange(chemical, micro, material, stp, spec, ard);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
@@ -157,7 +157,6 @@ public class SpecificationMicrobialTemplateTests
         var request = new CreateMaterialAnalyticalRawDataRequest
         {
             FormId = other.Id, StpId = stp.Id, MaterialId = material.Id, AnalysisType = AnalysisType.Microbial,
-            SpecNumber = spec.SpecificationNumber,
             CoaItems = [new CommercialCoaItemRequest { FormFieldId = micro.Sections[0].Fields[0].Id, DisplayLabel = "TAMC", GroupName = "MICROBIAL", SpecificationText = "NMT 1000 cfu/g" }]
         };
 

@@ -20,6 +20,8 @@ public class FinanceEventDto
 
 public class FinancePostingRuleDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public FinanceEventType Type { get; set; }
     public int Version { get; set; }

@@ -129,7 +129,8 @@ public class AnalyticalRawDataTemplateValidationTests
             Product = new Product { Name = "Synthetic product", Code = "ARD-FIXTURE" },
             StpNumber = "STP-ARD-FIXTURE"
         };
-        context.AddRange(template, stp);
+        context.AddRange(template, stp, new DOMAIN.Entities.ProductSpecifications.ProductSpecification
+            { Product = stp.Product, TestStage = TestStage.Bulk, SpecificationNumber = "SPEC-ARD-FIXTURE", Form = template });
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
@@ -141,7 +142,7 @@ public class AnalyticalRawDataTemplateValidationTests
         var result = await repository.CreateAnalyticalRawData(new CreateProductAnalyticalRawDataRequest
         {
             FormId = template.Id, StpId = stp.Id, Stage = TestStage.Bulk,
-            AnalysisType = AnalysisType.Chemical, SpecNumber = "SPEC-ARD-FIXTURE"
+            AnalysisType = AnalysisType.Chemical
         });
 
         Assert.True(result.IsSuccess, result.Error.Description);

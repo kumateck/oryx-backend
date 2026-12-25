@@ -1,0 +1,24 @@
+{
+  "key": "ghana",
+  "version": 1,
+  "name": "Ghana capital allowances",
+  "smallPool": 500,
+  "notes": [
+    "Classes 1 to 3 are one shared pool each, by reducing balance. Classes 4 and 5 give each asset a pool of its own, in equal parts.",
+    "Sale proceeds reduce the pool. What is above the pool is income for tax.",
+    "A shared pool left below 500 is allowed in full that year.",
+    "The cost of a road vehicle that is not a commercial vehicle counts up to 75,000.",
+    "An asset bought in the year gets the allowance of the whole year. What is left of a building or an intangible asset that is gone is allowed in the year it goes. Both are working assumptions."
+  ],
+  "sources": [
+    "Income Tax Act, 2015 (Act 896), third schedule, as amended up to Act 973, for a tax adviser to confirm",
+    "ORYX research FIN-R10, section 4.2"
+  ],
+  "classes": [
+    { "key": "1", "name": "Class 1: computers and data equipment", "rate": 0.40, "shared": true },
+    { "key": "2", "name": "Class 2: vehicles, and plant and machinery used in manufacturing", "rate": 0.30, "shared": true, "carLimit": 75000 },
+    { "key": "3", "name": "Class 3: office furniture and equipment, and anything not in another class", "rate": 0.20, "shared": true },
+    { "key": "4", "name": "Class 4: buildings and permanent structures", "rate": 0.10, "shared": false },
+    { "key": "5", "name": "Class 5: intangible assets, over their useful life", "shared": false }
+  ]
+}

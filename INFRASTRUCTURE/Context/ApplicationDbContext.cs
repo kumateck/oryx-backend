@@ -1303,6 +1303,7 @@ public partial class ApplicationDbContext(
         ConfigureCreditNotes(modelBuilder);
         ConfigureFinanceLedger(modelBuilder);
         ConfigureFinanceDaily(modelBuilder);
+        ConfigureFinanceTax(modelBuilder);
         ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);
@@ -2493,6 +2494,12 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<MaterialAnalyticalRawData>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder
+            .Entity<MaterialAnalyticalRawData>()
+            .HasOne(entity => entity.MaterialSpecification)
+            .WithMany()
+            .HasForeignKey(entity => entity.MaterialSpecificationId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         #endregion
 
@@ -2501,6 +2508,12 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<ProductAnalyticalRawData>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder
+            .Entity<ProductAnalyticalRawData>()
+            .HasOne(entity => entity.ProductSpecification)
+            .WithMany()
+            .HasForeignKey(entity => entity.ProductSpecificationId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         #endregion
 
