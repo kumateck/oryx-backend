@@ -216,8 +216,8 @@ public sealed partial class EhsReports(ApplicationDbContext db)
             if (was != now) Note(report, field, was, now);
     }
 
-    private void Note(EhsReport report, string change, string was, string now, Guid? part = null, bool hidden = false) =>
-        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = report.Id, PartId = part, Change = change, OldValue = was, NewValue = now, Private = hidden });
+    private void Note(EhsReport report, string change, string was, string now, Guid? part = null, bool hidden = false, string reason = null) =>
+        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = report.Id, PartId = part, Change = change, OldValue = was, NewValue = now, Private = hidden, Reason = reason });
 
     private Task<string> Names(List<Guid> ids) => Names(db, ids);
 

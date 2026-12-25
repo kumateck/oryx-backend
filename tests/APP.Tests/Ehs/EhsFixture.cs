@@ -45,6 +45,7 @@ internal sealed class EhsFixture
     internal EhsChecklists Checklists(Guid person) => new(Db(person));
     internal EhsInspections Inspections(Guid person) => new(Db(person));
     internal EhsInspectionViews InspectionViews(Guid person) => new(Db(person));
+    internal EhsOverview Overview(Guid person) => new(Db(person));
 
     internal async Task<Guid> Person(params string[] keys)
     {

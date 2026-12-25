@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Ehs;
 using DOMAIN.Entities.Employees;
@@ -15,13 +16,8 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> List(EhsReportKind kind, EhsReportQuery query, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        var reports = db.EhsReports.AsNoTracking().Where(item => item.Kind == kind);
-        if (!access.SeesEvery(kind))
-        {
-            if (!access.SeesTeam(kind)) return EhsWork.Refused(EhsAccess.AllKey(kind));
-            var team = await EhsAccess.Below(db, actor);
-            reports = reports.Where(item => team.Contains(item.ReportedById));
-        }
+        if (!access.SeesEvery(kind) && !access.SeesTeam(kind)) return EhsWork.Refused(EhsAccess.AllKey(kind));
+        var reports = (await access.Visible()).Where(item => item.Kind == kind);
         if (query.Status is { } status) reports = reports.Where(item => item.Status == status);
         if (query.TypeId is { } type) reports = reports.Where(item => item.Types.Any(link => link.TypeId == type));
         if (query.SeverityId is { } severity) reports = reports.Where(item => item.SeverityId == severity);
@@ -74,7 +70,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     {
         var access = await EhsAccess.For(db, actor);
         var report = await db.EhsReports.AsNoTracking().Include(item => item.Site).Include(item => item.Department).Include(item => item.ReportedBy).Include(item => item.ReportedFor)
-            .Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
+            .Include(item => item.ClosureRequestedBy).Include(item => item.ClosedBy).Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
         if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
 
         var hidden = kind == EhsReportKind.Incident && !access.SeesInjuries;
@@ -95,6 +91,10 @@ public sealed class EhsReportViews(ApplicationDbContext db)
                 Fatal = item.Fatal, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
             }).ToList(),
             Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
+            MissingToClose = report.Status is EhsReportStatus.InProgress or EhsReportStatus.AwaitingClosure ? await EhsReports.Missing(db, report) : [],
+            ClosureRequestedAt = report.ClosureRequestedAt, ClosureRequestedBy = NameOf(report.ClosureRequestedBy), ClosedAt = report.ClosedAt, ClosedBy = NameOf(report.ClosedBy),
+            MayDecideClosure = report.Status == EhsReportStatus.AwaitingClosure && access.Holds(EhsReports.CloseKey(kind)) && await DirectApprovals.MayDecide(db, DirectApprovalTypes.EhsClosureType(kind), id, actor),
+            StatusReason = await EhsReports.StatusReason(db, report),
         };
     }
 
@@ -162,6 +162,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     }).ToListAsync();
 
     private static EhsChoiceDto Choice(Guid? id, string name) => id is { } value ? new EhsChoiceDto { Id = value, Name = name } : null;
+    private static string NameOf(DOMAIN.Entities.Users.User user) => user is null ? null : NameOf(user.FirstName, user.LastName);
     private static string NameOf(string first, string last) => $"{first} {last}".Trim();
     private static string ReportedFor(EhsReport report) => report.ReportedFor is { } person ? NameOf(person.FirstName, person.LastName) : report.ReportedForName;
 }

@@ -27,6 +27,16 @@ internal sealed class EhsAccess
     /// <summary>The whole report with its findings and actions. The reporter alone sees only what they reported.</summary>
     internal async Task<bool> SeesAllOf(EhsReport report) => SeesEvery(report.Kind) || SeesTeam(report.Kind) && await InTeam(report.ReportedById);
 
+    /// <summary>The reports somebody with these permissions may see whole: the same rule as <see cref="SeesAllOf(EhsReport)"/>, for a list.</summary>
+    internal async Task<IQueryable<EhsReport>> Visible()
+    {
+        var (allIncidents, allObservations) = (SeesEvery(EhsReportKind.Incident), SeesEvery(EhsReportKind.Observation));
+        var (teamIncidents, teamObservations) = (SeesTeam(EhsReportKind.Incident), SeesTeam(EhsReportKind.Observation));
+        var below = teamIncidents || teamObservations ? team ??= await Below(db, Actor) : [];
+        return db.EhsReports.AsNoTracking().Where(item => item.Kind == EhsReportKind.Incident
+            ? allIncidents || teamIncidents && below.Contains(item.ReportedById) : allObservations || teamObservations && below.Contains(item.ReportedById));
+    }
+
     internal static string AllKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanViewAllIncidents : PermissionKeys.CanViewAllObservations;
     internal bool SeesEvery(EhsReportKind kind) => Holds(AllKey(kind));
     internal bool SeesTeam(EhsReportKind kind) => Holds(kind == EhsReportKind.Incident ? PermissionKeys.CanViewTeamIncidents : PermissionKeys.CanViewTeamObservations);

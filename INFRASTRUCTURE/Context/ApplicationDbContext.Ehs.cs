@@ -38,7 +38,8 @@ public partial class ApplicationDbContext
             report.HasIndex(item => new { item.Kind, item.Status, item.HappenedAt });
             report.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
             report.HasOne(item => item.Department).WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
-            report.HasOne(item => item.ReportedBy).WithMany().HasForeignKey(item => item.ReportedById).OnDelete(DeleteBehavior.Restrict);
+            // Every report has a reporter. It is optional here so that a deleted account does not take the report out of the lists with it.
+            report.HasOne(item => item.ReportedBy).WithMany().HasForeignKey(item => item.ReportedById).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             report.HasOne(item => item.ReportedFor).WithMany().HasForeignKey(item => item.ReportedForId).OnDelete(DeleteBehavior.Restrict);
             report.HasOne(item => item.Severity).WithMany().HasForeignKey(item => item.SeverityId).OnDelete(DeleteBehavior.Restrict);
             report.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
@@ -123,7 +124,8 @@ public partial class ApplicationDbContext
             action.HasOne(item => item.Report).WithMany(item => item.Actions).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
             action.HasOne(item => item.Inspection).WithMany(item => item.Actions).HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
             action.HasOne(item => item.Finding).WithMany().HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
-            action.HasOne(item => item.Responsible).WithMany().HasForeignKey(item => item.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+            // Optional for the same reason as the reporter.
+            action.HasOne(item => item.Responsible).WithMany().HasForeignKey(item => item.ResponsibleId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             action.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<EhsComment>(comment =>

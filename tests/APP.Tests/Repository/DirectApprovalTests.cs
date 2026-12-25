@@ -98,7 +98,7 @@ public sealed class DirectApprovalTests
         (await Repository(db).GetPendingApprovalKeys(person, await db.UserRoles.Where(link => link.UserId == person).Select(link => link.RoleId).ToListAsync(), viewer))
             .Where(item => item.ModelType == Raw).Select(item => item.Id).ToList();
 
-    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged && type.Name != DirectApprovalTypes.PackingYield).Select(type => type.Name)];
+    public static TheoryData<string> Staged => [.. DirectApprovalTypes.All.Where(type => type.Staged && !type.NeverAutomatic).Select(type => type.Name)];
 
     [Theory]
     [MemberData(nameof(Staged))]
@@ -118,6 +118,19 @@ public sealed class DirectApprovalTests
         db.Add(new ApprovalStage { Id = Guid.NewGuid(), ApprovalId = workflow, Order = 1, Required = true, UserId = person });
         await db.SaveChangesAsync();
         Assert.False(await DirectApprovals.Automatic(db, type, id, person));
+    }
+
+    [Theory]
+    [InlineData(DirectApprovalTypes.PackingYield)] [InlineData(DirectApprovalTypes.EhsIncident)] [InlineData(DirectApprovalTypes.EhsObservation)]
+    public async Task Some_documents_wait_for_a_person_also_without_a_workflow(string type)
+    {
+        await using var db = Db();
+        Assert.False(await DirectApprovals.Automatic(db, type, Guid.NewGuid(), Guid.NewGuid()));
+        await db.SaveChangesAsync();
+        Assert.Empty(await db.ApprovalActionLogs.ToListAsync());
+        Assert.Equal([DirectApprovalTypes.PackingYield, DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation], DirectApprovalTypes.All.Where(item => item.NeverAutomatic).Select(item => item.Name));
+        // Only the EHS documents follow the sight of the record instead of the department and shared role rules.
+        Assert.Equal([DirectApprovalTypes.EhsIncident, DirectApprovalTypes.EhsObservation], DirectApprovalTypes.All.Where(item => item.Private).Select(item => item.Name));
     }
 
     [Fact]

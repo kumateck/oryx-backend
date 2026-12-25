@@ -164,6 +164,17 @@ public class EhsReportDto
     /// <summary>The names of the people involved, their injuries and photos of injuries were left out.</summary>
     public bool InjuryDetailsHidden { get; set; }
     public List<EhsReportFileDto> Files { get; set; } = [];
+
+    /// <summary>What still has to be done before it can be closed, while it is worked on or waits for closing. Empty when it is ready.</summary>
+    public List<string> MissingToClose { get; set; } = [];
+    public DateTime? ClosureRequestedAt { get; set; }
+    public string ClosureRequestedBy { get; set; }
+    /// <summary>It waits for closing, and this person may close or return it now.</summary>
+    public bool MayDecideClosure { get; set; }
+    public DateTime? ClosedAt { get; set; }
+    public string ClosedBy { get; set; }
+    /// <summary>Why it was last returned, opened again or cancelled, when that is how it came to where it is now.</summary>
+    public string StatusReason { get; set; }
 }
 
 /// <summary>What the reporter sees of their own report: what they sent, and how far it is.</summary>

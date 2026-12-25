@@ -2,7 +2,7 @@
 
 Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-and checklists with the inspections made from them. Closing follows.
+closing a report, the overview, and checklists with the inspections made from them.
 
 ## Set-up
 
@@ -26,6 +26,7 @@ and checklists with the inspections made from them. Closing follows.
   below them (`Employee.ReportingManagerId`, at any depth). Being named in a record gives no access to it.
 - A record a person may not see is answered as "not found", so its existence does not show either.
 - Injury details need `CanViewInjuryDetails` as well.
+- A record stays in the lists, and can be closed, after the account of its reporter or of a responsible person is deleted. That name is then left out.
 
 ## Incidents and observations
 
@@ -128,6 +129,39 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 - Returning and cancelling need a reason. Whoever holds `CanCancelEhsAction` may also cancel an action of their own; the history shows it.
 - Comments have no version, because they overwrite nothing. Files go to a comment with `POST files/Action/{id}?commentId=`.
 
+## Closing, opening again and cancelling
+
+All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v1/ehs/observations/{id}`. Every step needs sight of the record and sends its `version`.
+
+| Address | Key for incidents | Key for observations | From → to |
+| --- | --- | --- | --- |
+| `request-closure` | `CanRequestIncidentClosure` | `CanRequestObservationClosure` | In progress → Awaiting closure |
+| `close` | `CanCloseIncident` | `CanCloseObservation` | Awaiting closure → Closed |
+| `return` (reason) | `CanCloseIncident` | `CanCloseObservation` | Awaiting closure → In progress |
+| `reopen` (reason) | `CanReopenIncident` | `CanReopenObservation` | Closed → In progress |
+| `cancel` (reason) | `CanCancelIncident` | `CanCancelObservation` | Reported or In progress → Cancelled |
+
+- Before somebody can ask, the record needs at least one type and every action closed or cancelled. An incident also needs its severity, an answer to
+  "work related", and a root cause while the rule "root cause needed" is on. What is missing comes back as `missingToClose` with the record and in `Ehs.NotReady`.
+  The same is checked again when it is closed, because a rule may have changed in between.
+- Closing goes through the approval engine as `EhsIncidentClosure` and `EhsObservationClosure`; see [approvals](approvals.md). Settings may give each its own stages.
+  Without stages anybody with the close key who may see the record decides, except the person who asked. The system never closes a record.
+- Only people who may see the whole record can decide it, also when Settings names them. The department of the approver plays no part. The queue shows number and site only.
+- `mayDecideClosure` says whether the reader is one of the people whose turn it is. The server checks it again when they decide.
+- From "Awaiting closure" on, the record, its people, findings, actions, comments and files are locked. After a return they can be changed again.
+- Opening again leaves the closed actions closed; new ones can be given. The record then goes through closing again.
+- A record that waits to be closed is returned first and then cancelled. Cancelling is final and cancels the unfinished actions with it.
+- Reasons have at most 1000 characters. They are in the history of the record, not in the approval log, which is read outside EHS.
+
+## Overview
+
+| Address | Key |
+| --- | --- |
+| `GET overview` (numbers) | any view key of incidents or observations |
+| `GET overview/records` (open records with their actions; filters `kind`, `status`, `overdue`) | any view key of incidents or observations |
+
+Both count only the records the reader may see whole. Nothing about injuries is in them, not even that somebody was hurt.
+
 ## Alerts and reminders
 
 | Kind | Who is told |
@@ -139,6 +173,7 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | 205 inspection given, 206 inspection returned | the inspector |
 | 207 inspection due or late | the inspector; when it is late also their manager, if the rules say so |
 
+- When closing is returned, the person who asked gets the usual "approval rejected" alert, without the reason. When closing has stages in Settings, their approvers are alerted as for other documents. Without stages it waits in "My pending approvals" of those who may decide.
 - The usual alert rules add recipients and channels to these. A report has no department yet when it is sent.
 - An alert can leave Oryx by email, so it carries only numbers, titles, sites and dates: no person, injury or reason.
   When somebody was hurt, the title of the report is left out too, because it is still in the reporter's own words.
