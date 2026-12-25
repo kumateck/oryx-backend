@@ -36,8 +36,24 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         return await Page(reports, query.Page, query.PageSize);
     }
 
-    public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> Own(int page, int pageSize, Guid actor) =>
-        await Page(db.EhsReports.AsNoTracking().Where(item => item.ReportedById == actor), page, pageSize);
+    /// <summary>A person's own reports, like the page of one: with the title they sent, and without what the EHS team added.</summary>
+    public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> Own(int page, int pageSize, Guid actor)
+    {
+        var found = await Page(db.EhsReports.AsNoTracking().Where(item => item.ReportedById == actor), page, pageSize);
+        var rows = found.Data.ToList();
+        var ids = rows.Where(row => row.Status != EhsReportStatus.Reported).Select(row => row.Id).ToList();
+        var lines = await db.EhsHistory.AsNoTracking().Where(item => item.ReportId != null && ids.Contains(item.ReportId.Value) && (item.Change == "Started" || item.Change == "Title"))
+            .OrderBy(item => item.CreatedAt).Select(item => new { item.ReportId, item.Change, item.OldValue, item.CreatedAt }).ToListAsync();
+        foreach (var row in rows)
+        {
+            row.Types = [];
+            row.Severity = null;
+            var ofRow = lines.Where(line => line.ReportId == row.Id).ToList();
+            if (ofRow.FirstOrDefault(line => line.Change == "Started") is { } started && ofRow.FirstOrDefault(line => line.Change == "Title" && line.CreatedAt > started.CreatedAt) is { } first) row.Title = first.OldValue;
+        }
+        found.Data = rows;
+        return found;
+    }
 
     private static async Task<Paginateable<IEnumerable<EhsReportLineDto>>> Page(IQueryable<EhsReport> reports, int page, int pageSize)
     {

@@ -128,6 +128,19 @@ public sealed class EhsReportTests
     }
 
     [Fact]
+    public async Task The_own_list_keeps_the_words_of_the_reporter()
+    {
+        var worker = await ehs.Person(Worker); var officer = await ehs.Person(Officer); var id = await Reported(worker);
+        Assert.True((await ehs.Reports(officer).Start(Incident, id, (await Stored(id)).Version, officer)).IsSuccess);
+        var form = await Form(id); form.Title = "Title of the team"; form.SeverityId = await ehs.Choice(EhsListKind.Severity, "Minor");
+        var saved = await ehs.Reports(officer).Save(Incident, id, form, officer);
+        Assert.True(saved.IsSuccess, Code(saved));
+        var line = Assert.Single((await ehs.Views(worker).Own(1, 20, worker)).Value.Data);
+        Assert.Equal(("Slipped on the stairs", (string)null), (line.Title, line.Severity));
+        Assert.Equal("Title of the team", (await Stored(id)).Title);
+    }
+
+    [Fact]
     public async Task Only_choices_of_the_right_list_that_are_on_are_taken()
     {
         var officer = await ehs.Person(Officer); var id = await Started(officer);
@@ -248,6 +261,9 @@ public sealed class EhsReportTests
         Assert.Contains((await ehs.Views(officer).History(Incident, id, officer)).Value, item => item.Change == "Number" && item.OldValue == old);
         // From now on the person involved is private.
         Assert.Empty((await ehs.Views(officer).Get(Incident, id, officer)).Value.People);
+        Assert.DoesNotContain((await ehs.Views(officer).History(Incident, id, officer)).Value, item => $"{item.OldValue} {item.NewValue}".Contains("Hurt after all"));
+        var medic = await ehs.Person(Medic);
+        Assert.Contains((await ehs.Views(medic).History(Incident, id, medic)).Value, item => item.NewValue?.Contains("Hurt after all") == true);
         Assert.NotEqual(old, (await Stored(await Reported(officer = await ehs.Person(Worker), Observation))).Number);
     }
 

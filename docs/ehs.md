@@ -1,7 +1,8 @@
 # Environment, health and safety (EHS)
 
 Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
-This first part has the tables, the lists and rules a company sets up, the private files, and who may see what.
+So far there are the lists and rules a company sets up, the private files, who may see what, and incidents and observations from the report to the finished details.
+Findings, actions, closing and inspections follow.
 
 ## Set-up
 
@@ -25,6 +26,36 @@ This first part has the tables, the lists and rules a company sets up, the priva
   below them (`Employee.ReportingManagerId`, at any depth). Being named in a record gives no access to it.
 - A record a person may not see is answered as "not found", so its existence does not show either.
 - Injury details need `CanViewInjuryDetails` as well.
+
+## Incidents and observations
+
+All addresses are under `/api/v1/ehs`. "All or team" means one of the two view keys of that kind, for example `CanViewAllIncidents` or `CanViewTeamIncidents`.
+
+| Address | Key |
+| --- | --- |
+| `POST incidents`, `PUT incidents/{id}/own-report` | `CanReportIncident` |
+| `POST observations`, `PUT observations/{id}/own-report` | `CanReportObservation` |
+| `GET incidents`, `GET incidents/{id}`, `GET incidents/{id}/history` | all or team, incidents |
+| `GET observations`, `GET observations/{id}`, `GET observations/{id}/history` | all or team, observations |
+| `PUT incidents/{id}/start`, `PUT incidents/{id}` | `CanEditIncident` |
+| `POST incidents/{id}/witnesses`, `PUT` and `DELETE incidents/{id}/witnesses/{personId}` | `CanEditIncident` |
+| `POST incidents/{id}/involved`, `PUT` and `DELETE incidents/{id}/involved/{personId}` | `CanEditInjuryDetails` and `CanViewInjuryDetails` |
+| `PUT observations/{id}/start`, `PUT observations/{id}` | `CanEditObservation` |
+| `POST observations/{id}/people`, `PUT` and `DELETE observations/{id}/people/{personId}` | `CanEditObservation` |
+| `PUT observations/{id}/make-incident` | `CanEditObservation` and `CanEditIncident` |
+| `GET my-work/reports`, `GET my-work/reports/{id}` | `CanViewOwnEhsWork` |
+| `GET options` (sites, departments and list choices) | any key to report or to view |
+| `GET people` (name and department only) | any key to report or to edit |
+
+- Numbers look like `INC-2026-0001` and `OBS-2026-0001`. They count per kind and year and are never used twice.
+- The person who reported can correct the report while it is "Reported". The EHS team starts on it first and changes it afterwards.
+- Every change carries the `version` that was read. When somebody else changed the record in between, it is refused with `Ehs.Changed`.
+- An observation cannot say that somebody was hurt (`Ehs.Hurt`). It is reported as an incident, or made one later. It then gets an incident number,
+  and the history keeps the old one.
+- Without `CanViewInjuryDetails` an incident shows only how many people were involved, and the history leaves out the lines about them.
+  Witnesses, and the people in an observation, are shown to everybody who may see the record.
+- The person who reported keeps seeing what they sent themselves, not what the EHS team wrote afterwards.
+- Every change is a line in the history with the old and the new value, who made it and when.
 
 ## Files
 

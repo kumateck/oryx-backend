@@ -103,6 +103,8 @@ public sealed partial class EhsReports(ApplicationDbContext db)
             Note(report, "Types", await Names(ids), null);
             db.EhsReportTypes.RemoveRange(report.Types);
         }
+        // In an incident, who was involved is private. The lines written while it was an observation name the same people, so they become private too.
+        foreach (var line in await db.EhsHistory.Where(item => item.ReportId == id && !item.Private && item.Change.StartsWith("Person ")).ToListAsync()) line.Private = true;
         report.Kind = EhsReportKind.Incident;
         report.Number = await NextNumber(EhsReportKind.Incident);
         Note(report, NumberChange, old, report.Number);
