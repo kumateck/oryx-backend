@@ -9,7 +9,7 @@ using SHARED;
 namespace APP.Services.Ehs;
 
 /// <summary>
-/// Actions on a report or an inspection. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
+/// Actions on a report, an inspection or an audit. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
 /// Every change locks that record, so that an action cannot change while somebody closes the record it belongs to.
 /// </summary>
 public sealed class EhsActions(ApplicationDbContext db)
@@ -205,6 +205,8 @@ public sealed class EhsActions(ApplicationDbContext db)
         if ((action.DueDate == default || Date(request.DueDate) != action.DueDate) && Date(request.DueDate) < DateTime.UtcNow.Date) return Error.Validation("Ehs.DueDate", "Choose today or a later day as the due date.");
         if (request.ResponsibleId != action.ResponsibleId && !await CanBeResponsible(db).AnyAsync(user => user.Id == request.ResponsibleId))
             return Error.Validation("Ehs.Responsible", "Choose somebody who can sign in and may see their own EHS work.");
+        if (request.ResponsibleId != action.ResponsibleId && action.Inspection is { } inspection && (await EhsInspections.NotResponsible(db, inspection)).Contains(request.ResponsibleId))
+            return Error.Validation("Ehs.Auditor", "Somebody who audits cannot be responsible for an action from their own audit.");
         return null;
     }
 

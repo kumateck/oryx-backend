@@ -34,7 +34,14 @@ public class EhsFindingsController(EhsFindings findings) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsFindingsOfInspection(Guid inspectionId) => Answer(await findings.OfInspection(inspectionId, Actor));
 
-    /// <summary>Adds a finding to a report the EHS team works on, or to a submitted inspection.</summary>
+    /// <summary>The findings of an audit.</summary>
+    [HttpGet("of-audit/{auditId:guid}")]
+    [AnyPermission(PermissionKeys.CanViewAllEhsAudits, PermissionKeys.CanViewTeamEhsAudits)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsFindingDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsFindingsOfAudit(Guid auditId) => Answer(await findings.OfInspection(auditId, Actor, EhsInspectionKind.Audit));
+
+    /// <summary>Adds a finding to a report the EHS team works on, or to a submitted inspection or audit.</summary>
     [HttpPost]
     [Authorize(PermissionKeys.CanCreateEhsFinding)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]

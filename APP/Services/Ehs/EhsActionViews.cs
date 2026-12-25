@@ -44,15 +44,15 @@ public sealed class EhsActionViews(ApplicationDbContext db)
         await Page(db.EhsActions.AsNoTracking().Where(item => item.ResponsibleId == actor && finished != (item.Status == EhsActionStatus.Open || item.Status == EhsActionStatus.InProgress)), page, pageSize);
 
     /// <summary>The actions of a report, for everybody who may see the whole report.</summary>
-    public Task<Result<List<EhsActionLineDto>>> OfReport(Guid reportId, Guid actor) => Of(reportId, null, actor);
+    public Task<Result<List<EhsActionLineDto>>> OfReport(Guid reportId, Guid actor) => Of(reportId, null, null, actor);
 
-    public Task<Result<List<EhsActionLineDto>>> OfInspection(Guid inspectionId, Guid actor) => Of(null, inspectionId, actor);
+    public Task<Result<List<EhsActionLineDto>>> OfInspection(Guid inspectionId, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => Of(null, inspectionId, kind, actor);
 
-    private async Task<Result<List<EhsActionLineDto>>> Of(Guid? reportId, Guid? inspectionId, Guid actor)
+    private async Task<Result<List<EhsActionLineDto>>> Of(Guid? reportId, Guid? inspectionId, EhsInspectionKind? kind, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
         var record = await EhsRecord.Load(db, reportId, inspectionId);
-        if (record is null || !await record.SeenBy(access)) return EhsReports.NoReport;
+        if (record is null || !record.Is(kind) || !await record.SeenBy(access)) return EhsReports.NoReport;
         return await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId).OrderBy(item => item.Number).Select(Line(Today, true)).ToListAsync();
     }
 
@@ -73,7 +73,7 @@ public sealed class EhsActionViews(ApplicationDbContext db)
             Id = action.Id, Number = action.Number, Title = action.Title, Description = action.Description, Status = action.Status, DueDate = DateOnly.FromDateTime(action.DueDate),
             Overdue = action.DueDate < Today && EhsActions.Working(action), ResponsibleId = action.ResponsibleId, Responsible = NameOf(action.Responsible), FindingId = whole ? action.FindingId : null, Finding = whole ? action.Finding?.Title : null,
             ReportId = action.ReportId, ReportKind = action.Report?.Kind, ReportNumber = action.Report?.Number, ReportTitle = action.Report?.Title, ReportStatus = action.Report?.Status, Site = EhsRecord.Of(action).Site,
-            InspectionId = action.InspectionId, InspectionNumber = action.Inspection?.Number, InspectionTitle = action.Inspection?.Title, InspectionStatus = action.Inspection?.Status,
+            InspectionId = action.InspectionId, InspectionKind = action.Inspection?.Kind, InspectionNumber = action.Inspection?.Number, InspectionTitle = action.Inspection?.Title, InspectionStatus = action.Inspection?.Status,
             GivenBy = NameOf(action.CreatedBy), GivenAt = action.CreatedAt, DoneAt = action.DoneAt, ClosedAt = action.ClosedAt, ClosedBy = NameOf(action.ClosedBy), Version = action.Version,
             IsMine = action.ResponsibleId == actor, SeesRecord = whole, MayCheck = whole && EhsActions.MayCheck(action, await EhsSetup.Rules(db), actor),
             Comments = comments, Files = shown.Where(file => files[file.Id] is null).ToList(),
@@ -103,7 +103,7 @@ public sealed class EhsActionViews(ApplicationDbContext db)
         Overdue = item.DueDate < today && (item.Status == EhsActionStatus.Open || item.Status == EhsActionStatus.InProgress),
         ResponsibleId = item.ResponsibleId, Responsible = item.Responsible.FirstName + " " + item.Responsible.LastName,
         FindingId = whole ? item.FindingId : null, ReportId = item.ReportId, ReportKind = (EhsReportKind?)item.Report.Kind, ReportNumber = item.Report.Number, ReportTitle = item.Report.Title, ReportStatus = (EhsReportStatus?)item.Report.Status,
-        InspectionId = item.InspectionId, InspectionNumber = item.Inspection.Number, InspectionTitle = item.Inspection.Title, InspectionStatus = (EhsInspectionStatus?)item.Inspection.Status,
+        InspectionId = item.InspectionId, InspectionKind = (EhsInspectionKind?)item.Inspection.Kind, InspectionNumber = item.Inspection.Number, InspectionTitle = item.Inspection.Title, InspectionStatus = (EhsInspectionStatus?)item.Inspection.Status,
         Site = item.Report != null ? item.Report.Site.Name : string.Join(", ", item.Inspection.Sites.OrderBy(link => link.Site.Name).Select(link => link.Site.Name).ToList()),
     };
 

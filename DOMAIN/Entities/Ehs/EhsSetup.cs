@@ -39,6 +39,8 @@ public class EhsRules : BaseEntity
     /// <summary>Days between reminders of overdue work.</summary>
     public int RepeatOverdueDays { get; set; } = 7;
     public bool TellManagerWhenOverdue { get; set; } = true;
+    /// <summary>Nobody who audits is made responsible for an action from that audit.</summary>
+    public bool AuditorsNotResponsible { get; set; } = true;
     public int Version { get; set; }
 }
 
@@ -74,6 +76,8 @@ public class EhsRulesDto
     public int RemindDaysBefore { get; set; }
     public int RepeatOverdueDays { get; set; }
     public bool TellManagerWhenOverdue { get; set; }
+    /// <summary>The lead auditor and the team cannot be responsible for an action from their own audit. Left out when saving, it stays as it is.</summary>
+    public bool? AuditorsNotResponsible { get; set; }
     /// <summary>Send back the number you read, so a change by somebody else in between is noticed.</summary>
     public int Version { get; set; }
 }

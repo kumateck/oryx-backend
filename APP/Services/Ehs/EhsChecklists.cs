@@ -7,7 +7,7 @@ using SHARED;
 
 namespace APP.Services.Ehs;
 
-/// <summary>The checklists inspections are made from. They have keys and tables of their own, because whoever edits a quality form may not change them.</summary>
+/// <summary>The checklists inspections and audits are made from. They have keys and tables of their own, because whoever edits a quality form may not change them.</summary>
 public sealed class EhsChecklists(ApplicationDbContext db)
 {
     private const int MostQuestions = 200, MostOptions = 30, LongestOption = 200;
@@ -18,14 +18,20 @@ public sealed class EhsChecklists(ApplicationDbContext db)
     {
         var used = (await db.EhsInspections.IgnoreQueryFilters().Where(item => item.ChecklistId != null).Select(item => item.ChecklistId.Value).Distinct().ToListAsync()).ToHashSet();
         var lines = await db.EhsChecklists.AsNoTracking().OrderBy(item => item.Name)
-            .Select(item => new EhsChecklistLineDto { Id = item.Id, Name = item.Name, Active = item.Active, QuestionCount = item.Questions.Count, Version = item.Version }).ToListAsync();
+            .Select(item => new EhsChecklistLineDto { Id = item.Id, Name = item.Name, Active = item.Active, UsedFor = item.UsedFor, QuestionCount = item.Questions.Count, Version = item.Version }).ToListAsync();
         foreach (var line in lines) line.Used = used.Contains(line.Id);
         return lines;
     }
 
-    /// <summary>What a new inspection can be made from.</summary>
-    public async Task<Result<List<EhsChoiceDto>>> Choices() => await db.EhsChecklists.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
+    /// <summary>What a new inspection or audit can be made from.</summary>
+    public async Task<Result<List<EhsChoiceDto>>> Choices(EhsInspectionKind kind = EhsInspectionKind.Inspection) => await Usable(db, kind).AsNoTracking().OrderBy(item => item.Name)
         .Select(item => new EhsChoiceDto { Id = item.Id, Name = item.Name }).ToListAsync();
+
+    internal static IQueryable<EhsChecklist> Usable(ApplicationDbContext db, EhsInspectionKind kind)
+    {
+        var use = kind == EhsInspectionKind.Audit ? EhsChecklistUse.Audits : EhsChecklistUse.Inspections;
+        return db.EhsChecklists.Where(item => item.Active && (item.UsedFor == use || item.UsedFor == EhsChecklistUse.Both));
+    }
 
     public async Task<Result<EhsChecklistDto>> Get(Guid id)
     {
@@ -33,7 +39,7 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         if (checklist is null) return NoChecklist;
         return new EhsChecklistDto
         {
-            Id = checklist.Id, Name = checklist.Name, Description = checklist.Description, Active = checklist.Active, QuestionCount = checklist.Questions.Count, Used = await Used(id), Version = checklist.Version,
+            Id = checklist.Id, Name = checklist.Name, Description = checklist.Description, Active = checklist.Active, UsedFor = checklist.UsedFor, QuestionCount = checklist.Questions.Count, Used = await Used(id), Version = checklist.Version,
             Questions = checklist.Questions.OrderBy(item => item.Order).Select(item => new EhsQuestionDto { Id = item.Id, Section = item.Section, Text = item.Text, Type = item.Type, Options = item.Options, Required = item.Required }).ToList(),
         };
     }
@@ -62,7 +68,7 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         await EhsWork.Lock(db, "lists");
         if (await Problem(request, checklist) is { } problem) return problem;
 
-        foreach (var (field, was, now) in new[] { ("Name", checklist.Name, request.Name.Trim()), ("Description", checklist.Description, EhsReports.Clean(request.Description)), ("Can be used", OnOff(checklist.Active), OnOff(request.Active)) })
+        foreach (var (field, was, now) in new[] { ("Name", checklist.Name, request.Name.Trim()), ("Description", checklist.Description, EhsReports.Clean(request.Description)), ("Can be used", OnOff(checklist.Active), OnOff(request.Active)), ("Used for", UseNames[checklist.UsedFor], UseNames[request.UsedFor ?? checklist.UsedFor]) })
             if (was != now) Note(checklist, field, was, now);
         Fill(checklist, request);
 
@@ -100,7 +106,7 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         var checklist = await db.EhsChecklists.Include(item => item.Questions).FirstOrDefaultAsync(item => item.Id == id);
         if (checklist is null) return NoChecklist;
         if (checklist.Version != version) return EhsWork.Changed;
-        if (await Used(id)) return Error.Conflict("Ehs.ChecklistUsed", "Inspections were made from this checklist. Switch it off instead.");
+        if (await Used(id)) return Error.Conflict("Ehs.ChecklistUsed", "Inspections or audits were made from this checklist. Switch it off instead.");
         db.EhsChecklistQuestions.RemoveRange(checklist.Questions);
         db.EhsChecklists.Remove(checklist);
         await db.SaveChangesAsync();
@@ -120,6 +126,7 @@ public sealed class EhsChecklists(ApplicationDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || EhsReports.TooLong(request.Name, 200)) return Error.Validation("Ehs.ChecklistName", "Give the checklist a name of 200 characters or fewer.");
         if (EhsReports.TooLong(request.Description, 2000)) return Error.Validation("Ehs.Details", "Keep the description to 2000 characters or fewer.");
+        if (request.UsedFor is { } use && !Enum.IsDefined(use)) return Error.Validation("Ehs.ChecklistUse", "Say whether it is for inspections, audits or both.");
         if (request.Questions is not { Count: > 0 and <= MostQuestions }) return Error.Validation("Ehs.Questions", $"A checklist has 1 to {MostQuestions} questions.");
         var ids = request.Questions.Select(item => item.Id).OfType<Guid>().ToList();
         if (ids.Distinct().Count() != ids.Count || ids.Any(id => checklist is null || checklist.Questions.All(item => item.Id != id))) return Error.Validation("Ehs.Questions", "One of the questions is not in this checklist. Reload it and try again.");
@@ -157,6 +164,7 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         checklist.NameKey = EhsSetup.KeyOf(request.Name);
         checklist.Description = EhsReports.Clean(request.Description);
         checklist.Active = request.Active;
+        checklist.UsedFor = request.UsedFor ?? checklist.UsedFor;
     }
 
     private static EhsChecklistQuestion Filled(EhsChecklistQuestion question, SaveEhsQuestionRequest sent, int place)
@@ -183,6 +191,8 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         [EhsQuestionType.ShortAnswer] = "short answer", [EhsQuestionType.LongAnswer] = "long answer", [EhsQuestionType.Paragraph] = "paragraph", [EhsQuestionType.Date] = "date", [EhsQuestionType.SingleChoice] = "single choice",
         [EhsQuestionType.Dropdown] = "dropdown", [EhsQuestionType.Checkbox] = "checkbox", [EhsQuestionType.File] = "file", [EhsQuestionType.Signature] = "signature", [EhsQuestionType.Compliance] = "compliant or not",
     };
+
+    private static readonly Dictionary<EhsChecklistUse, string> UseNames = new() { [EhsChecklistUse.Inspections] = "Inspections", [EhsChecklistUse.Audits] = "Audits", [EhsChecklistUse.Both] = "Inspections and audits" };
 
     private static string OnOff(bool value) => value ? "Yes" : "No";
 

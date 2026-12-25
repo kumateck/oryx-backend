@@ -1,5 +1,4 @@
 using APP.Services.Approvals;
-using APP.Utils;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Ehs;
 using INFRASTRUCTURE.Context;
@@ -9,30 +8,30 @@ using SHARED;
 namespace APP.Services.Ehs;
 
 /// <summary>
-/// The end of an inspection, decided by the same approval engine and rules as the closing of a report: somebody asks, somebody else
+/// The end of an inspection or audit, decided by the same approval engine and rules as the closing of a report: somebody asks, somebody else
 /// closes or returns it, and a closed one can be opened again. Returning the closing and opening again lead to "Submitted", so the answers stay locked.
 /// </summary>
 public sealed partial class EhsInspections
 {
     /// <summary>Asks for the closing. From now on nothing that belongs to the inspection changes until somebody decides.</summary>
-    public Task<Result<Guid>> RequestClosure(Guid id, int version, Guid actor) => ByTeam(id, PermissionKeys.CanRequestEhsInspectionClosure, version, actor, async inspection =>
+    public Task<Result<Guid>> RequestClosure(Guid id, int version, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => ByTeam(id, kind, EhsInspectionKeys.Of(kind).AskToClose, version, actor, async inspection =>
     {
         if (Over(inspection)) return EhsRecord.Locked;
-        if (Working(inspection)) return EhsRecord.NotSubmitted;
+        if (Working(inspection)) return EhsRecord.NotSubmitted(kind);
         if (await NotReady(id) is { } missing) return missing;
         inspection.Status = EhsInspectionStatus.AwaitingClosure;
         inspection.ClosureRequestedAt = DateTime.UtcNow;
         inspection.ClosureRequestedById = actor;
         Note(inspection, "Closing requested", null, null);
-        await DirectApprovals.Automatic(db, DirectApprovalTypes.EhsInspection, id, actor);
+        await DirectApprovals.Automatic(db, DirectApprovalTypes.EhsClosureType(kind), id, actor);
         return null;
     });
 
     /// <summary>Closes it, or signs one of several stages.</summary>
-    public Task<Result<Guid>> Close(Guid id, int version, Guid actor) => ByTeam(id, PermissionKeys.CanCloseEhsInspection, version, actor, async inspection =>
+    public Task<Result<Guid>> Close(Guid id, int version, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => ByTeam(id, kind, EhsInspectionKeys.Of(kind).Close, version, actor, async inspection =>
     {
         if (inspection.Status != EhsInspectionStatus.AwaitingClosure) return EhsReports.NotWaiting;
-        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.EhsInspection, id, actor, ApprovalStatus.Approved);
+        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.EhsClosureType(kind), id, actor, ApprovalStatus.Approved);
         if (decided.IsFailure) return decided.Error;
         if (await NotReady(id) is { } missing) return missing;
         if (!decided.Value)
@@ -48,12 +47,12 @@ public sealed partial class EhsInspections
     });
 
     /// <summary>Sends it back to the EHS team instead of closing it.</summary>
-    public Task<Result<Guid>> ReturnClosure(Guid id, EhsReasonRequest request, Guid actor) => ByTeam(id, PermissionKeys.CanCloseEhsInspection, request.Version, actor, async inspection =>
+    public Task<Result<Guid>> ReturnClosure(Guid id, EhsReasonRequest request, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => ByTeam(id, kind, EhsInspectionKeys.Of(kind).Close, request.Version, actor, async inspection =>
     {
         if (inspection.Status != EhsInspectionStatus.AwaitingClosure) return EhsReports.NotWaiting;
         if (Reason(request.Reason) is not { } reason) return NeedsReason;
         // The reason stays in the EHS history: the approval log is read outside EHS.
-        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.EhsInspection, id, actor, ApprovalStatus.Rejected);
+        var decided = await DirectApprovals.Decide(db, DirectApprovalTypes.EhsClosureType(kind), id, actor, ApprovalStatus.Rejected);
         if (decided.IsFailure) return decided.Error;
         if (inspection.ClosureRequestedById is { } asked && asked != actor) await EhsAlerts.ClosureReturned(db, inspection, asked);
         Unlock(inspection);
@@ -62,7 +61,7 @@ public sealed partial class EhsInspections
     });
 
     /// <summary>Opens a closed inspection again. Its closed actions stay closed; new findings and actions can be added.</summary>
-    public Task<Result<Guid>> Reopen(Guid id, EhsReasonRequest request, Guid actor) => ByTeam(id, PermissionKeys.CanReopenEhsInspection, request.Version, actor, inspection =>
+    public Task<Result<Guid>> Reopen(Guid id, EhsReasonRequest request, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => ByTeam(id, kind, EhsInspectionKeys.Of(kind).Reopen, request.Version, actor, inspection =>
     {
         if (inspection.Status != EhsInspectionStatus.Closed) return Task.FromResult(EhsReports.NotClosed);
         if (Reason(request.Reason) is not { } reason) return Task.FromResult(NeedsReason);

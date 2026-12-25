@@ -15,9 +15,9 @@ public sealed class EhsOverview(ApplicationDbContext db)
     public async Task<Result<EhsOverviewDto>> Get(Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        if (!Kinds(access).Any() && !access.SeesInspections) return EhsWork.Refused(EhsAccess.AllKey(EhsReportKind.Incident));
+        if (!Kinds(access).Any() && !access.SeesSome(EhsInspectionKind.Inspection)) return EhsWork.Refused(EhsAccess.AllKey(EhsReportKind.Incident));
         var open = Open(await access.Visible());
-        var inspections = (await access.VisibleInspections()).Where(item => item.Status != EhsInspectionStatus.Closed && item.Status != EhsInspectionStatus.Cancelled);
+        var inspections = (await access.VisibleInspections(EhsInspectionKind.Inspection)).Where(item => item.Status != EhsInspectionStatus.Closed && item.Status != EhsInspectionStatus.Cancelled);
         var counts = await open.GroupBy(item => new { item.Kind, item.Status }).Select(group => new { group.Key.Kind, group.Key.Status, Count = group.Count() }).ToListAsync();
         int Of(EhsReportKind kind, EhsReportStatus status) => counts.Where(item => item.Kind == kind && item.Status == status).Sum(item => item.Count);
         var today = Today;
@@ -28,7 +28,7 @@ public sealed class EhsOverview(ApplicationDbContext db)
             {
                 Kind = kind, Reported = Of(kind, EhsReportStatus.Reported), InProgress = Of(kind, EhsReportStatus.InProgress), AwaitingClosure = Of(kind, EhsReportStatus.AwaitingClosure),
             }).ToList(),
-            Inspections = !access.SeesInspections ? null : new EhsOverviewInspectionsDto
+            Inspections = !access.SeesSome(EhsInspectionKind.Inspection) ? null : new EhsOverviewInspectionsDto
             {
                 ToDo = await inspections.CountAsync(item => item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress),
                 Overdue = await inspections.CountAsync(item => (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress) && item.DueDate < today),

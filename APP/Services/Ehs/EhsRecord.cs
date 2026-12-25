@@ -5,10 +5,10 @@ using SHARED;
 
 namespace APP.Services.Ehs;
 
-/// <summary>What a finding or an action belongs to: one report or one inspection. The rules for both are the same, so they are asked here.</summary>
+/// <summary>What a finding or an action belongs to: one report or one inspection, which may be an audit. The rules for all are the same, so they are asked here.</summary>
 internal sealed record EhsRecord(EhsReport Report, EhsInspection Inspection)
 {
-    internal static readonly Error NotSubmitted = Error.Conflict("Ehs.NotSubmitted", "The inspector has not submitted this inspection yet.");
+    internal static Error NotSubmitted(EhsInspectionKind kind) => Error.Conflict("Ehs.NotSubmitted", kind == EhsInspectionKind.Audit ? "The lead auditor has not submitted this audit yet." : "The inspector has not submitted this inspection yet.");
     internal static readonly Error Locked = Error.Conflict("Ehs.Locked", "This record is no longer open for changes.");
 
     /// <summary>Nothing when it does not exist, or when both or neither are asked for.</summary>
@@ -18,6 +18,9 @@ internal sealed record EhsRecord(EhsReport Report, EhsInspection Inspection)
         if (reportId is not null) return await db.EhsReports.Include(item => item.Site).FirstOrDefaultAsync(item => item.Id == reportId) is { } report ? new(report, null) : null;
         return await db.EhsInspections.Include(item => item.Sites).ThenInclude(item => item.Site).FirstOrDefaultAsync(item => item.Id == inspectionId) is { } inspection ? new(null, inspection) : null;
     }
+
+    /// <summary>The record when it is a report or an inspection of this kind, for an address that serves one kind only.</summary>
+    internal bool Is(EhsInspectionKind? kind) => Inspection?.Kind == kind;
 
     internal static EhsRecord Of(EhsAction action) => new(action.Report, action.Inspection);
 
@@ -33,7 +36,7 @@ internal sealed record EhsRecord(EhsReport Report, EhsInspection Inspection)
     internal Error Closed() => Report is not null ? EhsReports.Closed(Report) : Inspection.Status switch
     {
         EhsInspectionStatus.Submitted => null,
-        EhsInspectionStatus.Assigned or EhsInspectionStatus.InProgress => NotSubmitted,
+        EhsInspectionStatus.Assigned or EhsInspectionStatus.InProgress => NotSubmitted(Inspection.Kind),
         _ => Locked,
     };
 

@@ -149,7 +149,20 @@ internal sealed class EhsFixture
         return inspection.Id;
     }
 
-    /// <summary>An action that follows from an inspection.</summary>
+    /// <summary>An audit: an inspection of the other kind, with what only audits have.</summary>
+    internal async Task<Guid> Audit(Guid lead, EhsInspectionStatus status = EhsInspectionStatus.Assigned, int days = 5, Guid[] team = null, EhsAuditType type = EhsAuditType.Internal, params EhsQuestionType[] types)
+    {
+        var id = await Inspection(lead, status, days, types);
+        await using var db = Db();
+        var audit = new EhsAudit { Id = Guid.NewGuid(), InspectionId = id, Type = type, Scope = "Waste", Standard = "ISO 14001", PlannedFrom = DateTime.UtcNow.Date.AddDays(Math.Min(days, 0)) };
+        (await db.EhsInspections.SingleAsync(item => item.Id == id)).Kind = EhsInspectionKind.Audit;
+        db.EhsAudits.Add(audit);
+        db.EhsAuditMembers.AddRange((team ?? []).Select(person => new EhsAuditMember { Id = Guid.NewGuid(), AuditId = audit.Id, UserId = person }));
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    /// <summary>An action that follows from an inspection or audit.</summary>
     internal async Task<Guid> InspectionAction(Guid inspection, Guid responsible, EhsActionStatus status = EhsActionStatus.Open, int days = 0)
     {
         await using var db = Db();
