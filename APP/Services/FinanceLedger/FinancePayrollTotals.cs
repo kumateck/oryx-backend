@@ -116,6 +116,7 @@ internal sealed class FinancePayrollTotals
             .GroupBy(group => (group.Name, group.WorkCentre, group.Account)).Select(same => new FinancePayrollCost
             {
                 Department = same.Key.Name, WorkCentre = same.Key.WorkCentre, AccountId = same.Key.Account, Amount = same.Sum(group => group.Amount),
+                DepartmentId = same.SelectMany(group => group.Who.Keys).Distinct().ToList() is [var only] ? only.DepartmentId : null,
             }).ToList();
     }
 

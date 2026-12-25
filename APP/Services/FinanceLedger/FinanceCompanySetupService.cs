@@ -145,12 +145,23 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.Add(await Months(companyId, FinanceAssetRunKind.Depreciation, FinanceCheckCode.AssetMonths, "depreciation", today));
         checks.Add(await Months(companyId, FinanceAssetRunKind.LeaseInterest, FinanceCheckCode.LeaseMonths, "lease interest", today));
         checks.AddRange(await FinancePayrollSetup.Checks(db, companyId, today));
+        checks.Add(await Budget(companyId, today));
+        checks.AddRange(await FinanceGroupReadiness.Checks(db, companyId));
+        checks.AddRange(await FinanceFundingChecks.Readiness(db, company, today));
+        if (await FinanceRebates.Readiness(db, companyId, today) is { } rebates) checks.Add(rebates);
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 
     private async Task<FinanceCheckDto> Months(Guid companyId, FinanceAssetRunKind kind, FinanceCheckCode code, string what, DateOnly today) =>
         await FinanceAssetRuns.Behind(db, companyId, kind, today) is { } month
             ? Check(code, FinanceCheckState.Attention, $"The {what} of {month:MMMM yyyy} is not posted yet.") : Check(code, FinanceCheckState.Ready, $"No month of {what} is left to post.");
+
+    private async Task<FinanceCheckDto> Budget(Guid companyId, DateOnly today)
+    {
+        var year = (await FinanceBudgetYears.Of(db, companyId)).Month(today)?.Year;
+        return year is { } wanted && await FinanceBudgets.Current(db, companyId, wanted) is not null ? Check(FinanceCheckCode.Budget, FinanceCheckState.Ready, $"A budget is approved for {year}.")
+            : Check(FinanceCheckCode.Budget, FinanceCheckState.Attention, "No budget is approved for this year, so spending has nothing to be compared with. A budget is optional.");
+    }
 
     internal static FinanceCheckDto Check(FinanceCheckCode code, FinanceCheckState state, string detail) => new() { Code = code, State = state, Detail = detail };
 

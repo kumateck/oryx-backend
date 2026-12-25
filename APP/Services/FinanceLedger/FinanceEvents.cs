@@ -78,7 +78,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
 
     /// <summary>Posts one fact. The caller holds the company's lock.</summary>
     /// <param name="withMoves">The caller saves what the fact did to assets or leases with the entry.</param>
-    internal async Task<Result<bool>> Post(Guid companyId, Guid id, bool withMoves = false)
+    /// <param name="valued">The amounts of the fact, some with the ledger value a loan or credit is recorded at.</param>
+    internal async Task<Result<bool>> Post(Guid companyId, Guid id, bool withMoves = false, IEnumerable<FinanceEventAmount> valued = null)
     {
         var fact = await db.FinanceEvents.SingleOrDefaultAsync(item => item.Id == id);
         // Another worker may have posted it, or a reset removed it, while this one waited for the lock.
@@ -92,7 +93,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             .Where(item => item.CompanyId == companyId && item.Type == fact.Type && item.Status == FinanceDecision.Approved && item.FromDate <= fact.Date)
             .OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefaultAsync();
         if (rule is null) return Error.Conflict("FinanceLedger.Rule", $"There is no approved posting rule for {what} on {fact.Date:d MMMM yyyy}.");
-        var amounts = fact.Amounts.Where(item => item.Amount != 0).ToList();
+        var amounts = (valued ?? fact.Amounts).Where(item => item.Amount != 0).Select(item => item.Recorded is not { } recorded ? item
+            : new FinanceCostedAmount { Name = item.Name, CurrencyId = item.CurrencyId, Amount = item.Amount, Ledger = recorded, RateId = item.RecordedRateId }).ToList();
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         List<FinanceStockMove> moves = [];
         // A supplier's bill names the batches it is for, so that they can be traced. Their cost came with the receipt.
@@ -120,7 +122,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
 
         var settledGiven = amounts.Any(item => item.Name == FinanceEventTypes.Settled);
         if (FinanceEventTypes.Money(fact.Type) is { } money && amounts.All(item => item.Name != FinanceEventTypes.Settled))
-            amounts.AddRange(amounts.Where(item => item.Name == money).Select(item => new FinanceEventAmount { Name = FinanceEventTypes.Settled, Amount = item.Amount, CurrencyId = item.CurrencyId }).ToList());
+            amounts.AddRange(amounts.Where(item => item.Name == money).Select(item => new FinanceEventAmount { Name = FinanceEventTypes.Settled, Amount = item.Amount, CurrencyId = item.CurrencyId, CostCentreId = item.CostCentreId }).ToList());
         else if (fact.Settles.Count > 0 && FinanceEventTypes.Money(fact.Type) is not null)
             return Error.Conflict("FinanceLedger.Settles", "This payment names the documents it is for, so ORYX works out what it settles. It cannot also carry a settled amount.");
 
@@ -172,9 +174,9 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
                     lines.Add(new FinanceSettledLine
                     {
                         AccountId = account.Id, Side = known.Amount > 0 ? line.Side : line.Side == FinanceSide.Debit ? FinanceSide.Credit : FinanceSide.Debit,
-                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note,
+                        CurrencyId = known.CurrencyId, Amount = Math.Abs(known.Amount), Ledger = Math.Abs(known.Ledger), RateId = known.RateId, Note = known.Note, CostCentreId = holds ? null : known.CostCentreId,
                     });
-                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left, Note = amount.Note });
+                else if (left > 0) lines.Add(new() { AccountId = account.Id, Side = line.Side, CurrencyId = amount.CurrencyId, Amount = left, Note = amount.Note, CostCentreId = holds ? null : amount.CostCentreId });
                 foreach (var item in lines.Skip(from).Where(_ => holds)) (item.PartyId, item.Document, item.DueDate) = (partyId, fact.Reference, amount.DueDate ?? fact.DueDate);
             }
         foreach (var (tax, line) in open)
@@ -233,7 +235,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
     /// <summary>Works out what the goods of a fact are worth. The fact gives at most one amount: the bill, the receipt or the sale.</summary>
     private async Task<Result<(List<FinanceEventAmount>, List<FinanceStockMove>)>> Costed(FinanceCompany company, FinanceEvent fact, FinancePostingRule rule, List<FinanceEventAmount> given)
     {
-        if (given.Count > 1 || given.Any(item => item.Name != (fact.Type == FinanceEventType.GoodsDelivered ? "sales" : "value")))
+        if (given.Count > 1 || given.Any(item => item.Name != (fact.Type is FinanceEventType.GoodsDelivered or FinanceEventType.GroupGoodsSold ? "sales" : "value")))
             return Error.Conflict("FinanceLedger.Stock", "This fact names its goods, so ORYX works out their cost. It cannot also carry amounts of cost.");
         FinanceCostedAmount total = null;
         if (given.SingleOrDefault() is { } amount)

@@ -127,6 +127,36 @@ public abstract partial class FinanceExpenseRules : FinanceOpenItemRules
         }
     }
 
+    /// <summary>A line keeps the cost centre a person chose; without one it takes that of the department of the person. A month of a prepaid cost takes it from its bill.</summary>
+    protected async Task Each_cost_brings_its_cost_centre_to_the_ledger()
+    {
+        var site = await Ready(); var department = Guid.NewGuid();
+        await using (var db = Books.Open())
+        {
+            db.Departments.Add(new DOMAIN.Entities.Departments.Department { Id = department, Name = "Laboratory " + department, Code = "D" + department, CreatedAt = DateTime.UtcNow });
+            (await db.Employees.SingleAsync(item => item.Id == site.Me)).DepartmentId = department; await db.SaveChangesAsync();
+        }
+        async Task<Result<Guid>> Centre(string code, Guid? company = null, Guid? of = null) { await using var db = Books.Open(); return await new FinanceCostCentres(db).Create(company ?? site.Id, new() { Code = code, Name = code, DepartmentId = of }, Books.Maker); }
+        var home = Good(await Centre("LAB", of: department)); var plant = Good(await Centre("PLANT")); var foreign = Good(await Centre("OTHER", Books.Company));
+        SaveFinanceExpenseLineRequest On(Guid? centre, string type, decimal amount, DateOnly date) { var line = Cost(site, type, amount, date, Books.Dollar); line.CostCentreId = centre; return line; }
+        async Task<List<(string, decimal)>> Costs(Guid document)
+        {
+            var seen = await See(site, document); Assert.Null(seen.WaitReason);
+            return Good(await Books.Ledger(l => l.Entry(site.Id, seen.Entry.Id, Books.Maker))).Lines.Select(line => (line.CostCentre, line.Debit - line.Credit)).ToList();
+        }
+        Refused(await Send(site, Kind.Claim, Ask(null, On(foreign, "Travel and transport", 5, Day(1, 20)))), "FinanceLedger.Expense");
+        var claim = await Book(site, Kind.Claim, Ask(null, On(null, "Travel and transport", 30, Day(1, 20)), On(plant, "Travel and transport", 12, Day(1, 20))), Day(1, 25));
+        Assert.Equal([(null, -42m), ("LAB LAB", 30m), ("PLANT PLANT", 12m)], (await Costs(claim)).OrderBy(item => item.Item1, StringComparer.Ordinal));
+        Assert.Equal([null, "PLANT PLANT"], (await See(site, claim)).Lines.Select(line => line.CostCentre));
+        var spread = On(plant, "Travel and transport", 60, Day(1, 26)); (spread.SpreadMonths, spread.SpreadFrom) = (2, Day(1, 1));
+        var bill = await Book(site, Kind.ServiceBill, await Bill(site, "S-1", Day(1, 26), Books.Dollar, spread));
+        Assert.All(await Costs(bill), line => Assert.Null(line.Item1));
+        await using (var db = Books.Open()) await new FinancePrepaidCosts(db, Facts(db)).Release(Day(1, 31)); await PostAll();
+        await using (var db = Books.Open())
+            Assert.Equal([(plant, 30m)], (await db.FinanceEntryLines.Where(line => line.Entry.CompanyId == site.Id && line.Entry.Event.SourceKey.StartsWith("prepaid:") && line.Debit > 0).Select(line => new { line.CostCentreId, line.Debit }).ToListAsync()).Select(line => (line.CostCentreId.Value, line.Debit)));
+        Assert.NotEqual(home, plant);
+    }
+
     // ---- The examples of the plan ----
 
     /// <summary>An advance is paid at one rate, spent, and the rest comes back at another rate.</summary>

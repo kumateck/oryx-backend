@@ -53,7 +53,8 @@ public static class FinanceCloseChecks
     {
         services.AddScoped<FinanceSettings>().AddScoped<IFinanceSettingSource, FinanceSecondPersonSettings>().AddScoped<IFinanceSettingSource, FinanceCloseCheckSettings>();
         services.AddScoped<FinanceClosing>().AddScoped<FinanceRevaluation>().AddScoped<FinanceYears>();
-        services.AddScoped<IFinanceMoneyAccounts, FinanceBankAccount>();
+        services.AddScoped<IFinanceMoneyAccounts, FinanceBankAccount>().AddScoped<IFinanceMoneyAccounts, FinanceGroupMoney>();
+        services.AddScoped<IFinanceCloseCheck, GroupDealingsAnswered>();
         services.AddScoped<IFinanceCloseCheck, MonthOver>().AddScoped<IFinanceCloseCheck, EarlierMonths>().AddScoped<IFinanceCloseCheck, YearMoved>()
             .AddScoped<IFinanceCloseCheck, WaitingFacts>().AddScoped<IFinanceCloseCheck, FactsSetAside>().AddScoped<IFinanceCloseCheck, EntriesToApprove>()
             .AddScoped<IFinanceCloseCheck, ClosingRates>().AddScoped<IFinanceCloseCheck, Revalued>().AddScoped<IFinanceCloseCheck, OpenItemsAgree>()

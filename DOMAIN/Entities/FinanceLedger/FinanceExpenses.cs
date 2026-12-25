@@ -121,6 +121,9 @@ public class FinanceExpenseLine
     public FinanceExpenseCategory Category { get; set; }
     public Guid? ProjectId { get; set; }
     public FinanceProject Project { get; set; }
+    /// <summary>The part of the company it is for. Empty takes the one of the person's department when it is posted.</summary>
+    public Guid? CostCentreId { get; set; }
+    public FinanceCostCentre CostCentre { get; set; }
     [Required, StringLength(300)] public string Description { get; set; }
     public Guid CurrencyId { get; set; }
     public Currency Currency { get; set; }

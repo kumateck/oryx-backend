@@ -19,6 +19,7 @@ public class FinancePayrollTests : FinancePayrollRules, IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    [Fact] public Task Rule_cost_centres() => The_cost_of_a_department_goes_to_its_cost_centre();
     [Fact] public Task Rule_example_R_balances_and_goes_to_its_accounts() => Example_R_balances_and_goes_to_its_accounts();
     [Fact] public Task Rule_net_pay_paid_at_another_rate_is_an_exchange_gain() => Net_pay_paid_at_another_rate_is_an_exchange_gain();
     [Fact] public Task Rule_a_cancelled_run_is_shown_and_reversed_and_can_come_in_again() => A_cancelled_run_is_shown_and_reversed_and_can_come_in_again();
@@ -45,6 +46,7 @@ public class FinancePayrollPostgresTests(FinanceLedgerDatabase database) : Finan
 {
     private async Task Run(Func<Task> rule) { Books = new(database.Options); await Books.Start(); await rule(); }
 
+    [FinanceLedgerPostgresFact] public Task Rule_cost_centres() => Run(The_cost_of_a_department_goes_to_its_cost_centre);
     [FinanceLedgerPostgresFact] public Task Rule_example_R_balances_and_goes_to_its_accounts() => Run(Example_R_balances_and_goes_to_its_accounts);
     [FinanceLedgerPostgresFact] public Task Rule_net_pay_paid_at_another_rate_is_an_exchange_gain() => Run(Net_pay_paid_at_another_rate_is_an_exchange_gain);
     [FinanceLedgerPostgresFact] public Task Rule_a_cancelled_run_is_shown_and_reversed_and_can_come_in_again() => Run(A_cancelled_run_is_shown_and_reversed_and_can_come_in_again);

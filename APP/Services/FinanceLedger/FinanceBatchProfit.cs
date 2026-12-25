@@ -46,9 +46,11 @@ public sealed class FinanceBatchProfit(ApplicationDbContext db)
         var type = role == FinanceAccountRole.Revenue ? FinanceAccountType.Income : FinanceAccountType.Expense;
         FinanceEventType[] facts = role switch
         {
-            FinanceAccountRole.Revenue or Sold => [FinanceEventType.GoodsDelivered], Lost => [FinanceEventType.FinishedGoodsRejected, FinanceEventType.StockWrittenOff], _ => [],
+            FinanceAccountRole.Revenue or Sold => [FinanceEventType.GoodsDelivered, FinanceEventType.GroupGoodsSold], Lost => [FinanceEventType.FinishedGoodsRejected, FinanceEventType.StockWrittenOff], _ => [],
         };
         return await db.FinanceAccounts.Where(account => account.CompanyId == companyId && (account.Role == role
+                // Goods sold to a company of the group are sales of this company too.
+                || role == FinanceAccountRole.Revenue && account.Role == FinanceAccountRole.GroupIncome
                 || account.Role == null && account.Type == type && db.FinanceEntryLines.Any(line => line.AccountId == account.Id && line.Entry.EventId != null && facts.Contains(line.Entry.Event.Type))))
             .Select(account => account.Id).ToListAsync();
     }

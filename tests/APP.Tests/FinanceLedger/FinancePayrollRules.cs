@@ -191,6 +191,8 @@ public abstract class FinancePayrollBase : FinanceOpenItemRules
             foreach (var id in new[] { person.Id, person.Slip.Id }) Assert.False(text.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase), $"{where} names a person: {id}");
         // The other ids are random letters and digits, in which any figure can turn up.
         text = System.Text.RegularExpressions.Regex.Replace(text, "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", "id");
+        // So is the fingerprint that recognises the same payroll again: letters around digits can look like a figure.
+        text = System.Text.RegularExpressions.Regex.Replace(text, "\\b[0-9A-F]{64}\\b", "fingerprint");
         foreach (var person in people)
         {
             foreach (var word in new[] { person.First, person.Last, person.Number }) Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{where} names a person: {word}");
@@ -282,6 +284,19 @@ public abstract class FinancePayrollRules : FinancePayrollBase
         await Approve(id, Good(await Payrolls(p => p.ImportRun(id, Import(run), Books.Maker))));
         Assert.Equal(FinancePayrollStatus.Reversed, Good(await Payrolls(p => p.Read(id, made.Id, Books.Maker))).Status);
         Assert.Equal(6_328, (await Owed(id, End))["Staff"]);
+        await Agrees(id, MonthEnd, End);
+    }
+
+    /// <summary>The cost of one department names its cost centre. A joined group names none, because it is more than one.</summary>
+    protected async Task The_cost_of_a_department_goes_to_its_cost_centre()
+    {
+        var (id, run, places, _) = await ReadyRun();
+        await using (var db = Books.Open()) Good(await new FinanceCostCentres(db).Create(id, new() { Code = "QC", Name = "Quality", DepartmentId = places[1] }, Books.Maker));
+        var made = await Approve(id, Good(await Payrolls(p => p.ImportRun(id, Import(run), Books.Maker))));
+        var lines = Good(await Books.Ledger(l => l.Entry(id, made.Entry.Id, Books.Maker))).Lines;
+        var own = made.Costs.SingleOrDefault(item => item.Department == Quality);
+        Assert.Equal(own is null ? [] : new[] { "QC Quality" }, lines.Where(line => line.CostCentre is not null).Select(line => line.CostCentre));
+        if (own is not null) Assert.Equal(own.Amount, lines.Single(line => line.CostCentre is not null).CurrencyAmount);
         await Agrees(id, MonthEnd, End);
     }
 

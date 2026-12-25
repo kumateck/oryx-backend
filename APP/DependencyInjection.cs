@@ -121,6 +121,11 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceParties>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceStockValues>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceProductionRates>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceCostCentres>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgets>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgetFigures>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceBudgetControl>();
+        services.AddScoped<APP.Services.FinanceLedger.IFinanceSettingSource, APP.Services.FinanceLedger.FinanceBudgetSettings>();
         APP.Services.FinanceLedger.FinanceCloseChecks.Add(services);
         services.AddScoped<APP.Services.FinanceLedger.FinanceTaxCodes>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceTaxes>();
@@ -161,6 +166,13 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceLabourCosts>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceTrace>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBatchProfit>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroups>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupAccounts>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceDealings>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupReports>();
+        APP.Services.FinanceLedger.FinanceFundingChecks.Add(services);
+        services.AddScoped<APP.Services.FinanceLedger.FinanceRebates>().AddScoped<APP.Services.FinanceLedger.IFinanceCloseCheck, APP.Services.FinanceLedger.RebatesRecorded>()
+            .AddScoped<APP.Services.FinanceLedger.IFinanceSettingSource, APP.Services.FinanceLedger.FinanceRebateSettings>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();
