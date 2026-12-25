@@ -144,6 +144,7 @@ public enum FinanceAccountRole
     // Loans and trade finance.
     LoansAfterYear = 65, LoansWithinYear = 66, InterestPayable = 67, LoanCosts = 68, LoanFeesToSpread = 69, BankFees = 70, MarginDeposits = 71,
     AcceptedBills = 72, ImportFinance = 73, GuaranteesCalled = 74,
+    SupplierRebates = 95, SupplierRebateClaims = 96,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

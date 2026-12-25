@@ -135,7 +135,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             if (FinanceLedgerService.ReasonRefused(decision == FinanceDecision.Rejected, reason) is { } refused) return refused;
             if (await Load(db, companyId, id, group) is not { } funding) return NotFound(group);
             if (funding.Status != FinanceFundingStatus.AwaitingApproval) return Decided;
-            if (decision == FinanceDecision.Approved && Another(Document(group), funding.CreatedById, actor) is { } own) return own;
+            if (decision == FinanceDecision.Approved && await Another(db, companyId, Document(group), funding.CreatedById, actor, funding.CreatedAt) is { } own) return own;
             var terms = funding.Terms.Single();
             if (decision == FinanceDecision.Approved && funding.FacilityId is { } facility
                 && await facilities.Refused(companyId, facility, funding.StartDate, funding.PaysId is not null || funding.Kind == FinanceFundingKind.ImportCollection ? 0 : terms.Ceiling(), funding.CurrencyId) is { } full) return full;
@@ -184,7 +184,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             if (terms.Status != FinanceDecision.AwaitingApproval) return Decided;
             if (decision == FinanceDecision.Approved)
             {
-                if (Another(Document(group, terms: true), terms.CreatedById, actor) is { } own) return own;
+                if (await Another(db, companyId, Document(group, terms: true), terms.CreatedById, actor, terms.CreatedAt) is { } own) return own;
                 if (!Running(funding)) return NotRunning;
                 if (TermsRefused(funding, terms.FromDate, terms.Amount) is { } wrong) return wrong;
                 var more = terms.Ceiling() - funding.Latest().Ceiling();
@@ -288,7 +288,7 @@ public sealed class FinanceFundings(ApplicationDbContext db, FinanceFacilities f
             // Accepted at sight posts nothing, so it can be taken back until the bank paid.
             if (papers.Status != FinanceDocumentsStatus.Waiting && !(papers.Status == FinanceDocumentsStatus.Accepted && funding.DeferredDays == 0)) return Decided;
             if (await db.FinanceFundingPayments.AnyAsync(item => item.DocumentsId == documentsId && item.Status == FinanceDecision.AwaitingApproval)) return Error.Conflict("FinanceLedger.PaymentWaiting", "The payment of these papers waits for approval. Reject it first.");
-            if (Another("trade-documents", papers.CreatedById, actor) is { } own) return own;
+            if (await Another(db, companyId, "trade-documents", papers.CreatedById, actor, papers.CreatedAt) is { } own) return own;
             if (request.Date < papers.ReceivedOn || !Day(request.Date)) return Error.Validation("FinanceLedger.FundingDates", "The answer cannot come before the papers.");
             (papers.Status, papers.AnsweredOn, papers.AnsweredAt, papers.AnsweredById, papers.AnswerReason, papers.DueOn) = (FinanceDocumentsStatus.Refused, request.Date, DateTime.UtcNow, actor, reason, null);
             await db.SaveChangesAsync();

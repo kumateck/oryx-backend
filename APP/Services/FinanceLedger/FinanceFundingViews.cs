@@ -91,6 +91,11 @@ public sealed class FinanceFundingViews(ApplicationDbContext db)
             Changes = item.Status is FinanceFundingStatus.Closed or FinanceFundingStatus.Cancelled or FinanceFundingStatus.Rejected ? [] : FinanceFundingOrders.Changes(order.saved, order.now),
         }).ToList();
         row.Payments = await Payments(db.FinanceFundingPayments.Where(payment => payment.FundingId == id));
+        if (item.Status == FinanceFundingStatus.AwaitingApproval) row.OwnMayApprove = await OwnMayApprove(db, companyId, Document(group), item.CreatedAt);
+        foreach (var terms in row.Terms.Where(terms => terms.Status == FinanceDecision.AwaitingApproval))
+            terms.OwnMayApprove = await OwnMayApprove(db, companyId, Document(group, terms: true), item.Terms.Single(saved => saved.Id == terms.Id).CreatedAt);
+        foreach (var papers in row.Documents)
+            papers.OwnMayApprove = await OwnMayApprove(db, companyId, "trade-documents", item.Documents.Single(saved => saved.Id == papers.Id).CreatedAt);
         return row;
     }
 

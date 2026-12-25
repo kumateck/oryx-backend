@@ -29,9 +29,13 @@ internal static class FinanceFundingRules
 
     /// <summary>
     /// The one place that asks for a second person, for: facility-limit, loan, trade-credit, guarantee, loan-terms, trade-credit-terms,
-    /// guarantee-terms and trade-documents. The shared switch of the company settings can replace it. Payments never pass here.
+    /// guarantee-terms and trade-documents. A company may switch each off in its settings. Payments and the settings for loans never pass here.
     /// </summary>
-    public static Error Another(string document, Guid preparedBy, Guid actor) => preparedBy == actor ? OwnWork : null;
+    public static Task<Error> Another(ApplicationDbContext db, Guid companyId, string document, Guid preparedBy, Guid actor, DateTime preparedAt) =>
+        FinanceSecondPerson.Refused(db, companyId, $"approval.{document}", preparedBy, actor, preparedAt, OwnWork.Description);
+    /// <summary>For the pages: the person who prepared it may also decide it.</summary>
+    public static async Task<bool> OwnMayApprove(ApplicationDbContext db, Guid companyId, string document, DateTime preparedAt) =>
+        !await FinanceSecondPerson.Needed(db, companyId, $"approval.{document}", preparedAt);
     public static string Document(FinanceFundingGroup group, bool terms = false) => (group switch { FinanceFundingGroup.Loans => "loan", FinanceFundingGroup.Credits => "trade-credit", _ => "guarantee" }) + (terms ? "-terms" : "");
 
     public static readonly Error Decided = Error.Conflict("FinanceLedger.Decided", "This is already decided.");

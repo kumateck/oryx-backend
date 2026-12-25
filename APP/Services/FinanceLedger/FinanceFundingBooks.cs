@@ -132,7 +132,7 @@ public sealed class FinanceFundingBooks(ApplicationDbContext db, FinanceLedgerSe
             if (papers.Status != FinanceDocumentsStatus.Waiting) return Decided;
             if (papers.Differences.Count > 0 && !withDifferences) return Error.Conflict("FinanceLedger.Differences", "These papers differ from the credit. A person who may accept differences must accept them.");
             if (FinanceLedgerService.ReasonRefused(withDifferences, reason) is { } silent) return silent;
-            if (Another("trade-documents", papers.CreatedById, actor) is { } own) return own;
+            if (await Another(db, companyId, "trade-documents", papers.CreatedById, actor, papers.CreatedAt) is { } own) return own;
             if (!FinanceFundings.Running(credit)) return FinanceFundings.NotRunning;
             if (!Day(request.Date) || request.Date < papers.ReceivedOn) return Error.Validation("FinanceLedger.FundingDates", "The answer cannot come before the papers.");
             if (request.DueOn is not { } due || !Day(due) || due < request.Date) return Error.Validation("FinanceLedger.FundingDates", "Give the day the bank must be paid, not before the answer.");

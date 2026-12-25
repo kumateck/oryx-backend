@@ -1887,6 +1887,32 @@ public static class PermissionKeys
     public const string CanApproveFinanceFundingSettings = "CanApproveFinanceFundingSettings";
     /// <summary>Reject settings for loans and trade credit.</summary>
     public const string CanRejectFinanceFundingSettings = "CanRejectFinanceFundingSettings";
+    /// <summary>See supplier rebate agreements, what they earn, and their claims.</summary>
+    public const string CanViewFinanceRebates = "CanViewFinanceRebates";
+    /// <summary>Enter a supplier rebate agreement. Another person approves it.</summary>
+    public const string CanCreateFinanceRebateAgreement = "CanCreateFinanceRebateAgreement";
+    /// <summary>Approve a supplier rebate agreement another person entered.</summary>
+    public const string CanApproveFinanceRebateAgreement = "CanApproveFinanceRebateAgreement";
+    /// <summary>Reject a supplier rebate agreement.</summary>
+    public const string CanRejectFinanceRebateAgreement = "CanRejectFinanceRebateAgreement";
+    /// <summary>End an approved supplier rebate agreement early, with a reason.</summary>
+    public const string CanEndFinanceRebateAgreement = "CanEndFinanceRebateAgreement";
+    /// <summary>Prepare the rebate to record for purchases so far. Another person approves it.</summary>
+    public const string CanCreateFinanceRebateAccrual = "CanCreateFinanceRebateAccrual";
+    /// <summary>Approve a recorded rebate another person prepared, which posts it to the cost of the goods.</summary>
+    public const string CanApproveFinanceRebateAccrual = "CanApproveFinanceRebateAccrual";
+    /// <summary>Reject a recorded rebate that waits for approval.</summary>
+    public const string CanRejectFinanceRebateAccrual = "CanRejectFinanceRebateAccrual";
+    /// <summary>Claim an earned rebate from the supplier.</summary>
+    public const string CanCreateFinanceRebateClaim = "CanCreateFinanceRebateClaim";
+    /// <summary>Record the credit note a supplier gave for a rebate claim.</summary>
+    public const string CanCreateFinanceRebateCredit = "CanCreateFinanceRebateCredit";
+    /// <summary>Prepare the difference between a rebate claim and what the supplier gives. Another person approves it.</summary>
+    public const string CanCreateFinanceRebateDifference = "CanCreateFinanceRebateDifference";
+    /// <summary>Approve a difference on a rebate claim another person prepared.</summary>
+    public const string CanApproveFinanceRebateDifference = "CanApproveFinanceRebateDifference";
+    /// <summary>Reject a difference on a rebate claim.</summary>
+    public const string CanRejectFinanceRebateDifference = "CanRejectFinanceRebateDifference";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3925,6 +3951,19 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanEditFinanceFundingSettings);
         addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanApproveFinanceFundingSettings);
         addPermission(PermissionModules.Finance, "Ledger Funding Control", PermissionKeys.CanRejectFinanceFundingSettings);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanViewFinanceRebates);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateAgreement);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanApproveFinanceRebateAgreement);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanRejectFinanceRebateAgreement);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanEndFinanceRebateAgreement);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateAccrual);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanApproveFinanceRebateAccrual);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanRejectFinanceRebateAccrual);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateClaim);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateCredit);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanCreateFinanceRebateDifference);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanApproveFinanceRebateDifference);
+        addPermission(PermissionModules.Finance, "Ledger Supplier Rebates", PermissionKeys.CanRejectFinanceRebateDifference);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

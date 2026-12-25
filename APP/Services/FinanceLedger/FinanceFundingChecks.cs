@@ -13,6 +13,7 @@ public static class FinanceFundingChecks
         services.AddScoped<FinanceFacilities>().AddScoped<FinanceFundings>().AddScoped<FinanceFundingBooks>().AddScoped<FinanceFundingViews>().AddScoped<FinanceCovenants>().AddScoped<FinanceFundingSettingsService>();
         services.AddScoped<IFinanceMoneyAccounts, FundingAccounts>();
         services.AddScoped<IFinanceCloseCheck, FundingPaymentsDecided>().AddScoped<IFinanceCloseCheck, LoanInterestPosted>().AddScoped<IFinanceCloseCheck, FundingAgrees>();
+        services.AddScoped<IFinanceSettingSource, FinanceFundingSecondPerson>();
     }
 
     /// <summary>For the setup page, once a company has loans or trade credit.</summary>
@@ -72,5 +73,21 @@ internal sealed class FundingAgrees(ApplicationDbContext db) : IFinanceCloseChec
         var apart = (await FinanceFundingViews.Compare(db, month.Company.Id, month.Period.EndDate)).Where(row => !FinanceFundingViews.Same(row)).ToList();
         return apart.Count == 0 ? FinanceCloseFinding.Ready("Every loan and credit equals its accounts.")
             : FinanceCloseFinding.Blocked($"The register differs from the ledger for: {string.Join(", ", apart.Select(row => $"{FinanceEventTypes.Words(row.Role)} by {FinanceCloseChecks.Money(Math.Abs(row.Ledger - row.Register - row.ByHand))}"))}. Ask the administrator of ORYX to look into it.");
+    }
+}
+
+/// <summary>Which papers of loans and trade credit need a second person. What a bank took always does, and so do the settings for loans.</summary>
+public sealed class FinanceFundingSecondPerson : IFinanceSettingSource
+{
+    public IEnumerable<FinanceSetting> All()
+    {
+        yield return FinanceSecondPersonSettings.Of("approval.facility-limit", "Limits of bank facilities");
+        yield return FinanceSecondPersonSettings.Of("approval.loan", "Loans");
+        yield return FinanceSecondPersonSettings.Of("approval.loan-terms", "New terms of loans");
+        yield return FinanceSecondPersonSettings.Of("approval.trade-credit", "Letters of credit and collections");
+        yield return FinanceSecondPersonSettings.Of("approval.trade-credit-terms", "New terms of letters of credit and collections");
+        yield return FinanceSecondPersonSettings.Of("approval.guarantee", "Guarantees");
+        yield return FinanceSecondPersonSettings.Of("approval.guarantee-terms", "New terms of guarantees");
+        yield return FinanceSecondPersonSettings.Of("approval.trade-documents", "Papers at the bank", "On: the person who entered the papers cannot accept or refuse them.");
     }
 }

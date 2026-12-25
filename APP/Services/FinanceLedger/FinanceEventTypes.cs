@@ -44,6 +44,8 @@ public static partial class FinanceEventTypes
         [FinanceEventType.BankFeeCharged] = ["feeToSpread", "fee", "importCost", "paid"], [FinanceEventType.MarginMoved] = ["margin", "paid", "marginReturned", "received"],
         [FinanceEventType.ImportBillPaid] = ["supplier", "accepted", "margin", "importFinance", "paid"], [FinanceEventType.ImportBillAccepted] = ["value"],
         [FinanceEventType.LoanSplitByDueDate] = ["toWithinYear", "toAfterYear"], [FinanceEventType.GuaranteeCalled] = ["called", "margin", "paid"],
+        [FinanceEventType.SupplierRebateRecorded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierRebateClaimed] = ["claimed", "recorded"],
+        [FinanceEventType.SupplierRebateCredited] = ["value"], [FinanceEventType.SupplierRebateReduced] = ["value"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
         [FinanceEventType.GroupGoodsSold] = ["sales", "cost"], [FinanceEventType.GroupGoodsBought] = ["value"],
         [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "paidCosts", "money", "dividend"],
@@ -54,7 +56,7 @@ public static partial class FinanceEventTypes
     /// <summary>These facts come only from a dealing both companies agreed, so no rule for another fact may touch their balances.</summary>
     public static bool BetweenCompanies(FinanceEventType type) => type is >= FinanceEventType.GroupGoodsSold and <= FinanceEventType.GroupSetOff;
 
-    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances"];
+    private static IEnumerable<string> Areas => ["customers", "suppliers", "otherCreditors", "supplierClaims", "staffClaims", "staffAdvances", "supplierRebateClaims"];
 
     /// <summary>The amount of a settlement difference on the account of one use.</summary>
     public static string Difference(FinanceAccountRole role, bool gain) => $"{char.ToLowerInvariant(role.ToString()[0])}{role.ToString()[1..]}{(gain ? "Gain" : "Loss")}";

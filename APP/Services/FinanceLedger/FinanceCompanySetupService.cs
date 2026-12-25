@@ -148,6 +148,7 @@ public sealed class FinanceCompanySetupService(ApplicationDbContext db)
         checks.Add(await Budget(companyId, today));
         checks.AddRange(await FinanceGroupReadiness.Checks(db, companyId));
         checks.AddRange(await FinanceFundingChecks.Readiness(db, company, today));
+        if (await FinanceRebates.Readiness(db, companyId, today) is { } rebates) checks.Add(rebates);
         return new FinanceReadinessDto { Ready = checks.All(item => item.State != FinanceCheckState.Missing), Checks = checks };
     }
 

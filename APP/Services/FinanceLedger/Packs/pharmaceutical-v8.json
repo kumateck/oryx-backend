@@ -8,7 +8,7 @@
     "Goods in quarantine are stock at cost, on their own account, until quality control decides.",
     "Goods rejected through a supplier's fault become a claim on that supplier. A company's own failed batch is a loss.",
     "Labour and overhead are collected in pools and moved into batches.",
-    "Every account has a place in the statements, using the profit and loss groups of IFRS 18. Loans and leases start as non-current; the part due within a year is not split out yet.",
+    "Every account has a place in the statements, using the profit and loss groups of IFRS 18. Leases start as non-current; the part due within a year is not split out yet.",
     "When a payment is matched with a document recorded at another exchange rate, the difference is posted to exchange gains and losses.",
     "ORYX works out the cost of goods from the batches. A bill that arrives late follows the goods to where they are: in stock, sold or lost. Labour and overhead that no batch took is an expense of the month.",
     "Open foreign balances are valued again at the end of each month on accounts of their own, and taken back the next day. The profit of a year moves to retained earnings when the next year opens.",
@@ -18,7 +18,9 @@
     "Assets, their depreciation and leases are posted from the asset register, so these accounts always equal the register. Depreciation and rent of the factory go to overhead, which is shared to batches.",
     "Training and other costs that may not be part of an asset go to gains and losses on assets until the accountant names another account. This is a working default to confirm.",
     "Payroll comes in as totals. What is owed to staff and to each body is kept until it is paid, and no account holds the pay of one person.",
-    "Dealings with group companies have their own accounts. Only a dealing both companies agreed moves what they owe each other. A company without a group never uses them."
+    "Dealings with group companies have their own accounts. Only a dealing both companies agreed moves what they owe each other. A company without a group never uses them.",
+    "Loans, import finance, accepted bills and deposits are kept for each loan or credit at the amount they were recorded at. Loans are split at each month end into what is due within a year and later. Interest is a financing cost; fees that belong to a loan are spread over it.",
+    "A rebate from a supplier lowers the cost of the goods it was given for, wherever they are now. It is not income. What the supplier gives less than was claimed goes back to the same goods."
   ],
   "sources": [
     "ORYX working defaults WD05, WD09, WD10 and WD11, for the company's accountant to confirm",
@@ -30,7 +32,9 @@
     "IAS 16, IAS 36, IAS 38 and IFRS 16, for assets and leases, for the company's accountant to confirm",
     "ORYX research FIN-R08 on leases and FIN-R10 on assets",
     "IAS 19, Employee Benefits, for pay, leave and end of service, for the company's accountant to confirm",
-    "IFRS 10 and IAS 21, for companies of one group, for the company's accountant to confirm"
+    "IFRS 10 and IAS 21, for companies of one group, for the company's accountant to confirm",
+    "IFRS 9, Financial Instruments, for interest and fees over the life of a loan, spread evenly by day here, for the company's accountant to confirm",
+    "IAS 2, Inventories, paragraph 11, for rebates as a lower cost of purchase, for the company's accountant to confirm"
   ],
   "accounts": [
     {
@@ -79,6 +83,20 @@
       "name": "Claims on suppliers",
       "type": "Asset",
       "role": "SupplierClaims",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1152",
+      "name": "Supplier rebates recorded, not claimed",
+      "type": "Asset",
+      "role": "SupplierRebates",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1155",
+      "name": "Rebate claims on suppliers",
+      "type": "Asset",
+      "role": "SupplierRebateClaims",
       "group": "CurrentAssets"
     },
     {
@@ -162,6 +180,13 @@
       "name": "Costs paid ahead",
       "type": "Asset",
       "role": "PrepaidCosts",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1420",
+      "name": "Deposits held by banks",
+      "type": "Asset",
+      "role": "MarginDeposits",
       "group": "CurrentAssets"
     },
     {
@@ -316,9 +341,51 @@
       "group": "NonCurrentLiabilities"
     },
     {
-      "number": "2500",
-      "name": "Loans",
+      "number": "2480",
+      "name": "Loans due within a year",
       "type": "Liability",
+      "role": "LoansWithinYear",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2485",
+      "name": "Import finance",
+      "type": "Liability",
+      "role": "ImportFinance",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2490",
+      "name": "Accepted import bills",
+      "type": "Liability",
+      "role": "AcceptedBills",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2495",
+      "name": "Interest owed to banks",
+      "type": "Liability",
+      "role": "InterestPayable",
+      "group": "CurrentLiabilities"
+    },
+    {
+      "number": "2500",
+      "name": "Other loans",
+      "type": "Liability",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "2510",
+      "name": "Loans due after a year",
+      "type": "Liability",
+      "role": "LoansAfterYear",
+      "group": "NonCurrentLiabilities"
+    },
+    {
+      "number": "2520",
+      "name": "Loan fees still to spread",
+      "type": "Liability",
+      "role": "LoanFeesToSpread",
       "group": "NonCurrentLiabilities"
     },
     {
@@ -478,10 +545,24 @@
       "group": "Financing"
     },
     {
+      "number": "6520",
+      "name": "Interest and costs of loans",
+      "type": "Expense",
+      "role": "LoanCosts",
+      "group": "Financing"
+    },
+    {
       "number": "6550",
       "name": "Bank charges",
       "type": "Expense",
       "role": "BankCharges",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6555",
+      "name": "Fees of banks for loans and trade credit",
+      "type": "Expense",
+      "role": "BankFees",
       "group": "OperatingExpenses"
     },
     {
@@ -490,6 +571,13 @@
       "type": "Expense",
       "role": "BankInterestPaid",
       "group": "Financing"
+    },
+    {
+      "number": "6570",
+      "name": "Guarantees called by others",
+      "type": "Expense",
+      "role": "GuaranteesCalled",
+      "group": "OperatingExpenses"
     },
     {
       "number": "6600",
@@ -1090,6 +1178,26 @@
           "side": "Credit",
           "role": "StaffAdvances",
           "amount": "staffAdvancesLoss"
+        },
+        {
+          "side": "Debit",
+          "role": "SupplierRebateClaims",
+          "amount": "supplierRebateClaimsGain"
+        },
+        {
+          "side": "Credit",
+          "role": "ExchangeDifference",
+          "amount": "supplierRebateClaimsGain"
+        },
+        {
+          "side": "Debit",
+          "role": "ExchangeDifference",
+          "amount": "supplierRebateClaimsLoss"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebateClaims",
+          "amount": "supplierRebateClaimsLoss"
         }
       ]
     },
@@ -2219,6 +2327,375 @@
           "side": "Credit",
           "role": "GroupInvestments",
           "amount": "cost"
+        }
+      ]
+    },
+    {
+      "type": "LoanDrawn",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "received"
+        },
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "supplier"
+        },
+        {
+          "side": "Debit",
+          "role": "LoanFeesToSpread",
+          "amount": "feeToSpread"
+        },
+        {
+          "side": "Debit",
+          "role": "BankFees",
+          "amount": "fee"
+        },
+        {
+          "side": "Credit",
+          "role": "LoansAfterYear",
+          "amount": "loan"
+        },
+        {
+          "side": "Credit",
+          "role": "ImportFinance",
+          "amount": "importFinance"
+        }
+      ]
+    },
+    {
+      "type": "LoanInterestAccrued",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "LoanCosts",
+          "amount": "interest"
+        },
+        {
+          "side": "Credit",
+          "role": "InterestPayable",
+          "amount": "interest"
+        },
+        {
+          "side": "Debit",
+          "role": "LoanCosts",
+          "amount": "feeShare"
+        },
+        {
+          "side": "Credit",
+          "role": "LoanFeesToSpread",
+          "amount": "feeShare"
+        }
+      ]
+    },
+    {
+      "type": "LoanRepaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "LoansWithinYear",
+          "amount": "withinYear"
+        },
+        {
+          "side": "Debit",
+          "role": "LoansAfterYear",
+          "amount": "afterYear"
+        },
+        {
+          "side": "Debit",
+          "role": "ImportFinance",
+          "amount": "importFinance"
+        },
+        {
+          "side": "Debit",
+          "role": "InterestPayable",
+          "amount": "interest"
+        },
+        {
+          "side": "Debit",
+          "role": "LoanCosts",
+          "amount": "interestDifference"
+        },
+        {
+          "side": "Debit",
+          "role": "LoanCosts",
+          "amount": "charge"
+        },
+        {
+          "side": "Debit",
+          "role": "LoanCosts",
+          "amount": "feeShare"
+        },
+        {
+          "side": "Credit",
+          "role": "LoanFeesToSpread",
+          "amount": "feeShare"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "BankFeeCharged",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "LoanFeesToSpread",
+          "amount": "feeToSpread"
+        },
+        {
+          "side": "Debit",
+          "role": "BankFees",
+          "amount": "fee"
+        },
+        {
+          "side": "Debit",
+          "role": "OtherCreditors",
+          "amount": "importCost"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "MarginMoved",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "MarginDeposits",
+          "amount": "margin"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        },
+        {
+          "side": "Debit",
+          "role": "Bank",
+          "amount": "received"
+        },
+        {
+          "side": "Credit",
+          "role": "MarginDeposits",
+          "amount": "marginReturned"
+        }
+      ]
+    },
+    {
+      "type": "ImportBillAccepted",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "AcceptedBills",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "ImportBillPaid",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "supplier"
+        },
+        {
+          "side": "Debit",
+          "role": "AcceptedBills",
+          "amount": "accepted"
+        },
+        {
+          "side": "Credit",
+          "role": "MarginDeposits",
+          "amount": "margin"
+        },
+        {
+          "side": "Credit",
+          "role": "ImportFinance",
+          "amount": "importFinance"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "LoanSplitByDueDate",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "LoansAfterYear",
+          "amount": "toWithinYear"
+        },
+        {
+          "side": "Credit",
+          "role": "LoansWithinYear",
+          "amount": "toWithinYear"
+        },
+        {
+          "side": "Debit",
+          "role": "LoansWithinYear",
+          "amount": "toAfterYear"
+        },
+        {
+          "side": "Credit",
+          "role": "LoansAfterYear",
+          "amount": "toAfterYear"
+        }
+      ]
+    },
+    {
+      "type": "GuaranteeCalled",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "GuaranteesCalled",
+          "amount": "called"
+        },
+        {
+          "side": "Credit",
+          "role": "MarginDeposits",
+          "amount": "margin"
+        },
+        {
+          "side": "Credit",
+          "role": "Bank",
+          "amount": "paid"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateRecorded",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "QuarantineStock",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "quarantineStock"
+        },
+        {
+          "side": "Debit",
+          "role": "RawStock",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "rawStock"
+        },
+        {
+          "side": "Debit",
+          "role": "WorkInProgress",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "inProgress"
+        },
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateClaimed",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "SupplierRebateClaims",
+          "amount": "claimed"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebates",
+          "amount": "recorded"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateCredited",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Suppliers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebateClaims",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "SupplierRebateReduced",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "SupplierRebates",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "SupplierRebateClaims",
+          "amount": "value"
         }
       ]
     }

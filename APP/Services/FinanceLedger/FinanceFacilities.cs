@@ -84,7 +84,7 @@ public sealed class FinanceFacilities(ApplicationDbContext db, FinanceLedgerServ
             var limit = await db.FinanceFacilityLimits.FirstOrDefaultAsync(item => item.Id == limitId && item.Facility.CompanyId == companyId);
             if (limit is null) return NoFacility;
             if (limit.Status != FinanceDecision.AwaitingApproval) return Decided;
-            if (decision == FinanceDecision.Approved && Another("facility-limit", limit.CreatedById, actor) is { } own) return own;
+            if (decision == FinanceDecision.Approved && await Another(db, companyId, "facility-limit", limit.CreatedById, actor, limit.CreatedAt) is { } own) return own;
             (limit.Status, limit.DecidedAt, limit.DecidedById, limit.DecisionReason) = (decision, DateTime.UtcNow, actor, reason);
             await db.SaveChangesAsync();
             return limit.Id;
@@ -155,6 +155,8 @@ public sealed class FinanceFacilities(ApplicationDbContext db, FinanceLedgerServ
                 CreatedBy = $"{version.CreatedBy.FirstName} {version.CreatedBy.LastName}", DecidedBy = version.DecidedBy is null ? null : $"{version.DecidedBy.FirstName} {version.DecidedBy.LastName}", DecisionReason = version.DecisionReason,
             }).ToList(),
         };
+        foreach (var waiting in item.Limits.Where(version => version.Status == FinanceDecision.AwaitingApproval))
+            row.Limits.Single(version => version.Id == waiting.Id).OwnMayApprove = await OwnMayApprove(db, company.Id, "facility-limit", waiting.CreatedAt);
         decimal used = 0, reserved = 0;
         foreach (var use in uses)
         {

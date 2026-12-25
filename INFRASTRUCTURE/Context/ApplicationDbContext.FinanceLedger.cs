@@ -35,6 +35,10 @@ public partial class ApplicationDbContext
     public DbSet<FinancePayDepartment> FinancePayDepartments => Set<FinancePayDepartment>();
     public DbSet<FinancePayrollGroupChange> FinancePayrollGroupChanges => Set<FinancePayrollGroupChange>();
     public DbSet<FinanceStaffProvision> FinanceStaffProvisions => Set<FinanceStaffProvision>();
+    public DbSet<FinanceRebateAgreement> FinanceRebateAgreements => Set<FinanceRebateAgreement>();
+    public DbSet<FinanceRebateChange> FinanceRebateChanges => Set<FinanceRebateChange>();
+    public DbSet<FinanceRebateClaim> FinanceRebateClaims => Set<FinanceRebateClaim>();
+    public DbSet<FinanceRebateCredit> FinanceRebateCredits => Set<FinanceRebateCredit>();
 
     public DbSet<FinanceCloseSignature> FinanceCloseSignatures => Set<FinanceCloseSignature>();
     public DbSet<FinancePeriodClosing> FinancePeriodClosings => Set<FinancePeriodClosing>();
@@ -296,6 +300,7 @@ public partial class ApplicationDbContext
             change.HasOne(item => item.DecidedBy).WithMany().HasForeignKey(item => item.DecidedById).OnDelete(DeleteBehavior.Restrict);
         });
         ConfigureFinanceExpenses(builder);
+        ConfigureFinanceRebates(builder);
         builder.Entity<FinanceParty>(party =>
         {
             party.Property(item => item.Version).IsConcurrencyToken();

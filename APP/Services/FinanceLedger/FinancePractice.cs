@@ -98,6 +98,10 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinancePeriodClosings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceCloseSignatures.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateCredits.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateChanges.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateClaims.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceRebateAgreements.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             // Tax codes and the labels of accounts are setup and stay.
             await db.FinanceTaxReturnLines.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceTaxPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

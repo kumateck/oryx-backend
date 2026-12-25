@@ -61,6 +61,8 @@ public class FinanceFacilityLimitDto
     public string Reason { get; set; }
     public FinanceDecision Status { get; set; }
     public Guid CreatedById { get; set; }
+    /// <summary>The company switched the second person off for this before it was prepared.</summary>
+    public bool OwnMayApprove { get; set; }
     public string CreatedBy { get; set; }
     public string DecidedBy { get; set; }
     public string DecisionReason { get; set; }
@@ -241,6 +243,8 @@ public class FinanceFundingDto : FinanceFundingRowDto
     public DateOnly? ClosedOn { get; set; }
     public string ClosingEvidence { get; set; }
     public Guid CreatedById { get; set; }
+    /// <summary>The company switched the second person off for this before it was prepared.</summary>
+    public bool OwnMayApprove { get; set; }
     public string CreatedBy { get; set; }
     public string DecidedBy { get; set; }
     public string DecisionReason { get; set; }
@@ -291,6 +295,8 @@ public class FinanceFundingTermsDto
     public DateOnly? ConfirmedOn { get; set; }
     public string ConfirmationReference { get; set; }
     public Guid CreatedById { get; set; }
+    /// <summary>The company switched the second person off for this before it was prepared.</summary>
+    public bool OwnMayApprove { get; set; }
     public string CreatedBy { get; set; }
     public string DecidedBy { get; set; }
     public string DecisionReason { get; set; }
@@ -339,6 +345,8 @@ public class FinanceFundingDocumentsDto
     public DateOnly? DueOn { get; set; }
     public string AnswerReason { get; set; }
     public Guid CreatedById { get; set; }
+    /// <summary>The company switched the second person off for this before it was prepared.</summary>
+    public bool OwnMayApprove { get; set; }
     public string CreatedBy { get; set; }
     public string AnsweredBy { get; set; }
 }

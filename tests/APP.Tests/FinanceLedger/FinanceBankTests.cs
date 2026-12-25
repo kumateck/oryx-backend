@@ -585,7 +585,7 @@ public abstract class FinanceBankRules : FinanceOpenItemRules
         Refused(await Receipt(r => r.Requests(id, FinanceMoneyRequestKind.Receipt, null, 1, 10, stranger)), "FinanceLedger.Company");
     }
 
-    public static readonly string[] BankKeys = Keys.Where(key => key.Contains("FinanceBank") || key.Contains("FinanceReceipt") || key.Contains("FinanceCash") || key.Contains("PartyBankDetail") || key.Contains("FinancePayment") && key != PermissionKeys.CanAllocateFinancePayment).ToArray();
+    public static readonly string[] BankKeys = Keys.Where(key => key.Contains("FinanceBank") && key != PermissionKeys.CanCreateFinanceBankFee || key.Contains("FinanceReceipt") || key.Contains("FinanceCash") || key.Contains("PartyBankDetail") || key.Contains("FinancePayment") && key != PermissionKeys.CanAllocateFinancePayment).ToArray();
 }
 
 public class FinanceBankTests : FinanceBankRules, IAsyncLifetime

@@ -128,7 +128,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates, TaxCodes = 26, TaxReturns = 27, BankAccounts = 28, BankReconciliation = 29, ExpenseSetup = 36, StaffAdvances = 37, AssetMonths = 32, LeaseMonths = 33, PayrollSetup = 38, PayrollDebts = 39, Budget = 30, GroupAccounts = 40, GroupDealings = 41, LoanInterest = 34, FundingDue = 35 }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates, TaxCodes = 26, TaxReturns = 27, BankAccounts = 28, BankReconciliation = 29, ExpenseSetup = 36, StaffAdvances = 37, AssetMonths = 32, LeaseMonths = 33, PayrollSetup = 38, PayrollDebts = 39, Budget = 30, GroupAccounts = 40, GroupDealings = 41, LoanInterest = 34, FundingDue = 35, SupplierRebates = 42 }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 

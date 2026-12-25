@@ -256,6 +256,44 @@ public abstract class FinanceFundingStory : FinanceCloseRules
 
     private async Task<FinanceFacilityDto> Line(Guid facility, DateOnly day) => Good(await Facility(f => f.List(id, day, Books.Maker))).Single(item => item.Id == facility);
 
+    /// <summary>The company switches the second person off for these documents. That change itself needs two people.</summary>
+    private async Task Alone(Guid company, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            await using var db = Books.Open(); var settings = new FinanceSettings(db, [new FinanceFundingSecondPerson()]);
+            var change = Good(await settings.Ask(company, new() { Key = key, Value = "off", Reason = "Small team" }, Books.Maker));
+            Good(await settings.Decide(company, change, FinanceDecision.Approved, new() { Reason = "Agreed" }, Books.Checker));
+        }
+    }
+
+    protected async Task A_company_may_let_one_person_decide_loans_but_never_what_a_bank_took()
+    {
+        await Begin(100_000);
+        var before = Good(await Fund(f => f.Create(id, Loans, Ask(FinanceFundingKind.Loan, "L-0", 1_000, Day(1, 1), new(2028, 1, 1), form => form.Terms.Rate = 12), Books.Maker)));
+        await Alone(id, [.. new FinanceFundingSecondPerson().All().Select(item => item.Key)]);
+        // It keeps the rule it was made under.
+        Refused(await Fund(f => f.Decide(id, Loans, before, FinanceDecision.Approved, null, Books.Maker)), "FinanceLedger.OwnWork");
+        async Task<Guid> Own(CreateFinanceFundingRequest form)
+        {
+            var made = Good(await Fund(f => f.Create(id, Of(form.Kind), form, Books.Maker)));
+            Assert.True((await Read(Of(form.Kind), made)).OwnMayApprove);
+            return Good(await Fund(f => f.Decide(id, Of(form.Kind), made, FinanceDecision.Approved, null, Books.Maker)));
+        }
+        var loan = await Own(Ask(FinanceFundingKind.Loan, "L-1", 120_000, Day(1, 1), new(2028, 1, 1), form => form.Terms.Rate = 12));
+        await Own(Ask(FinanceFundingKind.Guarantee, "G-1", 5_000, Day(1, 1), Day(6, 30)));
+        var line = Good(await Facility(f => f.Create(id, new() { RequestId = Guid.NewGuid(), Name = "Line", BankId = bank, CurrencyId = Books.Dollar, Limit = 50_000, FromDate = Day(1, 1), ExpiresOn = Day(12, 31) }, Books.Maker)));
+        Assert.True((await Line(line, Day(1, 1))).Limits.Single().OwnMayApprove);
+        var limit = (await Line(line, Day(1, 1))).Limits.Single().Id;
+        Good(await Facility(f => f.Decide(id, limit, FinanceDecision.Approved, null, Books.Maker)));
+        var terms = Good(await Fund(f => f.ChangeTerms(id, Loans, loan, new() { FromDate = Day(2, 15), Amount = 120_000, EndDate = new(2028, 1, 1), Rate = 6, Reason = "Bank letter" }, Books.Maker)));
+        Assert.True((await Read(Loans, loan)).Terms.Single(item => item.Id == terms).OwnMayApprove);
+        Good(await Fund(f => f.DecideTerms(id, Loans, loan, terms, FinanceDecision.Approved, null, Books.Maker)));
+        // Money a bank took always waits for a second person.
+        var fee = Good(await Book(b => b.AskFee(id, loan, null, Say(new FinanceBankFeeRequest { Amount = 500, Use = FinanceFeeUse.Expense }, Day(1, 3)), Books.Maker)));
+        Refused(await Book(b => b.Decide(id, fee, FinanceDecision.Approved, null, Books.Maker)), "FinanceLedger.OwnWork");
+    }
+
     /// <summary>A loan with monthly repayments, a fee, a rate change, early repayment and month ends.</summary>
     protected async Task A_loan_runs_from_drawing_to_the_last_repayment_and_agrees_every_day()
     {
@@ -631,6 +669,7 @@ public class FinanceFundingTests : FinanceFundingStory, IAsyncLifetime
     [Fact] public Task Other_currency() => A_loan_in_another_currency_keeps_its_rate_and_month_close_values_it_once();
     [Fact] public Task Facilities() => A_facility_never_carries_more_than_its_limit_and_gets_its_room_back();
     [Fact] public Task Second_person() => Money_the_bank_took_waits_for_a_second_person_and_one_advice_counts_once();
+    [Fact] public Task One_person() => A_company_may_let_one_person_decide_loans_but_never_what_a_bank_took();
     [Fact] public Task Undoing() => Steps_are_undone_newest_first_and_interest_may_be_posted_again();
     [Fact] public Task Guarantee() => A_guarantee_is_called_within_its_amount_and_the_deposit_pays_first();
     [Fact] public Task Order_changes() => A_changed_purchase_order_asks_for_an_amendment();
@@ -649,6 +688,7 @@ public class FinanceFundingPostgresTests(FinanceLedgerDatabase database) : Finan
     [FinanceLedgerPostgresFact] public Task Other_currency() => Run(A_loan_in_another_currency_keeps_its_rate_and_month_close_values_it_once);
     [FinanceLedgerPostgresFact] public Task Facilities() => Run(A_facility_never_carries_more_than_its_limit_and_gets_its_room_back);
     [FinanceLedgerPostgresFact] public Task Second_person() => Run(Money_the_bank_took_waits_for_a_second_person_and_one_advice_counts_once);
+    [FinanceLedgerPostgresFact] public Task One_person() => Run(A_company_may_let_one_person_decide_loans_but_never_what_a_bank_took);
     [FinanceLedgerPostgresFact] public Task Undoing() => Run(Steps_are_undone_newest_first_and_interest_may_be_posted_again);
     [FinanceLedgerPostgresFact] public Task Guarantee() => Run(A_guarantee_is_called_within_its_amount_and_the_deposit_pays_first);
     [FinanceLedgerPostgresFact] public Task Order_changes() => Run(A_changed_purchase_order_asks_for_an_amendment);

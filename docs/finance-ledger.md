@@ -97,6 +97,7 @@ numbers again. Its budgets and held money go too. Accounts, cost centres, rules,
 | Budget | | No budget is approved for this year. A budget is optional |
 | Interest of loans | | A running loan has no interest in the books up to the last month end. Shown once there is a loan |
 | Repayments and papers | | Something for a bank is past its day. Shown once there is a loan, credit or guarantee |
+| Supplier rebates (only with an approved agreement) | Rebates have no accounts or posting rules | A claim is not credited in time |
 
 ## Entries
 
@@ -191,6 +192,34 @@ happened to each batch as stock moves (`FinanceStockMoves`) with the entry. A ba
   a change that is already posted.
 - **Reversal** gives every batch back exactly what the entry changed. It is refused while one of its batches changed again in a later entry; reverse that one first.
 - **Production rates** (`production-rates`): one person enters a rate from a day, another approves it. An approved rate never changes; a new one starts from a later day.
+
+## Supplier rebates
+
+What a supplier gives back when enough is bought. It **lowers the cost of the goods; it is not income** (IAS 2, paragraph 11). `FinanceRebates` keeps the agreement, the recorded
+rebate, the claim, the credit and the difference. Purchasing screens, landed cost and prices do not change.
+
+- **Agreement:** supplier, first and last day, items (or everything it delivers), currency, and up to 10 steps by quantity or by value. A step gives a percentage or an amount for each unit,
+  for all purchases or only for those above the step. With growth, a step is a percentage above earlier purchases. The days to claim and to be credited are terms of the agreement.
+  Another person approves it. Its terms never change; it can end early, once, with a reason.
+- **What counts** is read from posted entries, never from orders: goods received from the supplier in the period and **accepted by quality control**. The day of the receipt decides, also when quality
+  control decides later. Rejected goods, and receipts that were reversed, do not count. A receipt without batches does not count.
+- **Never twice:** two approved agreements of one supplier may not share an item on the same day. The database asks the same. A batch that came in two deliveries is shared by quantity.
+- **Recording** (`accruals`): one person prepares the rebate up to a day, another approves it, and it is posted at once. It is worked out for each batch and follows the goods to where they are now, in the same way as a
+  late cost with a negative amount. Goods still in quarantine keep their full price, because they may go back at it. A month later only the change is posted.
+- **Before a step is reached**, a person may count on it by entering what the whole period will reach, with a reason. The purchases so far then take their share. If the target is missed, the next
+  recording takes the rebate back from the same goods. A rebate that is counted on cannot be claimed.
+- With an average cost, a rebate can be more than the value that is left in stock. What does not fit lowers the cost of sales. An amount for each unit never makes a cheap or free batch cost less than nothing; dearer batches of
+  the agreement then carry more of it. A rebate as high as the goods cost is refused.
+- **Claim:** what is earned and recorded moves to an account of claims, as an open item with a due day. **Credit:** the supplier's credit note settles the claim and lowers what the supplier is owed. The same number is
+  accepted once.
+- **Difference:** when the supplier gives less or more, a person says why and another approves. The amount goes to the goods that brought the rebate.
+- **Late** lists rebates not claimed in time and claims not credited in time. **Proof** compares agreements and claims with their two accounts on any day.
+- An agreement in another currency keeps its amounts in that currency. Changes in rates between recording, claim and credit are exchange differences. Open claims are revalued at the end of a month as receivables.
+- A mistake is reversed through its entry. The rebate then counts as not recorded, the claim as not made, or the credit as not given.
+- **Month close** has a task for it: a change that waits blocks the month, and a rebate that is earned and not recorded needs a signature.
+- Facts `SupplierRebateRecorded`, `SupplierRebateClaimed`, `SupplierRebateCredited` and `SupplierRebateReduced`; uses `SupplierRebates` and `SupplierRebateClaims`. Pharmaceutical manufacturer 8 and Trading company 8
+  bring the accounts and rules. A company from an older pack applies the newer one.
+- **Not covered:** free goods as a rebate (they are a receipt with their own batch), a rebate paid into the bank, tax on the credit note, counting purchases by the date or payment of the bill.
 
 ## Closing a month
 
@@ -647,6 +676,7 @@ SQLSTATE `FL001`; the service returns it as a conflict. A database owner can sti
 `FinanceCostCentreSchema` adds: a cost centre keeps its code, belongs to the company of the entry, and a reversal keeps it. `FinanceBudgetSchema` adds: a decided budget and its lines never change, its approver did not prepare it, held money is only added to, and a
 `FinanceFundingSchema` adds: funding steps and moves never change and belong to a posted entry that carries their amounts; what is owed never goes below zero on any day;
 an interest day is booked once; terms, limits, payments and settings never change after the decision and need a second person.
+`FinanceRebateSchema` adds: the terms of a rebate agreement never change, another person approves it and each change of a rebate, approved agreements of one supplier never cover the same item on the same day, and claims and credits never change.
 budget rule is decided once by another person.
 
 ## Permissions
@@ -666,6 +696,7 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Trace | `CanViewFinanceTrace`, `CanViewFinanceRecallValue`, `CanViewFinanceBatchProfit` |
 | Ledger Production Rates | `CanViewFinanceProductionRates`, `CanCreateFinanceProductionRate`, `CanApproveFinanceProductionRate`, `CanRejectFinanceProductionRate` |
 | Ledger Settings | `CanViewFinanceSettings`, `CanChangeFinanceSettings`, `CanApproveFinanceSettings`, `CanRejectFinanceSettings` |
+| Ledger Supplier Rebates | `CanViewFinanceRebates`, `CanCreateFinanceRebateAgreement`, `CanApproveFinanceRebateAgreement`, `CanRejectFinanceRebateAgreement`, `CanEndFinanceRebateAgreement`, `CanCreateFinanceRebateAccrual`, `CanApproveFinanceRebateAccrual`, `CanRejectFinanceRebateAccrual`, `CanCreateFinanceRebateClaim`, `CanCreateFinanceRebateCredit`, `CanCreateFinanceRebateDifference`, `CanApproveFinanceRebateDifference`, `CanRejectFinanceRebateDifference` |
 | Ledger Month Close | `CanViewFinanceClose`, `CanSignFinanceCloseTask`, `CanPostFinanceRevaluation`, `CanCloseFinancePeriod`, `CanRequestFinancePeriodReopening`, `CanApproveFinancePeriodReopening`, `CanRejectFinancePeriodReopening`, `CanOpenFinanceYear`, `CanPrepareFinanceYearTransfer` |
 | Ledger Bank Accounts | `CanViewFinanceBankAccounts`, `CanCreateFinanceBankAccount`, `CanEditFinanceBankAccountLimits`, `CanApproveFinanceBankAccount`, `CanRejectFinanceBankAccount`, `CanCloseFinanceBankAccount`, `CanViewFinanceBankNumbers` |
 | Ledger Supplier Bank Details | `CanViewFinancePartyBankDetails`, `CanCreateFinancePartyBankDetail`, `CanApproveFinancePartyBankDetail`, `CanRejectFinancePartyBankDetail`, `CanEndFinancePartyBankDetail` |
@@ -730,13 +761,12 @@ currencies run for four months, comparing the combined figures with sums taken s
 
 Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, statements to customers, reminders, credit limits,
 items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
-rebates,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;
 - payroll: the currency of an ORYX payroll run (the person chooses it), a register of loans to each member of staff;
 - assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
 - budgets: buying assets, materials bought into stock, a budget in another currency, a budget worked out from planned batches, carrying open orders into the next year, purchase requests and orders calling the check;
-- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
+- a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there, those of budgets, group companies, loans, trade credit and rebates among them;
 - loans: bills of exchange sold to a bank, interest capitalised into an asset;
 - reopening an account, and a history of account names (the activity log records each rename).
