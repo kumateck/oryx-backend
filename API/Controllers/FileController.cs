@@ -11,6 +11,11 @@ namespace API.Controllers;
 [ApiController]
 public class FileController(IFileRepository fileRepository, IBlobStorageService blobStorageService) : ControllerBase
 {
+    /// <summary>Governed worksheets, expense receipts and EHS files are private: each has its own address that checks who asks.</summary>
+    private static bool HasOwnAddress(string modelType) => string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(modelType, DOMAIN.Entities.FinanceLedger.FinanceExpenseReceipt.Bucket, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(modelType, DOMAIN.Entities.Ehs.EhsFile.Bucket, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Uploads a file to be associated with a model.
     /// </summary>
@@ -26,8 +31,7 @@ public class FileController(IFileRepository fileRepository, IBlobStorageService 
     public async Task<IResult> UploadFile(string modelType, Guid modelId,
         string reference, IFormFile file)
     {
-        if (string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase))
-            return TypedResults.Forbid(); // Governed worksheets use their authenticated, assignee-checked file endpoint.
+        if (HasOwnAddress(modelType)) return TypedResults.Forbid();
         var userIdString = (string)HttpContext.Items["Sub"];
         Guid? userId = null;
 
@@ -58,8 +62,7 @@ public class FileController(IFileRepository fileRepository, IBlobStorageService 
     public async Task<IResult> UploadFile(string modelType, Guid modelId,
       [FromForm] List<IFormFile> files)
     {
-        if (string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase))
-            return TypedResults.Forbid(); // Governed worksheets use their authenticated, assignee-checked file endpoint.
+        if (HasOwnAddress(modelType)) return TypedResults.Forbid();
         var userIdString = (string)HttpContext.Items["Sub"];
         Guid? userId = null;
 
@@ -122,7 +125,7 @@ public class FileController(IFileRepository fileRepository, IBlobStorageService 
     [AllowAnonymous]
     public async Task<IResult> GetImage(string modelType, Guid modelId, string reference)
     {
-        if (string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase)) return TypedResults.Forbid();
+        if (HasOwnAddress(modelType)) return TypedResults.Forbid();
         try
         {
             var result = await blobStorageService.GetBlobAsync(modelType.ToLower(), $"{modelId}/{reference}");
@@ -150,7 +153,7 @@ public class FileController(IFileRepository fileRepository, IBlobStorageService 
     [AllowAnonymous]
     public async Task<IResult> GetImage(string modelType, string reference)
     {
-        if (string.Equals(modelType, "QcWorksheetInstance", StringComparison.OrdinalIgnoreCase)) return TypedResults.Forbid();
+        if (HasOwnAddress(modelType)) return TypedResults.Forbid();
         try
         {
             var result = await blobStorageService.GetBlobAsync(modelType.ToLower(), reference);

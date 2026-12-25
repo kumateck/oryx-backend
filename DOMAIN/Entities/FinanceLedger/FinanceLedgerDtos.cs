@@ -78,6 +78,8 @@ public class FinancePackDto
     public string ReviewedBy { get; set; }
     public List<FinancePackAccountDto> Accounts { get; set; } = [];
     public List<FinancePackRuleDto> Rules { get; set; } = [];
+    /// <summary>Tax codes with their rates, the returns and the income tax calendar. Only a country pack has them.</summary>
+    public FinancePackTaxDto Tax { get; set; }
 }
 
 public class FinancePackAccountDto
@@ -102,6 +104,10 @@ public class FinancePackChangeDto
     public List<FinanceEventType> RulesUpdated { get; set; } = [];
     /// <summary>Accounts the company has under the same number and type, without a place in the statements, that get the one of the pack.</summary>
     public List<FinancePackAccountDto> Grouped { get; set; } = [];
+    /// <summary>Accounts the company has under the same number and type, without a use, that get the one of the pack.</summary>
+    public List<FinancePackAccountDto> UsesGiven { get; set; } = [];
+    /// <summary>Tax codes that are new or have a newer version. Each waits until another person approves it.</summary>
+    public List<string> TaxCodes { get; set; } = [];
 }
 
 public class FinancePackSkippedDto { public string Number { get; set; } public string Name { get; set; } public string Reason { get; set; } }
@@ -122,7 +128,7 @@ public class FinanceCheckDto
     public string Detail { get; set; }
 }
 
-public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates }
+public enum FinanceCheckCode { Details, Currencies, CountryPack, IndustryPack, AccountUses, OpenMonth, EntryPeople, RatePeople, Rates, FirstEntry, PostingRules, WaitingFacts, StatementGroups, ProductionRates, TaxCodes = 26, TaxReturns = 27, BankAccounts = 28, BankReconciliation = 29, ExpenseSetup = 36, StaffAdvances = 37, AssetMonths = 32, LeaseMonths = 33, PayrollSetup = 38, PayrollDebts = 39, Budget = 30, GroupAccounts = 40, GroupDealings = 41, LoanInterest = 34, FundingDue = 35, SupplierRebates = 42, CreditRule = 44, LossRates = 45 }
 
 public class FinanceMemberDto { public Guid UserId { get; set; } public string Name { get; set; } public bool IsMember { get; set; } }
 
@@ -138,6 +144,8 @@ public class FinanceAccountDto
     public FinanceStatementGroup? Group { get; set; }
     /// <summary>Set when the account holds balances of customers or suppliers, so each line needs a name.</summary>
     public FinanceAccountRole? Control { get; set; }
+    /// <summary>An entry made by hand must name a cost centre on this account.</summary>
+    public bool NeedsCostCentre { get; set; }
     public bool IsClosed { get; set; }
     public int Version { get; set; }
 }
@@ -155,6 +163,8 @@ public class EditFinanceAccountRequest
     public string Name { get; set; }
     /// <summary>Where it appears in the statements. Empty leaves it as it is.</summary>
     public FinanceStatementGroup? Group { get; set; }
+    /// <summary>Whether an entry made by hand must name a cost centre here. Empty leaves it as it is.</summary>
+    public bool? NeedsCostCentre { get; set; }
     public int Version { get; set; }
 }
 
@@ -164,6 +174,8 @@ public class CloseFinanceAccountRequest { public int Version { get; set; } }
 
 public class FinanceRateDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public Guid Id { get; set; }
     public FinanceOptionDto BaseCurrency { get; set; }
     public FinanceOptionDto QuoteCurrency { get; set; }
@@ -203,6 +215,8 @@ public class FinanceEntrySummaryDto
 
 public class FinanceEntryDto : FinanceEntrySummaryDto
 {
+    /// <summary>The company lets the person who prepared it approve it too.</summary>
+    public bool OwnMayApprove { get; set; }
     public string DecidedBy { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string DecisionReason { get; set; }
@@ -234,6 +248,7 @@ public class FinanceEntryLineDto
     public string Party { get; set; }
     public string Document { get; set; }
     public DateOnly? DueDate { get; set; }
+    public string CostCentre { get; set; }
 }
 
 public class CreateFinanceEntryRequest
@@ -256,6 +271,8 @@ public class CreateFinanceEntryLineRequest
     public string Document { get; set; }
     /// <summary>For a bill or an invoice. Empty takes the payment days of the customer or supplier.</summary>
     public DateOnly? DueDate { get; set; }
+    /// <summary>The part of the company it belongs to. Refused on an account of customers or suppliers.</summary>
+    public Guid? CostCentreId { get; set; }
 }
 
 public enum FinanceSide { Debit, Credit }

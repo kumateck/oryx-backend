@@ -85,6 +85,13 @@ public sealed class FinanceStockValues(ApplicationDbContext db)
         };
     }
 
+    /// <summary>What the books show for each batch in materials and finished goods, or null when each batch keeps its own cost.</summary>
+    internal async Task<Dictionary<(Guid Lot, FinanceAccountRole Place), decimal>> InBooks(Guid companyId, DateOnly asOf, List<string> items)
+    {
+        var company = await db.FinanceCompanies.Where(item => item.Id == companyId).Select(item => new { item.StockCostMethod, item.LedgerDecimals }).SingleAsync();
+        return company.StockCostMethod == FinanceStockCostMethod.WeightedAverage ? await Averages(companyId, asOf, items, company.LedgerDecimals) : null;
+    }
+
     /// <summary>With an average cost the books value an item, not a batch. Each batch shows its part, and the parts add up to the item.</summary>
     private async Task<Dictionary<(Guid Lot, FinanceAccountRole Place), decimal>> Averages(Guid companyId, DateOnly asOf, List<string> items, int decimals)
     {
@@ -116,12 +123,13 @@ public sealed class FinanceStockValues(ApplicationDbContext db)
         var places = await moves.GroupBy(move => move.Place).Select(group => new FinanceBatchPlaceDto { Place = group.Key, Quantity = group.Sum(move => move.Quantity), Cost = group.Sum(move => move.ActualCost) }).ToListAsync();
         var parts = await moves.Where(move => move.Part != null).GroupBy(move => move.Part).Select(group => new FinanceCostPartDto { Part = group.Key!.Value, Cost = group.Sum(move => move.ActualCost) }).ToListAsync();
         var produced = await moves.AnyAsync(move => move.Place == FinanceAccountRole.WorkInProgress);
-        // The part of a late bill that went straight to the batches the material was used in.
-        var passedOn = await db.FinanceStockMoves.Where(move => move.FromLotId == id && move.Part == FinanceCostPart.LateCost).SumAsync(move => move.ActualCost);
-        if (passedOn != 0)
+        // The part of a late bill or a rebate that went straight to the batches the material was used in.
+        foreach (var part in new[] { FinanceCostPart.LateCost, FinanceCostPart.SupplierRebate })
         {
-            var late = parts.FirstOrDefault(item => item.Part == FinanceCostPart.LateCost);
-            if (late is null) parts.Add(new() { Part = FinanceCostPart.LateCost, Cost = passedOn }); else late.Cost += passedOn;
+            var passedOn = await db.FinanceStockMoves.Where(move => move.FromLotId == id && move.Part == part).SumAsync(move => move.ActualCost);
+            if (passedOn == 0) continue;
+            var late = parts.FirstOrDefault(item => item.Part == part);
+            if (late is null) parts.Add(new() { Part = part, Cost = passedOn }); else late.Cost += passedOn;
         }
         var usedIn = await Links(db.FinanceStockMoves.Where(move => move.FromLotId == id), move => move.Lot);
         return new FinanceBatchCostDto

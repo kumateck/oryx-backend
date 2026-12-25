@@ -33,6 +33,8 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
     private const FinanceAccountRole Quarantine = FinanceAccountRole.QuarantineStock, Materials = FinanceAccountRole.RawStock, InProgress = FinanceAccountRole.WorkInProgress,
         Finished = FinanceAccountRole.FinishedStock, Sold = FinanceAccountRole.CostOfSales, Lost = FinanceAccountRole.QualityLoss, Claimed = FinanceAccountRole.SupplierClaims;
 
+    private const FinanceCostPart Rebate = FinanceCostPart.SupplierRebate;
+
     private sealed class Held { public decimal Quantity; public FinanceCost Cost; }
     private sealed class Refusal(string reason) : Exception(reason);
 
@@ -57,16 +59,19 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
                 if (string.IsNullOrWhiteSpace(lot.Key) || lot.Quantity < 0 || lot.Amount < 0 || decimal.Round(lot.Quantity, 10) != lot.Quantity) throw new Refusal("A batch in this fact has no key, or a quantity ORYX cannot use.");
             var amounts = fact.Type switch
             {
-                FinanceEventType.GoodsReceived => await Received(stock, rule, Needed(total)),
+                FinanceEventType.GoodsReceived or FinanceEventType.GroupGoodsBought => await Received(stock, rule, Needed(total)),
                 FinanceEventType.QualityDecided => await Decided(stock, rule),
                 FinanceEventType.PurchaseCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.PurchaseCost),
                 FinanceEventType.LateCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.LateCost),
+                FinanceEventType.SupplierRebateRecorded => await CostAdded(stock, rule, Less(Needed(total)), Rebate),
+                FinanceEventType.PurchaseCostWithdrawn => await CostWithdrawn(stock, rule, Needed(total)),
+                FinanceEventType.StockFound => await Found(stock, rule),
                 FinanceEventType.BatchCharged => await Charged(fact, rule),
                 FinanceEventType.MaterialReturned => await Returned(stock, rule),
                 FinanceEventType.BatchCompleted => await Completed(stock, rule),
                 FinanceEventType.FinishedGoodsRejected => await Out(stock, rule, "value", Lost, true),
                 FinanceEventType.StockWrittenOff => await WrittenOff(stock, rule),
-                FinanceEventType.GoodsDelivered => [.. total is null ? [] : new FinanceEventAmount[] { total }, .. await Out(stock, rule, "cost", Sold, false)],
+                FinanceEventType.GoodsDelivered or FinanceEventType.GroupGoodsSold => [.. total is null ? [] : new FinanceEventAmount[] { total }, .. await Out(stock, rule, "cost", Sold, false)],
                 FinanceEventType.OverheadNotShared => await NotShared(fact, rule),
                 _ => throw new Refusal($"ORYX does not work out the cost of {FinanceEventTypes.Words(fact.Type)}."),
             };
@@ -77,6 +82,9 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
     }
 
     private static FinanceCostedAmount Needed(FinanceCostedAmount total) => total ?? throw new Refusal("This fact does not say what the goods or the cost are worth.");
+
+    /// <summary>More rebate is less cost.</summary>
+    private static FinanceCostedAmount Less(FinanceCostedAmount rebate) => new() { Name = rebate.Name, CurrencyId = rebate.CurrencyId, RateId = rebate.RateId, Amount = -rebate.Amount, Ledger = -rebate.Ledger };
 
     private FinanceCostedAmount Amount(string name, decimal value) => new() { Name = name, CurrencyId = company.LedgerCurrencyId, Amount = value, Ledger = value };
 
@@ -126,13 +134,46 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
         if (given.Sum(item => item.Weight) <= 0) throw new Refusal("ORYX cannot share this cost, because the batches it names have no cost of their own.");
         var parts = Split(total.Ledger, given.Select(item => item.Weight).ToList());
         for (var i = 0; i < given.Count; i++) await Spread(given[i].Lot, new(parts[i], parts[i]), part, null);
-        var amounts = ByPlace(rule);
+        var amounts = ByPlace(rule, part == Rebate);
         // The bill stays one amount in its own currency; each place shows its part of it.
         var shares = Split(total.Amount, amounts.Select(item => item.Amount).ToList(), 4);
         return amounts.Select((item, index) => (FinanceEventAmount)new FinanceCostedAmount
         {
-            Name = item.Name, CurrencyId = total.CurrencyId, RateId = total.RateId, Ledger = item.Amount, Amount = Math.Max(shares[index], 0.0001m),
+            Name = item.Name, CurrencyId = total.CurrencyId, RateId = total.RateId, Ledger = item.Amount, Amount = total.Amount < 0 ? Math.Min(shares[index], -0.0001m) : Math.Max(shares[index], 0.0001m),
         }).ToList();
+    }
+
+    /// <summary>A purchase cost entered by mistake leaves the goods it was given to, wherever they are now, and the bill with it.</summary>
+    private Task<List<FinanceEventAmount>> CostWithdrawn(FinanceEventStock stock, FinancePostingRule rule, FinanceCostedAmount total) =>
+        CostAdded(stock, rule, new() { Name = total.Name, CurrencyId = total.CurrencyId, RateId = total.RateId, Amount = -total.Amount, Ledger = -total.Ledger }, FinanceCostPart.PurchaseCost);
+
+    /// <summary>Goods that turn out to be there after all come back at what the batch costs, or cost when it was last there.</summary>
+    private async Task<List<FinanceEventAmount>> Found(FinanceEventStock stock, FinancePostingRule rule)
+    {
+        var amounts = new List<FinanceEventAmount>();
+        foreach (var item in Some(stock))
+        {
+            var lot = await Lot(item);
+            var places = new[] { Quarantine, Materials, Finished }.Where(place => item.Place == place || item.Place is null && held.GetValueOrDefault((lot.Id, place))?.Quantity > 0).ToList();
+            if (places.Count != 1) throw new Refusal($"The fact must say where the goods of {lot.Number} were found.");
+            var place = places[0];
+            var there = held.GetValueOrDefault((lot.Id, place));
+            var basis = there is { Quantity: > 0 } ? there : await LastHeld(lot, place) ?? throw new Refusal($"{lot.Number} never had a cost {FinanceEventTypes.Words(place)}, so ORYX cannot value what was found.");
+            var value = Round(Share(basis.Cost.Actual, item.Quantity, basis.Quantity));
+            if (value <= 0) throw new Refusal($"These goods of {lot.Number} are worth nothing in the books.");
+            Add(lot, place, item.Quantity, new(value, value));
+            Add(lot, Lost, -item.Quantity, new(-value, -value));
+            amounts.Add(Amount(rule.Lines.FirstOrDefault(line => line.Side == FinanceSide.Debit && line.Role == place)?.Amount ?? throw NoPlace(place), value));
+        }
+        return Merge(amounts);
+    }
+
+    /// <summary>What all that ever came into a place cost, for a batch of which nothing is left there.</summary>
+    private async Task<Held> LastHeld(FinanceLot lot, FinanceAccountRole place)
+    {
+        var came = await db.FinanceStockMoves.Where(move => move.LotId == lot.Id && move.Place == place && (move.Quantity > 0 || move.Quantity == 0 && move.Value > 0))
+            .Select(move => new { move.Quantity, move.Value, move.ActualCost }).ToListAsync();
+        return came.Sum(move => move.Quantity) <= 0 ? null : new() { Quantity = came.Sum(move => move.Quantity), Cost = new(came.Sum(move => move.Value), came.Sum(move => move.ActualCost)) };
     }
 
     private async Task<List<FinanceEventAmount>> Charged(FinanceEvent fact, FinancePostingRule rule)
@@ -188,7 +229,7 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
                 Add(batch, InProgress, 0, -back, part.Part, lot, part.Part == FinanceCostPart.Material ? -item.Quantity : 0);
                 cost += back;
                 // A late bill keeps its own line on the material, so its whole cost can still be read there.
-                Add(lot, to, part.Part == FinanceCostPart.Material ? item.Quantity : 0, back, part.Part == FinanceCostPart.LateCost ? part.Part : null);
+                Add(lot, to, part.Part == FinanceCostPart.Material ? item.Quantity : 0, back, part.Part is FinanceCostPart.LateCost or Rebate ? part.Part : null);
             }
             if (held[(batch.Id, InProgress)].Cost.Books < 0) throw new Refusal($"The cost of this material has already left {batch.Number} with its output.");
             total += cost.Books;
@@ -310,14 +351,62 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
     private async Task Spread(FinanceLot lot, FinanceCost cost, FinanceCostPart part, FinanceLot from)
     {
         if (cost.IsZero) return;
-        if (held.ContainsKey((lot.Id, InProgress)) && !await IsFinished(lot)) { Add(lot, InProgress, 0, cost, part, from); return; }
+        if (held.ContainsKey((lot.Id, InProgress)) && !await IsFinished(lot))
+        {
+            Add(lot, InProgress, 0, cost, part, from);
+            if (part == Rebate) await ShareWithOutput(lot, cost);
+            return;
+        }
         var goods = await Whereabouts(lot);
+        // A rebate is only for goods that were accepted. What still waits for quality control may go back at its full price.
+        if (part == Rebate && goods.Any(item => item.Place != Quarantine)) goods.RemoveAll(item => item.Place == Quarantine);
         if (goods.Count == 0) { Add(lot, Lost, 0, cost, part, from); return; }
         var weights = goods.Select(item => item.Quantity).ToList();
         decimal[] books = Split(cost.Books, weights), actual = Split(cost.Actual, weights);
         for (var i = 0; i < goods.Count; i++)
-            if (goods[i].Batch is { } batch) await Spread(batch, new(books[i], actual[i]), FinanceCostPart.LateCost, lot);
-            else if (!new FinanceCost(books[i], actual[i]).IsZero) Add(lot, goods[i].Place, 0, new(books[i], actual[i]), part, from);
+            if (goods[i].Batch is { } batch) await Spread(batch, new(books[i], actual[i]), part == Rebate ? Rebate : FinanceCostPart.LateCost, lot);
+            else if (!new FinanceCost(books[i], actual[i]).IsZero) Put(lot, goods[i].Place, new(books[i], actual[i]), part, from);
+    }
+
+    /// <summary>
+    /// A batch with some output already keeps only the part of a rebate that belongs to what is still in production, so its cost cannot
+    /// fall below nothing. The output takes the rest, as if the batch had cost less from the start.
+    /// </summary>
+    private async Task ShareWithOutput(FinanceLot batch, FinanceCost cost)
+    {
+        var saved = await db.FinanceStockMoves.Where(move => move.LotId == batch.Id && move.Place == InProgress && move.Part == null)
+            .GroupBy(move => move.LotId).Select(group => new { Books = group.Sum(move => move.Value), Actual = group.Sum(move => move.ActualCost) }).FirstOrDefaultAsync();
+        var now = moves.Where(move => move.LotId == batch.Id && move.Place == InProgress && move.Part is null).ToList();
+        var taken = new FinanceCost(-(saved?.Books ?? 0) - now.Sum(move => move.Value), -(saved?.Actual ?? 0) - now.Sum(move => move.ActualCost));
+        var goods = await Whereabouts(batch);
+        if (taken.IsZero || goods.Count == 0) return;
+        var whole = held[(batch.Id, InProgress)].Cost - cost + taken;
+        var passed = new FinanceCost(Part(cost.Books, taken.Books, whole.Books), Part(cost.Actual, taken.Actual, whole.Actual));
+        if (passed.IsZero) return;
+        Add(batch, InProgress, 0, -passed);
+        var weights = goods.Select(item => item.Quantity).ToList();
+        decimal[] books = Split(passed.Books, weights), actual = Split(passed.Actual, weights);
+        for (var i = 0; i < goods.Count; i++)
+            if (goods[i].Batch is { } user) await Spread(user, new(books[i], actual[i]), Rebate, batch);
+            else if (!new FinanceCost(books[i], actual[i]).IsZero) Put(batch, goods[i].Place, new(books[i], actual[i]), null, null);
+
+        decimal Part(decimal total, decimal part, decimal all) => all <= 0 ? 0 : Round(Share(total, part, all));
+    }
+
+    /// <summary>
+    /// Changes the cost of goods in a place. With an average cost, cheaper stock of the same item can leave less value there than a rebate
+    /// takes off. What does not fit lowers the cost of sales, because the dear goods have left at that average.
+    /// </summary>
+    private void Put(FinanceLot lot, FinanceAccountRole place, FinanceCost cost, FinanceCostPart? part, FinanceLot from)
+    {
+        if (cost.Books < 0 && Averages && place is Materials or Finished && pools.TryGetValue((lot.ItemKey, place), out var pool) && pool.Cost.Books + cost.Books < Smallest)
+        {
+            var fits = -Math.Min(-cost.Books, Math.Max(0, pool.Cost.Books - Smallest));
+            Add(lot, place, 0, new(fits, cost.Actual), part, from);
+            Add(lot, Sold, 0, new(cost.Books - fits, 0), part, from);
+            return;
+        }
+        Add(lot, place, 0, cost, part, from);
     }
 
     private async Task<List<(FinanceAccountRole Place, FinanceLot Batch, decimal Quantity)>> Whereabouts(FinanceLot lot)
@@ -408,7 +497,8 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
         ?? throw new Refusal($"The posting rule for {FinanceEventTypes.Words(rule.Type)} does not say what to do with the amount \"{FinanceEventTypes.Words(amount)}\".");
 
     /// <summary>The cost each place gained, under the amount name the rule has for that place.</summary>
-    private List<FinanceEventAmount> ByPlace(FinancePostingRule rule) => Merge(moves.Where(move => !(move.Part is null && move.Place == InProgress)).GroupBy(move => move.Place)
+    /// <param name="inProgressToo">Batches in progress gain or lose cost here themselves, and do not only pass it on to their output.</param>
+    private List<FinanceEventAmount> ByPlace(FinancePostingRule rule, bool inProgressToo = false) => Merge(moves.Where(move => inProgressToo || !(move.Part is null && move.Place == InProgress)).GroupBy(move => move.Place)
         .Where(group => group.Sum(move => move.Value) != 0)
         .Select(group => (FinanceEventAmount)Amount(rule.Lines.FirstOrDefault(line => line.Side == FinanceSide.Debit && line.Role == group.Key)?.Amount ?? throw NoPlace(group.Key), group.Sum(move => move.Value))).ToList());
 

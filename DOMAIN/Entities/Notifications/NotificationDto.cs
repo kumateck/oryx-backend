@@ -58,4 +58,10 @@ public enum NotificationType
     RndWorkAnswered = 35,
     ApprovalRouted = 36,
     ProductAtrNeeded = 37,
+    StaffAdvanceDue = 100,
+    EhsIncidentReported = 200,
+    EhsObservationReported = 201,
+    EhsActionAssigned = 202,
+    EhsActionReturned = 203,
+    EhsActionDue = 204,
 }

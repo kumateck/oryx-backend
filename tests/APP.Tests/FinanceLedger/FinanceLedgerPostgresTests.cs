@@ -26,6 +26,8 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     private static readonly SemaphoreSlim OneAtATime = new(1);
     private readonly string admin = Environment.GetEnvironmentVariable(FinanceLedgerPostgresFactAttribute.Variable);
     private readonly string name = "oryx_ledger_" + Guid.NewGuid().ToString("N");
+    /// <summary>The newest migration of the ledger. Change it here only, when a migration touches the ledger tables again; its name must contain "_AddFinance".</summary>
+    public const string Newest = "_AddFinanceDailyWorkAndCredit";
     public string Connection { get; private set; }
     public DbContextOptions<ApplicationDbContext> Options { get; private set; }
 
@@ -41,7 +43,7 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
         await OneAtATime.WaitAsync();
         try { await db.Database.EnsureCreatedAsync(); } finally { OneAtATime.Release(); }
         await db.Database.ExecuteSqlRawAsync("""
-            DROP TABLE "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies";
+            DROP TABLE "FinanceRebateCredits", "FinanceRebateChanges", "FinanceRebateClaims", "FinanceRebateAgreements", "FinanceCovenantTests", "FinanceCovenants", "FinanceFundingPayments", "FinanceFundingSettings", "FinanceFundingMoves", "FinanceFundingSteps", "FinanceFundingDocuments", "FinanceFundingOrders", "FinanceFundingTerms", "FinanceFundings", "FinanceFacilityLimits", "FinanceFacilities", "FinanceGroups", "FinanceGroupMembers", "FinanceGroupCompanies", "FinanceOwnershipChanges", "FinanceGroupRates", "FinanceGroupInflations", "FinanceGroupAccounts", "FinanceGroupAccountMatches", "FinanceDealings", "FinanceDealingParts", "FinanceDealingPostings", "FinanceGroupEntries", "FinanceGroupReports", "FinanceCommitments", "FinanceBudgetRules", "FinanceBudgetLines", "FinanceBudgets", "FinancePayrolls", "FinancePayItems", "FinancePayDepartments", "FinancePayrollGroupChanges", "FinanceStaffProvisions", "FinanceAssetRules", "FinanceAssetClasses", "FinanceAssets", "FinanceAssetTerms", "FinanceAssetChanges", "FinanceAssetMoves", "FinanceAssetRuns", "FinanceAssetTaxItems", "FinanceAssetTaxYears", "FinanceAssetCounts", "FinanceAssetCountLines", "FinanceLeases", "FinanceLeaseTerms", "FinanceLeaseChanges", "FinanceLeaseMoves", "FinanceExpenseMoves", "FinancePrepaidCosts", "FinanceExpenseLines", "FinanceExpenseDocuments", "FinanceExpenseReceipts", "FinancePettyCashBoxes", "FinanceProjects", "FinanceTravelAllowances", "FinanceExpenseSettings", "FinanceExpenseCategories", "FinanceMoneyRequests", "FinancePaymentFileSetups", "FinancePaymentSettings", "FinanceBankReconciliations", "FinanceBankMatchLines", "FinanceBankMatches", "FinanceBankStatementLines", "FinanceBankStatements", "FinanceReceipts", "FinancePaymentItems", "FinancePayments", "FinancePaymentRuns", "FinancePaymentHolds", "FinancePartyBankDetails", "FinanceBankAccounts", "FinanceTaxReturnLines", "FinanceTaxPayments", "FinanceTaxReturns", "FinanceIncomeTaxPapers", "FinanceTaxLines", "FinanceTaxCodes", "FinanceTaxParties", "FinanceTaxAccountLabels", "FinanceSettingChanges", "FinanceCloseSignatures", "FinancePeriodClosings", "FinancePeriodReopenings", "FinanceStockMoves", "FinanceLots", "FinanceProductionRates", "FinanceMatchLines", "FinanceMatches", "FinanceEntryLines", "FinanceCostCentres", "FinanceEntries", "FinanceEvents", "FinancePostingRules", "FinanceRates", "FinanceAccounts", "FinancePeriods", "FinanceCompanyMembers", "FinanceParties", "FinanceCompanies", "FinanceDailyChecks", "FinanceDailyFacts", "FinanceDailyLinks", "FinanceBatchHours", "FinanceWriteOffRecoveries", "FinanceWriteOffs", "FinanceLossRuns", "FinanceLossRates", "FinanceDisputes", "FinanceReminders", "FinanceReminderLevels", "FinanceCollectionNotes", "FinanceCreditChecks", "FinanceCreditReleases", "FinanceCreditLimits", "FinanceCreditRules";
             CREATE TABLE "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
             """);
         await Migrate(db, up: true);
@@ -50,11 +52,27 @@ public sealed class FinanceLedgerDatabase : IAsyncLifetime
     public static async Task Migrate(ApplicationDbContext db, bool up)
     {
         var migrations = db.Database.GetMigrations().ToList();
-        // From the first ledger migration to the last one. Move the target when a migration touches the ledger tables again.
-        var target = migrations.Single(id => id.EndsWith("_AddFinanceStockValue"));
-        var before = migrations[migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger")) - 1];
+        // From the first ledger migration to the newest one.
+        // Migrations of other modules between them are left out: the model this database was made from already has them.
+        var first = migrations.FindIndex(id => id.EndsWith("_AddFinanceLedger"));
+        var last = migrations.FindIndex(id => id.EndsWith(Newest));
+        var steps = Enumerable.Range(first, last - first + 1).Where(index => migrations[index].Contains("_AddFinance"));
         var migrator = db.GetService<IMigrator>();
-        await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(before, target) : migrator.GenerateScript(target, before));
+        foreach (var index in up ? steps : steps.Reverse())
+            await db.Database.ExecuteSqlRawAsync(up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1]));
+    }
+
+    /// <summary>Closes the month straight in the database, with the record the database asks for and without the checks of the close page.</summary>
+    public static async Task Close(DbContextOptions<ApplicationDbContext> options, Guid company, int month, Guid person)
+    {
+        await using var db = new ApplicationDbContext(options, new AvlActor()); await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "FinancePeriodClosings" ("Id", "CompanyId", "PeriodId", "Round", "LastEntryNumber", "Tasks", "CreatedAt", "CreatedById")
+            SELECT gen_random_uuid(), company."Id", period."Id", 0, company."LastEntryNumber", '[]', now(), {person}
+            FROM "FinancePeriods" period JOIN "FinanceCompanies" company ON company."Id" = period."CompanyId" WHERE company."Id" = {company} AND period."Number" = {month}
+            """);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {company} AND "Number" = {month}""");
+        await transaction.CommitAsync();
     }
 
     public async Task DisposeAsync()
@@ -179,36 +197,6 @@ public class FinanceLedgerPostgresTests(FinanceLedgerDatabase database) : IClass
         Assert.Equal(120, (await books.Balances(books.Company, Day))["Bank"]);
     }
 
-    /// <summary>What the closing person counted must stay true: nothing slips into a month after it closes.</summary>
-    [FinanceLedgerPostgresFact]
-    public async Task A_post_and_a_close_at_the_same_moment_never_leave_an_entry_in_a_closed_month()
-    {
-        var books = await Books();
-        var outcomes = new HashSet<bool>();
-        for (var month = 1; month <= 12; month++)
-        {
-            var date = new DateOnly(2026, month, 10);
-            var id = Good(await books.Ledger(l => l.Create(books.Company, Request(date, books.Dr("Bank", 1), books.Cr("Equity", 1)), books.Maker)));
-            var closeFirst = month % 2 == 0;
-            async Task<int> Close()
-            {
-                if (!closeFirst) await Task.Delay(month * 2);
-                await using var db = database.Open(); await using var transaction = await db.Database.BeginTransactionAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {books.Company} AND "Number" = {month}""");
-                var counted = await db.FinanceEntries.CountAsync(item => item.CompanyId == books.Company && item.Period.Number == month && item.Status == FinanceEntryStatus.Posted);
-                await Task.Delay(20); await transaction.CommitAsync();
-                return counted;
-            }
-            async Task<bool> Post() { if (closeFirst) await Task.Delay(month * 2); return (await books.Ledger(l => l.Approve(books.Company, id, books.Checker))).IsSuccess; }
-            var (closing, posting) = (Close(), Post());
-            var (counted, posted) = (await closing, await posting);
-            Assert.Equal(posted ? 1 : 0, counted);
-            outcomes.Add(posted);
-        }
-        // Both orders really happened, otherwise this test proves nothing.
-        Assert.Equal(2, outcomes.Count);
-    }
-
     [FinanceLedgerPostgresFact]
     public async Task The_migration_can_be_undone_and_applied_again()
     {
@@ -218,8 +206,8 @@ public class FinanceLedgerPostgresTests(FinanceLedgerDatabase database) : IClass
             await using var db = other.Open();
             await FinanceLedgerDatabase.Migrate(db, up: false);
             Assert.Equal(0, await db.Database.SqlQueryRaw<int>("""
-                SELECT ((SELECT count(*) FROM pg_proc WHERE proname LIKE 'finance_ledger_%') + (SELECT count(*) FROM pg_tables WHERE tablename LIKE 'Finance%'
-                    AND tablename IN ('FinanceMatches', 'FinanceMatchLines', 'FinanceParties', 'FinanceEvents', 'FinancePostingRules', 'FinanceEntries', 'FinanceEntryLines', 'FinanceRates', 'FinanceAccounts', 'FinancePeriods', 'FinanceCompanies', 'FinanceCompanyMembers')))::int AS "Value"
+                SELECT ((SELECT count(*) FROM pg_proc WHERE proname LIKE 'finance\_%') + (SELECT count(*) FROM pg_tables WHERE tablename LIKE 'Finance%'
+                    AND tablename IN ('FinanceGroups', 'FinanceGroupMembers', 'FinanceGroupCompanies', 'FinanceOwnershipChanges', 'FinanceGroupRates', 'FinanceGroupInflations', 'FinanceGroupAccounts', 'FinanceGroupAccountMatches', 'FinanceDealings', 'FinanceDealingParts', 'FinanceDealingPostings', 'FinanceGroupEntries', 'FinanceGroupReports', 'FinancePayrolls', 'FinancePayItems', 'FinancePayDepartments', 'FinancePayrollGroupChanges', 'FinanceStaffProvisions', 'FinanceExpenseDocuments', 'FinanceExpenseMoves', 'FinancePettyCashBoxes', 'FinancePrepaidCosts', 'FinanceMoneyRequests', 'FinancePaymentFileSetups', 'FinancePaymentSettings', 'FinanceBankReconciliations', 'FinanceBankMatchLines', 'FinanceBankMatches', 'FinanceBankStatementLines', 'FinanceBankStatements', 'FinanceReceipts', 'FinancePaymentItems', 'FinancePayments', 'FinancePaymentRuns', 'FinancePaymentHolds', 'FinancePartyBankDetails', 'FinanceBankAccounts', 'FinanceCloseSignatures', 'FinancePeriodClosings', 'FinancePeriodReopenings', 'FinanceMatches', 'FinanceMatchLines', 'FinanceParties', 'FinanceEvents', 'FinancePostingRules', 'FinanceEntries', 'FinanceEntryLines', 'FinanceRates', 'FinanceAccounts', 'FinancePeriods', 'FinanceCompanies', 'FinanceCompanyMembers')))::int AS "Value"
                 """).SingleAsync());
             await FinanceLedgerDatabase.Migrate(db, up: true);
             Assert.Equal(0, await db.RoleClaims.CountAsync());

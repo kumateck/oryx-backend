@@ -1093,7 +1093,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
-        return base.SaveChanges();
+        return SaveWithFinanceDailyFacts();
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -1113,7 +1113,7 @@ public partial class ApplicationDbContext(
         SaveEntity();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
-        return await base.SaveChangesAsync(cancellationToken);
+        return await SaveWithFinanceDailyFactsAsync(cancellationToken);
     }
 
     /// <summary>
@@ -1300,6 +1300,9 @@ public partial class ApplicationDbContext(
         ConfigureLandedCosts(modelBuilder);
         ConfigureCreditNotes(modelBuilder);
         ConfigureFinanceLedger(modelBuilder);
+        ConfigureFinanceDaily(modelBuilder);
+        ConfigureFinanceTax(modelBuilder);
+        ConfigureEhs(modelBuilder);
         ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);

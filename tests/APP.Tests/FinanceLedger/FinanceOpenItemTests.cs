@@ -34,7 +34,7 @@ public abstract class FinanceOpenItemRules : FinanceEventRules
             {
                 var ageing = await Ageing(id, area, day);
                 Assert.True(ageing.Agrees, $"{area} on {day}");
-                foreach (var control in ageing.Controls) Assert.Equal((day, control.Name, (area == Suppliers ? -1 : 1) * balance.GetValueOrDefault(control.AccountId)), (day, control.Name, control.Items));
+                foreach (var control in ageing.Controls) Assert.Equal((day, control.Name, (area is Suppliers or FinanceItemArea.Payroll ? -1 : 1) * balance.GetValueOrDefault(control.AccountId)), (day, control.Name, control.Items));
                 var sum = ageing.Rows.Sum(row => row.NotDue + row.Days1To30 + row.Days31To60 + row.Days61To90 + row.Over90 + row.Unmatched);
                 Assert.Equal((sum, sum), (ageing.Total.Total, ageing.Controls.Sum(item => item.Items)));
                 Assert.Equal(sum, (await Items(id, area, day)).Sum(item => item.IsDocument ? item.Open : -item.Open));
@@ -293,7 +293,7 @@ public abstract class FinanceOpenItemRules : FinanceEventRules
             [PermissionKeys.CanCreateFinanceParty] = async who => await Names(n => n.Create(id, new() { Name = "New" }, who)),
             [PermissionKeys.CanEditFinanceParty] = async who => await Names(n => n.Edit(id, party, new() { Name = "New" }, who)),
         };
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "FinancePayment", "FinanceAllocation", "FinanceParty" }.Any(key.Contains)).Order(), steps.Keys.Order());
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "FinancePayment", "FinanceAllocation", "FinanceParty" }.Any(key.Contains) && !FinanceBankRules.BankKeys.Contains(key)).Order(), steps.Keys.Order());
         var outsider = await Books.Person(Keys);
         foreach (var (key, step) in steps)
         {
@@ -464,7 +464,7 @@ public class FinanceOpenItemPostgresTests(FinanceLedgerDatabase database) : Fina
         await Fact(f => f.Record(Paid(id, "LATER", Day(1, 12), 5, null, For("NOT-YET")))); await PostAll();
         await Stopped($"""UPDATE "FinanceEvents" SET "Settles" = '[]' WHERE "CompanyId" = '{id}' AND "Reference" = 'LATER'""");
         // A closed month keeps its ageing: nothing can be matched or undone in it.
-        await using (var db = database.Open()) await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {id} AND "Number" = 1""");
+        await FinanceLedgerDatabase.Close(database.Options, id, 1, Books.Maker);
         await Stopped(Make("2026-01-21", 2, "NULL", ("B-1", -30), ("P-2", 30)));
         Refused(await Open(o => o.Undo(id, made, new() { RequestId = Guid.NewGuid(), Date = Day(1, 25), Reason = "Late" }, Books.Maker)), "FinanceLedger.PeriodClosed");
         Good(await Open(o => o.Match(id, Pair(Day(2, 1), 0, (items["B-1"], 30), (items["P-2"], 30)), Books.Maker)));
@@ -500,7 +500,7 @@ public class FinanceOpenItemPostgresTests(FinanceLedgerDatabase database) : Fina
             await using var db = other.Open();
             var migrator = db.GetService<IMigrator>();
             var all = db.Database.GetMigrations().ToList();
-            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith("_AddFinanceStockValue")));
+            var (before, target) = (all.Single(name => name.EndsWith("_AddFinanceStatementGroups")), all.Single(name => name.EndsWith(FinanceLedgerDatabase.Newest)));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(target, before));
             await db.Database.ExecuteSqlRawAsync(migrator.GenerateScript(before, target));
             await Agrees(id, Day(1, 9), Day(1, 10), End);

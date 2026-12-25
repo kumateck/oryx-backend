@@ -1,0 +1,162 @@
+using DOMAIN.Entities.Ehs;
+using Microsoft.EntityFrameworkCore;
+
+namespace INFRASTRUCTURE.Context;
+
+public partial class ApplicationDbContext
+{
+    public DbSet<EhsReport> EhsReports => Set<EhsReport>();
+    public DbSet<EhsReportType> EhsReportTypes => Set<EhsReportType>();
+    public DbSet<EhsPerson> EhsPeople => Set<EhsPerson>();
+    public DbSet<EhsPersonInjury> EhsPersonInjuries => Set<EhsPersonInjury>();
+    public DbSet<EhsInspection> EhsInspections => Set<EhsInspection>();
+    public DbSet<EhsInspectionSite> EhsInspectionSites => Set<EhsInspectionSite>();
+    public DbSet<EhsInspectionQuestion> EhsInspectionQuestions => Set<EhsInspectionQuestion>();
+    public DbSet<EhsFinding> EhsFindings => Set<EhsFinding>();
+    public DbSet<EhsFindingSite> EhsFindingSites => Set<EhsFindingSite>();
+    public DbSet<EhsFindingItem> EhsFindingItems => Set<EhsFindingItem>();
+    public DbSet<EhsAction> EhsActions => Set<EhsAction>();
+    public DbSet<EhsComment> EhsComments => Set<EhsComment>();
+    public DbSet<EhsHistory> EhsHistory => Set<EhsHistory>();
+    public DbSet<EhsFile> EhsFiles => Set<EhsFile>();
+    public DbSet<EhsListItem> EhsListItems => Set<EhsListItem>();
+    public DbSet<EhsRules> EhsRules => Set<EhsRules>();
+
+    private static void ConfigureEhs(ModelBuilder builder)
+    {
+        const string OneOwner = "(\"ReportId\" IS NULL) <> (\"InspectionId\" IS NULL)";
+        const string Live = "\"DeletedAt\" IS NULL";
+
+        builder.Entity<EhsReport>(report =>
+        {
+            report.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            report.Property(item => item.Version).IsConcurrencyToken();
+            report.HasIndex(item => item.Number).IsUnique();
+            report.HasIndex(item => new { item.Kind, item.Status, item.HappenedAt });
+            report.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.Department).WithMany().HasForeignKey(item => item.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.ReportedBy).WithMany().HasForeignKey(item => item.ReportedById).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.ReportedFor).WithMany().HasForeignKey(item => item.ReportedForId).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.Severity).WithMany().HasForeignKey(item => item.SeverityId).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
+            report.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsReportType>(link =>
+        {
+            link.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Report.DeletedAt.HasValue);
+            link.HasIndex(item => new { item.ReportId, item.TypeId }).IsUnique().HasFilter(Live);
+            link.HasOne(item => item.Report).WithMany(item => item.Types).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Type).WithMany().HasForeignKey(item => item.TypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsPerson>(person =>
+        {
+            person.ToTable("EhsPeople", table => table.HasCheckConstraint("CK_EhsPeople_Named", "\"EmployeeId\" IS NOT NULL OR \"Name\" IS NOT NULL"));
+            person.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Report.DeletedAt.HasValue);
+            person.HasOne(item => item.Report).WithMany(item => item.People).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            person.HasOne(item => item.Employee).WithMany().HasForeignKey(item => item.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsPersonInjury>(injury =>
+        {
+            injury.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Person.DeletedAt.HasValue && !item.Person.Report.DeletedAt.HasValue);
+            injury.HasIndex(item => new { item.PersonId, item.InjuryTypeId }).IsUnique().HasFilter(Live);
+            injury.HasOne(item => item.Person).WithMany(item => item.Injuries).HasForeignKey(item => item.PersonId).OnDelete(DeleteBehavior.Restrict);
+            injury.HasOne(item => item.InjuryType).WithMany().HasForeignKey(item => item.InjuryTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsInspection>(inspection =>
+        {
+            inspection.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            inspection.Property(item => item.Version).IsConcurrencyToken();
+            inspection.HasIndex(item => item.Number).IsUnique();
+            inspection.HasIndex(item => new { item.Status, item.DueDate });
+            inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).OnDelete(DeleteBehavior.Restrict);
+            inspection.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
+            inspection.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsInspectionSite>(link =>
+        {
+            link.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Inspection.DeletedAt.HasValue);
+            link.HasIndex(item => new { item.InspectionId, item.SiteId }).IsUnique().HasFilter(Live);
+            link.HasOne(item => item.Inspection).WithMany(item => item.Sites).HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsInspectionQuestion>(question =>
+        {
+            question.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Inspection.DeletedAt.HasValue);
+            question.HasIndex(item => new { item.InspectionId, item.Order });
+            question.HasOne(item => item.Inspection).WithMany(item => item.Questions).HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            question.HasOne(item => item.AnsweredBy).WithMany().HasForeignKey(item => item.AnsweredById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsFinding>(finding =>
+        {
+            finding.ToTable(table => table.HasCheckConstraint("CK_EhsFindings_OneRecord", OneOwner));
+            finding.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            finding.HasOne(item => item.Report).WithMany(item => item.Findings).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            finding.HasOne(item => item.Inspection).WithMany(item => item.Findings).HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            finding.HasOne(item => item.Question).WithMany().HasForeignKey(item => item.QuestionId).OnDelete(DeleteBehavior.Restrict);
+            finding.HasOne(item => item.Type).WithMany().HasForeignKey(item => item.TypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsFindingSite>(link =>
+        {
+            link.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Finding.DeletedAt.HasValue);
+            link.HasIndex(item => new { item.FindingId, item.SiteId }).IsUnique().HasFilter(Live);
+            link.HasOne(item => item.Finding).WithMany(item => item.Sites).HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsFindingItem>(link =>
+        {
+            link.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Finding.DeletedAt.HasValue);
+            link.HasIndex(item => new { item.FindingId, item.ItemId }).IsUnique().HasFilter(Live);
+            link.HasOne(item => item.Finding).WithMany(item => item.Items).HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Item).WithMany().HasForeignKey(item => item.ItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsAction>(action =>
+        {
+            action.ToTable(table => table.HasCheckConstraint("CK_EhsActions_OneRecord", OneOwner));
+            action.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            action.Property(item => item.Version).IsConcurrencyToken();
+            action.HasIndex(item => item.Number).IsUnique();
+            action.HasIndex(item => new { item.ResponsibleId, item.Status, item.DueDate });
+            action.HasOne(item => item.Report).WithMany(item => item.Actions).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            action.HasOne(item => item.Inspection).WithMany(item => item.Actions).HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            action.HasOne(item => item.Finding).WithMany().HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
+            action.HasOne(item => item.Responsible).WithMany().HasForeignKey(item => item.ResponsibleId).OnDelete(DeleteBehavior.Restrict);
+            action.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsComment>(comment =>
+        {
+            comment.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Action.DeletedAt.HasValue);
+            comment.HasOne(item => item.Action).WithMany(item => item.Comments).HasForeignKey(item => item.ActionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsHistory>(line =>
+        {
+            line.ToTable("EhsHistory", table => table.HasCheckConstraint("CK_EhsHistory_OneRecord", OneOwner));
+            line.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            line.HasOne(item => item.Report).WithMany().HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne(item => item.Inspection).WithMany().HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsFile>(file =>
+        {
+            file.ToTable(table => table.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\") = 1"));
+            file.HasQueryFilter(item => !item.DeletedAt.HasValue);
+            file.HasOne(item => item.Report).WithMany().HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.Inspection).WithMany().HasForeignKey(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.Finding).WithMany().HasForeignKey(item => item.FindingId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.Action).WithMany().HasForeignKey(item => item.ActionId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne(item => item.Comment).WithMany().HasForeignKey(item => item.CommentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsListItem>(item =>
+        {
+            item.HasQueryFilter(row => !row.DeletedAt.HasValue);
+            item.HasIndex(row => new { row.Kind, row.NameKey }).IsUnique().HasFilter(Live);
+        });
+        builder.Entity<EhsRules>(rules =>
+        {
+            rules.Property(item => item.Version).IsConcurrencyToken();
+            rules.ToTable("EhsRules", table =>
+            {
+                table.HasCheckConstraint("CK_EhsRules_OnlyOne", $"\"Id\" = '{DOMAIN.Entities.Ehs.EhsRules.OnlyId}'");
+                table.HasCheckConstraint("CK_EhsRules_Days", "\"RemindDaysBefore\" BETWEEN 0 AND 60 AND \"RepeatOverdueDays\" BETWEEN 1 AND 60");
+            });
+        });
+    }
+}

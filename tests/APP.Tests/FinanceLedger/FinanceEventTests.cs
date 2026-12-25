@@ -21,7 +21,7 @@ public class FinancePostingRuleFileTests
     public void Every_kind_of_fact_is_known_and_every_pack_rule_can_balance()
     {
         Assert.Equal(Enum.GetValues<FinanceEventType>(), FinanceEventTypes.Amounts.Keys.Order());
-        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Select(rule => rule.Type).Order());
+        Assert.Equal(Enum.GetValues<FinanceEventType>(), FinancePacks.Latest("pharmaceutical").Rules.Concat(FinancePacks.Latest("ghana").Rules).Select(rule => rule.Type).Order());
         foreach (var pack in FinancePacks.All)
         {
             Assert.Equal(pack.Rules.Count, pack.Rules.DistinctBy(rule => rule.Type).Count());
@@ -29,7 +29,7 @@ public class FinancePostingRuleFileTests
             Assert.All(pack.Rules, rule =>
             {
                 Assert.Null(FinancePostingRules.Wrong(rule.Type, rule.Lines, rule.Difference));
-                Assert.All(rule.Lines, line => Assert.Contains(line.Role, uses));
+                Assert.All(rule.Lines, line => Assert.True(line.Role == FinanceAccountRole.NamedAccount || uses.Contains(line.Role), $"{rule.Type}: {line.Role}"));
             });
         }
     }
@@ -194,7 +194,7 @@ public abstract class FinanceEventRules
         // What was already posted stays; later facts use the version of their own date.
         Assert.Equal((7m, 8m), (balances["Goods for resale"], balances["Cost of sales"]));
         var versions = Good(await Rule(r => r.List(id, Books.Maker))).Where(item => item.Type == FinanceEventType.GoodsReceived).ToList();
-        Assert.Equal([(2, (string)null), (1, "trading-v5")], versions.Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, (string)null), (1, "trading-v8")], versions.Select(item => (item.Version, item.Pack)));
     }
 
     protected async Task An_older_company_gets_its_rules_from_the_newer_pack_and_keeps_its_own()
@@ -230,7 +230,7 @@ public abstract class FinanceEventRules
             [PermissionKeys.CanLoadFinanceSampleData] = async who => await Practice(p => p.LoadSample(id, new() { OtherCurrencyId = Books.Cedi }, who)),
             [PermissionKeys.CanResetFinancePracticeCompany] = async who => await Practice(p => p.Reset(id, who)),
         };
-        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && new[] { "Waiting", "Posting", "Sample", "Practice" }.Any(key.Contains)).Order(), steps.Keys.Order());
+        Assert.Equal(Keys.Where(key => !key.StartsWith("CanView") && key != PermissionKeys.CanDeleteFinancePracticeGroup && new[] { "Waiting", "Posting", "Sample", "Practice" }.Any(key.Contains)).Order(), steps.Keys.Order());
         var outsider = await Books.Person(Keys);
         foreach (var (key, step) in steps)
         {
@@ -354,12 +354,12 @@ public class FinanceEventPostgresTests(FinanceLedgerDatabase database) : Finance
         var reversal = Good(await Books.Ledger(l => l.Reverse(id, entry, new() { RequestId = Guid.NewGuid(), Date = new(2026, 3, 1), Reason = "Practice" }, Books.Maker)));
         Good(await Books.Ledger(l => l.Approve(id, reversal, Books.Checker)));
         var accounts = Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count;
-        await using (var db = database.Open()) await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "FinancePeriods" SET "Status" = 2 WHERE "CompanyId" = {id} AND "Number" = 1""");
+        await FinanceLedgerDatabase.Close(database.Options, id, 1, Books.Maker);
 
         Good(await Practice(p => p.Reset(id, Books.Maker)));
         Assert.Empty(await Books.Balances(id, End));
         Assert.Empty(Good(await Fact(f => f.List(id, null, 1, 20, Books.Maker))).Data);
-        Assert.Equal((accounts, 20), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
+        Assert.Equal((accounts, FinancePacks.Latest("pharmaceutical").Rules.Count + FinancePacks.Latest("ghana").Rules.Count), (Good(await Books.Setup(s => s.Accounts(id, Books.Maker))).Count, Good(await Rule(r => r.List(id, Books.Maker))).Count));
         Assert.Equal(before, await Books.Balances(other, End));
         // The story can be told again from the first number.
         Good(await Practice(p => p.LoadSample(id, new() { OtherCurrencyId = Books.Cedi }, Books.Maker))); await PostAll();

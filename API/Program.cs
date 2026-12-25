@@ -230,6 +230,9 @@ ApplicationDbContext.EnforcePriceUoM = builder.Configuration.GetValue(
     true
 );
 
+// Saves of daily work look for a connected company only while the finance ledger is on.
+ApplicationDbContext.KeepsFinanceDailyFacts = builder.Configuration.GetValue("FinanceLedger:Enabled", false);
+
 builder
     .Services.AddIdentityCore<User>(options =>
     {
