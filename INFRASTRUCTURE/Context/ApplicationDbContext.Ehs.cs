@@ -12,6 +12,9 @@ public partial class ApplicationDbContext
     public DbSet<EhsInspection> EhsInspections => Set<EhsInspection>();
     public DbSet<EhsInspectionSite> EhsInspectionSites => Set<EhsInspectionSite>();
     public DbSet<EhsInspectionQuestion> EhsInspectionQuestions => Set<EhsInspectionQuestion>();
+    public DbSet<EhsAudit> EhsAudits => Set<EhsAudit>();
+    public DbSet<EhsAuditMember> EhsAuditMembers => Set<EhsAuditMember>();
+    public DbSet<EhsAuditOutsider> EhsAuditOutsiders => Set<EhsAuditOutsider>();
     public DbSet<EhsFinding> EhsFindings => Set<EhsFinding>();
     public DbSet<EhsFindingSite> EhsFindingSites => Set<EhsFindingSite>();
     public DbSet<EhsFindingItem> EhsFindingItems => Set<EhsFindingItem>();
@@ -71,12 +74,31 @@ public partial class ApplicationDbContext
             inspection.HasQueryFilter(item => !item.DeletedAt.HasValue);
             inspection.Property(item => item.Version).IsConcurrencyToken();
             inspection.HasIndex(item => item.Number).IsUnique();
-            inspection.HasIndex(item => new { item.Status, item.DueDate });
+            inspection.HasIndex(item => new { item.Kind, item.Status, item.DueDate });
             inspection.HasOne(item => item.Checklist).WithMany().HasForeignKey(item => item.ChecklistId).OnDelete(DeleteBehavior.Restrict);
             // Every inspection has an inspector. It is optional here so that a deleted account does not take the inspection out of the lists with it.
             inspection.HasOne(item => item.Inspector).WithMany().HasForeignKey(item => item.InspectorId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosureRequestedBy).WithMany().HasForeignKey(item => item.ClosureRequestedById).OnDelete(DeleteBehavior.Restrict);
             inspection.HasOne(item => item.ClosedBy).WithMany().HasForeignKey(item => item.ClosedById).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsAudit>(audit =>
+        {
+            audit.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Inspection.DeletedAt.HasValue);
+            audit.HasIndex(item => item.InspectionId).IsUnique();
+            audit.HasOne(item => item.Inspection).WithOne(item => item.Audit).HasForeignKey<EhsAudit>(item => item.InspectionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsAuditMember>(member =>
+        {
+            member.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Audit.DeletedAt.HasValue && !item.Audit.Inspection.DeletedAt.HasValue);
+            member.HasIndex(item => new { item.AuditId, item.UserId }).IsUnique().HasFilter(Live);
+            member.HasOne(item => item.Audit).WithMany(item => item.Members).HasForeignKey(item => item.AuditId).OnDelete(DeleteBehavior.Restrict);
+            // Optional for the same reason as the inspector.
+            member.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsAuditOutsider>(outsider =>
+        {
+            outsider.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Audit.DeletedAt.HasValue && !item.Audit.Inspection.DeletedAt.HasValue);
+            outsider.HasOne(item => item.Audit).WithMany(item => item.Outsiders).HasForeignKey(item => item.AuditId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<EhsInspectionSite>(link =>
         {

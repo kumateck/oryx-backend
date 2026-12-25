@@ -124,8 +124,9 @@ public class EhsActionLineDto
     public string ReportNumber { get; set; }
     public string ReportTitle { get; set; }
     public EhsReportStatus? ReportStatus { get; set; }
-    /// <summary>The inspection behind it, when that is no report.</summary>
+    /// <summary>The inspection or audit behind it, when that is no report.</summary>
     public Guid? InspectionId { get; set; }
+    public EhsInspectionKind? InspectionKind { get; set; }
     public string InspectionNumber { get; set; }
     public string InspectionTitle { get; set; }
     public EhsInspectionStatus? InspectionStatus { get; set; }

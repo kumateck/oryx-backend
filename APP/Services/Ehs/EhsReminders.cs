@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace APP.Services.Ehs;
 
-/// <summary>Reminders of actions and inspections that are due soon or late, by the company's EHS rules.</summary>
+/// <summary>Reminders of actions, inspections and audits that are due soon or late, by the company's EHS rules.</summary>
 public sealed class EhsReminders(ApplicationDbContext db)
 {
     public Task<int> RemindActions(DateTime now, CancellationToken token = default) => Remind("action", now, async until =>
@@ -16,8 +16,13 @@ public sealed class EhsReminders(ApplicationDbContext db)
         .Select(item => new Work(item.Id, item.ResponsibleId, item.DueDate, item.CreatedAt, (today, people, key) => { EhsAlerts.Due(db, item, today, people, key); return Task.CompletedTask; })), token);
 
     /// <summary>Inspections the inspector has not submitted.</summary>
-    public Task<int> RemindInspections(DateTime now, CancellationToken token = default) => Remind("inspection", now, async until =>
-        (await db.EhsInspections.Include(item => item.Sites).Where(item => (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress) && item.DueDate <= until).ToListAsync(token))
+    public Task<int> RemindInspections(DateTime now, CancellationToken token = default) => Remind(EhsInspectionKind.Inspection, "inspection", now, token);
+
+    /// <summary>Audits the lead auditor has not submitted. Only the lead can, so the team is not reminded.</summary>
+    public Task<int> RemindAudits(DateTime now, CancellationToken token = default) => Remind(EhsInspectionKind.Audit, "audit", now, token);
+
+    private Task<int> Remind(EhsInspectionKind kind, string name, DateTime now, CancellationToken token) => Remind(name, now, async until =>
+        (await db.EhsInspections.Include(item => item.Sites).Where(item => item.Kind == kind && (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress) && item.DueDate <= until).ToListAsync(token))
         .Select(item => new Work(item.Id, item.InspectorId, item.DueDate, item.CreatedAt, (today, people, key) => EhsAlerts.Due(db, item, today, people, key))), token);
 
     private sealed record Work(Guid Id, Guid Person, DateTime DueDate, DateTime CreatedAt, Func<DateTime, List<Guid>, string, Task> Tell);

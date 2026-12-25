@@ -12601,6 +12601,69 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanViewAllEhsAudits",
+    "name": "Can View All Ehs Audits",
+    "description": "Allows the user to  view all ehs audits."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanViewTeamEhsAudits",
+    "name": "Can View Team Ehs Audits",
+    "description": "Allows the user to  view team ehs audits."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanCreateEhsAudit",
+    "name": "Can Create Ehs Audit",
+    "description": "Allows the user to  create ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanEditEhsAudit",
+    "name": "Can Edit Ehs Audit",
+    "description": "Allows the user to  edit ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanCancelEhsAudit",
+    "name": "Can Cancel Ehs Audit",
+    "description": "Allows the user to  cancel ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanReturnEhsAudit",
+    "name": "Can Return Ehs Audit",
+    "description": "Allows the user to  return ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanRequestEhsAuditClosure",
+    "name": "Can Request Ehs Audit Closure",
+    "description": "Allows the user to  request ehs audit closure."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanCloseEhsAudit",
+    "name": "Can Close Ehs Audit",
+    "description": "Allows the user to  close ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanReopenEhsAudit",
+    "name": "Can Reopen Ehs Audit",
+    "description": "Allows the user to  reopen ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Findings",
     "key": "CanCreateEhsFinding",
     "name": "Can Create Ehs Finding",

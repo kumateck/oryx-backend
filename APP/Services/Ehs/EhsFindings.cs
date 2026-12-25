@@ -6,7 +6,7 @@ using SHARED;
 
 namespace APP.Services.Ehs;
 
-/// <summary>What the EHS team found wrong. A finding is a part of its report or inspection, so it is locked, checked and counted with the version of that record.</summary>
+/// <summary>What the EHS team found wrong. A finding is a part of its report, inspection or audit, so it is locked, checked and counted with the version of that record.</summary>
 public sealed class EhsFindings(ApplicationDbContext db)
 {
     private static readonly Error NoFinding = Error.NotFound("Ehs.Finding", "The finding was not found.");
@@ -44,15 +44,15 @@ public sealed class EhsFindings(ApplicationDbContext db)
     });
 
     /// <summary>The findings of a report, for everybody who may see the whole report.</summary>
-    public Task<Result<List<EhsFindingDto>>> List(Guid reportId, Guid actor) => Of(reportId, null, actor);
+    public Task<Result<List<EhsFindingDto>>> List(Guid reportId, Guid actor) => Of(reportId, null, null, actor);
 
-    public Task<Result<List<EhsFindingDto>>> OfInspection(Guid inspectionId, Guid actor) => Of(null, inspectionId, actor);
+    public Task<Result<List<EhsFindingDto>>> OfInspection(Guid inspectionId, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => Of(null, inspectionId, kind, actor);
 
-    private async Task<Result<List<EhsFindingDto>>> Of(Guid? reportId, Guid? inspectionId, Guid actor)
+    private async Task<Result<List<EhsFindingDto>>> Of(Guid? reportId, Guid? inspectionId, EhsInspectionKind? kind, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
         var record = await EhsRecord.Load(db, reportId, inspectionId);
-        if (record is null || !await record.SeenBy(access)) return EhsReports.NoReport;
+        if (record is null || !record.Is(kind) || !await record.SeenBy(access)) return EhsReports.NoReport;
         var findings = await db.EhsFindings.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId).Include(item => item.Type).Include(item => item.Question).Include(item => item.Sites).ThenInclude(item => item.Site)
             .Include(item => item.Items).ThenInclude(item => item.Item).AsSplitQuery().OrderBy(item => item.CreatedAt).ToListAsync();
         var actions = (await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId && item.FindingId != null).Select(item => item.FindingId.Value).ToListAsync()).ToLookup(item => item);
@@ -113,7 +113,7 @@ public sealed class EhsFindings(ApplicationDbContext db)
         if (await db.Sites.CountAsync(item => added.Contains(item.Id)) != added.Count) return Error.Validation("Ehs.Site", "Choose the sites from the list.");
 
         if (request.QuestionId is { } question && question != finding.QuestionId && !await db.EhsInspectionQuestions.AnyAsync(item => item.Id == question && item.InspectionId == finding.InspectionId))
-            return Error.Validation("Ehs.Question", "Choose a question of this inspection.");
+            return Error.Validation("Ehs.Question", "Choose a question of this inspection or audit.");
 
         finding.QuestionId = request.QuestionId;
         finding.Title = request.Title.Trim();

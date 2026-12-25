@@ -16,7 +16,7 @@ namespace APP.Services.Ehs;
 /// </summary>
 internal static class EhsAlerts
 {
-    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction", Inspection = "EhsInspection";
+    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction", Inspection = "EhsInspection", Audit = "EhsAudit";
 
     internal static bool Urgent(EhsReport report) => report.SomebodyHurt || report.StillDangerous;
 
@@ -46,8 +46,8 @@ internal static class EhsAlerts
     internal static async Task ClosureReturned(ApplicationDbContext db, EhsInspection inspection, Guid asked)
     {
         var sites = await EhsInspections.SiteNames(db, inspection.Sites.Select(item => item.SiteId).ToList());
-        new AlertRequestStager(db).Stage($"Inspection {inspection.Number} at {sites} was not closed. Open it to read why.", NotificationType.ApprovalRejected,
-            users: [new User { Id = asked }], relatedEntityType: Inspection, relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityStatus: "Returned");
+        new AlertRequestStager(db).Stage($"{(inspection.Kind == EhsInspectionKind.Audit ? "Audit" : "Inspection")} {inspection.Number} at {sites} was not closed. Open it to read why.", NotificationType.ApprovalRejected,
+            users: [new User { Id = asked }], relatedEntityType: TypeOf(inspection), relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityStatus: "Returned");
     }
 
     /// <summary>Tells the person who must do it. Somebody who gives themself an action knows about it.</summary>
@@ -67,19 +67,23 @@ internal static class EhsAlerts
         Stage(db, action, NotificationType.EhsActionDue, When(action.DueDate, today, "finished"), null, people, late ? "Overdue" : "Due", key);
     }
 
-    /// <summary>Tells the inspector. Somebody who takes an inspection themself knows about it.</summary>
-    internal static async Task InspectionAssigned(ApplicationDbContext db, EhsInspection inspection, Guid actor)
+    /// <summary>Tells the people who carry it out: the inspector, or the auditors. Somebody who takes it themself knows about it.</summary>
+    internal static async Task InspectionAssigned(ApplicationDbContext db, EhsInspection inspection, List<Guid> people, Guid actor)
     {
-        if (inspection.InspectorId != actor) await Stage(db, inspection, NotificationType.EhsInspectionAssigned, "was assigned", $"It is due on {ShiftRules.Day(inspection.DueDate)}.", [inspection.InspectorId], "Assigned");
+        if (people.Where(id => id != actor).Distinct().ToList() is { Count: > 0 } others)
+            await Stage(db, inspection, inspection.Kind == EhsInspectionKind.Audit ? NotificationType.EhsAuditAssigned : NotificationType.EhsInspectionAssigned, "was assigned", $"It is due on {ShiftRules.Day(inspection.DueDate)}.", others, "Assigned");
     }
 
-    internal static async Task InspectionReturned(ApplicationDbContext db, EhsInspection inspection, Guid actor)
+    internal static async Task InspectionReturned(ApplicationDbContext db, EhsInspection inspection, List<Guid> people, Guid actor)
     {
-        if (inspection.InspectorId != actor) await Stage(db, inspection, NotificationType.EhsInspectionReturned, "was returned", "Open it to read why.", [inspection.InspectorId], "Returned");
+        if (people.Where(id => id != actor).Distinct().ToList() is { Count: > 0 } others)
+            await Stage(db, inspection, inspection.Kind == EhsInspectionKind.Audit ? NotificationType.EhsAuditReturned : NotificationType.EhsInspectionReturned, "was returned", "Open it to read why.", others, "Returned");
     }
+
+    private static string TypeOf(EhsInspection inspection) => inspection.Kind == EhsInspectionKind.Audit ? Audit : Inspection;
 
     internal static Task Due(ApplicationDbContext db, EhsInspection inspection, DateTime today, List<Guid> people, string key) =>
-        Stage(db, inspection, NotificationType.EhsInspectionDue, When(inspection.DueDate, today, "submitted"), null, people, inspection.DueDate < today ? "Overdue" : "Due", key);
+        Stage(db, inspection, inspection.Kind == EhsInspectionKind.Audit ? NotificationType.EhsAuditDue : NotificationType.EhsInspectionDue, When(inspection.DueDate, today, "submitted"), null, people, inspection.DueDate < today ? "Overdue" : "Due", key);
 
     private static string When(DateTime due, DateTime today, string done) =>
         due < today ? $"was due on {ShiftRules.Day(due)} and is not {done}" : due == today ? "is due today" : $"is due on {ShiftRules.Day(due)}";
@@ -88,8 +92,8 @@ internal static class EhsAlerts
     {
         // The sites may have changed a moment ago, so they are read from what the context holds.
         var sites = await EhsInspections.SiteNames(db, db.EhsInspectionSites.Local.Where(item => item.InspectionId == inspection.Id).Select(item => item.SiteId).ToList());
-        new AlertRequestStager(db).Stage($"EHS inspection {inspection.Number}, {inspection.Title} ({sites}), {what}.{(then is null ? "" : $" {then}")}", type, users: people.Select(id => new User { Id = id }).ToList(),
-            sourceKey: key, relatedEntityType: Inspection, relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityName: inspection.Title, relatedEntityStatus: status);
+        new AlertRequestStager(db).Stage($"EHS {(inspection.Kind == EhsInspectionKind.Audit ? "audit" : "inspection")} {inspection.Number}, {inspection.Title} ({sites}), {what}.{(then is null ? "" : $" {then}")}", type, users: people.Select(id => new User { Id = id }).ToList(),
+            sourceKey: key, relatedEntityType: TypeOf(inspection), relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityName: inspection.Title, relatedEntityStatus: status);
     }
 
     private static void Stage(ApplicationDbContext db, EhsAction action, NotificationType type, string what, string then, List<Guid> people, string status, string key = null) =>

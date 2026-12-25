@@ -109,6 +109,11 @@ public sealed class EhsSetupTests
         Assert.Equal((5, 1), (first.Value.RemindDaysBefore, first.Value.Version));
         Assert.Equal("Ehs.Changed", (await ehs.Setup(person).UpdateRules(start, person)).Error.Code);
         Assert.False((await ehs.Setup(person).GetRules()).Value.ActionsAreChecked);
+
+        // An older page does not send the rule about auditors, and must not switch it off.
+        Assert.True(start.AuditorsNotResponsible); Assert.True(first.Value.AuditorsNotResponsible);
+        Assert.False((await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, AuditorsNotResponsible = false, Version = 1 }, person)).Value.AuditorsNotResponsible);
+        Assert.False((await ehs.Setup(person).UpdateRules(new() { RepeatOverdueDays = 7, Version = 2 }, person)).Value.AuditorsNotResponsible);
     }
 
     [Theory]

@@ -191,6 +191,7 @@ a person named in the workflow who lacks it does not see the document and cannot
 | Incident closure (`EhsIncidentClosure`) | `CanCloseIncident` for both | The EHS team asks to close an incident | The incident is closed and locked | It goes back to "In progress"; the reason is in its EHS history |
 | Observation closure (`EhsObservationClosure`) | `CanCloseObservation` for both | The EHS team asks to close an observation | The observation is closed and locked | It goes back to "In progress"; the reason is in its EHS history |
 | Inspection closure (`EhsInspectionClosure`) | `CanCloseEhsInspection` for both | The EHS team asks to close a submitted inspection | The inspection is closed and locked | It goes back to "Submitted"; the reason is in its EHS history |
+| Audit closure (`EhsAuditClosure`) | `CanCloseEhsAudit` for both | The EHS team asks to close a submitted EHS audit | The audit is closed and locked | It goes back to "Submitted"; the reason is in its EHS history |
 
 A supplying store may still refuse a transfer that was approved, before it is issued, because it cannot fill it.
 `CanApproveServiceProformaInvoice` is new. It was given to roles that could create service purchase orders, which used to decide this.
@@ -199,7 +200,7 @@ A customer order spans departments, so an approver in a Production department se
 
 `CanApproveBatchSubstitution` and `CanRejectBatchSubstitution` are granted to nobody as well: a substitution always waits for a person, and the person who recorded it cannot decide it.
 
-The three EHS closures always wait for a person as well. Without stages the person who asked cannot decide. Only somebody who may see the whole record can decide it,
+The four EHS closures always wait for a person as well. Without stages the person who asked cannot decide. Only somebody who may see the whole record can decide it,
 also as a delegate, so a stage that names somebody without that sight has to be corrected in Settings or on the Roles page. See [EHS](ehs.md).
 
 ### Decided by one named person, so without stages

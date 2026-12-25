@@ -6,6 +6,8 @@ public class SaveEhsChecklistRequest
     public string Description { get; set; }
     /// <summary>Whether new inspections can use it.</summary>
     public bool Active { get; set; } = true;
+    /// <summary>What can be made from it. Left out it stays as it is, and a new checklist is for inspections.</summary>
+    public EhsChecklistUse? UsedFor { get; set; }
     /// <summary>All questions in their order. One that is left out is removed.</summary>
     public List<SaveEhsQuestionRequest> Questions { get; set; } = [];
     public int Version { get; set; }
@@ -28,8 +30,9 @@ public class EhsChecklistLineDto
     public Guid Id { get; set; }
     public string Name { get; set; }
     public bool Active { get; set; }
+    public EhsChecklistUse UsedFor { get; set; }
     public int QuestionCount { get; set; }
-    /// <summary>An inspection uses or used it, so it can be switched off but not deleted.</summary>
+    /// <summary>An inspection or audit uses or used it, so it can be switched off but not deleted.</summary>
     public bool Used { get; set; }
     public int Version { get; set; }
 }
@@ -161,4 +164,6 @@ public class EhsInspectionAnswerDto : EhsQuestionDto
     public string AnsweredBy { get; set; }
     public DateTime? AnsweredAt { get; set; }
     public List<EhsReportFileDto> Files { get; set; } = [];
+    /// <summary>For an audit: send it back with the answer.</summary>
+    public int Version { get; set; }
 }

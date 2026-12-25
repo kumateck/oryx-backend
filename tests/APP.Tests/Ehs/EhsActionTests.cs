@@ -358,6 +358,6 @@ public sealed class EhsActionTests
         string[] inspections = [PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections];
         Assert.Equal(inspections.Order(), Keys(typeof(EhsFindingsController), nameof(EhsFindingsController.GetEhsFindingsOfInspection)));
         Assert.Equal(inspections.Order(), Keys(typeof(EhsActionsController), nameof(EhsActionsController.GetEhsActionsOfInspection)));
-        Assert.Equal(new[] { PermissionKeys.CanViewOwnEhsWork }.Concat(lists).Concat(records).Concat(inspections).Order(), Keys(typeof(EhsActionsController), nameof(EhsActionsController.GetEhsAction)));
+        Assert.Equal(new[] { PermissionKeys.CanViewOwnEhsWork }.Concat(lists).Concat(records).Concat(inspections).Concat([PermissionKeys.CanViewAllEhsAudits, PermissionKeys.CanViewTeamEhsAudits]).Order(), Keys(typeof(EhsActionsController), nameof(EhsActionsController.GetEhsAction)));
     }
 }

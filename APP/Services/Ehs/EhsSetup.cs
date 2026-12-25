@@ -91,6 +91,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
         rules.RemindDaysBefore = request.RemindDaysBefore;
         rules.RepeatOverdueDays = request.RepeatOverdueDays;
         rules.TellManagerWhenOverdue = request.TellManagerWhenOverdue;
+        rules.AuditorsNotResponsible = request.AuditorsNotResponsible ?? rules.AuditorsNotResponsible;
         rules.Version++;
         await db.SaveChangesAsync();
         return Dto(rules);
@@ -99,7 +100,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
     private static EhsRulesDto Dto(EhsRules rules) => new()
     {
         ActionsAreChecked = rules.ActionsAreChecked, RootCauseNeeded = rules.RootCauseNeeded, RemindDaysBefore = rules.RemindDaysBefore,
-        RepeatOverdueDays = rules.RepeatOverdueDays, TellManagerWhenOverdue = rules.TellManagerWhenOverdue, Version = rules.Version,
+        RepeatOverdueDays = rules.RepeatOverdueDays, TellManagerWhenOverdue = rules.TellManagerWhenOverdue, AuditorsNotResponsible = rules.AuditorsNotResponsible, Version = rules.Version,
     };
 
     private Task<Result<T>> ChangeList<T>(string key, Guid actor, Func<Task<Result<T>>> change) => EhsWork.Write(db, "lists", key, actor, _ => change());

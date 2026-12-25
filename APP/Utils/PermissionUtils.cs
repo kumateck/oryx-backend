@@ -363,6 +363,24 @@ public static class PermissionKeys
     public const string CanCloseEhsInspection = "CanCloseEhsInspection";
     /// <summary>Open a closed EHS inspection again.</summary>
     public const string CanReopenEhsInspection = "CanReopenEhsInspection";
+    /// <summary>See every EHS audit.</summary>
+    public const string CanViewAllEhsAudits = "CanViewAllEhsAudits";
+    /// <summary>See the EHS audits led by people below them.</summary>
+    public const string CanViewTeamEhsAudits = "CanViewTeamEhsAudits";
+    /// <summary>Plan an EHS audit.</summary>
+    public const string CanCreateEhsAudit = "CanCreateEhsAudit";
+    /// <summary>Change an EHS audit that is not submitted.</summary>
+    public const string CanEditEhsAudit = "CanEditEhsAudit";
+    /// <summary>Cancel an EHS audit with a reason.</summary>
+    public const string CanCancelEhsAudit = "CanCancelEhsAudit";
+    /// <summary>Return a submitted EHS audit to its auditors.</summary>
+    public const string CanReturnEhsAudit = "CanReturnEhsAudit";
+    /// <summary>Ask for an EHS audit to be closed.</summary>
+    public const string CanRequestEhsAuditClosure = "CanRequestEhsAuditClosure";
+    /// <summary>Close an EHS audit or return it.</summary>
+    public const string CanCloseEhsAudit = "CanCloseEhsAudit";
+    /// <summary>Open a closed EHS audit again.</summary>
+    public const string CanReopenEhsAudit = "CanReopenEhsAudit";
     /// <summary>Add a finding to a report or inspection.</summary>
     public const string CanCreateEhsFinding = "CanCreateEhsFinding";
     /// <summary>Change a finding.</summary>
@@ -8254,6 +8272,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanRequestEhsInspectionClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCloseEhsInspection);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanReopenEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanViewAllEhsAudits);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanViewTeamEhsAudits);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCreateEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanEditEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCancelEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReturnEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanRequestEhsAuditClosure);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCloseEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReopenEhsAudit);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanCreateEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanEditEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanDeleteEhsFinding);

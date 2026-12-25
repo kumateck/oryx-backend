@@ -1,8 +1,8 @@
 # Environment, health and safety (EHS)
 
-Incidents, observations, inspections, findings and the actions that follow from them. The parts arrive one after another.
+Incidents, observations, inspections, audits, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-checklists with the inspections made from them, closing, and the overview.
+checklists with the inspections and audits made from them, closing, and the overview.
 
 ## Set-up
 
@@ -18,6 +18,7 @@ checklists with the inspections made from them, closing, and the overview.
 - There are seven lists: incident types, observation types, severities, injury types, finding types, cause types and effect types.
   The migration fills them with usual values. A choice that records use cannot be deleted; switch it off instead. One choice always stays on.
 - The rules are one row. Saving sends the `version` that was read, and is refused with `Ehs.Changed` when somebody saved in between.
+- `auditorsNotResponsible` keeps the auditors of an audit from being responsible for its actions. It is on at the start. A client that leaves it out does not change it.
 
 ## Who sees a record
 
@@ -70,8 +71,9 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
 - Checklists have their own tables and keys. They are not forms of the quality department: those addresses accept any one of several quality keys, and a form there changes for everybody who uses it.
 - A checklist has 1 to 200 questions in order, each with an optional section. Saving sends all of them; one that is left out is removed, and one that keeps its `id` is changed.
 - A question is answered with "compliant, not compliant or not applicable", a text, a date, one option, several options, files or a signature. Questions with options have 2 to 30 of them. Formulas and tables do not exist here.
-- An inspection copies the questions when it is made, so a later change never reaches it. The checklist is locked meanwhile, so an inspection never gets half of a change.
-- A checklist that an inspection was made from cannot be deleted (`Ehs.ChecklistUsed`), also when that inspection was cancelled. Switch it off instead.
+- `usedFor` says whether a checklist is for inspections, audits or both. Checklists from before audits are for inspections. Left out when saving, it stays as it is.
+- An inspection or audit copies the questions when it is made, so a later change never reaches it. The checklist is locked meanwhile, so it never gets half of a change.
+- A checklist that an inspection or audit was made from cannot be deleted (`Ehs.ChecklistUsed`), also when that was cancelled. Switch it off instead.
 
 ## Inspections
 
@@ -97,6 +99,41 @@ All addresses are under `/api/v1/ehs`. "All or team" means `CanViewAllEhsInspect
   The history then keeps each answer that changes, with the old and the new one. Before the first return it keeps only how many answers were saved.
 - Cancelling is final and cancels the unfinished actions with it.
 
+## Audits
+
+These are not the audits of the quality department (`QualityAudit*`), which have their own tables, keys and pages.
+An EHS audit is an `EhsInspection` with `Kind` `Audit` and one `EhsAudit` beside it. What is said above about answering, returning, cancelling and locking holds for audits too; this is what differs.
+"All or team" means `CanViewAllEhsAudits` or `CanViewTeamEhsAudits`; the team is that of the lead auditor's managers.
+
+| Address | Key |
+| --- | --- |
+| `GET audits`, `GET audits/{id}`, `GET audits/{id}/history` | all or team |
+| `POST audits`, `GET audits/checklists` (names only) | `CanCreateEhsAudit` |
+| `GET audits/people` (name and department only) | a key to create, edit or view audits |
+| `PUT audits/{id}` | `CanEditEhsAudit` |
+| `PUT audits/{id}/return` (reason) | `CanReturnEhsAudit` |
+| `PUT audits/{id}/cancel` (reason) | `CanCancelEhsAudit` |
+| `PUT audits/{id}/request-closure` | `CanRequestEhsAuditClosure` |
+| `PUT audits/{id}/close`, `PUT audits/{id}/return-closure` (reason) | `CanCloseEhsAudit` |
+| `PUT audits/{id}/reopen` (reason) | `CanReopenEhsAudit` |
+| `GET my-work/audits`, `GET my-work/audits/{id}`, `PUT my-work/audits/{id}/answers` | `CanViewOwnEhsWork`, the lead auditor and the team |
+| `PUT my-work/audits/{id}/submit` | `CanViewOwnEhsWork`, the lead auditor only (`Ehs.NotLead`) |
+
+- **The two kinds never mix.** They share a table, so every query that reads `EhsInspections` names the kind, and the keys follow from the stored kind (`EhsInspectionKeys.Of`), never from the address.
+  An id of the other kind is "not found", also for somebody who holds every key. `EhsKindTests` asks this of each place; add a new place there.
+- Numbers look like `EHA-2026-0001`, count per year apart from inspections, and are never used twice.
+- An audit is internal, by a customer or supplier, or by an authority. An internal one needs a checklist (`Ehs.Checklist`). One from outside may have none; then the closing notes are needed to submit it (`Ehs.ClosingNotes`).
+  The checklist cannot be exchanged afterwards.
+- It has a scope, the standard it is measured against, and the first and last planned day. The last day is the due date. An audit from outside may lie in the past, because it can be recorded afterwards.
+- `inspectorId` is the lead auditor. The team are users who can sign in and hold `CanViewOwnEhsWork`, at most 50. Auditors from outside are only a name and an organisation; they have no account and see nothing.
+- Another lead auditor or other days need a reason.
+- Answers are saved by question. Each answer names the `version` of its question, so two people can save different questions at the same time. When somebody else answered the same question meanwhile, nothing of
+  that request is saved and the message names the question (`Ehs.AnswerChanged`). Saving answers does not ask for the version of the audit; submitting does, so the lead hands in only what they have seen.
+- Closing is the approval document `EhsAuditClosure`, with its own stages in Settings.
+- While the rule `auditorsNotResponsible` is on, the lead and the team cannot be given an action of their own audit (`Ehs.Auditor`). The audit lists them as `notResponsible`. Actions given before the rule was switched on stay.
+- The files of an audit and its answers use the owner `Inspection`; the keys and the people who may answer follow the stored kind.
+- The overview does not count audits yet.
+
 ## Findings and actions
 
 All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole record behind it; without that the record or action is "not found".
@@ -105,6 +142,7 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | --- | --- |
 | `GET findings/of-report/{reportId}`, `GET actions/of-report/{reportId}` | all or team, for the kind of the report |
 | `GET findings/of-inspection/{inspectionId}`, `GET actions/of-inspection/{inspectionId}` | all or team, inspections |
+| `GET findings/of-audit/{auditId}`, `GET actions/of-audit/{auditId}` | all or team, audits |
 | `POST findings` | `CanCreateEhsFinding` |
 | `PUT findings/{id}` | `CanEditEhsFinding` |
 | `DELETE findings/{id}` | `CanDeleteEhsFinding` |
@@ -117,8 +155,8 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | `PUT actions/{id}/cancel` | `CanCancelEhsAction` |
 | `GET my-work/actions`, `PUT my-work/actions/{id}/start`, `PUT my-work/actions/{id}/done`, `POST my-work/actions/{id}/comments` | `CanViewOwnEhsWork`, one's own actions only |
 
-- They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`. A finding of an inspection may name the question whose answer led to it.
-- Findings and actions change only while the report is "In progress" or the inspection is "Submitted". Afterwards they are locked with their comments and files.
+- They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`; an audit goes in `inspectionId` too, and `inspectionKind` tells which of the two an action follows from. A finding of an inspection may name the question whose answer led to it.
+- Findings and actions change only while the report is "In progress" or the inspection or audit is "Submitted". Afterwards they are locked with their comments and files.
 - A finding is a part of its record: saving one sends the `version` of the report or inspection. A finding with actions cannot be deleted.
 - An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same record.
 - The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the record only its number, title, site and status.
@@ -153,6 +191,7 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 - An inspection follows the same rules at `PUT inspections/{id}/request-closure` (`CanRequestEhsInspectionClosure`), `/close` and `/return-closure` (`CanCloseEhsInspection`), and
   `/reopen` (`CanReopenEhsInspection`), as the approval document `EhsInspectionClosure`. It can be asked for once it is submitted and every action is closed or cancelled.
   After a returned closing, or when it is opened again, it is "Submitted": findings and actions can be added, the answers stay locked. `/return` is another step: it sends the answers back to the inspector.
+- An audit follows the rules of an inspection, with its own [keys and addresses](#audits).
 - The inspector reads the status on their own page, not the closing details or reasons of the EHS team. Carrying out an inspection gives no right to decide about it.
 - A record that waits to be closed is returned first and then cancelled. Cancelling is final and cancels the unfinished actions with it.
 - Reasons have at most 1000 characters. They are in the history of the record, not in the approval log, which is read outside EHS.
@@ -176,14 +215,16 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 | 204 action due or late | the responsible person; when it is late also their manager, if the rules say so |
 | 205 inspection given, 206 inspection returned | the inspector |
 | 207 inspection due or late | the inspector; when it is late also their manager, if the rules say so |
+| 208 audit given, 209 audit returned | the lead auditor and the team; after a change only those who are new |
+| 210 audit due or late | the lead auditor; when it is late also their manager, if the rules say so |
 
 - When closing is returned, the person who asked gets the usual "approval rejected" alert, without the reason. When closing has stages in Settings, their approvers are alerted as for other documents. Without stages it waits in "My pending approvals" of those who may decide.
 - The usual alert rules add recipients and channels to these. A report has no department yet when it is sent.
 - An alert can leave Oryx by email, so it carries only numbers, titles, sites and dates: no person, injury or reason.
   When somebody was hurt, the title of the report is left out too, because it is still in the reporter's own words.
 - An alert is stored in the same transaction as the change it is about. A correction tells people again only when the report becomes urgent by it.
-- `EhsRemindersService` looks every hour. An action, or an inspection that is not submitted, is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
-  Each reminder has a key with the action or inspection, the person, the due date and the day, so a restart or a second server sends nothing twice.
+- `EhsRemindersService` looks every hour. An action, or an inspection or audit that is not submitted, is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
+  Each reminder has a key with the action, inspection or audit, the person, the due date and the day, so a restart or a second server sends nothing twice.
 
 ## Files
 
@@ -205,7 +246,7 @@ The activity log and the error log keep that something happened, but not the con
 ## Keys at the start
 
 The migration gives every active role `CanReportIncident`, `CanReportObservation`, `CanViewOwnEhsWork`, `CanAddEhsFile`, `CanViewEhsFile`
-and `CanRemoveEhsFile`. All other EHS keys go to nobody; an administrator gives them on the Roles page.
+and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, go to nobody; an administrator gives them on the Roles page.
 
 ## Tests
 

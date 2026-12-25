@@ -83,7 +83,8 @@ public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActi
     /// <summary>The sites, departments and list choices for the EHS forms and filters.</summary>
     [HttpGet("options")]
     [AnyPermission(PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents, PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsActions, PermissionKeys.CanViewTeamEhsActions,
-        PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections, PermissionKeys.CanCreateEhsInspection)]
+        PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections, PermissionKeys.CanCreateEhsInspection,
+        PermissionKeys.CanViewAllEhsAudits, PermissionKeys.CanViewTeamEhsAudits, PermissionKeys.CanCreateEhsAudit)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsOptionsDto))]
     public async Task<IResult> GetEhsOptions() => Answer(await views.Options());
 
