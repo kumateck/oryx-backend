@@ -73,6 +73,12 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
     /// <summary>A material is kept in one unit. The first batch the ledger meets decides it, and later ones are converted.</summary>
     private async Task<FinanceEventLot> Lot(Batch batch, decimal quantity, decimal? amount = null, bool rejected = false)
     {
+        // Goods bought from the group are in the books under the seller's batch.
+        if ((await FinanceGroupGoods.Linked(db, fact.CompanyId, [batch.Id])).GetValueOrDefault(batch.Id) is { } bought)
+        {
+            var inBooks = UomConverter.Convert(quantity, batch.Unit, bought.Unit) ?? throw new FinanceDailyWait($"{batch.Material} is kept in {bought.Unit} in the ledger, and {batch.Unit} cannot be converted to it.");
+            return new() { Key = bought.Key, Number = bought.Number, ItemKey = bought.ItemKey, ItemName = bought.ItemName, Unit = bought.Unit, Quantity = Math.Round(inBooks, 10), Amount = amount, Rejected = rejected };
+        }
         var item = FinanceDailyKeys.Material(batch.MaterialId);
         var unit = await db.FinanceLots.Where(lot => lot.CompanyId == fact.CompanyId && lot.ItemKey == item).Select(lot => lot.Unit).FirstOrDefaultAsync()
             ?? await FirstUnit(item) ?? batch.Unit;
@@ -97,7 +103,10 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
     {
         var batch = await Material(fact.SourceId);
         if (fact.Says.Quantity is not > 0) return Nothing("The batch was received without any quantity.");
-        if (batch.InvoiceId is null) return Person("The batch was received without a supplier invoice, so ORYX does not know what it cost.");
+        if (await Linked(batch.Id)) return Nothing("These goods were bought from a company of the group, and the dealing already brought them into the books.");
+        if (batch.InvoiceId is null)
+            return Person("The batch was received without a supplier invoice, so ORYX does not know what it cost."
+                + (await FinanceGroupAccess.GroupOf(db, fact.CompanyId) is null ? "" : " If a company of the group sold it, link it on the page Goods from the group."));
         var lines = await db.ShipmentInvoiceItems.AsNoTracking().IgnoreQueryFilters().IgnoreAutoIncludes()
             .Where(item => item.ShipmentInvoiceId == batch.InvoiceId && item.MaterialId == batch.MaterialId && item.DeletedAt == null)
             .Select(item => new { item.Id, item.ManufacturerId, item.Price, item.PriceUoM, item.ReceivedQuantity, Unit = item.UoM.Symbol, Currency = item.CurrencyId ?? item.ShipmentInvoice.CurrencyId, item.ShipmentInvoice.Kind,
@@ -123,7 +132,7 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
         if (quantity <= 0 || cost <= 0) return Person($"The supplier invoice gives no price for {batch.Material}.");
         var amount = Money(FinanceStockCosting.Share(cost, fact.Says.Quantity.Value, quantity));
         if (amount <= 0) return Nothing("This quantity is worth less than a cent.");
-        var made = Fact(FinanceEventType.GoodsReceived, $"material-received:{batch.Id}", batch.Grn ?? batch.Number, $"{batch.Material} received, batch {batch.Number}");
+        var made = Fact(FinanceEventType.GoodsReceived, $"material-received:{batch.Id}{await Again(batch.Id)}", batch.Grn ?? batch.Number, $"{batch.Material} received, batch {batch.Number}");
         (made.Amounts, made.Stock) = (Value(amount, currency), new() { Lots = [await Lot(batch, fact.Says.Quantity.Value, amount)] });
         if (batch.SupplierId is { } supplier) (made.PartyKey, made.PartyName) = (FinanceDailyKeys.Supplier(supplier), Cut(batch.Supplier, 200));
         return Send(made);
@@ -141,15 +150,18 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
         if (fact.Says.Quantity is not > 0) return Nothing("Nothing was left of the batch.");
         if (before == "Rejected") return Person($"Batch {batch.Number} was rejected and claimed from the supplier, and is now accepted. Reverse the claim, or record what was agreed.");
         var rejected = now == "Rejected";
+        var key = FinanceDailyKeys.Decision(fact.Id) + await Again(batch.Id);
         if (before == "Accepted")
         {
-            var lost = Fact(FinanceEventType.StockWrittenOff, FinanceDailyKeys.Decision(fact.Id), batch.Number, $"{batch.Material}, batch {batch.Number}, rejected after it was accepted");
+            var lost = Fact(FinanceEventType.StockWrittenOff, key, batch.Number, $"{batch.Material}, batch {batch.Number}, rejected after it was accepted");
             var lot = await Lot(batch, fact.Says.Quantity.Value);
             lot.Place = FinanceAccountRole.RawStock;
             lost.Stock = new() { Lots = [lot] };
             return Send(lost);
         }
-        var made = Fact(FinanceEventType.QualityDecided, FinanceDailyKeys.Decision(fact.Id), batch.Number, $"{batch.Material}, batch {batch.Number}, {now.ToLower()} by quality control");
+        // There is no supplier to claim from: the two companies settle it with a dealing.
+        if (rejected && await Linked(batch.Id)) return Person($"Batch {batch.Number} was bought from a company of the group and is rejected. Agree with that company to cancel the dealing or on a sale back. Until then the goods stay in quarantine in the books.");
+        var made = Fact(FinanceEventType.QualityDecided, key, batch.Number, $"{batch.Material}, batch {batch.Number}, {now.ToLower()} by quality control");
         made.Stock = new() { Lots = [await Lot(batch, fact.Says.Quantity.Value, rejected: rejected)] };
         if (rejected && batch.SupplierId is { } supplier) (made.PartyKey, made.PartyName) = (FinanceDailyKeys.Supplier(supplier), Cut(batch.Supplier, 200));
         return Send(made);
@@ -160,7 +172,7 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
         var batch = await Material(fact.SourceId);
         var change = fact.Says.Quantity ?? 0;
         if (await LastDecision(batch.Id) == "Rejected") return Nothing("The batch left stock when it was rejected.");
-        return Send(await Correction($"material-counted:{fact.Id}", batch.Number, $"{batch.Material}, batch {batch.Number}", change, await Lot(batch, Math.Abs(change))));
+        return Send(await Correction($"material-counted:{fact.Id}{await Again(batch.Id)}", batch.Number, $"{batch.Material}, batch {batch.Number}", change, await Lot(batch, Math.Abs(change))));
     }
 
     private Task<FinanceEvent> Correction(string key, string number, string what, decimal change, FinanceEventLot lot)
@@ -189,7 +201,7 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
         var batch = await Material(fact.Says.OtherId ?? Guid.Empty);
         var quantity = fact.Says.Quantity ?? 0;
         var lot = await Lot(batch, Math.Abs(quantity));
-        var key = $"material-used:{fact.SourceId}";
+        var key = $"material-used:{fact.SourceId}{await Again(batch.Id)}";
         if (fact.SubjectId is not { } production)
         {
             if (quantity < 0) return Send(await Correction(key, batch.Number, $"{batch.Material}, batch {batch.Number}", -quantity, lot));
@@ -207,9 +219,22 @@ internal sealed partial class FinanceDailyMapping(ApplicationDbContext db, Finan
 
     // ---- Shared ----
 
+    private async Task<bool> Linked(Guid batch) => (await FinanceGroupGoods.Linked(db, fact.CompanyId, [batch])).Count > 0;
+    /// <summary>The day a fact that is read again counts from, when that is later than its own.</summary>
+    private DateOnly? _from;
+    private async Task<string> Again(params Guid[] batches)
+    {
+        (var mark, _from) = await FinanceGroupGoods.Again(db, fact.CompanyId, batches);
+        return mark;
+    }
+
+    /// <summary>The received batches of a supplier invoice.</summary>
+    private Task<List<Guid>> Of(Guid invoice) => db.MaterialBatches.AsNoTracking().IgnoreQueryFilters().IgnoreAutoIncludes()
+        .Where(item => item.DeletedAt == null && item.GrnId != null && item.Checklist.ShipmentInvoiceId == invoice).Select(item => item.Id).ToListAsync();
+
     private FinanceEvent Fact(FinanceEventType type, string key, string reference, string description) => new()
     {
-        CompanyId = fact.CompanyId, Type = type, SourceKey = key, EffectKey = key, Date = fact.Date, Reference = Cut(reference, 100), Description = Cut(description, 500),
+        CompanyId = fact.CompanyId, Type = type, SourceKey = key, EffectKey = key, Date = _from > fact.Date ? _from.Value : fact.Date, Reference = Cut(reference, 100), Description = Cut(description, 500),
         CreatedAt = fact.CreatedAt, NextAttemptAt = DateTime.UtcNow, CreatedById = person ??= Recorder(),
     };
 

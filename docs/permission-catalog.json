@@ -5118,6 +5118,27 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanViewFinanceGroupGoods",
+    "name": "Can View Finance Group Goods",
+    "description": "Allows the user to  view finance group goods."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanLinkFinanceGroupGoods",
+    "name": "Can Link Finance Group Goods",
+    "description": "Allows the user to  link finance group goods."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanUndoFinanceGroupGoodsLink",
+    "name": "Can Undo Finance Group Goods Link",
+    "description": "Allows the user to  undo finance group goods link."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Group Entries",
     "key": "CanViewFinanceGroupEntries",
     "name": "Can View Finance Group Entries",

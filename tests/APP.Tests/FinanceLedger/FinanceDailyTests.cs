@@ -95,7 +95,7 @@ public abstract class FinanceDailyRules : FinanceBankRules, IDisposable
         Assert.Fail("Daily facts never run out.");
     }
 
-    private FinanceEvent Hand(Guid id, FinanceEventType type, string key, DateOnly date, decimal? amount, Guid? currency = null, FinanceEventStock stock = null, string party = null, params FinanceEventSettles[] settles) => new()
+    private protected FinanceEvent Hand(Guid id, FinanceEventType type, string key, DateOnly date, decimal? amount, Guid? currency = null, FinanceEventStock stock = null, string party = null, params FinanceEventSettles[] settles) => new()
     {
         CompanyId = id, Type = type, SourceKey = key, EffectKey = key, Reference = key, Date = date, Description = key, CreatedById = Books.Maker, PartyKey = party ?? "party:other", PartyName = "Someone", Stock = stock, Settles = [.. settles],
         Amounts = amount is null ? [] : [new() { Name = "value", Amount = amount.Value, CurrencyId = currency ?? Books.Dollar }],

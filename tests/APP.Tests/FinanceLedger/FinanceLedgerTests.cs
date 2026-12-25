@@ -210,7 +210,7 @@ public class FinanceLedgerTests
         var actions = controllers.SelectMany(controller => controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>().Any()).ToList();
         Assert.All(actions, action => { Assert.Null(action.GetCustomAttribute<AllowAnonymousAttribute>()); Assert.Contains(action.GetCustomAttribute<AuthorizeAttribute>()!.Policy, Keys); });
-        Assert.Equal(437, Keys.Length);
+        Assert.Equal(440, Keys.Length);
         // Approving above a limit is asked for inside the approval of an expense, and over a budget inside the budget check, so they have no address of their own.
         Assert.Equal(Keys.Where(key => key is not PermissionKeys.CanApproveFinanceExpenseException and not PermissionKeys.CanApproveFinanceOverBudget).Order(), actions.Select(action => action.GetCustomAttribute<AuthorizeAttribute>()!.Policy).Distinct().Order());
         Assert.All(controllers, controller => Assert.Equal(typeof(FinanceLedgerSwitchFilter), controller.GetCustomAttribute<ServiceFilterAttribute>()!.ServiceType));
