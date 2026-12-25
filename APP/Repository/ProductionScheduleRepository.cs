@@ -1991,6 +1991,9 @@ public partial class ProductionScheduleRepository(
             .Include(b => b.ProductionScheduleProduct)
                 .ThenInclude(b => b.ProductPacking)
                     .ThenInclude(p => p.BasePackingUoM)
+            // The market chosen for the batch is where its transfer note's customer starts.
+            .Include(b => b.ProductionScheduleProduct)
+                .ThenInclude(b => b.MarketType)
             .FirstOrDefaultAsync(b => b.ProductionScheduleProductId == productionScheduleProductId);
 
         return mapper.Map<BatchManufacturingRecordDto>(batchManufacturingRecord);
@@ -2161,7 +2164,15 @@ public partial class ProductionScheduleRepository(
         if (unitsPerPack is null)
             return Error.Validation("TransferNote.Packing", PackConversion.CannotConvert(packing));
 
+        if (request.CustomerId is not null && request.ForGeneralStock)
+            return Error.Validation("TransferNote.Customer", "Choose either a customer or general stock, not both.");
+        if (request.CustomerId is { } customerId && !await context.Customers.AnyAsync(customer => customer.Id == customerId))
+            return Error.NotFound("TransferNote.Customer", "The customer these goods are for was not found.");
+
         var transferNote = mapper.Map<FinishedGoodsTransferNote>(request);
+        // Repackaged goods sent again stay with the customer they were held for, unless they are now meant for general stock.
+        if (repackaging is not null && transferNote.CustomerId is null && !request.ForGeneralStock)
+            transferNote.CustomerId = repackaging.FinishedGoodsTransferNote?.HeldForCustomerId;
         transferNote.QuantityPerPack = unitsPerPack.Value;
         transferNote.ToWarehouseId = finishedGoodsWarehouse.Id;
         transferNote.FromWarehouseId = productionWarehouse.Id;

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Approvals;
 using DOMAIN.Entities.Base;
 using DOMAIN.Entities.Checklists;
+using DOMAIN.Entities.Customers;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Grns;
 using DOMAIN.Entities.ProductionSchedules;
@@ -200,6 +201,24 @@ public class FinishedGoodsTransferNote : BaseEntity, IRequireApproval, IRejectab
     public BatchManufacturingRecord BatchManufacturingRecord { get; set; }
     public Guid? ProductionActivityStepId { get; set; }
     public ProductionActivityStep ProductionActivityStep { get; set; }
+
+    /// <summary>
+    /// The customer these goods were made for. Production names it when it transfers the goods, starting from the
+    /// market chosen for the batch on the schedule. Goods for a customer go only to that customer's orders;
+    /// goods with no customer are general stock.
+    /// </summary>
+    public Guid? CustomerId { get; set; }
+    public Customer Customer { get; set; }
+
+    /// <summary>
+    /// When what was left of a customer's goods, after their orders were filled, became general stock. The customer
+    /// stays on record; only the hold ends.
+    /// </summary>
+    public DateTime? CustomerHoldReleasedAt { get; set; }
+
+    /// <summary>The customer whose orders alone may use these goods, or none for general stock.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public Guid? HeldForCustomerId => CustomerHoldReleasedAt is null ? CustomerId : null;
     public decimal Loose { get; set; }
     public decimal AllocatedQuantity { get; set; }
     /// <summary>Approved adjustments to received yield; never changes the sent count.</summary>
@@ -280,6 +299,11 @@ public class FinishedGoodsTransferNoteDto : BaseDto
     public string QarNumber { get; set; }
     public BatchManufacturingRecordDto BatchManufacturingRecord { get; set; }
     public ProductionActivityStepDto ProductionActivityStep { get; set; }
+    /// <summary>The customer these goods were made for; empty for general stock.</summary>
+    public Guid? CustomerId { get; set; }
+    public string CustomerName { get; set; }
+    /// <summary>When the customer's leftover became general stock; empty while still held for them.</summary>
+    public DateTime? CustomerHoldReleasedAt { get; set; }
     public bool IsApproved { get; set; }
     public decimal Loose { get; set; }
     public decimal AllocatedQuantity { get; set; }
@@ -322,6 +346,9 @@ public class FinishedGoodsListTransferNoteDto
 {
     public Guid Id { get; set; }
     public string TransferNoteNumber { get; set; }
+    public Guid? CustomerId { get; set; }
+    public string CustomerName { get; set; }
+    public DateTime? CustomerHoldReleasedAt { get; set; }
     public CollectionItemDto FromWarehouse { get; set; }
     public CollectionItemDto ToWarehouse { get; set; }
     public decimal QuantityPerPack { get; set; }

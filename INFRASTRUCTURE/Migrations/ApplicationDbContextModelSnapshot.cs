@@ -23931,6 +23931,12 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("CustomerHoldReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("DamagedAtReceipt")
                         .HasColumnType("numeric");
 
@@ -24047,6 +24053,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("BatchManufacturingRecordId");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("FromWarehouseId");
 
@@ -57688,6 +57696,11 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedById");
 
+                    b.HasOne("DOMAIN.Entities.Customers.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Warehouses.Warehouse", "FromWarehouse")
                         .WithMany()
                         .HasForeignKey("FromWarehouseId");
@@ -57752,6 +57765,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("BatchManufacturingRecord");
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("Customer");
 
                     b.Navigation("FromWarehouse");
 

@@ -2234,6 +2234,9 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<FinishedGoodsTransferNote>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().HasOne(note => note.Customer).WithMany()
+            .HasForeignKey(note => note.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().Navigation(note => note.Customer).AutoInclude();
 
         #endregion
 
