@@ -34,6 +34,15 @@ internal static class EhsAlerts
             relatedEntityId: report.Id, relatedEntityCode: report.Number, relatedEntityName: title, relatedEntityPriority: Urgent(report) ? "High" : "Normal");
     }
 
+    /// <summary>Tells the person who asked for the closing. The reason may name somebody, so it is read in Oryx.</summary>
+    internal static async Task ClosureReturned(ApplicationDbContext db, EhsReport report, Guid asked)
+    {
+        var incident = report.Kind == EhsReportKind.Incident;
+        var site = await db.Sites.IgnoreQueryFilters().Where(item => item.Id == report.SiteId).Select(item => item.Name).FirstOrDefaultAsync();
+        new AlertRequestStager(db).Stage($"{(incident ? "Incident" : "Observation")} {report.Number} at {site} was not closed. Open it to read why.", NotificationType.ApprovalRejected,
+            users: [new User { Id = asked }], relatedEntityType: incident ? Incident : Observation, relatedEntityId: report.Id, relatedEntityCode: report.Number, relatedEntityStatus: "Returned");
+    }
+
     /// <summary>Tells the person who must do it. Somebody who gives themself an action knows about it.</summary>
     internal static void Assigned(ApplicationDbContext db, EhsAction action, Guid actor)
     {

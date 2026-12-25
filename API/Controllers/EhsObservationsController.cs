@@ -110,4 +110,54 @@ public class EhsObservationsController(EhsReports reports, EhsReportViews views)
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> RemoveEhsObservationPerson(Guid id, Guid personId, [FromQuery] int version) => Done(await reports.RemoveObservationPerson(id, personId, version, Actor));
+
+    /// <summary>Asks for an observation to be closed. Refused with what is missing while something still has to be done.</summary>
+    [HttpPut("{id:guid}/request-closure")]
+    [Authorize(PermissionKeys.CanRequestObservationClosure)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RequestEhsObservationClosure(Guid id, [FromBody] EhsVersionRequest request) => Done(await reports.RequestClosure(EhsReportKind.Observation, id, request.Version, Actor));
+
+    /// <summary>Closes an observation that waits for it, or signs this person's stage. Never by the person who asked, unless Settings names them.</summary>
+    [HttpPut("{id:guid}/close")]
+    [Authorize(PermissionKeys.CanCloseObservation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CloseEhsObservation(Guid id, [FromBody] EhsVersionRequest request) => Done(await reports.Close(EhsReportKind.Observation, id, request.Version, Actor));
+
+    /// <summary>Returns an observation that waits for closing to the EHS team, with a reason.</summary>
+    [HttpPut("{id:guid}/return")]
+    [Authorize(PermissionKeys.CanCloseObservation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnEhsObservation(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.ReturnClosure(EhsReportKind.Observation, id, request, Actor));
+
+    /// <summary>Opens a closed observation again, with a reason.</summary>
+    [HttpPut("{id:guid}/reopen")]
+    [Authorize(PermissionKeys.CanReopenObservation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReopenEhsObservation(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.Reopen(EhsReportKind.Observation, id, request, Actor));
+
+    /// <summary>Cancels an observation that is a duplicate or not genuine, with a reason. Its unfinished actions are cancelled too.</summary>
+    [HttpPut("{id:guid}/cancel")]
+    [Authorize(PermissionKeys.CanCancelObservation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CancelEhsObservation(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.Cancel(EhsReportKind.Observation, id, request, Actor));
 }

@@ -130,4 +130,54 @@ public class EhsIncidentsController(EhsReports reports, EhsReportViews views) : 
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> RemoveEhsWitness(Guid id, Guid personId, [FromQuery] int version) => Done(await reports.RemoveWitness(id, personId, version, Actor));
+
+    /// <summary>Asks for an incident to be closed. Refused with what is missing while something still has to be done.</summary>
+    [HttpPut("{id:guid}/request-closure")]
+    [Authorize(PermissionKeys.CanRequestIncidentClosure)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RequestEhsIncidentClosure(Guid id, [FromBody] EhsVersionRequest request) => Done(await reports.RequestClosure(EhsReportKind.Incident, id, request.Version, Actor));
+
+    /// <summary>Closes an incident that waits for it, or signs this person's stage. Never by the person who asked, unless Settings names them.</summary>
+    [HttpPut("{id:guid}/close")]
+    [Authorize(PermissionKeys.CanCloseIncident)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CloseEhsIncident(Guid id, [FromBody] EhsVersionRequest request) => Done(await reports.Close(EhsReportKind.Incident, id, request.Version, Actor));
+
+    /// <summary>Returns an incident that waits for closing to the EHS team, with a reason.</summary>
+    [HttpPut("{id:guid}/return")]
+    [Authorize(PermissionKeys.CanCloseIncident)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReturnEhsIncident(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.ReturnClosure(EhsReportKind.Incident, id, request, Actor));
+
+    /// <summary>Opens a closed incident again, with a reason.</summary>
+    [HttpPut("{id:guid}/reopen")]
+    [Authorize(PermissionKeys.CanReopenIncident)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ReopenEhsIncident(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.Reopen(EhsReportKind.Incident, id, request, Actor));
+
+    /// <summary>Cancels an incident that is a duplicate or not genuine, with a reason. Its unfinished actions are cancelled too.</summary>
+    [HttpPut("{id:guid}/cancel")]
+    [Authorize(PermissionKeys.CanCancelIncident)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> CancelEhsIncident(Guid id, [FromBody] EhsReasonRequest request) => Done(await reports.Cancel(EhsReportKind.Incident, id, request, Actor));
 }
