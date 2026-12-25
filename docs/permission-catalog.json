@@ -6070,6 +6070,27 @@
   },
   {
     "module": "Production",
+    "submodule": "Products",
+    "key": "CanRecordRawMaterialReconciliation",
+    "name": "Can Record Raw Material Reconciliation",
+    "description": "Allows the user to  record raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanConfirmRawMaterialReconciliation",
+    "name": "Can Confirm Raw Material Reconciliation",
+    "description": "Allows the user to  confirm raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanSendBackRawMaterialReconciliation",
+    "name": "Can Send Back Raw Material Reconciliation",
+    "description": "Allows the user to  send back raw material reconciliation."
+  },
+  {
+    "module": "Production",
     "submodule": "Packing deviations",
     "key": "CanViewPackingDeviationStatus",
     "name": "Can View Packing Deviation Status",

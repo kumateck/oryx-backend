@@ -625,6 +625,7 @@ public partial class ProductionScheduleRepository(
             var packaging = await StockRequisitionRules.CanCompleteStep(context, activityStep.Id,
                 activityStep.ProductionActivityId, activityStep.Order, activityStep.ProductionActivity.ProductionScheduleProductId);
             if (packaging.IsFailure) return packaging;
+            if (await ReconciliationOutstanding(activityStep) is { } unreconciled) return unreconciled;
         }
 
         if (status == ProductionStatus.InProgress && await context.ProductionExtraPackings.AnyAsync(extra =>
