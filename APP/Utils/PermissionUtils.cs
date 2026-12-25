@@ -2338,6 +2338,12 @@ public static class PermissionKeys
     public const string CanAcceptFinanceGroupDealingCancellation = "CanAcceptFinanceGroupDealingCancellation";
     /// <summary>See what the companies of a group owe each other and that both sides agree.</summary>
     public const string CanViewFinanceGroupBalances = "CanViewFinanceGroupBalances";
+    /// <summary>See the goods a company bought from its group and the received batches linked to them.</summary>
+    public const string CanViewFinanceGroupGoods = "CanViewFinanceGroupGoods";
+    /// <summary>Link a received batch to goods bought from the group.</summary>
+    public const string CanLinkFinanceGroupGoods = "CanLinkFinanceGroupGoods";
+    /// <summary>Undo a wrong link between a received batch and goods bought from the group.</summary>
+    public const string CanUndoFinanceGroupGoodsLink = "CanUndoFinanceGroupGoodsLink";
     /// <summary>See the entries in the own book of a group.</summary>
     public const string CanViewFinanceGroupEntries = "CanViewFinanceGroupEntries";
     /// <summary>Prepare an entry in the own book of a group.</summary>
@@ -4347,6 +4353,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanRequestFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanAcceptFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanViewFinanceGroupBalances);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanViewFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanLinkFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanUndoFinanceGroupGoodsLink);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanViewFinanceGroupEntries);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanCreateFinanceGroupEntry);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanApproveFinanceGroupEntry);
