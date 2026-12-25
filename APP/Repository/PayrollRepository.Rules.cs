@@ -15,6 +15,8 @@ public partial class PayrollRepository
     {
         if (!Enum.IsDefined(request.PartMonth))
             return Error.Validation("PayrollRules.PartMonth", "Choose how part of a month is paid.");
+        if (request.PartMonthDays is < 1 or > 31)
+            return Error.Validation("PayrollRules.PartMonthDays", "A month's pay can be divided by 1 to 31 days.");
         decimal[] percentages =
         [
             request.BonusTaxRate, request.BonusLimitPercent, request.OvertimeTaxRate, request.OvertimeLimitPercent, request.OvertimeExcessTaxRate,
@@ -25,6 +27,7 @@ public partial class PayrollRepository
 
         var rules = await context.PayrollRules.FirstOrDefaultAsync();
         if (rules is null) context.PayrollRules.Add(rules = new PayrollRules { Id = Guid.NewGuid() });
+        request.PartMonthDays ??= rules.PartMonthDays;
         mapper.Map(request, rules);
         await context.SaveChangesAsync();
         return Result.Success();

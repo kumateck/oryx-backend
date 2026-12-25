@@ -293,6 +293,44 @@ public sealed class ShippingTests
     }
 
     [Fact]
+    public async Task Goods_held_for_another_customer_are_neither_offered_nor_accepted_as_a_substitute_or_replacement()
+    {
+        var world = await Seed(Everything);
+        var other = new Customer { Id = Guid.NewGuid(), Name = "Pharmacy", Email = "other@example.test" };
+        db.Add(other);
+        world.Late.CustomerId = other.Id;
+        await db.SaveChangesAsync();
+
+        Assert.Empty(Assert.Single(Assert.Single(await Shipping.Substitutable(null)).Batches).Replacements);
+        var asked = await Shipping.RequestSubstitution(new RequestBatchSubstitution
+            { AllocateProductionOrderId = world.List.Id, OriginalNoteId = world.Early.Id, ReplacementNoteId = world.Late.Id, Packs = 10, Reason = "Damaged cartons" });
+        Assert.Equal("Substitution.Replacement", asked.Error.Code);
+        Assert.Contains("held for another customer", asked.Error.Description);
+        db.ChangeTracker.Clear();
+
+        var damaged = Load(world, 25);
+        damaged.Lines[0].DamagedPacks = 5; damaged.Lines[0].DamageNotes = "Crushed";
+        Assert.True((await Shipping.CreateLoadingRecord(damaged)).IsSuccess);
+        db.ChangeTracker.Clear();
+        var ready = Assert.Single(await Shipping.ReadyForLoading(null));
+        Assert.Equal(["B-1"], ready.Stock.Select(stock => stock.BatchNumber));
+        CreateLoadingRecordRequest Replace()
+        {
+            var later = Load(world, 0); later.Lines = [];
+            later.Replacements = [new() { AllocateProductionOrderId = world.List.Id, ProductPackingId = ready.Owed[0].ProductPackingId!.Value, FinishedGoodsTransferNoteId = world.Late.Id, Packs = 5 }];
+            return later;
+        }
+        Assert.Equal("FinishedGoodsTransferNote.OtherCustomer", (await Shipping.CreateLoadingRecord(Replace())).Error.Code);
+        db.ChangeTracker.Clear();
+
+        // Once the hold ends the same goods are general stock again.
+        (await db.FinishedGoodsTransferNotes.SingleAsync(note => note.Id == world.Late.Id)).CustomerHoldReleasedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var replaced = await Shipping.CreateLoadingRecord(Replace());
+        Assert.True(replaced.IsSuccess, replaced.IsFailure ? replaced.Error.Description : null);
+    }
+
+    [Fact]
     public async Task Damaged_packs_can_be_replaced_in_the_same_loading_and_an_unreplaced_list_is_not_fully_dispatched()
     {
         var world = await Seed(Everything);

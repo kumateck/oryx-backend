@@ -34,6 +34,14 @@ public sealed class HrPermissionTests
     [InlineData(typeof(EmployeeController), "AssignEmployee", PermissionKeys.CanUpdateEmployeeInfo)]
     [InlineData(typeof(EmployeeController), "UpdateEmployee", PermissionKeys.CanUpdateEmployeeInfo)]
     [InlineData(typeof(EmployeeController), "UpdateEmployeeEmail", PermissionKeys.CanUpdateEmployeeEmail)]
+    [InlineData(typeof(EmployeeController), "UpdateEmployeeBankDetails", PermissionKeys.CanEditEmployeeBankDetails)]
+    [InlineData(typeof(EmployeeController), "UpdateEmployeeIdentityNumbers", PermissionKeys.CanEditEmployeeIdentityNumbers)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceCorrections", PermissionKeys.CanViewAttendanceCorrections)]
+    [InlineData(typeof(AttendanceRecordController), "CreateAttendanceCorrection", PermissionKeys.CanCreateAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceCorrectionPeople", PermissionKeys.CanCreateAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "WithdrawAttendanceCorrection", PermissionKeys.CanWithdrawAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceSettings", PermissionKeys.CanViewAttendanceSettings)]
+    [InlineData(typeof(AttendanceRecordController), "UpdateAttendanceSettings", PermissionKeys.CanManageAttendanceSettings)]
     [InlineData(typeof(EmployeeController), "UploadEmployees", PermissionKeys.CanRegisterEmployee)]
     [InlineData(typeof(EmployeeController), "DeleteEmployee", PermissionKeys.CanDeleteEmployee)]
     [InlineData(typeof(ShiftScheduleController), "AssignShiftToEmployee", PermissionKeys.CanCreateShiftSchedule)]
@@ -229,5 +237,22 @@ public sealed class HrPermissionTests
             Assert.Contains(grant.Existing, registered);
             Assert.Single(registered, key => key == grant.Granted);
         });
+    }
+
+    [Fact]
+    public void Bank_and_identity_keys_reach_whoever_used_the_general_key_and_attendance_keys_reach_nobody()
+    {
+        var registered = PermissionUtils.GeneratePermissions().Select(permission => permission.Key).ToList();
+        Assert.Equal([PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanViewEmployeeIdentityNumbers], AddAttendanceCorrections.Views.Select(grant => grant.Granted));
+        Assert.All(AddAttendanceCorrections.Views, grant => Assert.Equal(PermissionKeys.CanViewEmployeePrivateDetails, grant.Existing));
+        Assert.Equal([PermissionKeys.CanEditEmployeeBankDetails, PermissionKeys.CanEditEmployeeIdentityNumbers], AddAttendanceCorrections.Edits.Select(grant => grant.Granted));
+        Assert.All(AddAttendanceCorrections.Edits, grant =>
+            Assert.Equal((PermissionKeys.CanUpdateEmployeeInfo, PermissionKeys.CanViewEmployeePrivateDetails), (grant.Existing, grant.AlsoHeld)));
+
+        string[] attendance = [PermissionKeys.CanViewAttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection, PermissionKeys.CanWithdrawAttendanceCorrection,
+            PermissionKeys.CanViewAttendanceSettings, PermissionKeys.CanManageAttendanceSettings];
+        var granted = AddAttendanceCorrections.Views.Select(grant => grant.Granted).Concat(AddAttendanceCorrections.Edits.Select(grant => grant.Granted)).ToList();
+        Assert.Empty(attendance.Intersect(granted));
+        Assert.All(granted.Concat(attendance), key => Assert.Single(registered, other => other == key));
     }
 }

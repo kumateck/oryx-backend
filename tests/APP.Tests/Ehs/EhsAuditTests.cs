@@ -253,6 +253,7 @@ public sealed class EhsAuditTests
         Assert.Equal([PermissionKeys.CanCreateEhsAudit, PermissionKeys.CanEditEhsAudit, .. view], Any(typeof(EhsAuditsController), "GetEhsAuditors").Keys);
         // The two tests name every address of the controller.
         Assert.Equal(17, typeof(EhsAuditsController).GetMethods().Count(item => item.GetCustomAttributes<HttpMethodAttribute>().Any()));
-        Assert.Equal(9, PermissionUtils.GeneratePermissions().Count(item => item.SubModule == "EHS Audits"));
+        // Nine for the work on audits, and the one to print them.
+        Assert.Equal(10, PermissionUtils.GeneratePermissions().Count(item => item.SubModule == "EHS Audits"));
     }
 }

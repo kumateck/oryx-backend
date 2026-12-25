@@ -43,9 +43,10 @@ public sealed partial class EhsInspectionViews(ApplicationDbContext db)
         .Where(item => item.Kind == EhsInspectionKind.Inspection && item.InspectorId == actor && finished != (item.Status == EhsInspectionStatus.Assigned || item.Status == EhsInspectionStatus.InProgress)), page, pageSize, Line(Today));
 
     /// <summary>For people who may see the whole inspection.</summary>
-    public async Task<Result<EhsInspectionDto>> Get(Guid id, Guid actor)
+    public async Task<Result<EhsInspectionDto>> Get(Guid id, Guid actor) => await Get(id, await EhsAccess.For(db, actor));
+
+    internal async Task<Result<EhsInspectionDto>> Get(Guid id, EhsAccess access)
     {
-        var access = await EhsAccess.For(db, actor);
         var inspection = await Load(id, EhsInspectionKind.Inspection);
         return inspection is null || !await access.SeesAllOf(inspection) ? EhsInspections.NoInspection : await WithClosing(await Fill(new EhsInspectionDto(), inspection, access), inspection, access);
     }

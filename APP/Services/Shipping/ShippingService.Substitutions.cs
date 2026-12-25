@@ -32,15 +32,19 @@ public sealed partial class ShippingService
     /// Why a replacement cannot stand in for the original: it must be another released batch of the same product and packing
     /// style with the packs free.
     /// </summary>
-    private static string Unsuitable(FinishedGoodsTransferNote original, FinishedGoodsTransferNote replacement, decimal yield)
+    private static string Unsuitable(FinishedGoodsTransferNote original, FinishedGoodsTransferNote replacement, decimal yield, Guid? customerId)
     {
         if (replacement is null || replacement.Id == original.Id) return "Choose another batch to substitute in.";
         if (replacement.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId != original.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId
             || replacement.ProductPackingId != original.ProductPackingId)
             return "The replacement batch must be the same product and packing style.";
         if (FinishedGoodsStock.Eligible(replacement) is { } problem) return problem.Description;
+        if (FinishedGoodsStock.HeldForAnother(replacement, customerId) is { } held) return held.Description;
         return replacement.AvailableQuantity < yield ? $"Batch {replacement.BatchManufacturingRecord?.BatchNumber} does not have the packs free." : null;
     }
+
+    private Task<Guid?> CustomerOf(AllocateProductionOrder list) => context.ProductionOrders.IgnoreQueryFilters()
+        .Where(order => order.Id == list.ProductionOrderId).Select(order => (Guid?)order.CustomerId).FirstOrDefaultAsync();
 
     private IQueryable<FinishedGoodsTransferNote> Notes => context.FinishedGoodsTransferNotes
         .Include(note => note.BatchManufacturingRecord).ThenInclude(batch => batch.ProductionScheduleProduct)
@@ -64,7 +68,7 @@ public sealed partial class ShippingService
             var replacement = await Notes.FirstOrDefaultAsync(note => note.Id == request.ReplacementNoteId);
             var unitsPerPack = FinishedGoodsUnits.UnitsPerPack(original);
             if (unitsPerPack is not > 0) return Error.Validation("Substitution.Packing", PackConversion.CannotConvert(original.ProductPacking));
-            if (Unsuitable(original, replacement, request.Packs * unitsPerPack.Value) is { } unsuitable) return Error.Validation("Substitution.Replacement", unsuitable);
+            if (Unsuitable(original, replacement, request.Packs * unitsPerPack.Value, await CustomerOf(list)) is { } unsuitable) return Error.Validation("Substitution.Replacement", unsuitable);
             var substitution = new BatchSubstitution
             {
                 Id = Guid.NewGuid(), Code = await NextCode("BS", context.BatchSubstitutions.IgnoreQueryFilters().Select(item => item.Code)),
@@ -122,7 +126,7 @@ public sealed partial class ShippingService
         var unitsPerPack = FinishedGoodsUnits.UnitsPerPack(original) ?? 0;
         if (unitsPerPack <= 0) return Error.Validation("Substitution.Packing", PackConversion.CannotConvert(original.ProductPacking));
         var yield = substitution.Packs * unitsPerPack;
-        if (Unsuitable(original, replacement, yield) is { } unsuitable) return Error.Validation("Substitution.Replacement", unsuitable);
+        if (Unsuitable(original, replacement, yield, await CustomerOf(list)) is { } unsuitable) return Error.Validation("Substitution.Replacement", unsuitable);
 
         var remaining = substitution.Packs;
         foreach (var product in list.Products)
@@ -219,7 +223,8 @@ public sealed partial class ShippingService
                         FinishedGoodsTransferNoteId = group.Key, BatchNumber = note?.BatchManufacturingRecord?.BatchNumber, ProductId = product.ProductId,
                         ProductName = product.Product?.Name, PackingStyle = product.ProductPacking?.Name, Packs = packs,
                         Replacements = candidates.Where(candidate => candidate.Id != group.Key && candidate.ProductPackingId == note?.ProductPackingId
-                                && candidate.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId == product.ProductId && FinishedGoodsStock.Eligible(candidate) is null)
+                                && candidate.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId == product.ProductId && FinishedGoodsStock.Eligible(candidate) is null
+                                && FinishedGoodsStock.HeldForAnother(candidate, list.ProductionOrder?.CustomerId) is null)
                             .Select(candidate => new ReplacementBatchDto
                             {
                                 FinishedGoodsTransferNoteId = candidate.Id, BatchNumber = candidate.BatchManufacturingRecord?.BatchNumber, ExpiryDate = candidate.BatchManufacturingRecord?.ExpiryDate,

@@ -6070,6 +6070,27 @@
   },
   {
     "module": "Production",
+    "submodule": "Products",
+    "key": "CanRecordRawMaterialReconciliation",
+    "name": "Can Record Raw Material Reconciliation",
+    "description": "Allows the user to  record raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanConfirmRawMaterialReconciliation",
+    "name": "Can Confirm Raw Material Reconciliation",
+    "description": "Allows the user to  confirm raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanSendBackRawMaterialReconciliation",
+    "name": "Can Send Back Raw Material Reconciliation",
+    "description": "Allows the user to  send back raw material reconciliation."
+  },
+  {
+    "module": "Production",
     "submodule": "Packing deviations",
     "key": "CanViewPackingDeviationStatus",
     "name": "Can View Packing Deviation Status",
@@ -8793,6 +8814,34 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanViewEmployeeBankDetails",
+    "name": "Can View Employee Bank Details",
+    "description": "Allows the user to  view employee bank details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanEditEmployeeBankDetails",
+    "name": "Can Edit Employee Bank Details",
+    "description": "Allows the user to  edit employee bank details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanViewEmployeeIdentityNumbers",
+    "name": "Can View Employee Identity Numbers",
+    "description": "Allows the user to  view employee identity numbers."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanEditEmployeeIdentityNumbers",
+    "name": "Can Edit Employee Identity Numbers",
+    "description": "Allows the user to  edit employee identity numbers."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Department Employee Export",
     "key": "CanViewDepartmentEmployee",
     "name": "Can View Department Employee",
@@ -9021,6 +9070,41 @@
     "key": "CanCancelAttendanceReportUpload",
     "name": "Can Cancel Attendance Report Upload",
     "description": "Allows the user to  cancel attendance report upload."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanViewAttendanceCorrections",
+    "name": "Can View Attendance Corrections",
+    "description": "Allows the user to  view attendance corrections."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanCreateAttendanceCorrection",
+    "name": "Can Create Attendance Correction",
+    "description": "Allows the user to  create attendance correction."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanWithdrawAttendanceCorrection",
+    "name": "Can Withdraw Attendance Correction",
+    "description": "Allows the user to  withdraw attendance correction."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Settings",
+    "key": "CanViewAttendanceSettings",
+    "name": "Can View Attendance Settings",
+    "description": "Allows the user to  view attendance settings."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Settings",
+    "key": "CanManageAttendanceSettings",
+    "name": "Can Manage Attendance Settings",
+    "description": "Allows the user to  manage attendance settings."
   },
   {
     "module": "Human Resources",
@@ -11550,6 +11634,34 @@
     "description": "Allows the user to  view attendance trend report."
   },
   {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewFinancialKpiReport",
+    "name": "Can View Financial Kpi Report",
+    "description": "Allows the user to  view financial kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewEhsKpiReport",
+    "name": "Can View Ehs Kpi Report",
+    "description": "Allows the user to  view ehs kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewGlobalKpiReport",
+    "name": "Can View Global Kpi Report",
+    "description": "Allows the user to  view global kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewProductProfitabilityReport",
+    "name": "Can View Product Profitability Report",
+    "description": "Allows the user to  view product profitability report."
+  },
+  {
     "module": "Audit",
     "submodule": "Quality Audits",
     "key": "CanViewQualityAudits",
@@ -12504,6 +12616,13 @@
   {
     "module": "Environment, Health and Safety",
     "submodule": "Incidents",
+    "key": "CanPrintIncident",
+    "name": "Can Print Incident",
+    "description": "Allows the user to  print incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
     "key": "CanViewInjuryDetails",
     "name": "Can View Injury Details",
     "description": "Allows the user to  view injury details."
@@ -12563,6 +12682,13 @@
     "key": "CanReopenObservation",
     "name": "Can Reopen Observation",
     "description": "Allows the user to  reopen observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanPrintObservation",
+    "name": "Can Print Observation",
+    "description": "Allows the user to  print observation."
   },
   {
     "module": "Environment, Health and Safety",
@@ -12629,6 +12755,13 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanPrintEhsInspection",
+    "name": "Can Print Ehs Inspection",
+    "description": "Allows the user to  print ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Audits",
     "key": "CanViewAllEhsAudits",
     "name": "Can View All Ehs Audits",
@@ -12689,6 +12822,13 @@
     "key": "CanReopenEhsAudit",
     "name": "Can Reopen Ehs Audit",
     "description": "Allows the user to  reopen ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanPrintEhsAudit",
+    "name": "Can Print Ehs Audit",
+    "description": "Allows the user to  print ehs audit."
   },
   {
     "module": "Environment, Health and Safety",
@@ -12920,6 +13060,20 @@
     "key": "CanEditEhsRules",
     "name": "Can Edit Ehs Rules",
     "description": "Allows the user to  edit ehs rules."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanViewEhsHours",
+    "name": "Can View Ehs Hours",
+    "description": "Allows the user to  view ehs hours."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanRecordEhsHours",
+    "name": "Can Record Ehs Hours",
+    "description": "Allows the user to  record ehs hours."
   },
   {
     "module": "Full Procedures",

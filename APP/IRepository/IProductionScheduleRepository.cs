@@ -122,6 +122,9 @@ public interface IProductionScheduleRepository
     Task<Result<Paginateable<IEnumerable<FinalPackingDto>>>> GetFinalPackings(int page, int pageSize, string searchQuery);
     Task<Result> UpdateFinalPacking(CreateFinalPacking request, Guid finalPackingId);
     Task<Result> DeleteFinalPacking(Guid finalPackingId, Guid userId);
+    Task<Result<List<Guid>>> RecordRawMaterialReconciliation(Guid stepId, RecordRawMaterialReconciliationRequest request, Guid actor);
+    Task<Result> ConfirmRawMaterialReconciliation(Guid stepId, ConfirmRawMaterialReconciliationRequest request, Guid actor);
+    Task<Result> SendBackRawMaterialReconciliation(Guid id, string reason, Guid actor);
     Task<Result<RequisitionDto>> GetStockRequisitionForRaw(Guid productionScheduleProductId);
     Task<Result<RequisitionDto>> GetStockRequisitionForPackaging(Guid productionScheduleProductId);
     Task<Result<ProductionScheduleProductDto>> GetProductDetailsInProductionSchedule(

@@ -48,6 +48,8 @@ public class EhsRules : BaseEntity
     public int WarnLicenceDaysBefore { get; set; } = 90;
     /// <summary>Days before the next check of a regulation to remind.</summary>
     public int RemindCheckDaysBefore { get; set; } = 14;
+    /// <summary>The hours injury rates are given for: 1,000,000 as the ILO does, or 200,000 as OSHA does.</summary>
+    public int InjuryRateHours { get; set; } = 1_000_000;
     public int Version { get; set; }
 }
 
@@ -89,6 +91,8 @@ public class EhsRulesDto
     public int? WarnLicenceDaysBefore { get; set; }
     /// <summary>Days before the next check of a regulation to remind. Left out when saving, it stays as it is.</summary>
     public int? RemindCheckDaysBefore { get; set; }
+    /// <summary>The hours injury rates are given for, 1,000,000 or 200,000. Left out when saving, it stays as it is.</summary>
+    public int? InjuryRateHours { get; set; }
     /// <summary>Send back the number you read, so a change by somebody else in between is noticed.</summary>
     public int Version { get; set; }
 }

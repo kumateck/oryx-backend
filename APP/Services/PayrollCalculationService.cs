@@ -101,8 +101,8 @@ public class PayrollCalculationService(ApplicationDbContext context) : IPayrollC
             TotalDeductions = totalDeductions,
             NetPay = gross - totalDeductions,
             MonthlySalary = latest.BasicSalary,
-            PeriodDays = days.Month.Count,
-            PaidDays = days.Paid.Count,
+            PeriodDays = days.PeriodDays,
+            PaidDays = days.PaidDays,
             UnpaidLeaveDays = days.UnpaidLeave,
             TaxStatus = latest.TaxStatus,
             PensionablePay = pensionable,
@@ -129,7 +129,9 @@ public class PayrollCalculationService(ApplicationDbContext context) : IPayrollC
         if (uncovered.Count != 0)
             throw new InvalidOperationException($"There is no salary record from {uncovered[0]:dd MMM yyyy} to {uncovered[^1]:dd MMM yyyy}. " +
                 "Start the salary on the first day it applies, then submit again.");
-        return days.Paid.GroupBy(On).OrderBy(g => g.Key.EffectiveFrom).Select(g => (g.Key, (decimal)g.Count() / days.Month.Count)).ToList();
+        // Each salary takes its part of the paid days, so a raise during the month never changes how many days are paid.
+        return days.Paid.GroupBy(On).OrderBy(g => g.Key.EffectiveFrom)
+            .Select(g => (g.Key, (decimal)(g.Count() * days.PaidDays) / (days.Paid.Count * days.PeriodDays))).ToList();
     }
 
     private Task<decimal> BonusTaxedThisYear(Guid employeeId, PayrollRun run)

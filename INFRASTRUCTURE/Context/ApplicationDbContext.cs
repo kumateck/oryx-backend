@@ -253,6 +253,7 @@ public partial class ApplicationDbContext(
     public DbSet<StockTransferSource> StockTransferSources { get; set; }
 
     public DbSet<PackingDeviation> PackingDeviations { get; set; }
+    public DbSet<RawMaterialReconciliation> RawMaterialReconciliations { get; set; }
     public DbSet<FinalPacking> FinalPackings { get; set; }
     public DbSet<FinalPackingMaterial> FinalPackingMaterials { get; set; }
     public DbSet<ProductionExtraPacking> ProductionExtraPackings { get; set; }
@@ -690,6 +691,8 @@ public partial class ApplicationDbContext(
 
     #region Attendance Records
     public DbSet<AttendanceRecords> AttendanceRecords { get; set; }
+    public DbSet<AttendanceCorrection> AttendanceCorrections { get; set; }
+    public DbSet<AttendanceSettings> AttendanceSettings { get; set; }
 
     #endregion
 
@@ -1817,6 +1820,17 @@ public partial class ApplicationDbContext(
             entity.HasOne(row => row.Batch).WithMany().HasForeignKey(row => row.BatchId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(row => row.Step).WithMany().HasForeignKey(row => row.StepId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<RawMaterialReconciliation>(entity =>
+        {
+            entity.Ignore(row => row.ChecksPassed);
+            // Sent-back records are kept, so only one that still stands is allowed for a material on a step.
+            entity.Property(row => row.Quantity).HasColumnType("numeric");
+            entity.HasOne(row => row.Material).WithMany().HasForeignKey(row => row.MaterialId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(row => new { row.ProductionActivityStepId, row.MaterialId }).IsUnique().HasFilter("\"Status\" <> 2");
+            entity.HasOne(row => row.ProductionActivityStep).WithMany().HasForeignKey(row => row.ProductionActivityStepId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.ReceivedBy).WithMany().HasForeignKey(row => row.ReceivedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Supervisor).WithMany().HasForeignKey(row => row.SupervisorId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         // modelBuilder.Entity<FinalPacking>()
         //     .HasQueryFilter(mps => mps.Product != null && !mps.ProductionSchedule.DeletedAt.HasValue);
@@ -2220,6 +2234,9 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<FinishedGoodsTransferNote>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().HasOne(note => note.Customer).WithMany()
+            .HasForeignKey(note => note.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().Navigation(note => note.Customer).AutoInclude();
 
         #endregion
 
@@ -2708,6 +2725,15 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<AttendanceRecords>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceSettings>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceCorrection>(entity =>
+        {
+            entity.HasQueryFilter(correction => !correction.DeletedAt.HasValue && !correction.Employee.DeletedAt.HasValue);
+            entity.HasIndex(correction => correction.TimeStamp);
+            // One correction of a kind for a minute while it counts, whoever enters it.
+            entity.HasIndex(correction => new { correction.EmployeeId, correction.TimeStamp, correction.WorkState }).IsUnique()
+                .HasFilter("\"WithdrawnAt\" IS NULL AND \"DeletedAt\" IS NULL");
+        });
 
         #endregion
 
