@@ -5118,6 +5118,27 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanViewFinanceGroupGoods",
+    "name": "Can View Finance Group Goods",
+    "description": "Allows the user to  view finance group goods."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanLinkFinanceGroupGoods",
+    "name": "Can Link Finance Group Goods",
+    "description": "Allows the user to  link finance group goods."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Goods",
+    "key": "CanUndoFinanceGroupGoodsLink",
+    "name": "Can Undo Finance Group Goods Link",
+    "description": "Allows the user to  undo finance group goods link."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Group Entries",
     "key": "CanViewFinanceGroupEntries",
     "name": "Can View Finance Group Entries",
@@ -6046,6 +6067,27 @@
     "key": "CanRecordFinalPacking",
     "name": "Can Record Final Packing",
     "description": "Allows the user to  record final packing."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanRecordRawMaterialReconciliation",
+    "name": "Can Record Raw Material Reconciliation",
+    "description": "Allows the user to  record raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanConfirmRawMaterialReconciliation",
+    "name": "Can Confirm Raw Material Reconciliation",
+    "description": "Allows the user to  confirm raw material reconciliation."
+  },
+  {
+    "module": "Production",
+    "submodule": "Products",
+    "key": "CanSendBackRawMaterialReconciliation",
+    "name": "Can Send Back Raw Material Reconciliation",
+    "description": "Allows the user to  send back raw material reconciliation."
   },
   {
     "module": "Production",
@@ -11279,6 +11321,13 @@
   {
     "module": "Reports",
     "submodule": "Material Reports",
+    "key": "CanViewExpiryRiskReport",
+    "name": "Can View Expiry Risk Report",
+    "description": "Allows the user to  view expiry risk report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Material Reports",
     "key": "CanViewInventoryValuationReport",
     "name": "Can View Inventory Valuation Report",
     "description": "Allows the user to  view inventory valuation report."
@@ -11520,6 +11569,34 @@
     "key": "CanViewAttendanceTrendReport",
     "name": "Can View Attendance Trend Report",
     "description": "Allows the user to  view attendance trend report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewFinancialKpiReport",
+    "name": "Can View Financial Kpi Report",
+    "description": "Allows the user to  view financial kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewEhsKpiReport",
+    "name": "Can View Ehs Kpi Report",
+    "description": "Allows the user to  view ehs kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewGlobalKpiReport",
+    "name": "Can View Global Kpi Report",
+    "description": "Allows the user to  view global kpi report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "KPI Reports",
+    "key": "CanViewProductProfitabilityReport",
+    "name": "Can View Product Profitability Report",
+    "description": "Allows the user to  view product profitability report."
   },
   {
     "module": "Audit",
@@ -12692,6 +12769,104 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanViewEhsRegulations",
+    "name": "Can View Ehs Regulations",
+    "description": "Allows the user to  view ehs regulations."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanCreateEhsRegulation",
+    "name": "Can Create Ehs Regulation",
+    "description": "Allows the user to  create ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanEditEhsRegulation",
+    "name": "Can Edit Ehs Regulation",
+    "description": "Allows the user to  edit ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanDeleteEhsRegulation",
+    "name": "Can Delete Ehs Regulation",
+    "description": "Allows the user to  delete ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanAssessEhsRegulation",
+    "name": "Can Assess Ehs Regulation",
+    "description": "Allows the user to  assess ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanViewEhsLicences",
+    "name": "Can View Ehs Licences",
+    "description": "Allows the user to  view ehs licences."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanCreateEhsLicence",
+    "name": "Can Create Ehs Licence",
+    "description": "Allows the user to  create ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanEditEhsLicence",
+    "name": "Can Edit Ehs Licence",
+    "description": "Allows the user to  edit ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanDeleteEhsLicence",
+    "name": "Can Delete Ehs Licence",
+    "description": "Allows the user to  delete ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanRenewEhsLicence",
+    "name": "Can Renew Ehs Licence",
+    "description": "Allows the user to  renew ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanWithdrawEhsLicenceTerm",
+    "name": "Can Withdraw Ehs Licence Term",
+    "description": "Allows the user to  withdraw ehs licence term."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanViewSafetyCertificates",
+    "name": "Can View Safety Certificates",
+    "description": "Allows the user to  view safety certificates."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanRecordSafetyCertificate",
+    "name": "Can Record Safety Certificate",
+    "description": "Allows the user to  record safety certificate."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Safety Certificates",
+    "key": "CanWithdrawSafetyCertificate",
+    "name": "Can Withdraw Safety Certificate",
+    "description": "Allows the user to  withdraw safety certificate."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Findings",
     "key": "CanCreateEhsFinding",
     "name": "Can Create Ehs Finding",
@@ -12822,6 +12997,20 @@
     "key": "CanEditEhsRules",
     "name": "Can Edit Ehs Rules",
     "description": "Allows the user to  edit ehs rules."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanViewEhsHours",
+    "name": "Can View Ehs Hours",
+    "description": "Allows the user to  view ehs hours."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Hours Worked",
+    "key": "CanRecordEhsHours",
+    "name": "Can Record Ehs Hours",
+    "description": "Allows the user to  record ehs hours."
   },
   {
     "module": "Full Procedures",

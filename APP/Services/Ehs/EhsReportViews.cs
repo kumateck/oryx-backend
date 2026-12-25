@@ -89,7 +89,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
             People = people.Select(item => new EhsPersonDto
             {
                 Id = item.Id, Role = item.Role, EmployeeId = item.EmployeeId, Name = item.EmployeeId is null ? item.Name : NameOf(item.Employee?.FirstName, item.Employee?.LastName), Company = item.Company,
-                Fatal = item.Fatal, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
+                Fatal = item.Fatal, Contractor = item.Contractor, Outcome = item.Outcome, DaysAway = item.DaysAway, DaysRestricted = item.DaysRestricted, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
             }).ToList(),
             Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
             MissingToClose = report.Status is EhsReportStatus.InProgress or EhsReportStatus.AwaitingClosure ? await EhsReports.Missing(db, report) : [],
@@ -116,6 +116,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         var names = await db.EhsActions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Number }).ToDictionaryAsync(item => item.Id, item => item.Number);
         foreach (var finding in await db.EhsFindings.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Title }).ToListAsync()) names[finding.Id] = finding.Title;
         foreach (var question in await db.EhsInspectionQuestions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Text }).ToListAsync()) names[question.Id] = question.Text;
+        foreach (var term in await db.EhsLicenceTerms.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.DocumentNumber }).ToListAsync()) names[term.Id] = term.DocumentNumber;
         foreach (var item in lines) if (item.PartId is { } part) item.Line.Part = names.GetValueOrDefault(part);
         return lines.Select(item => item.Line).ToList();
     }

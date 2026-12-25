@@ -15,7 +15,7 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
 {
     private const int LongestValidity = 120;
 
-    private static readonly Error SkillNotFound = Error.NotFound("Skill.NotFound", "Skill not found.");
+    private static readonly Error SkillNotFound = TrainingRecords.NoSkill;
 
     public async Task<Result<List<SkillDto>>> GetSkills()
     {
@@ -24,6 +24,7 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
         return await context.Skills.AsNoTracking().AsSplitQuery().OrderBy(item => item.Name).Select(item => new SkillDto
         {
             Id = item.Id, Name = item.Name, Description = item.Description, ValidMonths = item.ValidMonths, IsSupervisory = item.IsSupervisory,
+            IsSafetyCertificate = item.IsSafetyCertificate, UsuallyIssuedBy = item.UsuallyIssuedBy,
             Operations = item.Operations.OrderBy(link => link.Operation.Order).ThenBy(link => link.Operation.Name)
                 .Select(link => new NamedItemDto { Id = link.OperationId, Name = link.Operation.Name }).ToList(),
             PeopleTrained = held.Where(record => record.SkillId == item.Id).Select(record => record.EmployeeId).Distinct().Count(),
@@ -32,7 +33,11 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
 
     public async Task<Result<List<SkillOptionDto>>> GetSkillOptions() =>
         await context.Skills.AsNoTracking().OrderBy(item => item.Name)
-            .Select(item => new SkillOptionDto { Id = item.Id, Name = item.Name, ValidMonths = item.ValidMonths, IsSupervisory = item.IsSupervisory }).ToListAsync();
+            .Select(item => new SkillOptionDto
+            {
+                Id = item.Id, Name = item.Name, ValidMonths = item.ValidMonths, IsSupervisory = item.IsSupervisory,
+                IsSafetyCertificate = item.IsSafetyCertificate, UsuallyIssuedBy = item.UsuallyIssuedBy,
+            }).ToListAsync();
 
     public async Task<Result<List<NamedItemDto>>> GetOperations() =>
         await context.Operations.AsNoTracking().OrderBy(item => item.Order).ThenBy(item => item.Name)
@@ -48,7 +53,10 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
         return skill.Id;
     }
 
-    public async Task<Result> UpdateSkill(Guid id, SaveSkillRequest request)
+    /// <summary>Waits for training that is being recorded in this skill, so none is recorded as a safety certificate after the mark is gone.</summary>
+    public async Task<Result> UpdateSkill(Guid id, SaveSkillRequest request) => await TrainingRecords.Locked(context, id, () => Update(id, request));
+
+    private async Task<Result> Update(Guid id, SaveSkillRequest request)
     {
         var skill = await context.Skills.Include(item => item.Operations).FirstOrDefaultAsync(item => item.Id == id);
         if (skill is null) return SkillNotFound;
@@ -58,7 +66,9 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
         return Result.Success();
     }
 
-    public async Task<Result> DeleteSkill(Guid id, Guid userId)
+    public async Task<Result> DeleteSkill(Guid id, Guid userId) => await TrainingRecords.Locked(context, id, () => Delete(id, userId));
+
+    private async Task<Result> Delete(Guid id, Guid userId)
     {
         var skill = await context.Skills.Include(item => item.Operations).FirstOrDefaultAsync(item => item.Id == id);
         if (skill is null) return SkillNotFound;
@@ -79,6 +89,8 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
         skill.Description = Clean(request.Description);
         skill.ValidMonths = request.ValidMonths;
         skill.IsSupervisory = request.IsSupervisory;
+        skill.IsSafetyCertificate = request.IsSafetyCertificate ?? skill.IsSafetyCertificate;
+        if (request.UsuallyIssuedBy is not null) skill.UsuallyIssuedBy = Clean(request.UsuallyIssuedBy);
         var wanted = request.OperationIds.ToHashSet();
         skill.Operations.RemoveAll(item => !wanted.Contains(item.OperationId));
         skill.Operations.AddRange(wanted.Except(skill.Operations.Select(item => item.OperationId)).ToList()
@@ -90,6 +102,7 @@ public partial class TrainingRepository(ApplicationDbContext context, ICurrentUs
         var name = request.Name?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > 200) return Error.Validation("Skill.Name", "Enter a name of up to 200 characters.");
         if (request.Description?.Trim().Length > 1000) return Error.Validation("Skill.Description", "Keep the description under 1000 characters.");
+        if (request.UsuallyIssuedBy?.Trim().Length > 200) return Error.Validation("Skill.UsuallyIssuedBy", "Keep who usually issues it under 200 characters.");
         if (request.ValidMonths is < 1 or > LongestValidity) return Error.Validation("Skill.ValidMonths", $"Training can last 1 to {LongestValidity} months. Leave it empty when it does not run out.");
         if (await context.Skills.AnyAsync(item => item.Name.ToLower() == name.ToLower() && item.Id != id))
             return Error.Conflict("Skill.Exists", "There is already a skill with this name.");

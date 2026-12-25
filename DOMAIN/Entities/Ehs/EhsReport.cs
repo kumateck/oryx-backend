@@ -103,6 +103,13 @@ public class EhsPerson : BaseEntity
     [StringLength(200)] public string Company { get; set; }
     public EhsPersonRole Role { get; set; }
     public bool Fatal { get; set; }
+    /// <summary>Works under this company's control. An employee always does; a visitor does not, so injury rates leave them out.</summary>
+    public bool Contractor { get; set; }
+    public EhsInjuryOutcome Outcome { get; set; }
+    /// <summary>Calendar days the person could not work, from the day after it happened.</summary>
+    public int DaysAway { get; set; }
+    /// <summary>Calendar days the person could not do their usual work.</summary>
+    public int DaysRestricted { get; set; }
     public List<EhsPersonInjury> Injuries { get; set; } = [];
 }
 

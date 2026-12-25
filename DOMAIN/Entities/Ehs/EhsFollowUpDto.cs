@@ -59,9 +59,11 @@ public class SaveEhsActionRequest
 
 public class CreateEhsActionRequest : SaveEhsActionRequest
 {
-    /// <summary>What it belongs to: a report, or else an inspection.</summary>
+    /// <summary>What it belongs to: one of a report, an inspection or audit, a regulation or a licence.</summary>
     public Guid? ReportId { get; set; }
     public Guid? InspectionId { get; set; }
+    public Guid? RegulationId { get; set; }
+    public Guid? LicenceId { get; set; }
 }
 
 public class UpdateEhsActionRequest : SaveEhsActionRequest
@@ -130,6 +132,15 @@ public class EhsActionLineDto
     public string InspectionNumber { get; set; }
     public string InspectionTitle { get; set; }
     public EhsInspectionStatus? InspectionStatus { get; set; }
+    /// <summary>The regulation behind it, when it follows from one.</summary>
+    public Guid? RegulationId { get; set; }
+    public string RegulationReference { get; set; }
+    public string RegulationTitle { get; set; }
+    /// <summary>The licence behind it, when it follows from one.</summary>
+    public Guid? LicenceId { get; set; }
+    public string LicenceName { get; set; }
+    /// <summary>The regulation or licence behind it ended, so the action is locked.</summary>
+    public bool RecordEnded { get; set; }
     /// <summary>The site of the record, or all of them.</summary>
     public string Site { get; set; }
 }

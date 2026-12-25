@@ -112,8 +112,8 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
     private const int DaysBeforeNotice = 3;
 
     /// <summary>
-    /// Tells the people who record training what runs out within 30 days, and each person about their own. Once per record,
-    /// and never when they were already trained again.
+    /// Tells the people who record training what runs out within 30 days, and each person about their own. A safety certificate is also
+    /// told to the EHS people who record those. Once per record, nobody twice, and never when they were already trained again.
     /// </summary>
     public async Task<int> RemindEndingTraining(DateTime now, CancellationToken token = default)
     {
@@ -123,11 +123,12 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             .Where(r => r.WithdrawnAt == null && r.ExpiresOn >= today && r.ExpiresOn <= soon && r.Employee.Status == EmployeeStatus.Active
                 && !context.TrainingRecords.Any(later => later.EmployeeId == r.EmployeeId && later.SkillId == r.SkillId && later.WithdrawnAt == null
                     && later.CompletedOn > r.CompletedOn))
-            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId, r.Employee.DepartmentId })
+            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, r.Skill.IsSafetyCertificate, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId, r.Employee.DepartmentId })
             .ToListAsync(token);
         if (ending.Count == 0) return 0;
 
         var keepers = await PermissionHolders.Query(context, [PermissionKeys.CanCreateTrainingRecord]).ToListAsync(token);
+        var safety = await PermissionHolders.Query(context, [PermissionKeys.CanRecordSafetyCertificate]).ToListAsync(token);
         var mayTell = await new AlertDepartments(context).MayTell(token);
         var sent = 0;
         foreach (var record in ending)
@@ -135,11 +136,11 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             var key = $"training-ending:{record.Id}";
             if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
             var own = await context.Users.Where(u => u.Id == record.UserId && !u.IsDisabled).ToListAsync(token);
-            var people = keepers.Where(user => mayTell(user, record.DepartmentId)).Concat(own).DistinctBy(u => u.Id).ToList();
+            var people = keepers.Concat(record.IsSafetyCertificate ? safety : []).Where(user => mayTell(user, record.DepartmentId)).Concat(own).DistinctBy(u => u.Id).ToList();
             if (people.Count == 0) continue;
             alerts.Stage($"{record.Person}'s training in {record.Skill} runs out on {ShiftRules.Day(record.ExpiresOn!.Value)}.", NotificationType.StaffTraining,
                 users: people, sourceKey: key, relatedEntityType: nameof(TrainingRecord), relatedEntityId: record.Id, relatedEntityName: record.Skill,
-                relatedEntityStatus: "Ending");
+                relatedEntityStatus: record.IsSafetyCertificate ? "EndingCertificate" : "Ending");
             sent++;
         }
         return sent;

@@ -55,16 +55,19 @@ public sealed class FinanceBatchProfit(ApplicationDbContext db)
             .Select(account => account.Id).ToListAsync();
     }
 
-    private sealed class Figures
+    internal sealed class Figures
     {
         public FinanceLot Lot;
         public decimal Quantity, Sales, Cost, Books, Lost, LostInBooks;
     }
 
-    private sealed record Period(FinanceCompany Company, List<Figures> Batches, List<Guid> Sales, List<Guid> RevenueAccounts);
+    /// <summary>The goods of one batch in one delivery, or in its reversal.</summary>
+    internal sealed record Part(Guid EntryId, Goods Goods);
+
+    internal sealed record Period(FinanceCompany Company, List<Figures> Batches, List<Part> Parts, List<Guid> RevenueAccounts, int SharedInvoices);
 
     /// <summary>Every batch that was sold or lost, or got a late cost for goods sold or lost, in these days.</summary>
-    private async Task<Period> Work(Guid companyId, DateOnly from, DateOnly to)
+    internal async Task<Period> Work(Guid companyId, DateOnly from, DateOnly to)
     {
         var company = await db.FinanceCompanies.AsNoTracking().Include(item => item.LedgerCurrency).SingleAsync(item => item.Id == companyId);
         var moves = db.FinanceStockMoves.AsNoTracking().Where(move => move.CompanyId == companyId && move.Entry.Date >= from && move.Entry.Date <= to);
@@ -87,10 +90,19 @@ public sealed class FinanceBatchProfit(ApplicationDbContext db)
             var batch = batches[cost.LotId];
             if (cost.Place == Sold) (batch.Quantity, batch.Cost, batch.Books) = (cost.Quantity, cost.Actual, cost.Books); else (batch.Lost, batch.LostInBooks) = (cost.Actual, cost.Books);
         }
+        var parts = new List<Part>();
+        var sharedInvoices = 0;
         foreach (var entry in entries)
-            foreach (var part in Share(revenue.GetValueOrDefault(entry.Key), entry.Select(item => new Goods(lots[item.LotId], item.Quantity, item.Cost)).ToList(), facts.GetValueOrDefault(entry.Key), company.LedgerDecimals, out _))
+        {
+            var goods = Share(revenue.GetValueOrDefault(entry.Key), entry.Select(item => new Goods(lots[item.LotId], item.Quantity, item.Cost)).ToList(), facts.GetValueOrDefault(entry.Key), company.LedgerDecimals, out var shared);
+            foreach (var part in goods)
+            {
                 batches[part.Lot.Id].Sales += part.Sales;
-        return new(company, [.. batches.Values], entries.Select(entry => entry.Key).ToList(), accounts);
+                parts.Add(new(entry.Key, part));
+            }
+            if (shared) sharedInvoices++;
+        }
+        return new(company, [.. batches.Values], parts, accounts, sharedInvoices);
     }
 
     private static T Amounts<T>(T into, IReadOnlyCollection<Figures> batches) where T : FinanceProfitAmountsDto
@@ -110,6 +122,18 @@ public sealed class FinanceBatchProfit(ApplicationDbContext db)
         if (Wrong(from, to) is { } wrong) return wrong;
         await using var moment = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead) : null;
         var period = await Work(companyId, from, to);
+        var checks = await Checks(companyId, from, to, period);
+        var currency = period.Company.LedgerCurrency;
+        return new FinanceProfitDto
+        {
+            From = from, To = to, Currency = new() { Id = currency.Id, Name = currency.Name, Symbol = currency.Symbol }, Total = Amounts(new FinanceProfitAmountsDto(), period.Batches),
+            Checks = checks, Agrees = checks.All(item => item.Batches + item.WithoutBatch == item.Ledger),
+        };
+    }
+
+    /// <summary>What the batches and the entries without a batch add up to, beside each ledger account.</summary>
+    internal async Task<List<FinanceProfitCheckDto>> Checks(Guid companyId, DateOnly from, DateOnly to, Period period)
+    {
         var checks = new List<FinanceProfitCheckDto>();
         foreach (var role in new[] { FinanceAccountRole.Revenue, Sold, Lost, FinanceAccountRole.UnabsorbedOverhead })
         {
@@ -127,12 +151,7 @@ public sealed class FinanceBatchProfit(ApplicationDbContext db)
                 Batches = role switch { FinanceAccountRole.Revenue => period.Batches.Sum(item => item.Sales), Sold => period.Batches.Sum(item => item.Books), Lost => period.Batches.Sum(item => item.LostInBooks), _ => 0 },
             });
         }
-        var currency = period.Company.LedgerCurrency;
-        return new FinanceProfitDto
-        {
-            From = from, To = to, Currency = new() { Id = currency.Id, Name = currency.Name, Symbol = currency.Symbol }, Total = Amounts(new FinanceProfitAmountsDto(), period.Batches),
-            Checks = checks, Agrees = checks.All(item => item.Batches + item.WithoutBatch == item.Ledger),
-        };
+        return checks;
     }
 
     /// <summary>The batches or products behind that total, largest sales first.</summary>

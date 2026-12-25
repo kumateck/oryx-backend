@@ -16,7 +16,7 @@ namespace APP.Services.Ehs;
 /// </summary>
 internal static class EhsAlerts
 {
-    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction", Inspection = "EhsInspection", Audit = "EhsAudit";
+    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction", Inspection = "EhsInspection", Audit = "EhsAudit", Regulation = "EhsRegulation", Licence = "EhsLicence";
 
     internal static bool Urgent(EhsReport report) => report.SomebodyHurt || report.StillDangerous;
 
@@ -87,6 +87,17 @@ internal static class EhsAlerts
 
     private static string When(DateTime due, DateTime today, string done) =>
         due < today ? $"was due on {ShiftRules.Day(due)} and is not {done}" : due == today ? "is due today" : $"is due on {ShiftRules.Day(due)}";
+
+    internal static void Ending(ApplicationDbContext db, EhsLicence licence, DateTime end, DateTime today, List<Guid> people, string key)
+    {
+        var over = end < today;
+        new AlertRequestStager(db).Stage($"Licence {licence.Name} ({new EhsRecord(null, null, null, licence).Site}) {(over ? "ended" : end == today ? "ends today" : "ends")}{(end == today ? "" : $" on {ShiftRules.Day(end)}")}.", NotificationType.EhsLicenceEnding,
+            users: people.Select(id => new User { Id = id }).ToList(), sourceKey: key, relatedEntityType: Licence, relatedEntityId: licence.Id, relatedEntityName: licence.Name, relatedEntityStatus: over ? "Expired" : "Ends soon");
+    }
+
+    internal static void CheckDue(ApplicationDbContext db, EhsRegulation regulation, DateTime due, DateTime today, List<Guid> people, string key) =>
+        new AlertRequestStager(db).Stage($"The check of regulation {regulation.Reference}, {regulation.Title} ({new EhsRecord(null, null, regulation).Site}), {When(due, today, "recorded")}.", NotificationType.EhsRegulationCheckDue,
+            users: people.Select(id => new User { Id = id }).ToList(), sourceKey: key, relatedEntityType: Regulation, relatedEntityId: regulation.Id, relatedEntityCode: regulation.Reference, relatedEntityName: regulation.Title, relatedEntityStatus: due < today ? "Overdue" : "Due");
 
     private static async Task Stage(ApplicationDbContext db, EhsInspection inspection, NotificationType type, string what, string then, List<Guid> people, string status, string key = null)
     {

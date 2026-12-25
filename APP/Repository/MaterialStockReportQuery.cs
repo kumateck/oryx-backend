@@ -8,30 +8,42 @@ namespace APP.Repository;
 
 internal static class MaterialStockReportQuery
 {
-    internal static IQueryable<MaterialStockReportRow> Rows(ApplicationDbContext context, MaterialStockReportFilter filter, Guid? departmentId, DateTime now)
+    /// <summary>
+    /// Where material stock is now: on a shelf, or issued to production and not used yet. Stock held for a batch but not issued is
+    /// still on its shelf, so it is counted there only. See docs/expiry-report-departments.md.
+    /// </summary>
+    internal static IQueryable<MaterialStockPosition> Positions(ApplicationDbContext context)
     {
         var shelves = context.ShelfMaterialBatches.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.DeletedAt == null && item.Quantity > 0
                 && item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DeletedAt == null
                 && (item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department == null || item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department.DeletedAt == null))
-            .Select(item => new {
-                item.MaterialBatchId, DepartmentId = item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId,
+            .Select(item => new MaterialStockPosition {
+                MaterialBatchId = item.MaterialBatchId, DepartmentId = item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.DepartmentId,
                 DepartmentName = item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department != null && item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department.DeletedAt == null
                     ? item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Department.Name : null,
+                WarehouseId = item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.WarehouseId,
+                WarehouseName = item.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse.Name,
                 UoMId = item.UoMId ?? item.MaterialBatch.UoMId,
-                UoM = item.UoM != null ? item.UoM.Symbol : item.MaterialBatch.UoM.Symbol, item.Quantity,
+                UoM = item.UoM != null ? item.UoM.Symbol : item.MaterialBatch.UoM.Symbol, Quantity = item.Quantity, IssuedToProduction = false,
             });
         var unissued = ProductionMaterialAllocator.UnissuedReservations(context);
         var reserved = context.MaterialBatchReservedQuantities.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.DeletedAt == null && item.ReleasedAt == null && item.Quantity > 0 && !unissued.Any(hold => hold.Id == item.Id) && item.Warehouse.DeletedAt == null
                 && (item.Warehouse.Department == null || item.Warehouse.Department.DeletedAt == null))
-            .Select(item => new {
-                item.MaterialBatchId, item.Warehouse.DepartmentId,
+            .Select(item => new MaterialStockPosition {
+                MaterialBatchId = item.MaterialBatchId, DepartmentId = item.Warehouse.DepartmentId,
                 DepartmentName = item.Warehouse.Department != null && item.Warehouse.Department.DeletedAt == null ? item.Warehouse.Department.Name : null,
+                WarehouseId = item.WarehouseId, WarehouseName = item.Warehouse.Name,
                 UoMId = item.UoM != null ? item.UoMId : item.MaterialBatch.UoMId,
-                UoM = item.UoM != null ? item.UoM.Symbol : item.MaterialBatch.UoM.Symbol, item.Quantity,
+                UoM = item.UoM != null ? item.UoM.Symbol : item.MaterialBatch.UoM.Symbol, Quantity = item.Quantity, IssuedToProduction = true,
             });
-        var positions = shelves.Concat(reserved);
+        return shelves.Concat(reserved);
+    }
+
+    internal static IQueryable<MaterialStockReportRow> Rows(ApplicationDbContext context, MaterialStockReportFilter filter, Guid? departmentId, DateTime now)
+    {
+        var positions = Positions(context);
         if (departmentId.HasValue) positions = positions.Where(item => item.DepartmentId == departmentId);
         var batches = context.MaterialBatches.IgnoreQueryFilters().AsNoTracking()
             .Where(batch => batch.DeletedAt == null && batch.Material.DeletedAt == null);
@@ -56,4 +68,18 @@ internal static class MaterialStockReportQuery
                 Quantity = position.Quantity, UoM = position.UoM,
             };
     }
+}
+
+/// <summary>Part of a material batch in one place.</summary>
+internal sealed class MaterialStockPosition
+{
+    public Guid MaterialBatchId { get; init; }
+    public Guid? DepartmentId { get; init; }
+    public string DepartmentName { get; init; }
+    public Guid WarehouseId { get; init; }
+    public string WarehouseName { get; init; }
+    public Guid UoMId { get; init; }
+    public string UoM { get; init; }
+    public decimal Quantity { get; init; }
+    public bool IssuedToProduction { get; init; }
 }

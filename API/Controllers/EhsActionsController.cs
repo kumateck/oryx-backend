@@ -47,10 +47,25 @@ public class EhsActionsController(EhsActions actions, EhsActionViews views) : Co
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsActionsOfAudit(Guid auditId) => Answer(await views.OfInspection(auditId, Actor, EhsInspectionKind.Audit));
 
+    /// <summary>The actions of a regulation.</summary>
+    [HttpGet("of-regulation/{regulationId:guid}")]
+    [Authorize(PermissionKeys.CanViewEhsRegulations)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsActionLineDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsActionsOfRegulation(Guid regulationId) => Answer(await views.OfRegulation(regulationId, Actor));
+
+    /// <summary>The actions of a licence.</summary>
+    [HttpGet("of-licence/{licenceId:guid}")]
+    [Authorize(PermissionKeys.CanViewEhsLicences)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsActionLineDto>))]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsActionsOfLicence(Guid licenceId) => Answer(await views.OfLicence(licenceId, Actor));
+
     /// <summary>One action with its comments, files and history: for the responsible person, and for people who may see it or the record behind it.</summary>
     [HttpGet("{id:guid}")]
     [AnyPermission(PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanViewAllEhsActions, PermissionKeys.CanViewTeamEhsActions, PermissionKeys.CanViewAllIncidents, PermissionKeys.CanViewTeamIncidents,
-        PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections, PermissionKeys.CanViewAllEhsAudits, PermissionKeys.CanViewTeamEhsAudits)]
+        PermissionKeys.CanViewAllObservations, PermissionKeys.CanViewTeamObservations, PermissionKeys.CanViewAllEhsInspections, PermissionKeys.CanViewTeamEhsInspections, PermissionKeys.CanViewAllEhsAudits, PermissionKeys.CanViewTeamEhsAudits,
+        PermissionKeys.CanViewEhsRegulations, PermissionKeys.CanViewEhsLicences)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsActionDto))]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IResult> GetEhsAction(Guid id) => Answer(await views.Get(id, Actor));
@@ -61,7 +76,7 @@ public class EhsActionsController(EhsActions actions, EhsActionViews views) : Co
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsPersonChoiceDto>))]
     public async Task<IResult> GetEhsActionPeople() => Answer(await views.People());
 
-    /// <summary>Gives somebody an action on a report the EHS team works on, or on a submitted inspection or audit.</summary>
+    /// <summary>Gives somebody an action on a report the EHS team works on, on a submitted inspection or audit, or on a regulation or licence that has not ended.</summary>
     [HttpPost]
     [Authorize(PermissionKeys.CanCreateEhsAction)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
