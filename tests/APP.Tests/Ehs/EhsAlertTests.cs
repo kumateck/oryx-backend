@@ -134,7 +134,7 @@ public sealed class EhsAlertTests
     public void The_new_kinds_start_at_200_and_an_administrator_can_make_rules_for_them()
     {
         var kinds = Enum.GetValues<NotificationType>().Where(item => item.ToString().StartsWith("Ehs")).ToList();
-        Assert.Equal([200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210], kinds.Select(item => (int)item));
+        Assert.Equal([200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212], kinds.Select(item => (int)item));
         Assert.All(kinds, item => Assert.Contains(item, NotificationUtils.CongigurableNotifications()));
     }
 }

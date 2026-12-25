@@ -45,6 +45,9 @@ internal sealed class EhsFixture
     internal EhsChecklists Checklists(Guid person) => new(Db(person));
     internal EhsInspections Inspections(Guid person) => new(Db(person));
     internal EhsInspectionViews InspectionViews(Guid person) => new(Db(person));
+    internal EhsRegulations Regulations(Guid person) => new(Db(person));
+    internal EhsLicences Licences(Guid person) => new(Db(person));
+    internal EhsComplianceViews Compliance(Guid person) => new(Db(person));
     internal EhsOverview Overview(Guid person) => new(Db(person));
 
     internal async Task<Guid> Person(params string[] keys)
@@ -167,6 +170,39 @@ internal sealed class EhsFixture
     {
         await using var db = Db();
         var action = new EhsAction { Id = Guid.NewGuid(), Number = $"A-{Guid.NewGuid():N}"[..20], InspectionId = inspection, Title = "Put it right", ResponsibleId = responsible, DueDate = DateTime.UtcNow.Date.AddDays(days), Status = status };
+        db.EhsActions.Add(action);
+        await db.SaveChangesAsync();
+        return action.Id;
+    }
+
+    /// <summary>A regulation in force, with one check when a result is given.</summary>
+    internal async Task<Guid> Regulation(Guid responsible, EhsAssessmentResult? result = null, int nextCheck = 100)
+    {
+        await using var db = Db();
+        var reference = $"R-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        var regulation = new EhsRegulation { Id = Guid.NewGuid(), Reference = reference, ReferenceKey = reference, Title = "Fire safety act", ResponsibleId = responsible };
+        if (result is { } found) regulation.Assessments.Add(new() { Id = Guid.NewGuid(), Day = DateTime.UtcNow.Date.AddDays(-200), NextCheck = DateTime.UtcNow.Date.AddDays(nextCheck), Result = found, Comment = "Example" });
+        db.EhsRegulations.Add(regulation);
+        await db.SaveChangesAsync();
+        return regulation.Id;
+    }
+
+    /// <summary>A licence with terms, each given by its first and last day counted from today.</summary>
+    internal async Task<Guid> Licence(Guid responsible, Guid? regulation = null, params (int First, int? Last)[] terms)
+    {
+        await using var db = Db(); var today = DateTime.UtcNow.Date;
+        var licence = new EhsLicence { Id = Guid.NewGuid(), Name = $"Fire certificate {++number}", RegulationId = regulation, ResponsibleId = responsible };
+        licence.Terms = terms.Select((term, place) => new EhsLicenceTerm { Id = Guid.NewGuid(), LicenceId = licence.Id, DocumentNumber = $"DOC-{place + 1}", FirstDay = today.AddDays(term.First), LastDay = term.Last is { } last ? today.AddDays(last) : null }).ToList();
+        db.EhsLicences.Add(licence);
+        await db.SaveChangesAsync();
+        return licence.Id;
+    }
+
+    /// <summary>An action that follows from a regulation or a licence.</summary>
+    internal async Task<Guid> ComplianceAction(Guid? regulation, Guid? licence, Guid responsible, EhsActionStatus status = EhsActionStatus.Open, int days = 0)
+    {
+        await using var db = Db();
+        var action = new EhsAction { Id = Guid.NewGuid(), Number = $"A-{Guid.NewGuid():N}"[..20], RegulationId = regulation, LicenceId = licence, Title = "Collect the papers", ResponsibleId = responsible, DueDate = DateTime.UtcNow.Date.AddDays(days), Status = status };
         db.EhsActions.Add(action);
         await db.SaveChangesAsync();
         return action.Id;

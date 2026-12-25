@@ -9,7 +9,11 @@ public enum EhsFileOwner
     Report = 0,
     Inspection = 1,
     Finding = 2,
-    Action = 3
+    Action = 3,
+    Regulation = 4,
+    /// <summary>A check of a regulation.</summary>
+    Assessment = 5,
+    LicenceTerm = 6
 }
 
 /// <summary>
@@ -29,6 +33,12 @@ public class EhsFile : BaseEntity
     public EhsFinding Finding { get; set; }
     public Guid? ActionId { get; set; }
     public EhsAction Action { get; set; }
+    public Guid? RegulationId { get; set; }
+    public EhsRegulation Regulation { get; set; }
+    public Guid? AssessmentId { get; set; }
+    public EhsAssessment Assessment { get; set; }
+    public Guid? LicenceTermId { get; set; }
+    public EhsLicenceTerm LicenceTerm { get; set; }
     /// <summary>The comment on the action it was sent with.</summary>
     public Guid? CommentId { get; set; }
     public EhsComment Comment { get; set; }

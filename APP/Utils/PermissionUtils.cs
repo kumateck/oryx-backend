@@ -381,6 +381,28 @@ public static class PermissionKeys
     public const string CanCloseEhsAudit = "CanCloseEhsAudit";
     /// <summary>Open a closed EHS audit again.</summary>
     public const string CanReopenEhsAudit = "CanReopenEhsAudit";
+    /// <summary>See the regulations with their checks, files and history.</summary>
+    public const string CanViewEhsRegulations = "CanViewEhsRegulations";
+    /// <summary>Add a regulation.</summary>
+    public const string CanCreateEhsRegulation = "CanCreateEhsRegulation";
+    /// <summary>Change a regulation, end it or put it back in force.</summary>
+    public const string CanEditEhsRegulation = "CanEditEhsRegulation";
+    /// <summary>Delete a regulation nothing belongs to.</summary>
+    public const string CanDeleteEhsRegulation = "CanDeleteEhsRegulation";
+    /// <summary>Record whether a regulation is met.</summary>
+    public const string CanAssessEhsRegulation = "CanAssessEhsRegulation";
+    /// <summary>See the company's licences and permits with their terms, files and history.</summary>
+    public const string CanViewEhsLicences = "CanViewEhsLicences";
+    /// <summary>Add a licence or permit.</summary>
+    public const string CanCreateEhsLicence = "CanCreateEhsLicence";
+    /// <summary>Change a licence, end it or mark it as needed again.</summary>
+    public const string CanEditEhsLicence = "CanEditEhsLicence";
+    /// <summary>Delete a licence nothing belongs to.</summary>
+    public const string CanDeleteEhsLicence = "CanDeleteEhsLicence";
+    /// <summary>Record a term of a licence, or that its renewal was applied for.</summary>
+    public const string CanRenewEhsLicence = "CanRenewEhsLicence";
+    /// <summary>Withdraw a wrong term of a licence.</summary>
+    public const string CanWithdrawEhsLicenceTerm = "CanWithdrawEhsLicenceTerm";
     /// <summary>Add a finding to a report or inspection.</summary>
     public const string CanCreateEhsFinding = "CanCreateEhsFinding";
     /// <summary>Change a finding.</summary>
@@ -8281,6 +8303,17 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanRequestEhsAuditClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCloseEhsAudit);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReopenEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsRegulations);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanAssessEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsLicences);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanRenewEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanWithdrawEhsLicenceTerm);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanCreateEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanEditEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanDeleteEhsFinding);

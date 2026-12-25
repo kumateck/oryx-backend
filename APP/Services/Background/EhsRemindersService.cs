@@ -17,7 +17,8 @@ public class EhsRemindersService(IServiceScopeFactory scopeFactory, ILogger<EhsR
                 using var scope = scopeFactory.CreateScope();
                 var reminders = scope.ServiceProvider.GetRequiredService<EhsReminders>();
                 var sent = await reminders.RemindActions(DateTime.UtcNow, stoppingToken) + await reminders.RemindInspections(DateTime.UtcNow, stoppingToken)
-                    + await reminders.RemindAudits(DateTime.UtcNow, stoppingToken);
+                    + await reminders.RemindAudits(DateTime.UtcNow, stoppingToken)
+                    + await reminders.RemindLicences(DateTime.UtcNow, stoppingToken) + await reminders.RemindChecks(DateTime.UtcNow, stoppingToken);
                 if (sent > 0) logger.LogInformation("{Count} EHS reminder(s) queued.", sent);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
