@@ -88,3 +88,17 @@ HR enters requests for any employee, whether or not they have an account. An acc
 `POST performance/reviews/{id}/self-assessment/on-behalf` needs `CanRecordSelfAssessment`, which migration `RecordSelfAssessmentForOthers` gives to roles holding `CanManagePerformanceCycles`. The review keeps the name of the person who entered it. It is refused for the caller's own review and for a review where the caller is the reviewer, so one person never writes both sides.
 
 Signing batch steps and handing over a shift stay with the person concerned, because the signature must be their own.
+
+## Private details of an employee
+
+Private details have three groups, each with its own permission. The server leaves a group out of every reply for anyone without its key, except on the person's own record, and keeps the stored values when they save the employee.
+
+| Group | Fields | See | Change |
+|---|---|---|---|
+| Personal | birth date, address, marital status, religion, family and contacts | `CanViewEmployeePrivateDetails` | the same key with `CanUpdateEmployeeInfo` |
+| Bank | bank account number | `CanViewEmployeeBankDetails` | `CanEditEmployeeBankDetails` |
+| Identity | SSNIT and Ghana Card numbers | `CanViewEmployeeIdentityNumbers` | `CanEditEmployeeIdentityNumbers` |
+
+`PUT employee/{id}/bank-details` and `PUT employee/{id}/identity-numbers` change one group on its own. Salaries are paid to the account on the compensation record, which keeps its own keys.
+
+Migration `AddAttendanceCorrections` gives the view keys to roles holding `CanViewEmployeePrivateDetails`, and the change keys to roles holding both that key and `CanUpdateEmployeeInfo`, so nobody loses a task. An administrator can then take them away from roles that do not need them.

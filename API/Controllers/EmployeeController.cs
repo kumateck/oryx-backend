@@ -142,6 +142,32 @@ public class EmployeeController(IEmployeeRepository repository, INFRASTRUCTURE.C
     }
 
     /// <summary>
+    /// Changes an employee's bank account number.
+    /// </summary>
+    [HttpPut("{id:guid}/bank-details")]
+    [Authorize(PermissionKeys.CanEditEmployeeBankDetails)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> UpdateEmployeeBankDetails([FromRoute] Guid id, [FromBody] UpdateEmployeeBankDetailsRequest request)
+    {
+        if (Actor() is not { } actor) return TypedResults.Unauthorized();
+        var result = await repository.UpdateEmployeeBankDetails(id, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Changes an employee's SSNIT and Ghana Card numbers.
+    /// </summary>
+    [HttpPut("{id:guid}/identity-numbers")]
+    [Authorize(PermissionKeys.CanEditEmployeeIdentityNumbers)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IResult> UpdateEmployeeIdentityNumbers([FromRoute] Guid id, [FromBody] UpdateEmployeeIdentityNumbersRequest request)
+    {
+        if (Actor() is not { } actor) return TypedResults.Unauthorized();
+        var result = await repository.UpdateEmployeeIdentityNumbers(id, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Updates the department and designation of an existing employee.
     /// </summary>
     [HttpPut("{id:guid}/assign")]

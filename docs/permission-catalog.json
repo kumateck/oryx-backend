@@ -8814,6 +8814,34 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanViewEmployeeBankDetails",
+    "name": "Can View Employee Bank Details",
+    "description": "Allows the user to  view employee bank details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanEditEmployeeBankDetails",
+    "name": "Can Edit Employee Bank Details",
+    "description": "Allows the user to  edit employee bank details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanViewEmployeeIdentityNumbers",
+    "name": "Can View Employee Identity Numbers",
+    "description": "Allows the user to  view employee identity numbers."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Management",
+    "key": "CanEditEmployeeIdentityNumbers",
+    "name": "Can Edit Employee Identity Numbers",
+    "description": "Allows the user to  edit employee identity numbers."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Department Employee Export",
     "key": "CanViewDepartmentEmployee",
     "name": "Can View Department Employee",
@@ -9042,6 +9070,41 @@
     "key": "CanCancelAttendanceReportUpload",
     "name": "Can Cancel Attendance Report Upload",
     "description": "Allows the user to  cancel attendance report upload."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanViewAttendanceCorrections",
+    "name": "Can View Attendance Corrections",
+    "description": "Allows the user to  view attendance corrections."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanCreateAttendanceCorrection",
+    "name": "Can Create Attendance Correction",
+    "description": "Allows the user to  create attendance correction."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Corrections",
+    "key": "CanWithdrawAttendanceCorrection",
+    "name": "Can Withdraw Attendance Correction",
+    "description": "Allows the user to  withdraw attendance correction."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Settings",
+    "key": "CanViewAttendanceSettings",
+    "name": "Can View Attendance Settings",
+    "description": "Allows the user to  view attendance settings."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Attendance Settings",
+    "key": "CanManageAttendanceSettings",
+    "name": "Can Manage Attendance Settings",
+    "description": "Allows the user to  manage attendance settings."
   },
   {
     "module": "Human Resources",

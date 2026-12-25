@@ -163,6 +163,8 @@ public static class PermissionSubmodules
     public const string LeaveBalances = "Leave Balances";
     public const string MyLeave = "My Leave";
     public const string AttendanceReportUpload = "Attendance Report Upload";
+    public const string AttendanceCorrections = "Attendance Corrections";
+    public const string AttendanceSettings = "Attendance Settings";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
     public const string EmployeeCompensation = "Employee Compensation";
@@ -2746,8 +2748,16 @@ public static class PermissionKeys
     public const string CanUpdateEmployeeInfo = "CanUpdateEmployeeInfo";
     public const string CanUpdateEmployeeEmail = "CanUpdateEmployeeEmail";
     public const string CanViewEmployeeDetails = "CanViewEmployeeDetails";
-    /// <summary>See an employee's bank, SSNIT and Ghana Card numbers, birth date, address, marital status, religion and family.</summary>
+    /// <summary>See an employee's birth date, address, marital status, religion and family.</summary>
     public const string CanViewEmployeePrivateDetails = "CanViewEmployeePrivateDetails";
+    /// <summary>See an employee's bank account number.</summary>
+    public const string CanViewEmployeeBankDetails = "CanViewEmployeeBankDetails";
+    /// <summary>Change an employee's bank account number.</summary>
+    public const string CanEditEmployeeBankDetails = "CanEditEmployeeBankDetails";
+    /// <summary>See an employee's SSNIT and Ghana Card numbers.</summary>
+    public const string CanViewEmployeeIdentityNumbers = "CanViewEmployeeIdentityNumbers";
+    /// <summary>Change an employee's SSNIT and Ghana Card numbers.</summary>
+    public const string CanEditEmployeeIdentityNumbers = "CanEditEmployeeIdentityNumbers";
     public const string CanViewDepartmentEmployee = "CanViewDepartmentEmployee";
     public const string CanExportDepartmentEmployee = "CanExportDepartmentEmployee";
     public const string CanViewDesignation = "CanViewDesignation";
@@ -2784,6 +2794,16 @@ public static class PermissionKeys
     public const string CanViewAttendanceReportUpload = "CanViewAttendanceReportUpload";
     public const string CanSubmitAttendanceReportUpload = "CanSubmitAttendanceReportUpload";
     public const string CanCancelAttendanceReportUpload = "CanCancelAttendanceReportUpload";
+    /// <summary>See the clock-ins and clock-outs HR entered, and those withdrawn.</summary>
+    public const string CanViewAttendanceCorrections = "CanViewAttendanceCorrections";
+    /// <summary>Enter a clock-in or clock-out the attendance system missed.</summary>
+    public const string CanCreateAttendanceCorrection = "CanCreateAttendanceCorrection";
+    /// <summary>Withdraw a clock-in or clock-out HR entered.</summary>
+    public const string CanWithdrawAttendanceCorrection = "CanWithdrawAttendanceCorrection";
+    /// <summary>See when staff count as late or as leaving early.</summary>
+    public const string CanViewAttendanceSettings = "CanViewAttendanceSettings";
+    /// <summary>Change when staff count as late or as leaving early.</summary>
+    public const string CanManageAttendanceSettings = "CanManageAttendanceSettings";
     public const string CanViewShiftScheduleReportUpload = "CanViewShiftScheduleReportUpload";
     public const string CanSubmitShiftScheduleReportUpload = "CanSubmitShiftScheduleReportUpload";
     public const string CanViewOvertimeManagement = "CanViewOvertimeManagement";
@@ -6459,6 +6479,10 @@ public static class PermissionUtils
             PermissionSubmodules.EmployeeManagement,
             PermissionKeys.CanViewEmployeePrivateDetails
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanViewEmployeeBankDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanEditEmployeeBankDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanViewEmployeeIdentityNumbers);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanEditEmployeeIdentityNumbers);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.DepartmentEmployeeExport,
@@ -6596,6 +6620,11 @@ public static class PermissionUtils
             PermissionSubmodules.AttendanceReportUpload,
             PermissionKeys.CanCancelAttendanceReportUpload
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanViewAttendanceCorrections);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanWithdrawAttendanceCorrection);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceSettings, PermissionKeys.CanViewAttendanceSettings);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceSettings, PermissionKeys.CanManageAttendanceSettings);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.ShiftScheduleReportUpload,
