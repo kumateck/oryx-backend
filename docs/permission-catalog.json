@@ -12664,6 +12664,83 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanViewEhsRegulations",
+    "name": "Can View Ehs Regulations",
+    "description": "Allows the user to  view ehs regulations."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanCreateEhsRegulation",
+    "name": "Can Create Ehs Regulation",
+    "description": "Allows the user to  create ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanEditEhsRegulation",
+    "name": "Can Edit Ehs Regulation",
+    "description": "Allows the user to  edit ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanDeleteEhsRegulation",
+    "name": "Can Delete Ehs Regulation",
+    "description": "Allows the user to  delete ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanAssessEhsRegulation",
+    "name": "Can Assess Ehs Regulation",
+    "description": "Allows the user to  assess ehs regulation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanViewEhsLicences",
+    "name": "Can View Ehs Licences",
+    "description": "Allows the user to  view ehs licences."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanCreateEhsLicence",
+    "name": "Can Create Ehs Licence",
+    "description": "Allows the user to  create ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanEditEhsLicence",
+    "name": "Can Edit Ehs Licence",
+    "description": "Allows the user to  edit ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanDeleteEhsLicence",
+    "name": "Can Delete Ehs Licence",
+    "description": "Allows the user to  delete ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanRenewEhsLicence",
+    "name": "Can Renew Ehs Licence",
+    "description": "Allows the user to  renew ehs licence."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Compliance",
+    "key": "CanWithdrawEhsLicenceTerm",
+    "name": "Can Withdraw Ehs Licence Term",
+    "description": "Allows the user to  withdraw ehs licence term."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Findings",
     "key": "CanCreateEhsFinding",
     "name": "Can Create Ehs Finding",

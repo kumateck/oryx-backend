@@ -58,7 +58,7 @@ internal sealed class EhsAccess
         || inspection.Kind == EhsInspectionKind.Audit && await db.EhsAuditMembers.AnyAsync(item => item.Audit.InspectionId == inspection.Id && item.UserId == Actor);
 
     internal async Task<bool> Sees(EhsAction action) => action.ResponsibleId == Actor || Holds(PermissionKeys.CanViewAllEhsActions)
-        || Holds(PermissionKeys.CanViewTeamEhsActions) && await InTeam(action.ResponsibleId) || await SeesAllOfParent(action.Report, action.Inspection);
+        || Holds(PermissionKeys.CanViewTeamEhsActions) && await InTeam(action.ResponsibleId) || await EhsRecord.Of(action).SeenBy(this);
 
     internal async Task<bool> SeesAllOfParent(EhsReport report, EhsInspection inspection) =>
         report is not null ? await SeesAllOf(report) : inspection is not null && await SeesAllOf(inspection);

@@ -243,6 +243,9 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsActions>();
         services.AddScoped<APP.Services.Ehs.EhsActionViews>();
         services.AddScoped<APP.Services.Ehs.EhsChecklists>();
+        services.AddScoped<APP.Services.Ehs.EhsRegulations>();
+        services.AddScoped<APP.Services.Ehs.EhsLicences>();
+        services.AddScoped<APP.Services.Ehs.EhsComplianceViews>();
         services.AddScoped<APP.Services.Ehs.EhsInspections>();
         services.AddScoped<APP.Services.Ehs.EhsInspectionViews>();
         services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();

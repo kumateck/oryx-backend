@@ -70,4 +70,6 @@ public enum NotificationType
     EhsAuditAssigned = 208,
     EhsAuditReturned = 209,
     EhsAuditDue = 210,
+    EhsLicenceEnding = 211,
+    EhsRegulationCheckDue = 212,
 }
