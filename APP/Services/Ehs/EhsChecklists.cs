@@ -101,9 +101,11 @@ public sealed class EhsChecklists(ApplicationDbContext db)
         if (checklist is null) return NoChecklist;
         if (checklist.Version != version) return EhsWork.Changed;
         if (await Used(id)) return Error.Conflict("Ehs.ChecklistUsed", "Inspections were made from this checklist. Switch it off instead.");
-        Note(checklist, "Checklist deleted", checklist.Name, null);
         db.EhsChecklistQuestions.RemoveRange(checklist.Questions);
         db.EhsChecklists.Remove(checklist);
+        await db.SaveChangesAsync();
+        // Afterwards, because removing a record takes it out of the new lines that name it.
+        Note(checklist, "Checklist deleted", checklist.Name, null);
         await db.SaveChangesAsync();
         return id;
     });

@@ -275,8 +275,8 @@ public sealed class EhsInspectionTests
         Assert.Equal("Ehs.File", Code(await ehs.Files(stranger).Open(signed, stranger)));
         Assert.True((await ehs.Files(officer).Open(signed, officer)).IsSuccess);
         await using (var db = ehs.Db()) { (await db.EhsInspections.SingleAsync(item => item.Id == id)).InspectorId = next; await db.SaveChangesAsync(); }
-        // The answers go to the new inspector with the inspection.
-        Assert.Equal("Ehs.File", Code(await ehs.Files(worker).Remove(signed, worker)));
+        // The answers go to the new inspector with the inspection, and the one before no longer reaches it.
+        Assert.Equal("Ehs.Record", Code(await ehs.Files(worker).Remove(signed, worker)));
         Assert.Equal("", Code(await ehs.Files(next).Remove(signed, next)));
         Assert.Equal("", Code(await Add(next, questions[0].Id)));
         Assert.Equal("", Code(await ehs.Inspections(next).Submit(id, new(), next)));

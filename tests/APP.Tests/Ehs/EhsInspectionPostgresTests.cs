@@ -63,6 +63,19 @@ public sealed class EhsInspectionPostgresTests(EhsDatabase database) : IClassFix
     }
 
     [EhsPostgresFact]
+    public async Task A_deleted_checklist_keeps_its_history_and_frees_its_name()
+    {
+        var officer = await ehs.Person(Officer); var name = $"Name {Guid.NewGuid():N}";
+        SaveEhsChecklistRequest Form() => new() { Name = name, Active = true, Questions = [new() { Text = "Clean?", Type = EhsQuestionType.Compliance }] };
+        var id = Good(await ehs.Checklists(officer).Add(Form(), officer));
+        Good(await ehs.Checklists(officer).Remove(id, 0, officer));
+        await using var db = database.Open();
+        Assert.False(await db.EhsChecklists.AnyAsync(item => item.Id == id)); Assert.False(await db.EhsChecklistQuestions.AnyAsync(item => item.ChecklistId == id));
+        Assert.Equal(1, await db.EhsHistory.CountAsync(item => item.ChecklistId == id && item.Change == "Checklist deleted"));
+        Good(await ehs.Checklists(officer).Add(Form(), officer));
+    }
+
+    [EhsPostgresFact]
     public async Task The_same_checklist_name_at_once_makes_one()
     {
         var officer = await ehs.Person(Officer); var name = $"Name {Guid.NewGuid():N}";
@@ -74,7 +87,7 @@ public sealed class EhsInspectionPostgresTests(EhsDatabase database) : IClassFix
     [EhsPostgresFact]
     public async Task A_reminder_is_sent_once_when_two_servers_run_at_once()
     {
-        var worker = await ehs.Person(); var id = await ehs.Inspection(worker, days: 1);
+        var worker = await ehs.Person(); var id = await ehs.Inspection(worker, days: -1);
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => ehs.Reminders().RemindInspections(DateTime.UtcNow)));
         await using var db = database.Open();
         Assert.Equal(1, await db.Set<AlertDispatchRequest>().CountAsync(item => item.RelatedEntityId == id && item.Type == NotificationType.EhsInspectionDue));
