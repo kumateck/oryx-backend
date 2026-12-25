@@ -18,7 +18,9 @@
     "Payroll comes in as totals. What is owed to staff and to each body is kept until it is paid, and no account holds the pay of one person.",
     "Dealings with group companies have their own accounts. Only a dealing both companies agreed moves what they owe each other. A company without a group never uses them.",
     "Loans, import finance, accepted bills and deposits are kept for each loan or credit at the amount they were recorded at. Loans are split at each month end into what is due within a year and later. Interest is a financing cost; fees that belong to a loan are spread over it.",
-    "A rebate from a supplier lowers the cost of the goods it was given for, wherever they are now. It is not income. What the supplier gives less than was claimed goes back to the same goods."
+    "A rebate from a supplier lowers the cost of the goods it was given for, wherever they are now. It is not income. What the supplier gives less than was claimed goes back to the same goods.",
+    "Daily work can feed these books. Goods found again after a count take back part of the loss, a credit note lowers sales, and a purchase cost taken back leaves the goods it was given to.",
+    "What is expected to be lost on customers is kept apart from what they owe, and set once a month to the amount another person approved. A write-off uses it. It leaves output tax as it is until the accountant confirms the rule."
   ],
   "sources": [
     "ORYX working default WD05, for the company's accountant to confirm",
@@ -74,6 +76,13 @@
       "name": "Customers",
       "type": "Asset",
       "role": "Customers",
+      "group": "CurrentAssets"
+    },
+    {
+      "number": "1105",
+      "name": "Expected losses on customers",
+      "type": "Asset",
+      "role": "ExpectedLossAllowance",
       "group": "CurrentAssets"
     },
     {
@@ -533,6 +542,14 @@
       "number": "6600",
       "name": "Expected losses on customer balances",
       "type": "Expense",
+      "role": "ExpectedLosses",
+      "group": "OperatingExpenses"
+    },
+    {
+      "number": "6610",
+      "name": "Written-off debts that customers paid",
+      "type": "Expense",
+      "role": "RecoveredLosses",
       "group": "OperatingExpenses"
     }
   ],
@@ -2331,6 +2348,132 @@
           "side": "Credit",
           "role": "SupplierRebateClaims",
           "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "StockFound",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "finishedStock"
+        },
+        {
+          "side": "Credit",
+          "role": "QualityLoss",
+          "amount": "finishedStock"
+        }
+      ]
+    },
+    {
+      "type": "CustomerCredited",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Revenue",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Customers",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "CustomerCreditCancelled",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Customers",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "Revenue",
+          "amount": "value"
+        }
+      ]
+    },
+    {
+      "type": "PurchaseCostWithdrawn",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "FinishedStock",
+          "amount": "value"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "value"
+        },
+        {
+          "side": "Debit",
+          "role": "CostOfSales",
+          "amount": "sold"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "sold"
+        },
+        {
+          "side": "Debit",
+          "role": "QualityLoss",
+          "amount": "lost"
+        },
+        {
+          "side": "Credit",
+          "role": "OtherCreditors",
+          "amount": "lost"
+        }
+      ]
+    },
+    {
+      "type": "ExpectedLossSet",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "ExpectedLosses",
+          "amount": "loss"
+        },
+        {
+          "side": "Credit",
+          "role": "ExpectedLossAllowance",
+          "amount": "loss"
+        }
+      ]
+    },
+    {
+      "type": "CustomerWrittenOff",
+      "difference": "ExchangeDifference",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "ExpectedLossAllowance",
+          "amount": "writtenOff"
+        },
+        {
+          "side": "Credit",
+          "role": "Customers",
+          "amount": "writtenOff"
+        }
+      ]
+    },
+    {
+      "type": "WriteOffRecovered",
+      "lines": [
+        {
+          "side": "Debit",
+          "role": "Customers",
+          "amount": "recovered"
+        },
+        {
+          "side": "Credit",
+          "role": "RecoveredLosses",
+          "amount": "recovered"
         }
       ]
     }
