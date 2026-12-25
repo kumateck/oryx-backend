@@ -103,8 +103,19 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         var access = await EhsAccess.For(db, actor);
         var report = await db.EhsReports.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
         if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
-        return await db.EhsHistory.AsNoTracking().Where(item => item.ReportId == id && (access.SeesInjuries || !item.Private)).OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Change)
-            .Select(item => new EhsHistoryDto { Id = item.Id, Change = item.Change, OldValue = item.OldValue, NewValue = item.NewValue, Reason = item.Reason, By = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, At = item.CreatedAt }).ToListAsync();
+        return await Lines(db, db.EhsHistory.Where(item => item.ReportId == id && (access.SeesInjuries || !item.Private)));
+    }
+
+    /// <summary>History lines, the newest first, each with the finding or action it is about. A person's name is never looked up here.</summary>
+    internal static async Task<List<EhsHistoryDto>> Lines(ApplicationDbContext db, IQueryable<EhsHistory> history)
+    {
+        var lines = await history.AsNoTracking().OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Change)
+            .Select(item => new { item.PartId, Line = new EhsHistoryDto { Id = item.Id, Change = item.Change, OldValue = item.OldValue, NewValue = item.NewValue, Reason = item.Reason, By = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, At = item.CreatedAt } }).ToListAsync();
+        var parts = lines.Select(item => item.PartId).OfType<Guid>().Distinct().ToList();
+        var names = await db.EhsActions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Number }).ToDictionaryAsync(item => item.Id, item => item.Number);
+        foreach (var finding in await db.EhsFindings.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Title }).ToListAsync()) names[finding.Id] = finding.Title;
+        foreach (var item in lines) if (item.PartId is { } part) item.Line.Part = names.GetValueOrDefault(part);
+        return lines.Select(item => item.Line).ToList();
     }
 
     /// <summary>
@@ -136,6 +147,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
             Sites = await db.Sites.AsNoTracking().OrderBy(item => item.Name).Select(item => new EhsChoiceDto { Id = item.Id, Name = item.Name }).ToListAsync(),
             Departments = await db.Departments.AsNoTracking().OrderBy(item => item.Name).Select(item => new EhsChoiceDto { Id = item.Id, Name = item.Name }).ToListAsync(),
             IncidentTypes = Of(EhsListKind.IncidentType), ObservationTypes = Of(EhsListKind.ObservationType), Severities = Of(EhsListKind.Severity), InjuryTypes = Of(EhsListKind.InjuryType),
+            FindingTypes = Of(EhsListKind.FindingType), CauseTypes = Of(EhsListKind.CauseType), EffectTypes = Of(EhsListKind.EffectType),
         };
     }
 
@@ -143,7 +155,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     public async Task<Result<List<EhsPersonChoiceDto>>> People() => await db.Employees.AsNoTracking().Where(item => item.Status == EmployeeStatus.Active)
         .OrderBy(item => item.FirstName).ThenBy(item => item.LastName).Select(item => new EhsPersonChoiceDto { Id = item.Id, Name = item.FirstName + " " + item.LastName, Department = item.Department.Name }).ToListAsync();
 
-    private static Task<List<EhsReportFileDto>> Files(IQueryable<EhsFile> files) => files.AsNoTracking().OrderBy(item => item.CreatedAt).Select(item => new EhsReportFileDto
+    internal static Task<List<EhsReportFileDto>> Files(IQueryable<EhsFile> files) => files.AsNoTracking().OrderBy(item => item.CreatedAt).Select(item => new EhsReportFileDto
     {
         Id = item.Id, Name = item.Name, ContentType = item.ContentType, Size = item.Size, ShowsInjury = item.ShowsInjury, AddedBy = item.CreatedBy.FirstName + " " + item.CreatedBy.LastName, AddedAt = item.CreatedAt,
     }).ToListAsync();

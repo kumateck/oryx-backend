@@ -27,6 +27,11 @@ public class NotificationUtils
             NotificationType.RndWorkAnswered,
             NotificationType.ProductAtrNeeded,
             NotificationType.StaffAdvanceDue,
+            NotificationType.EhsIncidentReported,
+            NotificationType.EhsObservationReported,
+            NotificationType.EhsActionAssigned,
+            NotificationType.EhsActionReturned,
+            NotificationType.EhsActionDue,
             NotificationType.AuditLogEvent,
             NotificationType.BmrBprRequested,
             NotificationType.BmrBprApproved

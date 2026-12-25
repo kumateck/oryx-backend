@@ -74,7 +74,8 @@ public class EhsController(EhsSetup setup, EhsFiles files) : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IResult> AddEhsFile(EhsFileOwner owner, Guid recordId, IFormFile file, [FromQuery] bool showsInjury = false) => Answer(await files.Add(owner, recordId, file, showsInjury, Actor));
+    public async Task<IResult> AddEhsFile(EhsFileOwner owner, Guid recordId, IFormFile file, [FromQuery] bool showsInjury = false, [FromQuery] Guid? commentId = null) =>
+        Answer(await files.Add(owner, recordId, file, showsInjury, Actor, commentId));
 
     /// <summary>Opens a file for somebody who may see its record. A photo of an injury also needs the injury details permission.</summary>
     [HttpGet("files/{id:guid}")]

@@ -230,6 +230,9 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsFiles>();
         services.AddScoped<APP.Services.Ehs.EhsReports>();
         services.AddScoped<APP.Services.Ehs.EhsReportViews>();
+        services.AddScoped<APP.Services.Ehs.EhsFindings>();
+        services.AddScoped<APP.Services.Ehs.EhsActions>();
+        services.AddScoped<APP.Services.Ehs.EhsActionViews>();
         services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();
         services.AddScoped<ICompanyWorkingDaysRepository, CompanyWorkingDaysRepository>();
         services.AddScoped<IHolidayRepository, HolidayRepository>();
@@ -398,6 +401,8 @@ public static class DependencyInjection
         services.AddHostedService<MaterialRetestScanBackgroundService>();
         services.AddScoped<APP.Services.Hr.HrDailyJobs>();
         services.AddHostedService<HrDailyJobsService>();
+        services.AddScoped<APP.Services.Ehs.EhsReminders>();
+        services.AddHostedService<EhsRemindersService>();
         services.AddHostedService<WaterStockMaintenanceService>();
 
         // Milestone 6 — the daily QC monitoring due-date scan. A plain BackgroundService on a

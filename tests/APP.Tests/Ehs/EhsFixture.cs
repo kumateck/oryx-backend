@@ -38,6 +38,10 @@ internal sealed class EhsFixture
     internal EhsFiles Files(Guid person) => new(Db(person), storage);
     internal EhsReports Reports(Guid person) => new(Db(person));
     internal EhsReportViews Views(Guid person) => new(Db(person));
+    internal EhsFindings Findings(Guid person) => new(Db(person));
+    internal EhsActions Actions(Guid person) => new(Db(person));
+    internal EhsActionViews ActionViews(Guid person) => new(Db(person));
+    internal EhsReminders Reminders() => new(Db());
 
     internal async Task<Guid> Person(params string[] keys)
     {
