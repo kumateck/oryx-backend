@@ -153,6 +153,18 @@ public sealed partial class LandedCostService
         };
     }
 
+    /// <summary>What a unit of each of these batches costs now, or why it has no cost.</summary>
+    public async Task<Dictionary<Guid, MaterialBatchCostDto>> BatchCosts(IReadOnlyCollection<Guid> batchIds)
+    {
+        var rows = await db.MaterialBatches.IgnoreQueryFilters().IgnoreAutoIncludes().AsNoTracking().Where(batch => batchIds.Contains(batch.Id)).Select(batch => new BatchRow
+        {
+            Id = batch.Id, BatchNumber = batch.BatchNumber, MaterialId = batch.MaterialId, MaterialName = batch.Material.Name, MaterialCode = batch.Material.Code,
+            DateReceived = batch.DateReceived, ChecklistId = batch.ChecklistId,
+        }).ToListAsync();
+        var costs = await Costed(rows);
+        return rows.ToDictionary(row => row.Id, row => Cost(row, row.InvoiceId is { } invoice ? costs.GetValueOrDefault(invoice) : null));
+    }
+
     /// <summary>Links the batches to their supplier invoices and reads the costs posted for those invoices, by invoice.</summary>
     private async Task<Dictionary<Guid, LandedCost>> Costed(List<BatchRow> data)
     {
