@@ -95,6 +95,8 @@ numbers again. Its budgets and held money go too. Accounts, cost centres, rules,
 | Payroll setup | A pay item or department goes to a use without an account, or to a closed account | No pay items or departments yet |
 | Payroll debts | | A debt is past its day, or a posted ORYX run was cancelled |
 | Budget | | No budget is approved for this year. A budget is optional |
+| Interest of loans | | A running loan has no interest in the books up to the last month end. Shown once there is a loan |
+| Repayments and papers | | Something for a bank is past its day. Shown once there is a loan, credit or guarantee |
 
 ## Entries
 
@@ -593,6 +595,44 @@ A practice group can be removed. Its companies can be reset only after that.
 
 Not covered: associates and joint ventures, taking a sold company back, deferred tax on the profit left in stock, books of an official group, and a company outside ORYX that sends its figures in a file.
 
+## Loans and trade credit
+
+A **funding** (`FinanceFundings`) is one promise with one bank: a loan, a trade loan that pays a credit, a letter of credit, a collection of papers
+or a guarantee. A **facility** is the limit it may take room from. Terms (amount, end, rate, repayment dates) are versions with a first day; the
+version that counted on a day stays readable. For letters of credit and guarantees a new version counts only from the day the bank confirmed it.
+
+Only money and promises that are owed make entries. An approved loan, a letter of credit that was issued and a guarantee are **not** in the accounts.
+
+| Step | Fact | What it does |
+| --- | --- | --- |
+| Loan drawn | `LoanDrawn` | Bank or supplier against the loan; the fee the bank kept is a cost or is spread over the loan |
+| Interest and fee of the days up to a date | `LoanInterestAccrued` | One entry for each month; the days are recorded on the step |
+| Repaid | `LoanRepaid` | Principal, interest and charges against the bank |
+| Due within a year | `LoanSplitByDueDate` | Moves between the two loan accounts at the month end |
+| Fee of a bank | `BankFeeCharged` | A cost, a fee to spread, or a cost of the import |
+| Deposit paid or returned | `MarginMoved` | Own money the bank holds |
+| Papers accepted | `ImportBillAccepted` | The supplier's bill becomes a bill owed to the bank; papers paid at once skip this |
+| Papers paid | `ImportBillPaid` | From the bank account, the deposit, a trade loan, or all three |
+| Guarantee called | `GuaranteeCalled` | What the company must claim back |
+
+- **Money needs a second person, always.** What the bank took (repayment, fee, deposit, papers, a called guarantee) is a `FinanceFundingPayment` that
+  another person approves; approving checks everything again and posts it. A drawing, a returned deposit and interest post at once: nothing leaves the company.
+- **One advice counts once.** The same bank reference is refused for the same kind of step on the same loan. The same request gives the same record.
+- **Interest** is worked out for each day at the rate and the principal of that day, on 360, 365 or the real days of the year. The first day counts and
+  the day of repayment does not. The step keeps its first and last day, and neither the service nor the database lets a day be in the books twice.
+  The bank's advice decides what is paid; the difference is a cost of the day, and one above the company's limit must be confirmed.
+- **Other currencies.** Each loan and credit keeps its own value in the ledger currency. Repaying takes that value out and the difference goes to exchange
+  gains and losses. Month close values what is left through `IFinanceMoneyAccounts`; there is no second revaluation here.
+- **Undoing** is the ordinary reversal of the entry, newest first for each loan. It gives back the balance, the papers and the interest days.
+- **Purchase orders** linked to a letter of credit are compared with the terms (total, currency, supplier, delivery date). ORYX lists what changed and
+  asks for an amendment; it changes neither the order nor the credit.
+- **Promises to banks** (`FinanceCovenants`) are worked out from the posted entries on their test date, by kind of account. The bank's own definition
+  may differ, so a person confirms each test and says why a missed one is acceptable.
+- **Agreement.** `funding-proof` compares, for each account and any day, what the loans and credits add up to with the ledger. Entries made by hand are shown apart.
+- **Month close** gets three checks: no payment waits for approval (order 62), interest is booked to the last day (64), and the register agrees (105).
+- `FinanceFundingSettings` holds per company, with a second person: days ahead for the list of what is due (30), and how far the bank's interest (10%)
+  and rate (5%) may differ before a person must confirm.
+
 ## What the database enforces
 
 - An approved tax code, return, payment and income tax calculation never change, and another person must approve them. A tax line equals its entry line, and only its proof can be added, once. A month whose return is approved takes no more tax of that return.
@@ -605,6 +645,8 @@ more than an item holds on any day, never changes, and is undone only by its exa
 SQLSTATE `FL001`; the service returns it as a conflict. A database owner can still disable triggers, so production access must stay limited.
 `FinanceSettingSchema` adds: changes of settings are never edited or removed, a decided one is final, and nobody approves their own. The rules that compare two people ask `finance_ledger_second_person` first.
 `FinanceCostCentreSchema` adds: a cost centre keeps its code, belongs to the company of the entry, and a reversal keeps it. `FinanceBudgetSchema` adds: a decided budget and its lines never change, its approver did not prepare it, held money is only added to, and a
+`FinanceFundingSchema` adds: funding steps and moves never change and belong to a posted entry that carries their amounts; what is owed never goes below zero on any day;
+an interest day is booked once; terms, limits, payments and settings never change after the decision and need a second person.
 budget rule is decided once by another person.
 
 ## Permissions
@@ -659,6 +701,12 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Group Dealings | `CanViewFinanceGroupDealings`, `CanCreateFinanceGroupDealing`, `CanApproveFinanceGroupDealing`, `CanAcceptFinanceGroupDealing`, `CanDisputeFinanceGroupDealing`, `CanWithdrawFinanceGroupDealing`, `CanRequestFinanceGroupDealingCancellation`, `CanAcceptFinanceGroupDealingCancellation`, `CanViewFinanceGroupBalances` |
 | Ledger Group Entries | `CanViewFinanceGroupEntries`, `CanCreateFinanceGroupEntry`, `CanApproveFinanceGroupEntry`, `CanRejectFinanceGroupEntry` |
 | Ledger Group Statements | `CanViewFinanceGroupStatements`, `CanPrepareFinanceGroupReport`, `CanPublishFinanceGroupReport`, `CanRejectFinanceGroupReport`, `CanExportFinanceGroupStatements` |
+| Ledger Bank Facilities | `CanViewFinanceFacilities`, `CanCreateFinanceFacility`, `CanEditFinanceFacilityLimit`, `CanApproveFinanceFacilityLimit`, `CanRejectFinanceFacilityLimit`, `CanCloseFinanceFacility` |
+| Ledger Loans | `CanViewFinanceLoans`, `CanCreateFinanceLoan`, `CanApproveFinanceLoan`, `CanRejectFinanceLoan`, `CanEditFinanceLoanTerms`, `CanApproveFinanceLoanTerms`, `CanRejectFinanceLoanTerms`, `CanCloseFinanceLoan`, `CanRecordFinanceLoanDrawing`, `CanCreateFinanceLoanRepayment`, `CanPostFinanceLoanInterest` |
+| Ledger Trade Credit | `CanViewFinanceTradeCredits`, `CanCreateFinanceTradeCredit`, `CanApproveFinanceTradeCredit`, `CanRejectFinanceTradeCredit`, `CanEditFinanceTradeCreditTerms`, `CanApproveFinanceTradeCreditTerms`, `CanRejectFinanceTradeCreditTerms`, `CanCloseFinanceTradeCredit`, `CanRecordFinanceTradeCreditBankStep`, `CanReceiveFinanceTradeDocuments`, `CanAcceptFinanceTradeDocuments`, `CanAcceptFinanceTradeDocumentDifferences`, `CanRefuseFinanceTradeDocuments`, `CanCreateFinanceTradeDocumentPayment` |
+| Ledger Guarantees | `CanViewFinanceGuarantees`, `CanCreateFinanceGuarantee`, `CanApproveFinanceGuarantee`, `CanRejectFinanceGuarantee`, `CanEditFinanceGuaranteeTerms`, `CanApproveFinanceGuaranteeTerms`, `CanRejectFinanceGuaranteeTerms`, `CanCloseFinanceGuarantee`, `CanRecordFinanceGuaranteeBankStep`, `CanCreateFinanceGuaranteeCall` |
+| Ledger Funding Payments | `CanCreateFinanceBankFee`, `CanCreateFinanceMarginPayment`, `CanRecordFinanceMarginReturn`, `CanViewFinanceFundingPayments`, `CanApproveFinanceFundingPayment`, `CanRejectFinanceFundingPayment` |
+| Ledger Funding Control | `CanViewFinanceFundingDue`, `CanViewFinanceFundingProof`, `CanViewFinanceCovenants`, `CanCreateFinanceCovenant`, `CanConfirmFinanceCovenantTest`, `CanEndFinanceCovenant`, `CanViewFinanceFundingSettings`, `CanEditFinanceFundingSettings`, `CanApproveFinanceFundingSettings`, `CanRejectFinanceFundingSettings` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
 | Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
@@ -680,9 +728,9 @@ currencies run for four months, comparing the combined figures with sums taken s
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, the part of loans due within a year, statements to customers, reminders, credit limits,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, statements to customers, reminders, credit limits,
 items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
-loans and trade credit, rebates, groups of companies,
+rebates,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;
@@ -690,4 +738,5 @@ loans and trade credit, rebates, groups of companies,
 - assets: depreciation by finance account of a department, assets from purchase orders and supplier bills without typing them again, borrowing costs of a project, rent that follows an index (enter the new payments as a change), sale and leaseback, leases to others, and a tax book for a country without a file of tax classes;
 - budgets: buying assets, materials bought into stock, a budget in another currency, a budget worked out from planned batches, carrying open orders into the next year, purchase requests and orders calling the check;
 - a second person for documents of tax, the bank, expenses, assets and payroll is always needed; the switch in the settings covers the documents listed there;
+- loans: bills of exchange sold to a bank, interest capitalised into an asset;
 - reopening an account, and a history of account names (the activity log records each rename).

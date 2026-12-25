@@ -183,8 +183,8 @@ public abstract class FinanceCompanySetupRules
     {
         var id = await Company("pharmaceutical", Books.Dollar);
         var before = await Checks(id, Day);
-        // Without a bank account there is nothing to agree with a statement, and a company alone never hears of a group.
-        Assert.Equal(Enum.GetValues<FinanceCheckCode>().Where(code => code is not (FinanceCheckCode.BankReconciliation or FinanceCheckCode.GroupAccounts or FinanceCheckCode.GroupDealings)), before.Keys.Order());
+        // Without a bank account there is nothing to agree with a statement, and a company alone never hears of a group. Loans and guarantees are checked once there is one, in FinanceFundingTests.
+        Assert.Equal(Enum.GetValues<FinanceCheckCode>().Where(code => code is not (FinanceCheckCode.BankReconciliation or FinanceCheckCode.GroupAccounts or FinanceCheckCode.GroupDealings or FinanceCheckCode.LoanInterest or FinanceCheckCode.FundingDue)), before.Keys.Order());
         Assert.Equal([FinanceCheckCode.Details, FinanceCheckCode.Currencies], before.Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key).Order());
         Good(await Books.Begin(s => s.EditSettings(id, Wanted(0), Books.Maker)));
         Assert.Equal([FinanceCheckCode.Rates], (await Checks(id, Day)).Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key));

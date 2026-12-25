@@ -100,6 +100,9 @@ public enum FinanceEventType
     // Between companies of a group.
     GroupGoodsSold = 120, GroupGoodsBought = 121, GroupClaimMade = 122, GroupDebtTaken = 123, GroupMoneyReceived = 124, GroupMoneyPaid = 125, GroupSetOff = 126,
     GroupCompanyBought = 127, GroupCompanySold = 128,
+    // Loans and trade finance.
+    LoanDrawn = 90, LoanInterestAccrued = 91, LoanRepaid = 92, BankFeeCharged = 93, MarginMoved = 94, ImportBillPaid = 95, ImportBillAccepted = 96,
+    LoanSplitByDueDate = 98, GuaranteeCalled = 99,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

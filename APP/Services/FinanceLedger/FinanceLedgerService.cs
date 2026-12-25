@@ -224,6 +224,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (await FinanceStockLedger.ReversalRefused(db, id, date) is { } moved) return moved;
         if (await FinanceExpensePosting.ReversalRefused(db, id) is { } used) return used;
         if (await FinanceAssetLedger.ReversalRefused(db, id, date) is { } kept) return kept;
+        if (await FinanceFundingLedger.ReversalRefused(db, id, date) is { } lent) return lent;
         var period = await OpenPeriod(companyId, date);
         if (period.IsFailure) return period.Error;
         var entry = Prepare(companyId, requestId, date, period.Value.Id, reason, actor);
@@ -274,6 +275,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (entry.ReversesEntryId is { } undone && await FinanceStockLedger.ReversalRefused(db, undone, entry.Date) is { } moved) return moved;
         if (entry.ReversesEntryId is { } expense && await FinanceExpensePosting.ReversalRefused(db, expense) is { } used) return used;
         if (entry.ReversesEntryId is { } taken && await FinanceAssetLedger.ReversalRefused(db, taken, entry.Date) is { } kept) return kept;
+        if (entry.ReversesEntryId is { } funded && await FinanceFundingLedger.ReversalRefused(db, funded, entry.Date) is { } lent) return lent;
         return await PostApproved(entry, actor);
     }
 
@@ -287,6 +289,7 @@ public sealed class FinanceLedgerService(ApplicationDbContext db)
         if (entry.ReversesEntryId is not null && await FinanceStockLedger.Reverse(db, company, entry) is { } misfit) return misfit;
         if (entry.ReversesEntryId is not null && await FinanceExpensePosting.Reverse(db, entry) is { } wrong) return wrong;
         if (entry.ReversesEntryId is not null && await FinanceAssetLedger.Reverse(db, entry) is { } uneven) return uneven;
+        if (entry.ReversesEntryId is not null) await FinanceFundingLedger.Reverse(db, entry, actor);
         return entry.Id;
     }
 

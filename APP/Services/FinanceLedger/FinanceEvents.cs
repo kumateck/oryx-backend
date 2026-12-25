@@ -78,7 +78,8 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
 
     /// <summary>Posts one fact. The caller holds the company's lock.</summary>
     /// <param name="withMoves">The caller saves what the fact did to assets or leases with the entry.</param>
-    internal async Task<Result<bool>> Post(Guid companyId, Guid id, bool withMoves = false)
+    /// <param name="valued">The amounts of the fact, some with the ledger value a loan or credit is recorded at.</param>
+    internal async Task<Result<bool>> Post(Guid companyId, Guid id, bool withMoves = false, IEnumerable<FinanceEventAmount> valued = null)
     {
         var fact = await db.FinanceEvents.SingleOrDefaultAsync(item => item.Id == id);
         // Another worker may have posted it, or a reset removed it, while this one waited for the lock.
@@ -92,7 +93,7 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             .Where(item => item.CompanyId == companyId && item.Type == fact.Type && item.Status == FinanceDecision.Approved && item.FromDate <= fact.Date)
             .OrderByDescending(item => item.FromDate).ThenByDescending(item => item.Version).FirstOrDefaultAsync();
         if (rule is null) return Error.Conflict("FinanceLedger.Rule", $"There is no approved posting rule for {what} on {fact.Date:d MMMM yyyy}.");
-        var amounts = fact.Amounts.Where(item => item.Amount != 0).Select(item => item.Recorded is not { } recorded ? item
+        var amounts = (valued ?? fact.Amounts).Where(item => item.Amount != 0).Select(item => item.Recorded is not { } recorded ? item
             : new FinanceCostedAmount { Name = item.Name, CurrencyId = item.CurrencyId, Amount = item.Amount, Ledger = recorded, RateId = item.RecordedRateId }).ToList();
         var company = await db.FinanceCompanies.AsNoTracking().SingleAsync(item => item.Id == companyId);
         List<FinanceStockMove> moves = [];

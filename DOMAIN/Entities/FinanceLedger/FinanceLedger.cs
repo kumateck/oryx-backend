@@ -101,6 +101,8 @@ public class FinanceAccount
     public FinanceAccountRole? Register { get; set; }
     /// <summary>Which balance with group companies the account holds: investments, owed by them or owed to them. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Internal { get; set; }
+    /// <summary>Which balance of loans and trade finance the account holds. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Funding { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -139,6 +141,9 @@ public enum FinanceAccountRole
     LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
     // Between companies of a group.
     GroupInvestments = 90, OwedByGroup = 91, OwedToGroup = 92, GroupIncome = 93, GroupCosts = 94,
+    // Loans and trade finance.
+    LoansAfterYear = 65, LoansWithinYear = 66, InterestPayable = 67, LoanCosts = 68, LoanFeesToSpread = 69, BankFees = 70, MarginDeposits = 71,
+    AcceptedBills = 72, ImportFinance = 73, GuaranteesCalled = 74,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

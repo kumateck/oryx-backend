@@ -82,7 +82,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, match, batch, rate, closing, payment, receipt, bank statement, asset, lease, budget and fact of a practice company, with the names the facts brought, and opens
+    /// Removes every entry, match, batch, rate, closing, payment, receipt, bank statement, asset, lease, budget, facility, loan, credit and fact of a practice company, with the names the facts brought, and opens
     /// its months again. Accounts, cost centres, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
@@ -121,6 +121,19 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinanceCommitments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBudgetLines.Where(item => item.Budget.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceBudgets.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCovenantTests.Where(item => item.Covenant.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCovenants.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingPayments.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingSteps.Where(item => item.CompanyId == companyId && item.UndoesStepId != null).ExecuteDeleteAsync();
+            await db.FinanceFundingSteps.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingDocuments.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingOrders.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundingTerms.Where(item => item.Funding.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFundings.Where(item => item.CompanyId == companyId && item.PaysId != null).ExecuteDeleteAsync();
+            await db.FinanceFundings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFacilityLimits.Where(item => item.Facility.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceFacilities.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStockMoves.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceLots.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceProductionRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
