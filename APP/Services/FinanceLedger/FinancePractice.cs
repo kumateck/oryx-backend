@@ -125,6 +125,16 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.CorrectsId != null).ExecuteDeleteAsync();
             await db.FinancePayrolls.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStaffProvisions.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            // Limits of names a person added stay, like those names. The rule for holds, the loss rates and the reminder texts are setup.
+            await db.FinanceWriteOffRecoveries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceWriteOffs.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceLossRuns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceDisputes.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceReminders.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCollectionNotes.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditChecks.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditReleases.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditLimits.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();

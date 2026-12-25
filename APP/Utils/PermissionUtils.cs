@@ -1725,6 +1725,88 @@ public static class PermissionKeys
     public const string CanRejectFinanceStaffProvision = "CanRejectFinanceStaffProvision";
     /// <summary>Compare the actual cost of production labour with the approved rates.</summary>
     public const string CanViewFinanceLabourCost = "CanViewFinanceLabourCost";
+    /// <summary>See credit limits, what customers owe in total, and customers on hold.</summary>
+    public const string CanViewFinanceCredit = "CanViewFinanceCredit";
+    /// <summary>Ask for a new credit limit of a customer.</summary>
+    public const string CanCreateFinanceCreditLimit = "CanCreateFinanceCreditLimit";
+    /// <summary>Approve a credit limit another person asked for.</summary>
+    public const string CanApproveFinanceCreditLimit = "CanApproveFinanceCreditLimit";
+    /// <summary>Reject a credit limit.</summary>
+    public const string CanRejectFinanceCreditLimit = "CanRejectFinanceCreditLimit";
+    /// <summary>See when customers are on hold and what that does to deliveries.</summary>
+    public const string CanViewFinanceCreditRule = "CanViewFinanceCreditRule";
+    /// <summary>Ask for a change of when customers are on hold.</summary>
+    public const string CanEditFinanceCreditRule = "CanEditFinanceCreditRule";
+    /// <summary>Approve a change of when customers are on hold.</summary>
+    public const string CanApproveFinanceCreditRule = "CanApproveFinanceCreditRule";
+    /// <summary>Reject a change of when customers are on hold.</summary>
+    public const string CanRejectFinanceCreditRule = "CanRejectFinanceCreditRule";
+    /// <summary>Ask to let goods leave for a customer on hold.</summary>
+    public const string CanCreateFinanceCreditRelease = "CanCreateFinanceCreditRelease";
+    /// <summary>Approve that goods leave for a customer on hold.</summary>
+    public const string CanApproveFinanceCreditRelease = "CanApproveFinanceCreditRelease";
+    /// <summary>Reject a release of a customer on hold.</summary>
+    public const string CanRejectFinanceCreditRelease = "CanRejectFinanceCreditRelease";
+    /// <summary>End a release before its last day.</summary>
+    public const string CanEndFinanceCreditRelease = "CanEndFinanceCreditRelease";
+    /// <summary>See before dispatch whether the customer of a delivery is on hold. It shows no amounts.</summary>
+    public const string CanViewFinanceDeliveryCredit = "CanViewFinanceDeliveryCredit";
+    /// <summary>See whom to remind, reminders, notes and promises to pay.</summary>
+    public const string CanViewFinanceCollections = "CanViewFinanceCollections";
+    /// <summary>Write down what was said with a customer.</summary>
+    public const string CanCreateFinanceCollectionNote = "CanCreateFinanceCollectionNote";
+    /// <summary>Record a promise to pay.</summary>
+    public const string CanCreateFinancePromise = "CanCreateFinancePromise";
+    /// <summary>Cancel a promise to pay.</summary>
+    public const string CanCancelFinancePromise = "CanCancelFinancePromise";
+    /// <summary>Change the levels and texts of reminders.</summary>
+    public const string CanEditFinanceReminderLevels = "CanEditFinanceReminderLevels";
+    /// <summary>Prepare a reminder for a customer.</summary>
+    public const string CanCreateFinanceReminder = "CanCreateFinanceReminder";
+    /// <summary>Say that a prepared reminder was sent.</summary>
+    public const string CanConfirmFinanceReminder = "CanConfirmFinanceReminder";
+    /// <summary>Cancel a prepared reminder.</summary>
+    public const string CanCancelFinanceReminder = "CanCancelFinanceReminder";
+    /// <summary>See the statement of a customer.</summary>
+    public const string CanViewFinanceCustomerStatement = "CanViewFinanceCustomerStatement";
+    /// <summary>Print or download the statement of a customer.</summary>
+    public const string CanExportFinanceCustomerStatement = "CanExportFinanceCustomerStatement";
+    /// <summary>See invoices that customers do not agree with.</summary>
+    public const string CanViewFinanceDisputes = "CanViewFinanceDisputes";
+    /// <summary>Record that a customer does not agree with an invoice.</summary>
+    public const string CanCreateFinanceDispute = "CanCreateFinanceDispute";
+    /// <summary>Give a dispute to another person.</summary>
+    public const string CanAssignFinanceDispute = "CanAssignFinanceDispute";
+    /// <summary>Record how a dispute ended.</summary>
+    public const string CanSettleFinanceDispute = "CanSettleFinanceDispute";
+    /// <summary>See expected losses on customers and their rates.</summary>
+    public const string CanViewFinanceExpectedLosses = "CanViewFinanceExpectedLosses";
+    /// <summary>Ask for new rates of expected losses.</summary>
+    public const string CanEditFinanceLossRates = "CanEditFinanceLossRates";
+    /// <summary>Approve rates of expected losses.</summary>
+    public const string CanApproveFinanceLossRates = "CanApproveFinanceLossRates";
+    /// <summary>Reject rates of expected losses.</summary>
+    public const string CanRejectFinanceLossRates = "CanRejectFinanceLossRates";
+    /// <summary>Prepare the expected losses of a month.</summary>
+    public const string CanCreateFinanceExpectedLoss = "CanCreateFinanceExpectedLoss";
+    /// <summary>Approve the expected losses of a month, which posts them.</summary>
+    public const string CanApproveFinanceExpectedLoss = "CanApproveFinanceExpectedLoss";
+    /// <summary>Reject the expected losses of a month.</summary>
+    public const string CanRejectFinanceExpectedLoss = "CanRejectFinanceExpectedLoss";
+    /// <summary>See invoices that were written off and money that came back.</summary>
+    public const string CanViewFinanceWriteOffs = "CanViewFinanceWriteOffs";
+    /// <summary>Ask to write off an invoice.</summary>
+    public const string CanCreateFinanceWriteOff = "CanCreateFinanceWriteOff";
+    /// <summary>Approve a write-off, which posts it.</summary>
+    public const string CanApproveFinanceWriteOff = "CanApproveFinanceWriteOff";
+    /// <summary>Reject a write-off.</summary>
+    public const string CanRejectFinanceWriteOff = "CanRejectFinanceWriteOff";
+    /// <summary>Record that a customer pays after a write-off.</summary>
+    public const string CanCreateFinanceWriteOffRecovery = "CanCreateFinanceWriteOffRecovery";
+    /// <summary>Approve that a written-off debt comes back, which posts it.</summary>
+    public const string CanApproveFinanceWriteOffRecovery = "CanApproveFinanceWriteOffRecovery";
+    /// <summary>Reject that a written-off debt comes back.</summary>
+    public const string CanRejectFinanceWriteOffRecovery = "CanRejectFinanceWriteOffRecovery";
     /// <summary>Fill a practice company with the sample story.</summary>
     public const string CanLoadFinanceSampleData = "CanLoadFinanceSampleData";
     /// <summary>Remove every entry, rate and fact of a practice company.</summary>
@@ -3610,6 +3692,47 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanApproveFinanceStaffProvision);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanRejectFinanceStaffProvision);
         addPermission(PermissionModules.Finance, "Ledger Payroll", PermissionKeys.CanViewFinanceLabourCost);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanViewFinanceCredit);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanCreateFinanceCreditLimit);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanApproveFinanceCreditLimit);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanRejectFinanceCreditLimit);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanViewFinanceCreditRule);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanEditFinanceCreditRule);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanApproveFinanceCreditRule);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanRejectFinanceCreditRule);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanCreateFinanceCreditRelease);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanApproveFinanceCreditRelease);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanRejectFinanceCreditRelease);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanEndFinanceCreditRelease);
+        addPermission(PermissionModules.Finance, "Ledger Credit Limits", PermissionKeys.CanViewFinanceDeliveryCredit);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanViewFinanceCollections);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanCreateFinanceCollectionNote);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanCreateFinancePromise);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanCancelFinancePromise);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanEditFinanceReminderLevels);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanCreateFinanceReminder);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanConfirmFinanceReminder);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanCancelFinanceReminder);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanViewFinanceCustomerStatement);
+        addPermission(PermissionModules.Finance, "Ledger Collections", PermissionKeys.CanExportFinanceCustomerStatement);
+        addPermission(PermissionModules.Finance, "Ledger Disputes", PermissionKeys.CanViewFinanceDisputes);
+        addPermission(PermissionModules.Finance, "Ledger Disputes", PermissionKeys.CanCreateFinanceDispute);
+        addPermission(PermissionModules.Finance, "Ledger Disputes", PermissionKeys.CanAssignFinanceDispute);
+        addPermission(PermissionModules.Finance, "Ledger Disputes", PermissionKeys.CanSettleFinanceDispute);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanViewFinanceExpectedLosses);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanEditFinanceLossRates);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanApproveFinanceLossRates);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanRejectFinanceLossRates);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanCreateFinanceExpectedLoss);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanApproveFinanceExpectedLoss);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanRejectFinanceExpectedLoss);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanViewFinanceWriteOffs);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanCreateFinanceWriteOff);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanApproveFinanceWriteOff);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanRejectFinanceWriteOff);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanCreateFinanceWriteOffRecovery);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanApproveFinanceWriteOffRecovery);
+        addPermission(PermissionModules.Finance, "Ledger Customer Losses", PermissionKeys.CanRejectFinanceWriteOffRecovery);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanLoadFinanceSampleData);
         addPermission(PermissionModules.Finance, "Ledger Companies", PermissionKeys.CanResetFinancePracticeCompany);
         addPermission(PermissionModules.Finance, "Ledger Posting Rules", PermissionKeys.CanViewFinancePostingRules);

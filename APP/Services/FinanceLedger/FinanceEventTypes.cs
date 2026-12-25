@@ -39,6 +39,7 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LeasePaid] = ["debt", "rent", "rentFactory"], [FinanceEventType.LeaseChanged] = ["rightOfUseUp", "rightOfUseDown", "liabilityUp", "liabilityDown", "paid", "gain", "loss"],
         [FinanceEventType.PayrollApproved] = ["cost", .. PayrollDebts.Values], [FinanceEventType.PayrollDebtPaid] = ["settled", "paid"], [FinanceEventType.PayrollDebtDifference] = ["gain", "loss"],
         [FinanceEventType.StaffProvisionSet] = ["leave", "endOfService"],
+        [FinanceEventType.ExpectedLossSet] = ["loss"], [FinanceEventType.CustomerWrittenOff] = ["writtenOff"], [FinanceEventType.WriteOffRecovered] = ["recovered"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
     };
 

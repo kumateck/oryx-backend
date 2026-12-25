@@ -10,7 +10,7 @@ using SHARED;
 
 namespace APP.Services.FinishedGoods;
 
-public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.IRepository.IApprovalRepository approvals = null)
+public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.IRepository.IApprovalRepository approvals = null, APP.Services.FinanceLedger.IDeliveryCredit credit = null)
 {
     private Task<Result> Write(string key, Func<Task<Result>> action) => FinishedGoodsStock.Write(db, key, null, action);
     private async Task<Result> Save(string key)
@@ -136,7 +136,14 @@ public sealed partial class FinishedGoodsWorkflow(ApplicationDbContext db, APP.I
         return await Save(PermissionKeys.CanClearFinishedGoodsDispatch);
     });
 
-    public Task<Result> Dispatch(Guid id, DispatchFinishedGoodsRequest request) => Write(PermissionKeys.CanDispatchFinishedGoods, async () =>
+    public async Task<Result> Dispatch(Guid id, DispatchFinishedGoodsRequest request)
+    {
+        // Only a company that chose to stop deliveries of customers on hold can refuse here.
+        if (credit is not null && await credit.Refused(DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind.PackingList, id) is { } held) return held;
+        return await Leave(id, request);
+    }
+
+    private Task<Result> Leave(Guid id, DispatchFinishedGoodsRequest request) => Write(PermissionKeys.CanDispatchFinishedGoods, async () =>
     {
         var allocation = await Allocation(id); var problem = Ready(allocation); if (problem is not null) return problem;
         if (!allocation.LoadedAt.HasValue || !allocation.CommercialClearedAt.HasValue || !allocation.CostingConfirmedAt.HasValue)

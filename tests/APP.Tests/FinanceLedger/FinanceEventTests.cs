@@ -194,7 +194,7 @@ public abstract class FinanceEventRules
         // What was already posted stays; later facts use the version of their own date.
         Assert.Equal((7m, 8m), (balances["Goods for resale"], balances["Cost of sales"]));
         var versions = Good(await Rule(r => r.List(id, Books.Maker))).Where(item => item.Type == FinanceEventType.GoodsReceived).ToList();
-        Assert.Equal([(2, (string)null), (1, "trading-v7")], versions.Select(item => (item.Version, item.Pack)));
+        Assert.Equal([(2, (string)null), (1, "trading-v8")], versions.Select(item => (item.Version, item.Pack)));
     }
 
     protected async Task An_older_company_gets_its_rules_from_the_newer_pack_and_keeps_its_own()

@@ -92,6 +92,8 @@ public enum FinanceEventType
     PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
     AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
     PayrollApproved = 110, PayrollDebtPaid = 111, PayrollDebtDifference = 112, StaffProvisionSet = 113,
+    // Credit and collections.
+    ExpectedLossSet = 140, CustomerWrittenOff = 141, WriteOffRecovered = 142,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

@@ -133,6 +133,8 @@ public enum FinanceAccountRole
     // Payroll. All but the last three hold open items: what is owed to staff and to each body, and what staff owe.
     NetPayOwed = 80, StaffIncomeTax = 81, SocialSecurity = 82, SecondPension = 83, ThirdPension = 84, OtherPayDeductions = 85, StaffLoans = 86,
     LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
+    // Credit and collections: what is expected to be lost on customers, what that costs, and what came back after a write-off.
+    ExpectedLossAllowance = 100, ExpectedLosses = 101, RecoveredLosses = 102,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

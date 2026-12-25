@@ -58,7 +58,7 @@ public static class FinanceCloseChecks
             .AddScoped<IFinanceCloseCheck, WaitingFacts>().AddScoped<IFinanceCloseCheck, FactsSetAside>().AddScoped<IFinanceCloseCheck, EntriesToApprove>()
             .AddScoped<IFinanceCloseCheck, ClosingRates>().AddScoped<IFinanceCloseCheck, Revalued>().AddScoped<IFinanceCloseCheck, OpenItemsAgree>()
             .AddScoped<IFinanceCloseCheck, StockAgrees>().AddScoped<IFinanceCloseCheck, CostsShared>().AddScoped<IFinanceCloseCheck, BankAgreed>()
-            .AddScoped<IFinanceCloseCheck, DepreciationPosted>().AddScoped<IFinanceCloseCheck, LeaseInterestPosted>()
+            .AddScoped<IFinanceCloseCheck, DepreciationPosted>().AddScoped<IFinanceCloseCheck, LeaseInterestPosted>().AddScoped<IFinanceCloseCheck, ExpectedLossesSet>()
             .AddScoped<IFinanceCloseCheck, CostsComplete>().AddScoped<IFinanceCloseCheck, StatementsReviewed>();
     }
 

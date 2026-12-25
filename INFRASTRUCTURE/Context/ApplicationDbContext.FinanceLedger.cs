@@ -47,6 +47,7 @@ public partial class ApplicationDbContext
     {
         ConfigureFinanceAssets(builder);
         ConfigureFinancePayroll(builder);
+        ConfigureFinanceCredit(builder);
         builder.Entity<FinanceEvent>(fact =>
         {
             KeepAsJson(fact, item => item.Amounts);
