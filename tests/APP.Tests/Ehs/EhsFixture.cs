@@ -36,6 +36,8 @@ internal sealed class EhsFixture
     internal ApplicationDbContext Db(Guid? person = null) => new(options, new AvlActor { Current = person });
     internal EhsSetup Setup(Guid person) => new(Db(person));
     internal EhsFiles Files(Guid person) => new(Db(person), storage);
+    internal EhsReports Reports(Guid person) => new(Db(person));
+    internal EhsReportViews Views(Guid person) => new(Db(person));
 
     internal async Task<Guid> Person(params string[] keys)
     {
@@ -60,6 +62,34 @@ internal sealed class EhsFixture
         await using var db = Db();
         db.Employees.Add(new Employee { Id = Guid.NewGuid(), FirstName = "Test", LastName = "Person", UserId = person, ReportingManagerId = manager });
         await db.SaveChangesAsync();
+    }
+
+    internal async Task<Guid> Site()
+    {
+        await using var db = Db();
+        var site = new Site { Id = Guid.NewGuid(), Name = "Example site" };
+        db.Sites.Add(site);
+        await db.SaveChangesAsync();
+        return site.Id;
+    }
+
+    internal async Task<Guid> Choice(EhsListKind kind, string name, bool active = true)
+    {
+        await using var db = Db();
+        name = $"{name} {++number}-{Guid.NewGuid():N}"[..40];
+        var item = new EhsListItem { Id = Guid.NewGuid(), Kind = kind, Name = name, NameKey = name.ToUpperInvariant(), Order = number, Active = active };
+        db.EhsListItems.Add(item);
+        await db.SaveChangesAsync();
+        return item.Id;
+    }
+
+    internal async Task<Guid> Employee(string first, string last = "Example", EmployeeStatus status = EmployeeStatus.Active)
+    {
+        await using var db = Db();
+        var employee = new Employee { Id = Guid.NewGuid(), FirstName = first, LastName = last, Status = status };
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync();
+        return employee.Id;
     }
 
     internal async Task<Guid> Report(Guid reporter, EhsReportKind kind = EhsReportKind.Incident, EhsReportStatus status = EhsReportStatus.Reported)

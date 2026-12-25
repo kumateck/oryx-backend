@@ -216,6 +216,8 @@ public static class DependencyInjection
         services.AddScoped<IStaffCaseRepository, StaffCaseRepository>();
         services.AddScoped<APP.Services.Ehs.EhsSetup>();
         services.AddScoped<APP.Services.Ehs.EhsFiles>();
+        services.AddScoped<APP.Services.Ehs.EhsReports>();
+        services.AddScoped<APP.Services.Ehs.EhsReportViews>();
         services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();
         services.AddScoped<ICompanyWorkingDaysRepository, CompanyWorkingDaysRepository>();
         services.AddScoped<IHolidayRepository, HolidayRepository>();
