@@ -166,6 +166,10 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceLabourCosts>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceTrace>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBatchProfit>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroups>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupAccounts>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceDealings>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupReports>();
         services.AddScoped<APP.Services.CommercialTransactions.CommercialTransactionService>();
         services.AddScoped<APP.Services.Crm.CrmQuotationService>();
         services.AddScoped<APP.Services.Crm.CrmProductionOrders>();

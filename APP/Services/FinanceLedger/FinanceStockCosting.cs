@@ -57,7 +57,7 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
                 if (string.IsNullOrWhiteSpace(lot.Key) || lot.Quantity < 0 || lot.Amount < 0 || decimal.Round(lot.Quantity, 10) != lot.Quantity) throw new Refusal("A batch in this fact has no key, or a quantity ORYX cannot use.");
             var amounts = fact.Type switch
             {
-                FinanceEventType.GoodsReceived => await Received(stock, rule, Needed(total)),
+                FinanceEventType.GoodsReceived or FinanceEventType.GroupGoodsBought => await Received(stock, rule, Needed(total)),
                 FinanceEventType.QualityDecided => await Decided(stock, rule),
                 FinanceEventType.PurchaseCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.PurchaseCost),
                 FinanceEventType.LateCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.LateCost),
@@ -66,7 +66,7 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
                 FinanceEventType.BatchCompleted => await Completed(stock, rule),
                 FinanceEventType.FinishedGoodsRejected => await Out(stock, rule, "value", Lost, true),
                 FinanceEventType.StockWrittenOff => await WrittenOff(stock, rule),
-                FinanceEventType.GoodsDelivered => [.. total is null ? [] : new FinanceEventAmount[] { total }, .. await Out(stock, rule, "cost", Sold, false)],
+                FinanceEventType.GoodsDelivered or FinanceEventType.GroupGoodsSold => [.. total is null ? [] : new FinanceEventAmount[] { total }, .. await Out(stock, rule, "cost", Sold, false)],
                 FinanceEventType.OverheadNotShared => await NotShared(fact, rule),
                 _ => throw new Refusal($"ORYX does not work out the cost of {FinanceEventTypes.Words(fact.Type)}."),
             };

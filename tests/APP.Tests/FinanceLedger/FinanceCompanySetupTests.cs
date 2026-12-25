@@ -28,6 +28,7 @@ public class FinancePackTests
             ["pharmaceutical-v5"] = "0B82B6F72589EA6C",
             ["pharmaceutical-v6"] = "A7B7D52E5B05B7AD",
             ["pharmaceutical-v7"] = "9FA7DDA648F64CA7",
+            ["pharmaceutical-v8"] = "320C7E764C4ADAE7",
             ["trading-v1"] = "22BFAD1E04A8953A",
             ["trading-v2"] = "D87AF10D0B488EF2",
             ["trading-v3"] = "E7ADD91B5DD116C5",
@@ -35,6 +36,7 @@ public class FinancePackTests
             ["trading-v5"] = "8B262C6AC2BF801F",
             ["trading-v6"] = "3F1ED78871B808C3",
             ["trading-v7"] = "28B007A22ECCA067",
+            ["trading-v8"] = "96CD9B85E44FFE0E",
         };
         var assembly = typeof(FinancePacks).Assembly;
         var files = assembly.GetManifestResourceNames().Where(name => name.StartsWith("FinancePacks/")).ToDictionary(name => name["FinancePacks/".Length..], name =>
@@ -181,8 +183,8 @@ public abstract class FinanceCompanySetupRules
     {
         var id = await Company("pharmaceutical", Books.Dollar);
         var before = await Checks(id, Day);
-        // Without a bank account there is nothing to agree with a statement.
-        Assert.Equal(Enum.GetValues<FinanceCheckCode>().Where(code => code != FinanceCheckCode.BankReconciliation), before.Keys.Order());
+        // Without a bank account there is nothing to agree with a statement, and a company alone never hears of a group.
+        Assert.Equal(Enum.GetValues<FinanceCheckCode>().Where(code => code is not (FinanceCheckCode.BankReconciliation or FinanceCheckCode.GroupAccounts or FinanceCheckCode.GroupDealings)), before.Keys.Order());
         Assert.Equal([FinanceCheckCode.Details, FinanceCheckCode.Currencies], before.Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key).Order());
         Good(await Books.Begin(s => s.EditSettings(id, Wanted(0), Books.Maker)));
         Assert.Equal([FinanceCheckCode.Rates], (await Checks(id, Day)).Where(item => item.Value == FinanceCheckState.Missing).Select(item => item.Key));

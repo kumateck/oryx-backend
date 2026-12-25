@@ -1903,6 +1903,78 @@ public static class PermissionKeys
     public const string CanRejectFinanceTravelAllowance = "CanRejectFinanceTravelAllowance";
     /// <summary>See claims, advances, petty cash and prepaid costs beside their ledger accounts.</summary>
     public const string CanViewFinanceExpenseBalances = "CanViewFinanceExpenseBalances";
+    /// <summary>See the groups a person belongs to, their companies and the shares owned.</summary>
+    public const string CanViewFinanceGroups = "CanViewFinanceGroups";
+    /// <summary>Create a group of companies with its parent.</summary>
+    public const string CanCreateFinanceGroup = "CanCreateFinanceGroup";
+    /// <summary>Change the name of a group.</summary>
+    public const string CanEditFinanceGroupSettings = "CanEditFinanceGroupSettings";
+    /// <summary>Say who may see the combined figures of a group.</summary>
+    public const string CanAssignFinanceGroupAccess = "CanAssignFinanceGroupAccess";
+    /// <summary>Add a company to a group.</summary>
+    public const string CanAddFinanceGroupCompany = "CanAddFinanceGroupCompany";
+    /// <summary>Remove a practice group with its dealings, rates and reports.</summary>
+    public const string CanDeleteFinancePracticeGroup = "CanDeleteFinancePracticeGroup";
+    /// <summary>Enter a bought, changed or sold share in a company.</summary>
+    public const string CanCreateFinanceGroupOwnership = "CanCreateFinanceGroupOwnership";
+    /// <summary>Approve a change in ownership another person entered.</summary>
+    public const string CanApproveFinanceGroupOwnership = "CanApproveFinanceGroupOwnership";
+    /// <summary>Refuse a change in ownership with a reason.</summary>
+    public const string CanRejectFinanceGroupOwnership = "CanRejectFinanceGroupOwnership";
+    /// <summary>See the rates a group translates other books with.</summary>
+    public const string CanViewFinanceGroupRates = "CanViewFinanceGroupRates";
+    /// <summary>Enter a day or average rate for a group.</summary>
+    public const string CanCreateFinanceGroupRate = "CanCreateFinanceGroupRate";
+    /// <summary>Approve a group rate another person entered.</summary>
+    public const string CanApproveFinanceGroupRate = "CanApproveFinanceGroupRate";
+    /// <summary>Refuse a group rate with a reason.</summary>
+    public const string CanRejectFinanceGroupRate = "CanRejectFinanceGroupRate";
+    /// <summary>Record whether a currency has very high inflation in a year.</summary>
+    public const string CanDecideFinanceGroupInflation = "CanDecideFinanceGroupInflation";
+    /// <summary>See the accounts of a group and what is matched to them.</summary>
+    public const string CanViewFinanceGroupAccounts = "CanViewFinanceGroupAccounts";
+    /// <summary>Add an account to a group.</summary>
+    public const string CanCreateFinanceGroupAccount = "CanCreateFinanceGroupAccount";
+    /// <summary>Change the name or the place of a group account.</summary>
+    public const string CanEditFinanceGroupAccount = "CanEditFinanceGroupAccount";
+    /// <summary>Match the accounts of a company to group accounts.</summary>
+    public const string CanEditFinanceGroupAccountMatches = "CanEditFinanceGroupAccountMatches";
+    /// <summary>See the dealings of a company with other companies of its group.</summary>
+    public const string CanViewFinanceGroupDealings = "CanViewFinanceGroupDealings";
+    /// <summary>Prepare a dealing with another company of the group, or answer a dispute.</summary>
+    public const string CanCreateFinanceGroupDealing = "CanCreateFinanceGroupDealing";
+    /// <summary>Approve a dealing another person prepared and send it to the other company.</summary>
+    public const string CanApproveFinanceGroupDealing = "CanApproveFinanceGroupDealing";
+    /// <summary>Accept a dealing from another company, which posts it in both books.</summary>
+    public const string CanAcceptFinanceGroupDealing = "CanAcceptFinanceGroupDealing";
+    /// <summary>Dispute a dealing from another company with a reason.</summary>
+    public const string CanDisputeFinanceGroupDealing = "CanDisputeFinanceGroupDealing";
+    /// <summary>Withdraw a dealing the other company has not accepted.</summary>
+    public const string CanWithdrawFinanceGroupDealing = "CanWithdrawFinanceGroupDealing";
+    /// <summary>Ask the other company to cancel an accepted dealing.</summary>
+    public const string CanRequestFinanceGroupDealingCancellation = "CanRequestFinanceGroupDealingCancellation";
+    /// <summary>Agree to or refuse the cancellation of a dealing, which takes it back in both books.</summary>
+    public const string CanAcceptFinanceGroupDealingCancellation = "CanAcceptFinanceGroupDealingCancellation";
+    /// <summary>See what the companies of a group owe each other and that both sides agree.</summary>
+    public const string CanViewFinanceGroupBalances = "CanViewFinanceGroupBalances";
+    /// <summary>See the entries in the own book of a group.</summary>
+    public const string CanViewFinanceGroupEntries = "CanViewFinanceGroupEntries";
+    /// <summary>Prepare an entry in the own book of a group.</summary>
+    public const string CanCreateFinanceGroupEntry = "CanCreateFinanceGroupEntry";
+    /// <summary>Approve a group entry another person prepared.</summary>
+    public const string CanApproveFinanceGroupEntry = "CanApproveFinanceGroupEntry";
+    /// <summary>Refuse a group entry with a reason.</summary>
+    public const string CanRejectFinanceGroupEntry = "CanRejectFinanceGroupEntry";
+    /// <summary>See the combined statements of a group. It opens no company.</summary>
+    public const string CanViewFinanceGroupStatements = "CanViewFinanceGroupStatements";
+    /// <summary>Save a version of the combined statements for publishing.</summary>
+    public const string CanPrepareFinanceGroupReport = "CanPrepareFinanceGroupReport";
+    /// <summary>Publish a version of the combined statements another person prepared.</summary>
+    public const string CanPublishFinanceGroupReport = "CanPublishFinanceGroupReport";
+    /// <summary>Refuse a prepared version of the combined statements with a reason.</summary>
+    public const string CanRejectFinanceGroupReport = "CanRejectFinanceGroupReport";
+    /// <summary>Take a copy of the combined statements out of ORYX.</summary>
+    public const string CanExportFinanceGroupStatements = "CanExportFinanceGroupStatements";
     /// <summary>See and print credit notes for goods customers returned.</summary>
     public const string CanViewCreditNotes = "CanViewCreditNotes";
     /// <summary>Prepare a credit note from the batches a customer was sent.</summary>
@@ -3747,6 +3819,42 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanApproveFinanceTravelAllowance);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanRejectFinanceTravelAllowance);
         addPermission(PermissionModules.Finance, "Ledger Expense Setup", PermissionKeys.CanViewFinanceExpenseBalances);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanViewFinanceGroups);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanCreateFinanceGroup);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanEditFinanceGroupSettings);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanAssignFinanceGroupAccess);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanAddFinanceGroupCompany);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanDeleteFinancePracticeGroup);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanCreateFinanceGroupOwnership);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanApproveFinanceGroupOwnership);
+        addPermission(PermissionModules.Finance, "Ledger Groups", PermissionKeys.CanRejectFinanceGroupOwnership);
+        addPermission(PermissionModules.Finance, "Ledger Group Rates", PermissionKeys.CanViewFinanceGroupRates);
+        addPermission(PermissionModules.Finance, "Ledger Group Rates", PermissionKeys.CanCreateFinanceGroupRate);
+        addPermission(PermissionModules.Finance, "Ledger Group Rates", PermissionKeys.CanApproveFinanceGroupRate);
+        addPermission(PermissionModules.Finance, "Ledger Group Rates", PermissionKeys.CanRejectFinanceGroupRate);
+        addPermission(PermissionModules.Finance, "Ledger Group Rates", PermissionKeys.CanDecideFinanceGroupInflation);
+        addPermission(PermissionModules.Finance, "Ledger Group Accounts", PermissionKeys.CanViewFinanceGroupAccounts);
+        addPermission(PermissionModules.Finance, "Ledger Group Accounts", PermissionKeys.CanCreateFinanceGroupAccount);
+        addPermission(PermissionModules.Finance, "Ledger Group Accounts", PermissionKeys.CanEditFinanceGroupAccount);
+        addPermission(PermissionModules.Finance, "Ledger Group Accounts", PermissionKeys.CanEditFinanceGroupAccountMatches);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanViewFinanceGroupDealings);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanCreateFinanceGroupDealing);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanApproveFinanceGroupDealing);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanAcceptFinanceGroupDealing);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanDisputeFinanceGroupDealing);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanWithdrawFinanceGroupDealing);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanRequestFinanceGroupDealingCancellation);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanAcceptFinanceGroupDealingCancellation);
+        addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanViewFinanceGroupBalances);
+        addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanViewFinanceGroupEntries);
+        addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanCreateFinanceGroupEntry);
+        addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanApproveFinanceGroupEntry);
+        addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanRejectFinanceGroupEntry);
+        addPermission(PermissionModules.Finance, "Ledger Group Statements", PermissionKeys.CanViewFinanceGroupStatements);
+        addPermission(PermissionModules.Finance, "Ledger Group Statements", PermissionKeys.CanPrepareFinanceGroupReport);
+        addPermission(PermissionModules.Finance, "Ledger Group Statements", PermissionKeys.CanPublishFinanceGroupReport);
+        addPermission(PermissionModules.Finance, "Ledger Group Statements", PermissionKeys.CanRejectFinanceGroupReport);
+        addPermission(PermissionModules.Finance, "Ledger Group Statements", PermissionKeys.CanExportFinanceGroupStatements);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanViewCreditNotes);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanCreateCreditNote);
         addPermission(PermissionModules.Finance, PermissionSubmodules.Costing, PermissionKeys.CanApproveCreditNote);

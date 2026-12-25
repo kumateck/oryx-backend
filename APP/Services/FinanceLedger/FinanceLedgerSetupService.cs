@@ -191,7 +191,10 @@ public sealed class FinanceLedgerSetupService(ApplicationDbContext db)
             var register = FinanceExpensePosting.Holds(request.Role) ? request.Role : used ? account.Register : null;
             if (used && account.Register is { } listed && register != listed)
                 return Error.Conflict("FinanceLedger.Role", $"This account already holds {FinanceEventTypes.Words(listed)}. Choose or create another account for this use.");
-            (account.Role, account.Control, account.Stock, account.Register) = (request.Role, control, stock, register);
+            var between = FinanceGroupAccess.Holds(request.Role) ? request.Role : used ? account.Internal : null;
+            if (used && account.Internal is { } shared && between != shared)
+                return Error.Conflict("FinanceLedger.Role", $"This account already holds balances for {FinanceEventTypes.Words(shared)}. Choose or create another account for this use.");
+            (account.Role, account.Control, account.Stock, account.Register, account.Internal) = (request.Role, control, stock, register, between);
             return null;
         });
 

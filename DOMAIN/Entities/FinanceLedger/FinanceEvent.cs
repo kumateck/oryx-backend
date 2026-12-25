@@ -67,6 +67,9 @@ public class FinanceEventAmount
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; set; }
     /// <summary>The part of the company the amount belongs to. It goes on every line made from this amount, except on accounts of customers and suppliers.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? CostCentreId { get; set; }
+    /// <summary>The ledger amount and the rate it was first recorded at, when the fact takes back a balance between group companies.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public decimal? Recorded { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? RecordedRateId { get; set; }
 }
 
 public class FinanceEventSettles
@@ -94,6 +97,9 @@ public enum FinanceEventType
     PettyCashCounted = 106, ServiceBilled = 107, PrepaidCostUsed = 108, ProjectFinished = 109,
     AssetAcquired = 80, AssetTakenOn, AssetDepreciated, AssetRevalued, AssetDisposed, LeaseStarted, LeaseInterestCharged, LeasePaid, LeaseChanged,
     PayrollApproved = 110, PayrollDebtPaid = 111, PayrollDebtDifference = 112, StaffProvisionSet = 113,
+    // Between companies of a group.
+    GroupGoodsSold = 120, GroupGoodsBought = 121, GroupClaimMade = 122, GroupDebtTaken = 123, GroupMoneyReceived = 124, GroupMoneyPaid = 125, GroupSetOff = 126,
+    GroupCompanyBought = 127, GroupCompanySold = 128,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

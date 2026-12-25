@@ -4089,6 +4089,258 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanViewFinanceGroups",
+    "name": "Can View Finance Groups",
+    "description": "Allows the user to  view finance groups."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanCreateFinanceGroup",
+    "name": "Can Create Finance Group",
+    "description": "Allows the user to  create finance group."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanEditFinanceGroupSettings",
+    "name": "Can Edit Finance Group Settings",
+    "description": "Allows the user to  edit finance group settings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanAssignFinanceGroupAccess",
+    "name": "Can Assign Finance Group Access",
+    "description": "Allows the user to  assign finance group access."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanAddFinanceGroupCompany",
+    "name": "Can Add Finance Group Company",
+    "description": "Allows the user to  add finance group company."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanDeleteFinancePracticeGroup",
+    "name": "Can Delete Finance Practice Group",
+    "description": "Allows the user to  delete finance practice group."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanCreateFinanceGroupOwnership",
+    "name": "Can Create Finance Group Ownership",
+    "description": "Allows the user to  create finance group ownership."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanApproveFinanceGroupOwnership",
+    "name": "Can Approve Finance Group Ownership",
+    "description": "Allows the user to  approve finance group ownership."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Groups",
+    "key": "CanRejectFinanceGroupOwnership",
+    "name": "Can Reject Finance Group Ownership",
+    "description": "Allows the user to  reject finance group ownership."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Rates",
+    "key": "CanViewFinanceGroupRates",
+    "name": "Can View Finance Group Rates",
+    "description": "Allows the user to  view finance group rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Rates",
+    "key": "CanCreateFinanceGroupRate",
+    "name": "Can Create Finance Group Rate",
+    "description": "Allows the user to  create finance group rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Rates",
+    "key": "CanApproveFinanceGroupRate",
+    "name": "Can Approve Finance Group Rate",
+    "description": "Allows the user to  approve finance group rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Rates",
+    "key": "CanRejectFinanceGroupRate",
+    "name": "Can Reject Finance Group Rate",
+    "description": "Allows the user to  reject finance group rate."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Rates",
+    "key": "CanDecideFinanceGroupInflation",
+    "name": "Can Decide Finance Group Inflation",
+    "description": "Allows the user to  decide finance group inflation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Accounts",
+    "key": "CanViewFinanceGroupAccounts",
+    "name": "Can View Finance Group Accounts",
+    "description": "Allows the user to  view finance group accounts."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Accounts",
+    "key": "CanCreateFinanceGroupAccount",
+    "name": "Can Create Finance Group Account",
+    "description": "Allows the user to  create finance group account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Accounts",
+    "key": "CanEditFinanceGroupAccount",
+    "name": "Can Edit Finance Group Account",
+    "description": "Allows the user to  edit finance group account."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Accounts",
+    "key": "CanEditFinanceGroupAccountMatches",
+    "name": "Can Edit Finance Group Account Matches",
+    "description": "Allows the user to  edit finance group account matches."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanViewFinanceGroupDealings",
+    "name": "Can View Finance Group Dealings",
+    "description": "Allows the user to  view finance group dealings."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanCreateFinanceGroupDealing",
+    "name": "Can Create Finance Group Dealing",
+    "description": "Allows the user to  create finance group dealing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanApproveFinanceGroupDealing",
+    "name": "Can Approve Finance Group Dealing",
+    "description": "Allows the user to  approve finance group dealing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanAcceptFinanceGroupDealing",
+    "name": "Can Accept Finance Group Dealing",
+    "description": "Allows the user to  accept finance group dealing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanDisputeFinanceGroupDealing",
+    "name": "Can Dispute Finance Group Dealing",
+    "description": "Allows the user to  dispute finance group dealing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanWithdrawFinanceGroupDealing",
+    "name": "Can Withdraw Finance Group Dealing",
+    "description": "Allows the user to  withdraw finance group dealing."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanRequestFinanceGroupDealingCancellation",
+    "name": "Can Request Finance Group Dealing Cancellation",
+    "description": "Allows the user to  request finance group dealing cancellation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanAcceptFinanceGroupDealingCancellation",
+    "name": "Can Accept Finance Group Dealing Cancellation",
+    "description": "Allows the user to  accept finance group dealing cancellation."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Dealings",
+    "key": "CanViewFinanceGroupBalances",
+    "name": "Can View Finance Group Balances",
+    "description": "Allows the user to  view finance group balances."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Entries",
+    "key": "CanViewFinanceGroupEntries",
+    "name": "Can View Finance Group Entries",
+    "description": "Allows the user to  view finance group entries."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Entries",
+    "key": "CanCreateFinanceGroupEntry",
+    "name": "Can Create Finance Group Entry",
+    "description": "Allows the user to  create finance group entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Entries",
+    "key": "CanApproveFinanceGroupEntry",
+    "name": "Can Approve Finance Group Entry",
+    "description": "Allows the user to  approve finance group entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Entries",
+    "key": "CanRejectFinanceGroupEntry",
+    "name": "Can Reject Finance Group Entry",
+    "description": "Allows the user to  reject finance group entry."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Statements",
+    "key": "CanViewFinanceGroupStatements",
+    "name": "Can View Finance Group Statements",
+    "description": "Allows the user to  view finance group statements."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Statements",
+    "key": "CanPrepareFinanceGroupReport",
+    "name": "Can Prepare Finance Group Report",
+    "description": "Allows the user to  prepare finance group report."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Statements",
+    "key": "CanPublishFinanceGroupReport",
+    "name": "Can Publish Finance Group Report",
+    "description": "Allows the user to  publish finance group report."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Statements",
+    "key": "CanRejectFinanceGroupReport",
+    "name": "Can Reject Finance Group Report",
+    "description": "Allows the user to  reject finance group report."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Group Statements",
+    "key": "CanExportFinanceGroupStatements",
+    "name": "Can Export Finance Group Statements",
+    "description": "Allows the user to  export finance group statements."
+  },
+  {
+    "module": "Finance",
     "submodule": "Costing",
     "key": "CanViewCreditNotes",
     "name": "Can View Credit Notes",

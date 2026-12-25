@@ -99,6 +99,8 @@ public class FinanceAccount
     public bool NeedsCostCentre { get; set; }
     /// <summary>Which register keeps the details of the account: petty cash or prepaid costs. It stays with history like <see cref="Control"/>.</summary>
     public FinanceAccountRole? Register { get; set; }
+    /// <summary>Which balance with group companies the account holds: investments, owed by them or owed to them. It stays with history like <see cref="Control"/>.</summary>
+    public FinanceAccountRole? Internal { get; set; }
     public DateTime? ClosedAt { get; set; }
     public Guid? ClosedById { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -135,6 +137,8 @@ public enum FinanceAccountRole
     // Payroll. All but the last three hold open items: what is owed to staff and to each body, and what staff owe.
     NetPayOwed = 80, StaffIncomeTax = 81, SocialSecurity = 82, SecondPension = 83, ThirdPension = 84, OtherPayDeductions = 85, StaffLoans = 86,
     LeaveOwed = 87, EndOfServiceOwed = 88, StaffCosts = 89,
+    // Between companies of a group.
+    GroupInvestments = 90, OwedByGroup = 91, OwedToGroup = 92, GroupIncome = 93, GroupCosts = 94,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>
