@@ -187,7 +187,7 @@ public sealed class EhsReportTests
     public async Task Who_was_hurt_is_left_out_without_the_injury_permission()
     {
         var medic = await ehs.Person(Medic); var officer = await ehs.Person(Officer); var id = await Started(medic);
-        var hurt = await ehs.Employee("Hidden", "Name"); var injury = await ehs.Choice(EhsListKind.InjuryType, "Broken arm");
+        var hurt = await ehs.Employee("Secret", "Colleague"); var injury = await ehs.Choice(EhsListKind.InjuryType, "Broken arm");
         Assert.Equal("Ehs.Permission", Code(await ehs.Reports(officer).SaveInvolved(id, null, new() { EmployeeId = hurt, Version = 1 }, officer)));
         Assert.True((await ehs.Reports(medic).SaveInvolved(id, null, new() { EmployeeId = hurt, InjuryTypeIds = [injury], Fatal = true, Version = 1 }, medic)).IsSuccess);
         Assert.True((await ehs.Reports(officer).SaveWitness(id, null, new() { Name = "Seen", Company = "Example Ltd", Version = 2 }, officer)).IsSuccess);
@@ -202,8 +202,8 @@ public sealed class EhsReportTests
         Assert.Equal((1, true, "Seen"), (part.InvolvedCount, part.InjuryDetailsHidden, Assert.Single(part.People).Name));
         Assert.Empty(part.Files);
         var answer = System.Text.Json.JsonSerializer.Serialize(new { part, History = (await ehs.Views(officer).History(Incident, id, officer)).Value });
-        foreach (var secret in new[] { "Hidden", "Broken arm", "Fatal\":true", "arm.jpg" }) Assert.DoesNotContain(secret, answer);
-        Assert.Contains((await ehs.Views(medic).History(Incident, id, medic)).Value, item => item.NewValue?.Contains("Hidden Name; Broken arm") == true && item.NewValue.EndsWith("Fatal"));
+        foreach (var secret in new[] { "Secret", "Broken arm", "Fatal\":true", "arm.jpg" }) Assert.DoesNotContain(secret, answer);
+        Assert.Contains((await ehs.Views(medic).History(Incident, id, medic)).Value, item => item.NewValue?.Contains("Secret Colleague; Broken arm") == true && item.NewValue.EndsWith("Fatal"));
 
         var form = await Form(id); form.SomebodyHurt = false;
         Assert.Equal("Ehs.Hurt", Code(await ehs.Reports(medic).Save(Incident, id, form, medic)));
