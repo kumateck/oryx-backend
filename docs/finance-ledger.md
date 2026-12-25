@@ -593,6 +593,31 @@ A budget plans the income and cost accounts of one financial year, month by mont
   reason and another person approves it. Without a rule ORYX warns, on the year to date, from the first cent. Earlier rules stay and keep counting for earlier days.
 - The second person for budgets, moves, forecasts and these rules (`approval.budget`, `approval.budget-transfer`, `approval.forecast`, `approval.budget-rule`), and how many years ahead a budget can be made (`budget.years-ahead`, 5), are in the settings of the company.
 
+## Credit, collections and customer losses
+
+What each customer may owe, what happens when goods leave, how debts are followed up and what is given up. Nothing here changes orders, packing lists, prices, invoices or credit notes,
+and **ORYX never sends anything to a customer**: it prepares, a person sends.
+
+- **Limits** (`credit/limits`). An amount with a currency and a first day, asked for by one person and approved by another. A later limit takes over on its day; earlier ones stay. No amount means
+  no limit. What a customer owes (`credit/customers`) is its open items, and by the credit rule also goods delivered and not invoiced and approved orders not delivered yet, in the currency of the limit.
+- **The credit rule** (`credit/rule`) is dated and needs two people: what counts, how many days late puts a customer on hold, whether a customer without a limit is on hold, whether disputed amounts count,
+  and what a hold does to a delivery: **nothing** (the default), **warn** or **stop**. Only one company can check deliveries, because daily records name no company.
+- **Dispatch** asks `IDeliveryCredit` once, before its own transaction. The answer is empty, so goods leave as always, when finance is off, no rule is in use, the customer is not on hold or is
+  released, or when finance fails, answers too late (5 seconds) or cannot work the amount out. A stop names no amount. Each warning, stop, released delivery and one that could not be worked out is kept (`credit/checks`).
+  Two deliveries at the same moment can both pass, because dispatch waits for no lock of finance.
+- **Release** (`credit/releases`). Lets goods leave for a customer on hold until a day, for a reason, and up to an amount if one is given. A second person approves it unless the company setting `approval.credit-release` says otherwise. It can be ended early.
+- **Collections** (`collections`). The list by age is made from the open items, with the last reminder, the next one due, the promise and the day to follow up. Reminder levels (`collections/reminder-levels`)
+  hold a number of days and a text with `{customer}`, `{company}`, `{date}`, `{invoices}` and `{total}`; a reminder keeps the text it was made with. Levels go one after another, with the days between them. A person prepares a reminder, sends it
+  outside ORYX and records how. A promise to pay is **kept**, **partly kept** or **broken** by the receipts posted after it; there is one open promise for each customer and currency.
+- **Statements** (`collections/customers/{party}/statement`): opening + charged - paid = closing for each currency, with the closing balance by age. Taking one out for print or Excel has its own key and is logged.
+- **Disputes** (`disputes`) name an invoice, an amount, a reason and who looks after it, and end with an outcome. They post nothing. The credit rule says whether the amount is left out of reminders and holds.
+- **Expected losses** (`credit-losses`). Approved rates for each age (`credit-losses/rates`) times what is open at a month end, or a person's own assessment of one customer. Another person approves; the figures are worked out again at that moment and a
+  difference refuses. The fact `ExpectedLossSet` states the whole amount needed, and only the change is posted; without a change nothing is. The task `expected-losses` of the month close needs a signature while customers owe money and no approved, posted amount fits it.
+- **Write-offs** (`write-offs`) take an open invoice, or a part of it, off the books against what was set aside, with two people. If the customer pays after all (`write-off-recoveries`), it owes that part again and the income is
+  shown on its own account, so the payment is recorded and matched as always. Output tax is not changed by a write-off; ask the tax adviser when it can be claimed back.
+
+Working defaults to confirm: 30 days late, delivered goods and approved orders count, disputed amounts count for a hold and are left out of reminders, reminders after 7, 30 and 60 days. There are no default loss rates.
+
 ## Trace, recall value and batch profit
 
 Three pages that read what is already posted. They save nothing and keep no figures of their own.
@@ -716,6 +741,7 @@ SQLSTATE `FL001`; the service returns it as a conflict. A database owner can sti
 an interest day is booked once; terms, limits, payments and settings never change after the decision and need a second person.
 `FinanceRebateSchema` adds: the terms of a rebate agreement never change, another person approves it and each change of a rebate, approved agreements of one supplier never cover the same item on the same day, and claims and credits never change.
 budget rule is decided once by another person.
+`FinanceCreditSchema` adds: limits, rules, rates, releases, expected losses, write-offs and recoveries never change once decided and are never deleted, two people decide them (a release by the company setting), a sent or cancelled reminder and a settled dispute stay as they are, and only one company may check deliveries on a day.
 
 ## Permissions
 
@@ -778,6 +804,10 @@ All under Finance in the role editor. The migrations grant them to **no role**; 
 | Ledger Guarantees | `CanViewFinanceGuarantees`, `CanCreateFinanceGuarantee`, `CanApproveFinanceGuarantee`, `CanRejectFinanceGuarantee`, `CanEditFinanceGuaranteeTerms`, `CanApproveFinanceGuaranteeTerms`, `CanRejectFinanceGuaranteeTerms`, `CanCloseFinanceGuarantee`, `CanRecordFinanceGuaranteeBankStep`, `CanCreateFinanceGuaranteeCall` |
 | Ledger Funding Payments | `CanCreateFinanceBankFee`, `CanCreateFinanceMarginPayment`, `CanRecordFinanceMarginReturn`, `CanViewFinanceFundingPayments`, `CanApproveFinanceFundingPayment`, `CanRejectFinanceFundingPayment` |
 | Ledger Funding Control | `CanViewFinanceFundingDue`, `CanViewFinanceFundingProof`, `CanViewFinanceCovenants`, `CanCreateFinanceCovenant`, `CanConfirmFinanceCovenantTest`, `CanEndFinanceCovenant`, `CanViewFinanceFundingSettings`, `CanEditFinanceFundingSettings`, `CanApproveFinanceFundingSettings`, `CanRejectFinanceFundingSettings` |
+| Ledger Credit Limits | `CanViewFinanceCredit`, `CanViewFinanceCreditRule`, `CanEditFinanceCreditRule`, `CanApproveFinanceCreditRule`, `CanRejectFinanceCreditRule`, `CanCreateFinanceCreditLimit`, `CanApproveFinanceCreditLimit`, `CanRejectFinanceCreditLimit`, `CanCreateFinanceCreditRelease`, `CanApproveFinanceCreditRelease`, `CanRejectFinanceCreditRelease`, `CanEndFinanceCreditRelease`, `CanViewFinanceDeliveryCredit` |
+| Ledger Collections | `CanViewFinanceCollections`, `CanCreateFinanceCollectionNote`, `CanCreateFinancePromise`, `CanCancelFinancePromise`, `CanEditFinanceReminderLevels`, `CanCreateFinanceReminder`, `CanConfirmFinanceReminder`, `CanCancelFinanceReminder`, `CanViewFinanceCustomerStatement`, `CanExportFinanceCustomerStatement` |
+| Ledger Disputes | `CanViewFinanceDisputes`, `CanCreateFinanceDispute`, `CanAssignFinanceDispute`, `CanSettleFinanceDispute` |
+| Ledger Customer Losses | `CanViewFinanceExpectedLosses`, `CanEditFinanceLossRates`, `CanApproveFinanceLossRates`, `CanRejectFinanceLossRates`, `CanCreateFinanceExpectedLoss`, `CanApproveFinanceExpectedLoss`, `CanRejectFinanceExpectedLoss`, `CanViewFinanceWriteOffs`, and create, approve and reject for `FinanceWriteOff` and `FinanceWriteOffRecovery` |
 | Ledger Posting Rules | `CanViewFinancePostingRules`, `CanCreateFinancePostingRule`, `CanApproveFinancePostingRule`, `CanRejectFinancePostingRule` |
 | Ledger Tax Codes | `CanViewFinanceTaxCodes`, `CanCreateFinanceTaxCode`, `CanApproveFinanceTaxCode`, `CanRejectFinanceTaxCode` |
 | Ledger Tax Reports | `CanViewFinanceTaxReports`, `CanCreateFinanceTaxDocument`, `CanEditFinanceTaxEvidence`, `CanIssueFinanceTaxCertificate` |
@@ -801,8 +831,8 @@ currencies run for four months, comparing the combined figures with sums taken s
 
 ## Not covered yet
 
-Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity, statements to customers, reminders, credit limits,
-items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, posting from daily work, starting a recall and its credit notes, a thirteenth month for audit entries,
+Uploading a company's own accounts from a file, a company logo, official companies and their start approval, cash flow and changes in equity,
+items of goods received but not invoiced, a produced batch used as material in another batch, stock counts, writing stock down to what it can be sold for, starting a recall and its credit notes, a thirteenth month for audit entries,
 - tax: services from abroad, minimum tax after years of losses, public holidays in tax due days, refunds from the tax office, electronic invoicing (`IFinanceTaxInvoiceSender` is the place for it), tax on service bills and allowances;
 - payments: returning part of a payment, tax held back from a payment run, payment advice to suppliers, a screen that pays payroll debts and staff claims;
 - expenses: reading receipts from a photo, a sample story;

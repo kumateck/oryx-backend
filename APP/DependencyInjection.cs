@@ -171,6 +171,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.IFinanceCloseCheck, APP.Services.FinanceLedger.DailyRecordsRead>();
         services.AddScoped<APP.Services.FinanceLedger.IFinanceSettingSource, APP.Services.FinanceLedger.FinanceDailySettings>();
         services.AddHostedService<APP.Services.FinanceLedger.FinanceDailyWorker>();
+        APP.Services.FinanceLedger.FinanceCreditWork.Add(services);
         services.AddScoped<APP.Services.FinanceLedger.FinanceTrace>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceBatchProfit>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroups>();

@@ -106,6 +106,8 @@ public enum FinanceEventType
     LoanDrawn = 90, LoanInterestAccrued = 91, LoanRepaid = 92, BankFeeCharged = 93, MarginMoved = 94, ImportBillPaid = 95, ImportBillAccepted = 96,
     LoanSplitByDueDate = 98, GuaranteeCalled = 99,
     SupplierRebateRecorded = 130, SupplierRebateClaimed = 131, SupplierRebateCredited = 132, SupplierRebateReduced = 133,
+    // Credit and collections.
+    ExpectedLossSet = 140, CustomerWrittenOff = 141, WriteOffRecovered = 142,
 }
 
 /// <summary>How one kind of fact becomes an entry, from a date. A decided version never changes; a correction is the next version.</summary>

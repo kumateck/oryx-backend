@@ -13,9 +13,9 @@ namespace API.Controllers;
 [ApiController]
 [Route("api/v{version:apiVersion}/finished-goods")]
 [Tags("FinishedGoods")]
-public class FinishedGoodsController(ApplicationDbContext context, APP.IRepository.IApprovalRepository approvals) : ControllerBase
+public class FinishedGoodsController(ApplicationDbContext context, APP.IRepository.IApprovalRepository approvals, APP.Services.FinanceLedger.IDeliveryCredit credit) : ControllerBase
 {
-    private FinishedGoodsWorkflow Workflow => new(context, approvals);
+    private FinishedGoodsWorkflow Workflow => new(context, approvals, credit);
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("proformas/{id:guid}/verify-po")]
     [Authorize(PermissionKeys.CanVerifyFinishedGoodsCustomerPo)]

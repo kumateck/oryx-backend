@@ -50,6 +50,10 @@ public sealed class FinishedGoodsWorkflowTests
             .ForMember(dto => dto.AllocateProductionOrder, options => options.Ignore());
     }).CreateMapper();
     private FinishedGoodsWorkflow Flow => new(db);
+    private sealed class OnHold : APP.Services.FinanceLedger.IDeliveryCredit
+    {
+        public Task<Error> Refused(DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind kind, Guid id) => Task.FromResult(kind == DOMAIN.Entities.FinanceLedger.FinanceDeliveryKind.PackingList ? Error.Conflict("FinanceLedger.CreditHold", "On hold.") : null);
+    }
     private ProductionOrderRepository Orders => new(db, mapper, FinishedGoodsYieldTests.NoApprovals.Create());
     private ProductionScheduleRepository Schedules => new(db, mapper, null!, null!, null!, FinishedGoodsYieldTests.NoApprovals.Create(), new NoOpProductionActivityStepEventPublisher());
     public FinishedGoodsWorkflowTests() => db = new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, actor);
@@ -178,6 +182,9 @@ public sealed class FinishedGoodsWorkflowTests
             ProductId = f.Allocation.Products[0].ProductId, ProductPackingId = f.Allocation.Products[0].ProductPackingId.Value,
             ManufacturingCostPerPack = 8, CurrencyId = f.Currency, ApprovedCostBasisReference = "Approved batch cost BC-1" }] })).IsSuccess);
         var departure = new DispatchFinishedGoodsRequest { ExitReference = "EXIT-1", VehicleInspected = true, ConditionsConfirmed = true };
+        // A customer on hold in finance stops it before anything changes. Without that answer it goes as always.
+        Assert.Equal("FinanceLedger.CreditHold", (await new FinishedGoodsWorkflow(db, null, new OnHold()).Dispatch(f.Allocation.Id, departure)).Error.Code);
+        Assert.Equal((0m, (DateTime?)null), (f.Note.DispatchedQuantity, (await db.AllocateProductionOrders.AsNoTracking().SingleAsync(item => item.Id == f.Allocation.Id)).DispatchedAt));
         var dispatch = await Flow.Dispatch(f.Allocation.Id, departure); Assert.True(dispatch.IsSuccess, dispatch.IsFailure ? dispatch.Error.Description : null);
         Assert.Equal(3800, f.Note.PhysicalQuantity); Assert.Equal(0, f.Note.ReservedQuantity); Assert.Equal(3800, f.Note.AvailableQuantity);
         Assert.Equal(6000, f.Note.DispatchedQuantity);

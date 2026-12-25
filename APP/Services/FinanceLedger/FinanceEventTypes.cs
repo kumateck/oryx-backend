@@ -48,6 +48,7 @@ public static partial class FinanceEventTypes
         [FinanceEventType.LoanSplitByDueDate] = ["toWithinYear", "toAfterYear"], [FinanceEventType.GuaranteeCalled] = ["called", "margin", "paid"],
         [FinanceEventType.SupplierRebateRecorded] = ["value", "quarantineStock", "rawStock", "inProgress", "finishedStock", "sold", "lost"], [FinanceEventType.SupplierRebateClaimed] = ["claimed", "recorded"],
         [FinanceEventType.SupplierRebateCredited] = ["value"], [FinanceEventType.SupplierRebateReduced] = ["value"],
+        [FinanceEventType.ExpectedLossSet] = ["loss"], [FinanceEventType.CustomerWrittenOff] = ["writtenOff"], [FinanceEventType.WriteOffRecovered] = ["recovered"],
         [FinanceEventType.SettlementDifference] = [.. Areas.SelectMany(area => new[] { $"{area}Gain", $"{area}Loss" })],
         [FinanceEventType.GroupGoodsSold] = ["sales", "cost"], [FinanceEventType.GroupGoodsBought] = ["value"],
         [FinanceEventType.GroupClaimMade] = ["services", "income", "money"], [FinanceEventType.GroupDebtTaken] = ["costs", "paidCosts", "money", "dividend"],
