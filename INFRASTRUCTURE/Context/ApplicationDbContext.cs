@@ -1301,6 +1301,7 @@ public partial class ApplicationDbContext(
         ConfigureCreditNotes(modelBuilder);
         ConfigureFinanceLedger(modelBuilder);
         ConfigureFinanceTax(modelBuilder);
+        ConfigureEhs(modelBuilder);
         ConfigureFinishedGoodsExceptions(modelBuilder);
         ConfigureCommercialTransactions(modelBuilder);
         ConfigureShipping(modelBuilder);

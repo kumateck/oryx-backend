@@ -11123,6 +11123,356 @@
     "description": "Allows the user to  return packaging material issue."
   },
   {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanReportIncident",
+    "name": "Can Report Incident",
+    "description": "Allows the user to  report incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanReportObservation",
+    "name": "Can Report Observation",
+    "description": "Allows the user to  report observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanViewOwnEhsWork",
+    "name": "Can View Own Ehs Work",
+    "description": "Allows the user to  view own ehs work."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanAddEhsFile",
+    "name": "Can Add Ehs File",
+    "description": "Allows the user to  add ehs file."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanViewEhsFile",
+    "name": "Can View Ehs File",
+    "description": "Allows the user to  view ehs file."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Own EHS Work",
+    "key": "CanRemoveEhsFile",
+    "name": "Can Remove Ehs File",
+    "description": "Allows the user to  remove ehs file."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanViewAllIncidents",
+    "name": "Can View All Incidents",
+    "description": "Allows the user to  view all incidents."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanViewTeamIncidents",
+    "name": "Can View Team Incidents",
+    "description": "Allows the user to  view team incidents."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanEditIncident",
+    "name": "Can Edit Incident",
+    "description": "Allows the user to  edit incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanCancelIncident",
+    "name": "Can Cancel Incident",
+    "description": "Allows the user to  cancel incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanRequestIncidentClosure",
+    "name": "Can Request Incident Closure",
+    "description": "Allows the user to  request incident closure."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanCloseIncident",
+    "name": "Can Close Incident",
+    "description": "Allows the user to  close incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanReopenIncident",
+    "name": "Can Reopen Incident",
+    "description": "Allows the user to  reopen incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanViewInjuryDetails",
+    "name": "Can View Injury Details",
+    "description": "Allows the user to  view injury details."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanEditInjuryDetails",
+    "name": "Can Edit Injury Details",
+    "description": "Allows the user to  edit injury details."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanViewAllObservations",
+    "name": "Can View All Observations",
+    "description": "Allows the user to  view all observations."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanViewTeamObservations",
+    "name": "Can View Team Observations",
+    "description": "Allows the user to  view team observations."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanEditObservation",
+    "name": "Can Edit Observation",
+    "description": "Allows the user to  edit observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanCancelObservation",
+    "name": "Can Cancel Observation",
+    "description": "Allows the user to  cancel observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanRequestObservationClosure",
+    "name": "Can Request Observation Closure",
+    "description": "Allows the user to  request observation closure."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanCloseObservation",
+    "name": "Can Close Observation",
+    "description": "Allows the user to  close observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanReopenObservation",
+    "name": "Can Reopen Observation",
+    "description": "Allows the user to  reopen observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanViewAllEhsInspections",
+    "name": "Can View All Ehs Inspections",
+    "description": "Allows the user to  view all ehs inspections."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanViewTeamEhsInspections",
+    "name": "Can View Team Ehs Inspections",
+    "description": "Allows the user to  view team ehs inspections."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanCreateEhsInspection",
+    "name": "Can Create Ehs Inspection",
+    "description": "Allows the user to  create ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanEditEhsInspection",
+    "name": "Can Edit Ehs Inspection",
+    "description": "Allows the user to  edit ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanCancelEhsInspection",
+    "name": "Can Cancel Ehs Inspection",
+    "description": "Allows the user to  cancel ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanReturnEhsInspection",
+    "name": "Can Return Ehs Inspection",
+    "description": "Allows the user to  return ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanRequestEhsInspectionClosure",
+    "name": "Can Request Ehs Inspection Closure",
+    "description": "Allows the user to  request ehs inspection closure."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanCloseEhsInspection",
+    "name": "Can Close Ehs Inspection",
+    "description": "Allows the user to  close ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanReopenEhsInspection",
+    "name": "Can Reopen Ehs Inspection",
+    "description": "Allows the user to  reopen ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Findings",
+    "key": "CanCreateEhsFinding",
+    "name": "Can Create Ehs Finding",
+    "description": "Allows the user to  create ehs finding."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Findings",
+    "key": "CanEditEhsFinding",
+    "name": "Can Edit Ehs Finding",
+    "description": "Allows the user to  edit ehs finding."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Findings",
+    "key": "CanDeleteEhsFinding",
+    "name": "Can Delete Ehs Finding",
+    "description": "Allows the user to  delete ehs finding."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanViewAllEhsActions",
+    "name": "Can View All Ehs Actions",
+    "description": "Allows the user to  view all ehs actions."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanViewTeamEhsActions",
+    "name": "Can View Team Ehs Actions",
+    "description": "Allows the user to  view team ehs actions."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanCreateEhsAction",
+    "name": "Can Create Ehs Action",
+    "description": "Allows the user to  create ehs action."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanEditEhsAction",
+    "name": "Can Edit Ehs Action",
+    "description": "Allows the user to  edit ehs action."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanCloseEhsAction",
+    "name": "Can Close Ehs Action",
+    "description": "Allows the user to  close ehs action."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Actions",
+    "key": "CanCancelEhsAction",
+    "name": "Can Cancel Ehs Action",
+    "description": "Allows the user to  cancel ehs action."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanViewEhsChecklists",
+    "name": "Can View Ehs Checklists",
+    "description": "Allows the user to  view ehs checklists."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanCreateEhsChecklist",
+    "name": "Can Create Ehs Checklist",
+    "description": "Allows the user to  create ehs checklist."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanEditEhsChecklist",
+    "name": "Can Edit Ehs Checklist",
+    "description": "Allows the user to  edit ehs checklist."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanDeleteEhsChecklist",
+    "name": "Can Delete Ehs Checklist",
+    "description": "Allows the user to  delete ehs checklist."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanViewEhsLists",
+    "name": "Can View Ehs Lists",
+    "description": "Allows the user to  view ehs lists."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanCreateEhsListItem",
+    "name": "Can Create Ehs List Item",
+    "description": "Allows the user to  create ehs list item."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanEditEhsListItem",
+    "name": "Can Edit Ehs List Item",
+    "description": "Allows the user to  edit ehs list item."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanDeleteEhsListItem",
+    "name": "Can Delete Ehs List Item",
+    "description": "Allows the user to  delete ehs list item."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanViewEhsRules",
+    "name": "Can View Ehs Rules",
+    "description": "Allows the user to  view ehs rules."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Setup",
+    "key": "CanEditEhsRules",
+    "name": "Can Edit Ehs Rules",
+    "description": "Allows the user to  edit ehs rules."
+  },
+  {
     "module": "Full Procedures",
     "submodule": "Questions & Templates",
     "key": "CanViewQuestionTemplates",
