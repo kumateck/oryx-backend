@@ -15,7 +15,7 @@ namespace APP.Services.Shipping;
 /// stock; the proof of delivery records what the customer received. Batch substitutions (BS) swap packs of a packing list to
 /// another eligible batch once approved, up to dispatch.
 /// </summary>
-public sealed partial class ShippingService(ApplicationDbContext context, TimeProvider clock = null)
+public sealed partial class ShippingService(ApplicationDbContext context, TimeProvider clock = null, APP.Services.FinanceLedger.IDeliveryCredit credit = null)
 {
     public const string SubstitutionModelType = "BatchSubstitution";
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;

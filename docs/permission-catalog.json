@@ -2318,6 +2318,69 @@
   },
   {
     "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanViewFinanceDailyWork",
+    "name": "Can View Finance Daily Work",
+    "description": "Allows the user to  view finance daily work."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanSwitchFinanceDailyWork",
+    "name": "Can Switch Finance Daily Work",
+    "description": "Allows the user to  switch finance daily work."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanRunFinanceDailyCheck",
+    "name": "Can Run Finance Daily Check",
+    "description": "Allows the user to  run finance daily check."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanRecordMissingFinanceFact",
+    "name": "Can Record Missing Finance Fact",
+    "description": "Allows the user to  record missing finance fact."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Daily Work",
+    "key": "CanSettleFinanceDailyFact",
+    "name": "Can Settle Finance Daily Fact",
+    "description": "Allows the user to  settle finance daily fact."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanViewFinanceBatchHours",
+    "name": "Can View Finance Batch Hours",
+    "description": "Allows the user to  view finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanCreateFinanceBatchHours",
+    "name": "Can Create Finance Batch Hours",
+    "description": "Allows the user to  create finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanApproveFinanceBatchHours",
+    "name": "Can Approve Finance Batch Hours",
+    "description": "Allows the user to  approve finance batch hours."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Batch Hours",
+    "key": "CanRejectFinanceBatchHours",
+    "name": "Can Reject Finance Batch Hours",
+    "description": "Allows the user to  reject finance batch hours."
+  },
+  {
+    "module": "Finance",
     "submodule": "Ledger Trace",
     "key": "CanViewFinanceTrace",
     "name": "Can View Finance Trace",
@@ -4121,6 +4184,293 @@
     "key": "CanRejectFinanceRebateDifference",
     "name": "Can Reject Finance Rebate Difference",
     "description": "Allows the user to  reject finance rebate difference."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanViewFinanceCredit",
+    "name": "Can View Finance Credit",
+    "description": "Allows the user to  view finance credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanCreateFinanceCreditLimit",
+    "name": "Can Create Finance Credit Limit",
+    "description": "Allows the user to  create finance credit limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanApproveFinanceCreditLimit",
+    "name": "Can Approve Finance Credit Limit",
+    "description": "Allows the user to  approve finance credit limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanRejectFinanceCreditLimit",
+    "name": "Can Reject Finance Credit Limit",
+    "description": "Allows the user to  reject finance credit limit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanViewFinanceCreditRule",
+    "name": "Can View Finance Credit Rule",
+    "description": "Allows the user to  view finance credit rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanEditFinanceCreditRule",
+    "name": "Can Edit Finance Credit Rule",
+    "description": "Allows the user to  edit finance credit rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanApproveFinanceCreditRule",
+    "name": "Can Approve Finance Credit Rule",
+    "description": "Allows the user to  approve finance credit rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanRejectFinanceCreditRule",
+    "name": "Can Reject Finance Credit Rule",
+    "description": "Allows the user to  reject finance credit rule."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanCreateFinanceCreditRelease",
+    "name": "Can Create Finance Credit Release",
+    "description": "Allows the user to  create finance credit release."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanApproveFinanceCreditRelease",
+    "name": "Can Approve Finance Credit Release",
+    "description": "Allows the user to  approve finance credit release."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanRejectFinanceCreditRelease",
+    "name": "Can Reject Finance Credit Release",
+    "description": "Allows the user to  reject finance credit release."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanEndFinanceCreditRelease",
+    "name": "Can End Finance Credit Release",
+    "description": "Allows the user to  end finance credit release."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Credit Limits",
+    "key": "CanViewFinanceDeliveryCredit",
+    "name": "Can View Finance Delivery Credit",
+    "description": "Allows the user to  view finance delivery credit."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanViewFinanceCollections",
+    "name": "Can View Finance Collections",
+    "description": "Allows the user to  view finance collections."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanCreateFinanceCollectionNote",
+    "name": "Can Create Finance Collection Note",
+    "description": "Allows the user to  create finance collection note."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanCreateFinancePromise",
+    "name": "Can Create Finance Promise",
+    "description": "Allows the user to  create finance promise."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanCancelFinancePromise",
+    "name": "Can Cancel Finance Promise",
+    "description": "Allows the user to  cancel finance promise."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanEditFinanceReminderLevels",
+    "name": "Can Edit Finance Reminder Levels",
+    "description": "Allows the user to  edit finance reminder levels."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanCreateFinanceReminder",
+    "name": "Can Create Finance Reminder",
+    "description": "Allows the user to  create finance reminder."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanConfirmFinanceReminder",
+    "name": "Can Confirm Finance Reminder",
+    "description": "Allows the user to  confirm finance reminder."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanCancelFinanceReminder",
+    "name": "Can Cancel Finance Reminder",
+    "description": "Allows the user to  cancel finance reminder."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanViewFinanceCustomerStatement",
+    "name": "Can View Finance Customer Statement",
+    "description": "Allows the user to  view finance customer statement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Collections",
+    "key": "CanExportFinanceCustomerStatement",
+    "name": "Can Export Finance Customer Statement",
+    "description": "Allows the user to  export finance customer statement."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Disputes",
+    "key": "CanViewFinanceDisputes",
+    "name": "Can View Finance Disputes",
+    "description": "Allows the user to  view finance disputes."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Disputes",
+    "key": "CanCreateFinanceDispute",
+    "name": "Can Create Finance Dispute",
+    "description": "Allows the user to  create finance dispute."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Disputes",
+    "key": "CanAssignFinanceDispute",
+    "name": "Can Assign Finance Dispute",
+    "description": "Allows the user to  assign finance dispute."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Disputes",
+    "key": "CanSettleFinanceDispute",
+    "name": "Can Settle Finance Dispute",
+    "description": "Allows the user to  settle finance dispute."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanViewFinanceExpectedLosses",
+    "name": "Can View Finance Expected Losses",
+    "description": "Allows the user to  view finance expected losses."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanEditFinanceLossRates",
+    "name": "Can Edit Finance Loss Rates",
+    "description": "Allows the user to  edit finance loss rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanApproveFinanceLossRates",
+    "name": "Can Approve Finance Loss Rates",
+    "description": "Allows the user to  approve finance loss rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanRejectFinanceLossRates",
+    "name": "Can Reject Finance Loss Rates",
+    "description": "Allows the user to  reject finance loss rates."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanCreateFinanceExpectedLoss",
+    "name": "Can Create Finance Expected Loss",
+    "description": "Allows the user to  create finance expected loss."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanApproveFinanceExpectedLoss",
+    "name": "Can Approve Finance Expected Loss",
+    "description": "Allows the user to  approve finance expected loss."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanRejectFinanceExpectedLoss",
+    "name": "Can Reject Finance Expected Loss",
+    "description": "Allows the user to  reject finance expected loss."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanViewFinanceWriteOffs",
+    "name": "Can View Finance Write Offs",
+    "description": "Allows the user to  view finance write offs."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanCreateFinanceWriteOff",
+    "name": "Can Create Finance Write Off",
+    "description": "Allows the user to  create finance write off."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanApproveFinanceWriteOff",
+    "name": "Can Approve Finance Write Off",
+    "description": "Allows the user to  approve finance write off."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanRejectFinanceWriteOff",
+    "name": "Can Reject Finance Write Off",
+    "description": "Allows the user to  reject finance write off."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanCreateFinanceWriteOffRecovery",
+    "name": "Can Create Finance Write Off Recovery",
+    "description": "Allows the user to  create finance write off recovery."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanApproveFinanceWriteOffRecovery",
+    "name": "Can Approve Finance Write Off Recovery",
+    "description": "Allows the user to  approve finance write off recovery."
+  },
+  {
+    "module": "Finance",
+    "submodule": "Ledger Customer Losses",
+    "key": "CanRejectFinanceWriteOffRecovery",
+    "name": "Can Reject Finance Write Off Recovery",
+    "description": "Allows the user to  reject finance write off recovery."
   },
   {
     "module": "Finance",

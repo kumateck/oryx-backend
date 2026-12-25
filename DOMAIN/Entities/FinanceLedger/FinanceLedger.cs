@@ -145,6 +145,8 @@ public enum FinanceAccountRole
     LoansAfterYear = 65, LoansWithinYear = 66, InterestPayable = 67, LoanCosts = 68, LoanFeesToSpread = 69, BankFees = 70, MarginDeposits = 71,
     AcceptedBills = 72, ImportFinance = 73, GuaranteesCalled = 74,
     SupplierRebates = 95, SupplierRebateClaims = 96,
+    // Credit and collections: what is expected to be lost on customers, what that costs, and what came back after a write-off.
+    ExpectedLossAllowance = 100, ExpectedLosses = 101, RecoveredLosses = 102,
 }
 
 /// <summary>One unit of the base currency equals <see cref="Rate"/> units of the quote currency from <see cref="Date"/>.</summary>

@@ -64,6 +64,8 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
                 FinanceEventType.PurchaseCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.PurchaseCost),
                 FinanceEventType.LateCostAdded => await CostAdded(stock, rule, Needed(total), FinanceCostPart.LateCost),
                 FinanceEventType.SupplierRebateRecorded => await CostAdded(stock, rule, Less(Needed(total)), Rebate),
+                FinanceEventType.PurchaseCostWithdrawn => await CostWithdrawn(stock, rule, Needed(total)),
+                FinanceEventType.StockFound => await Found(stock, rule),
                 FinanceEventType.BatchCharged => await Charged(fact, rule),
                 FinanceEventType.MaterialReturned => await Returned(stock, rule),
                 FinanceEventType.BatchCompleted => await Completed(stock, rule),
@@ -139,6 +141,39 @@ internal sealed class FinanceStockCosting(ApplicationDbContext db, FinanceCompan
         {
             Name = item.Name, CurrencyId = total.CurrencyId, RateId = total.RateId, Ledger = item.Amount, Amount = total.Amount < 0 ? Math.Min(shares[index], -0.0001m) : Math.Max(shares[index], 0.0001m),
         }).ToList();
+    }
+
+    /// <summary>A purchase cost entered by mistake leaves the goods it was given to, wherever they are now, and the bill with it.</summary>
+    private Task<List<FinanceEventAmount>> CostWithdrawn(FinanceEventStock stock, FinancePostingRule rule, FinanceCostedAmount total) =>
+        CostAdded(stock, rule, new() { Name = total.Name, CurrencyId = total.CurrencyId, RateId = total.RateId, Amount = -total.Amount, Ledger = -total.Ledger }, FinanceCostPart.PurchaseCost);
+
+    /// <summary>Goods that turn out to be there after all come back at what the batch costs, or cost when it was last there.</summary>
+    private async Task<List<FinanceEventAmount>> Found(FinanceEventStock stock, FinancePostingRule rule)
+    {
+        var amounts = new List<FinanceEventAmount>();
+        foreach (var item in Some(stock))
+        {
+            var lot = await Lot(item);
+            var places = new[] { Quarantine, Materials, Finished }.Where(place => item.Place == place || item.Place is null && held.GetValueOrDefault((lot.Id, place))?.Quantity > 0).ToList();
+            if (places.Count != 1) throw new Refusal($"The fact must say where the goods of {lot.Number} were found.");
+            var place = places[0];
+            var there = held.GetValueOrDefault((lot.Id, place));
+            var basis = there is { Quantity: > 0 } ? there : await LastHeld(lot, place) ?? throw new Refusal($"{lot.Number} never had a cost {FinanceEventTypes.Words(place)}, so ORYX cannot value what was found.");
+            var value = Round(Share(basis.Cost.Actual, item.Quantity, basis.Quantity));
+            if (value <= 0) throw new Refusal($"These goods of {lot.Number} are worth nothing in the books.");
+            Add(lot, place, item.Quantity, new(value, value));
+            Add(lot, Lost, -item.Quantity, new(-value, -value));
+            amounts.Add(Amount(rule.Lines.FirstOrDefault(line => line.Side == FinanceSide.Debit && line.Role == place)?.Amount ?? throw NoPlace(place), value));
+        }
+        return Merge(amounts);
+    }
+
+    /// <summary>What all that ever came into a place cost, for a batch of which nothing is left there.</summary>
+    private async Task<Held> LastHeld(FinanceLot lot, FinanceAccountRole place)
+    {
+        var came = await db.FinanceStockMoves.Where(move => move.LotId == lot.Id && move.Place == place && (move.Quantity > 0 || move.Quantity == 0 && move.Value > 0))
+            .Select(move => new { move.Quantity, move.Value, move.ActualCost }).ToListAsync();
+        return came.Sum(move => move.Quantity) <= 0 ? null : new() { Quantity = came.Sum(move => move.Quantity), Cost = new(came.Sum(move => move.Value), came.Sum(move => move.ActualCost)) };
     }
 
     private async Task<List<FinanceEventAmount>> Charged(FinanceEvent fact, FinancePostingRule rule)

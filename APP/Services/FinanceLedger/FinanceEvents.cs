@@ -117,6 +117,12 @@ public sealed class FinanceEvents(ApplicationDbContext db, FinanceLedgerService 
             if (worth.IsFailure) return worth.Error;
             amounts = worth.Value;
         }
+        else if (fact.Type == FinanceEventType.ExpectedLossSet)
+        {
+            var change = await FinanceLosses.Change(db, company, fact);
+            if (change.IsFailure) return change.Error;
+            amounts = change.Value;
+        }
         if (amounts.FirstOrDefault(item => rule.Lines.All(line => line.Amount != item.Name)) is { } unused)
             return Error.Conflict("FinanceLedger.Rule", $"The posting rule for {what} does not say what to do with the amount \"{FinanceEventTypes.Words(unused.Name)}\".");
 

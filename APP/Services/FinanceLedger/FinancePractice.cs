@@ -35,12 +35,14 @@ public sealed record FinanceSampleAmount(string Name, decimal Amount, bool InOth
 public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents events)
 {
     private static readonly Error NotPractice = Error.Conflict("FinanceLedger.NotPractice", "Only a practice company can do this.");
+    private static readonly Error Connected = Error.Conflict("FinanceLedger.DailyConnected", "Daily work feeds this company. Switch every area of daily work off first.");
 
     public Task<Result<int>> LoadSample(Guid companyId, LoadFinanceSampleRequest request, Guid actor) =>
         FinanceLedgerWork.Write<int>(db, PermissionKeys.CanLoadFinanceSampleData, actor, companyId, async () =>
         {
             var company = await db.FinanceCompanies.AsNoTracking().Include(item => item.Periods).SingleAsync(item => item.Id == companyId);
             if (company.Kind != FinanceCompanyKind.Practice) return NotPractice;
+            if (await FinanceDailyWork.Connected(db, companyId)) return Connected;
             if (company.IndustryPack is null || !FinanceSample.All.TryGetValue(company.IndustryPack, out var sample))
                 return Error.Conflict("FinanceLedger.Sample", "There is a sample only for a company that uses an industry pack.");
             if (!await db.FinancePostingRules.AnyAsync(item => item.CompanyId == companyId && item.Status == FinanceDecision.Approved))
@@ -82,8 +84,8 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
         });
 
     /// <summary>
-    /// Removes every entry, match, batch, rate, closing, payment, receipt, bank statement, asset, lease, budget, facility, loan, credit and fact of a practice company, with the names the facts brought, and opens
-    /// its months again. Accounts, cost centres, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
+    /// Removes every entry, match, batch, rate, closing, payment, receipt, bank statement, asset, lease, budget, facility, loan, credit and fact of a practice company, with the names the facts brought and what was
+    /// kept from daily work, and opens its months again. Accounts, cost centres, rules, settings, types of expense, people and names added by hand stay. The database allows it for this one company, in this one transaction, and never for an official one.
     /// </summary>
     public Task<Result<Guid>> Reset(Guid companyId, Guid actor) =>
         FinanceLedgerWork.Write<Guid>(db, PermissionKeys.CanResetFinancePracticeCompany, actor, companyId, async () =>
@@ -93,6 +95,7 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             // The books of the other company would keep their side, and the two would no longer agree.
             if (await db.FinanceDealings.AnyAsync(item => item.ClaimCompanyId == companyId || item.DebtCompanyId == companyId) || await db.FinanceOwnershipChanges.AnyAsync(item => item.EntryId != null && item.Entry.CompanyId == companyId))
                 return Error.Conflict("FinanceLedger.InGroup", "This company has dealings or shares in its group. Remove the practice group first.");
+            if (await FinanceDailyWork.Connected(db, companyId)) return Connected;
             var id = companyId.ToString();
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('oryx.finance_reset', {id}, true)");
             await db.FinancePeriodReopenings.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
@@ -144,6 +147,16 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinancePayrolls.Where(item => item.CompanyId == companyId && item.CorrectsId != null).ExecuteDeleteAsync();
             await db.FinancePayrolls.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceStaffProvisions.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            // Limits of names a person added stay, like those names. The rule for holds, the loss rates and the reminder texts are setup.
+            await db.FinanceWriteOffRecoveries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceWriteOffs.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceLossRuns.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceDisputes.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceReminders.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCollectionNotes.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditChecks.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditReleases.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceCreditLimits.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
             await db.FinanceMatchLines.Where(item => item.Match.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId && item.UndoesMatchId != null).ExecuteDeleteAsync();
             await db.FinanceMatches.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
@@ -151,6 +164,10 @@ public sealed class FinancePractice(ApplicationDbContext db, FinanceEvents event
             await db.FinanceEntries.Where(item => item.CompanyId == companyId && item.ReversesEntryId != null).ExecuteDeleteAsync();
             await db.FinanceEntries.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceEvents.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceDailyFacts.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceDailyChecks.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceBatchHours.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
+            await db.FinanceDailyLinks.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             await db.FinanceRates.Where(item => item.CompanyId == companyId).ExecuteDeleteAsync();
             // Names a person added are setup and stay, like the accounts. The bank accounts stay too, and so do the bank details of those names.
             await db.FinancePartyBankDetails.Where(item => item.CompanyId == companyId && !item.Party.Key.StartsWith(FinanceParty.ByHand)).ExecuteDeleteAsync();
