@@ -27,14 +27,16 @@ public sealed class EhsActionViews(ApplicationDbContext db)
         if (query.Status is { } status) actions = actions.Where(item => item.Status == status);
         if (query.Overdue) actions = actions.Where(item => item.DueDate < today && (item.Status == EhsActionStatus.Open || item.Status == EhsActionStatus.InProgress));
         if (query.ResponsibleId is { } responsible) actions = actions.Where(item => item.ResponsibleId == responsible);
-        if (query.SiteId is { } site) actions = actions.Where(item => item.Report != null && item.Report.SiteId == site || item.Inspection != null && item.Inspection.Sites.Any(link => link.SiteId == site));
+        if (query.SiteId is { } site) actions = actions.Where(item => item.Report != null && item.Report.SiteId == site || item.Inspection != null && item.Inspection.Sites.Any(link => link.SiteId == site)
+            || item.Regulation != null && (item.Regulation.Sites.Count == 0 || item.Regulation.Sites.Any(link => link.SiteId == site)) || item.Licence != null && (item.Licence.Sites.Count == 0 || item.Licence.Sites.Any(link => link.SiteId == site)));
         if (query.From is { } from) actions = actions.Where(item => item.DueDate >= from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         if (query.To is { } to) actions = actions.Where(item => item.DueDate <= to.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var words = query.Search.Trim().ToLower();
             actions = actions.Where(item => item.Number.ToLower().Contains(words) || item.Title.ToLower().Contains(words) || item.Report != null && item.Report.Number.ToLower().Contains(words)
-                || item.Inspection != null && item.Inspection.Number.ToLower().Contains(words));
+                || item.Inspection != null && item.Inspection.Number.ToLower().Contains(words)
+                || item.Regulation != null && item.Regulation.Reference.ToLower().Contains(words) || item.Licence != null && item.Licence.Name.ToLower().Contains(words));
         }
         return await Page(actions, query.Page, query.PageSize);
     }
@@ -46,23 +48,27 @@ public sealed class EhsActionViews(ApplicationDbContext db)
     /// <summary>The actions of a report, for everybody who may see the whole report.</summary>
     public Task<Result<List<EhsActionLineDto>>> OfReport(Guid reportId, Guid actor) => Of(reportId, null, null, actor);
 
+    public Task<Result<List<EhsActionLineDto>>> OfRegulation(Guid regulationId, Guid actor) => Of(null, null, null, actor, regulationId);
+
+    public Task<Result<List<EhsActionLineDto>>> OfLicence(Guid licenceId, Guid actor) => Of(null, null, null, actor, null, licenceId);
+
     public Task<Result<List<EhsActionLineDto>>> OfInspection(Guid inspectionId, Guid actor, EhsInspectionKind kind = EhsInspectionKind.Inspection) => Of(null, inspectionId, kind, actor);
 
-    private async Task<Result<List<EhsActionLineDto>>> Of(Guid? reportId, Guid? inspectionId, EhsInspectionKind? kind, Guid actor)
+    private async Task<Result<List<EhsActionLineDto>>> Of(Guid? reportId, Guid? inspectionId, EhsInspectionKind? kind, Guid actor, Guid? regulationId = null, Guid? licenceId = null)
     {
         var access = await EhsAccess.For(db, actor);
-        var record = await EhsRecord.Load(db, reportId, inspectionId);
+        var record = await EhsRecord.Load(db, reportId, inspectionId, regulationId, licenceId);
         if (record is null || !record.Is(kind) || !await record.SeenBy(access)) return EhsReports.NoReport;
-        return await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId).OrderBy(item => item.Number).Select(Line(Today, true)).ToListAsync();
+        return await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId && item.RegulationId == regulationId && item.LicenceId == licenceId).OrderBy(item => item.Number).Select(Line(Today, true)).ToListAsync();
     }
 
     public async Task<Result<EhsActionDto>> Get(Guid id, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        var action = await db.EhsActions.AsNoTracking().Include(item => item.Report).ThenInclude(item => item.Site).Include(item => item.Inspection).ThenInclude(item => item.Sites).ThenInclude(item => item.Site).Include(item => item.Finding).Include(item => item.Responsible)
+        var action = await EhsActions.WithRecord(db.EhsActions.AsNoTracking()).Include(item => item.Finding).Include(item => item.Responsible)
             .Include(item => item.CreatedBy).Include(item => item.ClosedBy).FirstOrDefaultAsync(item => item.Id == id);
         if (action is null || !await access.Sees(action)) return EhsActions.NoAction;
-        var whole = await access.SeesAllOfParent(action.Report, action.Inspection);
+        var whole = await EhsRecord.Of(action).SeenBy(access);
         var files = access.Holds(PermissionKeys.CanViewEhsFile) ? await db.EhsFiles.AsNoTracking().Where(item => item.ActionId == id && (access.SeesInjuries || !item.ShowsInjury)).Select(item => new { item.Id, item.CommentId }).ToDictionaryAsync(item => item.Id, item => item.CommentId) : [];
         var shown = files.Count == 0 ? [] : await EhsReportViews.Files(db.EhsFiles.Where(item => files.Keys.Contains(item.Id)));
         var comments = await db.EhsComments.AsNoTracking().Where(item => item.ActionId == id).OrderBy(item => item.CreatedAt)
@@ -74,6 +80,7 @@ public sealed class EhsActionViews(ApplicationDbContext db)
             Overdue = action.DueDate < Today && EhsActions.Working(action), ResponsibleId = action.ResponsibleId, Responsible = NameOf(action.Responsible), FindingId = whole ? action.FindingId : null, Finding = whole ? action.Finding?.Title : null,
             ReportId = action.ReportId, ReportKind = action.Report?.Kind, ReportNumber = action.Report?.Number, ReportTitle = action.Report?.Title, ReportStatus = action.Report?.Status, Site = EhsRecord.Of(action).Site,
             InspectionId = action.InspectionId, InspectionKind = action.Inspection?.Kind, InspectionNumber = action.Inspection?.Number, InspectionTitle = action.Inspection?.Title, InspectionStatus = action.Inspection?.Status,
+            RegulationId = action.RegulationId, RegulationReference = action.Regulation?.Reference, RegulationTitle = action.Regulation?.Title, LicenceId = action.LicenceId, LicenceName = action.Licence?.Name, RecordEnded = (action.Regulation?.EndedAt ?? action.Licence?.EndedAt) is not null,
             GivenBy = NameOf(action.CreatedBy), GivenAt = action.CreatedAt, DoneAt = action.DoneAt, ClosedAt = action.ClosedAt, ClosedBy = NameOf(action.ClosedBy), Version = action.Version,
             IsMine = action.ResponsibleId == actor, SeesRecord = whole, MayCheck = whole && EhsActions.MayCheck(action, await EhsSetup.Rules(db), actor),
             Comments = comments, Files = shown.Where(file => files[file.Id] is null).ToList(),
@@ -104,7 +111,12 @@ public sealed class EhsActionViews(ApplicationDbContext db)
         ResponsibleId = item.ResponsibleId, Responsible = item.Responsible.FirstName + " " + item.Responsible.LastName,
         FindingId = whole ? item.FindingId : null, ReportId = item.ReportId, ReportKind = (EhsReportKind?)item.Report.Kind, ReportNumber = item.Report.Number, ReportTitle = item.Report.Title, ReportStatus = (EhsReportStatus?)item.Report.Status,
         InspectionId = item.InspectionId, InspectionKind = (EhsInspectionKind?)item.Inspection.Kind, InspectionNumber = item.Inspection.Number, InspectionTitle = item.Inspection.Title, InspectionStatus = (EhsInspectionStatus?)item.Inspection.Status,
-        Site = item.Report != null ? item.Report.Site.Name : string.Join(", ", item.Inspection.Sites.OrderBy(link => link.Site.Name).Select(link => link.Site.Name).ToList()),
+        RegulationId = item.RegulationId, RegulationReference = item.Regulation.Reference, RegulationTitle = item.Regulation.Title, LicenceId = item.LicenceId, LicenceName = item.Licence.Name,
+        RecordEnded = item.Regulation != null && item.Regulation.EndedAt != null || item.Licence != null && item.Licence.EndedAt != null,
+        Site = item.Report != null ? item.Report.Site.Name
+            : item.Regulation != null ? item.Regulation.Sites.Count == 0 ? "all sites" : string.Join(", ", item.Regulation.Sites.OrderBy(link => link.Site.Name).Select(link => link.Site.Name).ToList())
+            : item.Licence != null ? item.Licence.Sites.Count == 0 ? "all sites" : string.Join(", ", item.Licence.Sites.OrderBy(link => link.Site.Name).Select(link => link.Site.Name).ToList())
+            : string.Join(", ", item.Inspection.Sites.OrderBy(link => link.Site.Name).Select(link => link.Site.Name).ToList()),
     };
 
     private static string NameOf(DOMAIN.Entities.Users.User user) => user is null ? null : $"{user.FirstName} {user.LastName}".Trim();

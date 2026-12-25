@@ -57,7 +57,7 @@ namespace INFRASTRUCTURE.Migrations
             migrationBuilder.AddCheckConstraint(
                 name: "CK_EhsFiles_OneOwner",
                 table: "EhsFiles",
-                sql: "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"TrainingRecordId\") = 1");
+                sql: "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"RegulationId\", \"AssessmentId\", \"LicenceTermId\", \"TrainingRecordId\") = 1");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_EhsFiles_TrainingRecords_TrainingRecordId",
@@ -106,7 +106,7 @@ namespace INFRASTRUCTURE.Migrations
             migrationBuilder.AddCheckConstraint(
                 name: "CK_EhsFiles_OneOwner",
                 table: "EhsFiles",
-                sql: "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\") = 1");
+                sql: "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"RegulationId\", \"AssessmentId\", \"LicenceTermId\") = 1");
         }
     }
 }

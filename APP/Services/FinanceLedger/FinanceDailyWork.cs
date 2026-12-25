@@ -292,6 +292,8 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
                 .Select(item => new { item.LandedCostId, item.BillingSheetChargeId }).ToListAsync() is var found ? found.Select(item => FinanceDailyKeys.Charge(item.LandedCostId, item.BillingSheetChargeId!.Value)).ToList() : [];
         }
         else keys = payment.PayableType == PayableType.ShipmentInvoice ? [FinanceDailyKeys.SupplierInvoice(payment.PayableId, payment.CurrencyId)] : [];
+        // A document read again after its goods were linked to a dealing, or let go, has a mark behind its key.
+        foreach (var key in keys.ToList()) keys.AddRange(await db.FinanceEvents.Where(item => item.CompanyId == companyId && item.SourceKey.StartsWith(key + FinanceGroupGoods.AgainMark) && !item.SourceKey.EndsWith(":withdrawn")).Select(item => item.SourceKey).ToListAsync());
         var known = await db.FinanceEvents.Where(item => item.CompanyId == companyId && keys.Contains(item.SourceKey) && item.Status != FinanceEventStatus.Dismissed).OrderBy(item => item.CreatedAt).Select(item => item.SourceKey).ToListAsync();
         return known.Select(key => new FinanceEventSettles { SourceKey = key }).ToList();
     }

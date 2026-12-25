@@ -2,7 +2,7 @@
 
 Incidents, observations, inspections, audits, findings and the actions that follow from them. The parts arrive one after another.
 So far there are the lists and rules a company sets up, the private files, who may see what, incidents and observations from the report to the finished details, findings, actions and the reminders about them,
-checklists with the inspections and audits made from them, closing, the safety certificates of employees, and the overview.
+checklists with the inspections and audits made from them, closing, regulations with their checks, licences and permits with their terms, the safety certificates of employees, and the overview.
 
 ## Set-up
 
@@ -15,10 +15,12 @@ checklists with the inspections and audits made from them, closing, the safety c
 | `GET /api/v1/ehs/rules` | `CanViewEhsRules` |
 | `PUT /api/v1/ehs/rules` | `CanEditEhsRules` |
 
-- There are seven lists: incident types, observation types, severities, injury types, finding types, cause types and effect types.
-  The migration fills them with usual values. A choice that records use cannot be deleted; switch it off instead. One choice always stays on.
+- There are nine lists: incident types, observation types, severities, injury types, finding types, cause types, effect types, regulation types and governing bodies.
+  The migrations fill them with usual values, except governing bodies: these depend on the country, so that list starts empty and may be empty.
+  A choice that records use cannot be deleted; switch it off instead. In every other list one choice always stays on.
 - The rules are one row. Saving sends the `version` that was read, and is refused with `Ehs.Changed` when somebody saved in between.
 - `auditorsNotResponsible` keeps the auditors of an audit from being responsible for its actions. It is on at the start. A client that leaves it out does not change it.
+- `warnLicenceDaysBefore` (90 at the start) and `remindCheckDaysBefore` (14) are whole days from 0 to 365. A client that leaves them out does not change them.
 
 ## Who sees a record
 
@@ -134,6 +136,52 @@ An EHS audit is an `EhsInspection` with `Kind` `Audit` and one `EhsAudit` beside
 - The files of an audit and its answers use the owner `Inspection`; the keys and the people who may answer follow the stored kind.
 - The overview does not count audits yet.
 
+## Regulations
+
+All addresses are under `/api/v1/ehs`. Every write also needs `CanViewEhsRegulations`; without it the regulation is "not found".
+
+| Address | Key |
+| --- | --- |
+| `GET regulations`, `GET regulations/{id}`, `GET regulations/{id}/history`, `GET actions/of-regulation/{regulationId}` | `CanViewEhsRegulations` |
+| `GET regulations/options` (sites, types, governing bodies, people) | a key to view, create or edit regulations |
+| `POST regulations` | `CanCreateEhsRegulation` |
+| `PUT regulations/{id}`, `PUT regulations/{id}/end`, `PUT regulations/{id}/resume` (both with a reason) | `CanEditEhsRegulation` |
+| `POST regulations/{id}/assessments` | `CanAssessEhsRegulation` |
+| `DELETE regulations/{id}?version=` | `CanDeleteEhsRegulation` |
+
+- The reference is used once, whatever its capitals (`Ehs.ReferenceUsed`). At least one type is needed. No sites means everywhere.
+- Whoever looks after it must be a user who can sign in and holds `CanViewEhsRegulations`, because they get the reminders.
+- A check (`EhsAssessment`) says "meets it", "partly" or "does not meet it", with the day and the day of the next check. A comment is needed unless it is met (`Ehs.NeedsComment`).
+  A check is never changed or removed. A newer one follows it, and cannot be older than the last.
+- The status is worked out when it is read and never stored: not checked, compliant, partly, not compliant, or not compliant because a licence under it ran out.
+  An expired licence that is still needed decides, whatever the last check said. `checkDue` is true from the day of the next check on.
+- `expiredLicences` names those licences only for a reader with `CanViewEhsLicences`.
+- One with checks, licences or actions cannot be deleted (`Ehs.RegulationUsed`). It is ended with a reason.
+
+## Licences and permits
+
+These belong to the company. They are not permits to work, and not certificates of employees. Every write also needs `CanViewEhsLicences`.
+
+| Address | Key |
+| --- | --- |
+| `GET licences`, `GET licences/{id}`, `GET licences/{id}/history`, `GET actions/of-licence/{licenceId}` | `CanViewEhsLicences` |
+| `GET licences/options` (sites, governing bodies, regulations in force, people) | a key to view, create or edit licences |
+| `POST licences` | `CanCreateEhsLicence` |
+| `PUT licences/{id}`, `PUT licences/{id}/end`, `PUT licences/{id}/resume` (both with a reason) | `CanEditEhsLicence` |
+| `POST licences/{id}/terms`, `PUT licences/{id}/renewal-applied` | `CanRenewEhsLicence` |
+| `PUT licences/{id}/terms/{termId}/withdraw` (reason) | `CanWithdrawEhsLicenceTerm` |
+| `DELETE licences/{id}?version=` | `CanDeleteEhsLicence` |
+
+- A term (`EhsLicenceTerm`) is one time it was granted or renewed: the document number, the first day, and the last day it counts, or none when it does not run out.
+- Terms never overlap (`Ehs.TermOverlap`). The check runs while the licence is locked, so two people who save at once cannot get past it. A term is never edited; a wrong one is withdrawn with a reason and stays visible.
+- `EhsTerms` is the only place that reads terms. A licence is valid on its first and on its last day, and expired the day after.
+  A term that starts the day after another one continues it. After a gap it does not: the licence is then expired during the gap, and is shown and warned as "ends soon" before it.
+- "Renewal applied for" is a day and a note beside the status. The next term clears it. Warnings go on meanwhile.
+- One with terms or actions cannot be deleted (`Ehs.LicenceUsed`). It is ended with a reason.
+
+An ended regulation or licence is locked with its actions and files, is not reminded, and its unfinished actions are cancelled. Putting it back leaves those cancelled.
+Neither has findings. The overview does not count them yet.
+
 ## Safety certificates
 
 A safety certificate is a training record of HR (`TrainingRecord`) for a skill that is marked `IsSafetyCertificate`. There is no second table: what HR records shows here, and what is recorded here counts for HR,
@@ -166,6 +214,7 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | `GET findings/of-report/{reportId}`, `GET actions/of-report/{reportId}` | all or team, for the kind of the report |
 | `GET findings/of-inspection/{inspectionId}`, `GET actions/of-inspection/{inspectionId}` | all or team, inspections |
 | `GET findings/of-audit/{auditId}`, `GET actions/of-audit/{auditId}` | all or team, audits |
+| `GET actions/of-regulation/{regulationId}`, `GET actions/of-licence/{licenceId}` | `CanViewEhsRegulations`, `CanViewEhsLicences` |
 | `POST findings` | `CanCreateEhsFinding` |
 | `PUT findings/{id}` | `CanEditEhsFinding` |
 | `DELETE findings/{id}` | `CanDeleteEhsFinding` |
@@ -178,8 +227,9 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 | `PUT actions/{id}/cancel` | `CanCancelEhsAction` |
 | `GET my-work/actions`, `PUT my-work/actions/{id}/start`, `PUT my-work/actions/{id}/done`, `POST my-work/actions/{id}/comments` | `CanViewOwnEhsWork`, one's own actions only |
 
-- They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`; an audit goes in `inspectionId` too, and `inspectionKind` tells which of the two an action follows from. A finding of an inspection may name the question whose answer led to it.
-- Findings and actions change only while the report is "In progress" or the inspection or audit is "Submitted". Afterwards they are locked with their comments and files.
+- They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`; an audit goes in `inspectionId` too, and `inspectionKind` tells which of the two an action follows from.
+  An action can also follow from a regulation (`regulationId`) or a licence (`licenceId`): exactly one of the four. `recordEnded` says that this one ended. A finding of an inspection may name the question whose answer led to it.
+- Findings and actions change only while the report is "In progress" or the inspection or audit is "Submitted", and actions of a regulation or licence until it ends. Afterwards they are locked with their comments and files.
 - A finding is a part of its record: saving one sends the `version` of the report or inspection. A finding with actions cannot be deleted.
 - An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same record.
 - The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the record only its number, title, site and status.
@@ -240,6 +290,8 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 | 207 inspection due or late | the inspector; when it is late also their manager, if the rules say so |
 | 208 audit given, 209 audit returned | the lead auditor and the team; after a change only those who are new |
 | 210 audit due or late | the lead auditor; when it is late also their manager, if the rules say so |
+| 211 licence ends or ended | the person who looks after it; when it ended also their manager, if the rules say so |
+| 212 regulation due for a check | the person who looks after it; when it is late also their manager, if the rules say so |
 
 - When closing is returned, the person who asked gets the usual "approval rejected" alert, without the reason. When closing has stages in Settings, their approvers are alerted as for other documents. Without stages it waits in "My pending approvals" of those who may decide.
 - The usual alert rules add recipients and channels to these. A report has no department yet when it is sent.
@@ -248,6 +300,7 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 - An alert is stored in the same transaction as the change it is about. A correction tells people again only when the report becomes urgent by it.
 - `EhsRemindersService` looks every hour. An action, or an inspection or audit that is not submitted, is reminded once before its due date (`remindDaysBefore`) and then every `repeatOverdueDays` while it is late.
   Each reminder has a key with the action, inspection or audit, the person, the due date and the day, so a restart or a second server sends nothing twice.
+- A licence is warned about once from `warnLicenceDaysBefore` days before it ends, and then every `repeatOverdueDays` after it ended. The key holds the last day, so a renewal starts afresh. A check of a regulation works the same with `remindCheckDaysBefore`.
 
 ## Files
 
@@ -258,6 +311,8 @@ Both count only the records the reader may see whole. Nothing about injuries is 
 | `DELETE /api/v1/ehs/files/{id}` | `CanRemoveEhsFile` |
 
 A file that answers a question of an inspection is added to the owner `Inspection` with `?questionId=`. A signature is one picture; it must be removed before somebody signs again.
+Other owners are `Regulation` (`CanEditEhsRegulation` to add or remove), `Assessment` (added by the person who recorded the check, while it is the newest) and `LicenceTerm` (added with `CanRenewEhsLicence`, until it is withdrawn).
+Files of a check or a term are proof and cannot be removed (`Ehs.Kept`).
 The record decides who may open its files, beside the key. EHS files have their own storage bucket, and the shared file address refuses that bucket.
 The files of a training record use the owner `TrainingRecord`. The EHS team opens them with `CanViewSafetyCertificates` and adds them with `CanRecordSafetyCertificate`, a person opens their own, each beside the file key above, and only for safety certificates.
 HR has its own addresses for the files of any training, with HR's keys: `POST training/records/{id}/files` and `GET training/files/{id}`.
@@ -272,7 +327,7 @@ The activity log and the error log keep that something happened, but not the con
 ## Keys at the start
 
 The migration gives every active role `CanReportIncident`, `CanReportObservation`, `CanViewOwnEhsWork`, `CanAddEhsFile`, `CanViewEhsFile`
-and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits and the three for safety certificates, go to nobody; an administrator gives them on the Roles page.
+and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, the eleven for regulations and licences and the three for safety certificates, go to nobody; an administrator gives them on the Roles page.
 
 ## Tests
 

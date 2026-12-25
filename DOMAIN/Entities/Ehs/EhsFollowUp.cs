@@ -56,7 +56,7 @@ public enum EhsActionStatus
     Cancelled = 4
 }
 
-/// <summary>Work one person must finish by a date. Overdue is worked out from the date and never stored.</summary>
+/// <summary>Work one person must finish by a date. It belongs to one report, inspection, regulation or licence. Overdue is worked out from the date and never stored.</summary>
 public class EhsAction : BaseEntity
 {
     [StringLength(30)] public string Number { get; set; }
@@ -64,6 +64,10 @@ public class EhsAction : BaseEntity
     public EhsReport Report { get; set; }
     public Guid? InspectionId { get; set; }
     public EhsInspection Inspection { get; set; }
+    public Guid? RegulationId { get; set; }
+    public EhsRegulation Regulation { get; set; }
+    public Guid? LicenceId { get; set; }
+    public EhsLicence Licence { get; set; }
     public Guid? FindingId { get; set; }
     public EhsFinding Finding { get; set; }
 
@@ -88,18 +92,22 @@ public class EhsComment : BaseEntity
     [StringLength(4000)] public string Text { get; set; }
 }
 
-/// <summary>One change to a report, inspection, finding, action or checklist. Lines are added, never changed.</summary>
+/// <summary>One change to a report, inspection, finding, action, regulation, licence or checklist. Lines are added, never changed.</summary>
 public class EhsHistory : BaseEntity
 {
-    /// <summary>The report or inspection it happened in, so its page shows everything together.</summary>
+    /// <summary>The record it happened in, so its page shows everything together.</summary>
     public Guid? ReportId { get; set; }
     public EhsReport Report { get; set; }
     public Guid? InspectionId { get; set; }
     public EhsInspection Inspection { get; set; }
+    public Guid? RegulationId { get; set; }
+    public EhsRegulation Regulation { get; set; }
+    public Guid? LicenceId { get; set; }
+    public EhsLicence Licence { get; set; }
     /// <summary>The checklist that changed, when it was no record but the set-up.</summary>
     public Guid? ChecklistId { get; set; }
     public EhsChecklist Checklist { get; set; }
-    /// <summary>The finding, action or person that changed, when it was not the record itself.</summary>
+    /// <summary>The finding, action, person or term that changed, when it was not the record itself.</summary>
     public Guid? PartId { get; set; }
     [StringLength(100)] public string Change { get; set; }
     [StringLength(4000)] public string OldValue { get; set; }

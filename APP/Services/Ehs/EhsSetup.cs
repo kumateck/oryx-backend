@@ -47,7 +47,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
         if (request.Order < 1 || request.Order > list.Count) return Error.Validation("Ehs.ListOrder", $"Choose a place from 1 to {list.Count}.");
         var changed = list.Single(item => item.Id == id);
         if (list.Any(item => item.Id != id && item.NameKey == KeyOf(request.Name))) return SameName;
-        if (!request.Active && changed.Active && list.Count(item => item.Active) == 1)
+        if (Needed(changed.Kind) && !request.Active && changed.Active && list.Count(item => item.Active) == 1)
             return Error.Validation("Ehs.ListEmpty", "Keep at least one choice switched on, otherwise nobody can fill in this field.");
         changed.Name = request.Name.Trim();
         changed.NameKey = KeyOf(request.Name);
@@ -65,13 +65,16 @@ public sealed class EhsSetup(ApplicationDbContext db)
         if (removed is null) return NoItem;
         if ((await UsedAmong([id])).Count > 0) return Error.Conflict("Ehs.ListUsed", "Records use this choice. Switch it off instead; it then stays on those records only.");
         var others = await db.EhsListItems.Where(item => item.Kind == removed.Kind && item.Id != id).OrderBy(item => item.Order).ThenBy(item => item.Name).ToListAsync();
-        if (removed.Active && !others.Any(item => item.Active))
+        if (Needed(removed.Kind) && removed.Active && !others.Any(item => item.Active))
             return Error.Validation("Ehs.ListEmpty", "Keep at least one choice switched on, otherwise nobody can fill in this field.");
         db.EhsListItems.Remove(removed);
         Number(others);
         await db.SaveChangesAsync();
         return id;
     });
+
+    /// <summary>Whether a form asks for a choice from this list. A governing body may always be left open.</summary>
+    private static bool Needed(EhsListKind kind) => kind != EhsListKind.GoverningBody;
 
     /// <summary>The rules that count now: the saved ones, or the starting values.</summary>
     internal static async Task<EhsRules> Rules(ApplicationDbContext db) =>
@@ -83,6 +86,8 @@ public sealed class EhsSetup(ApplicationDbContext db)
     {
         if (request.RemindDaysBefore is < 0 or > 60) return Error.Validation("Ehs.RemindDays", "The reminder can be sent 0 to 60 days before the due date.");
         if (request.RepeatOverdueDays is < 1 or > 60) return Error.Validation("Ehs.RepeatDays", "The reminder can be repeated every 1 to 60 days.");
+        if (request.WarnLicenceDaysBefore is < 0 or > 365) return Error.Validation("Ehs.WarnDays", "The warning can be sent 0 to 365 days before a licence ends.");
+        if (request.RemindCheckDaysBefore is < 0 or > 365) return Error.Validation("Ehs.CheckDays", "The reminder can be sent 0 to 365 days before the next check.");
         var rules = await db.EhsRules.FirstOrDefaultAsync(item => item.Id == EhsRules.OnlyId);
         if ((rules?.Version ?? 0) != request.Version) return EhsWork.Changed;
         if (rules is null) db.EhsRules.Add(rules = new EhsRules { Id = EhsRules.OnlyId });
@@ -92,6 +97,8 @@ public sealed class EhsSetup(ApplicationDbContext db)
         rules.RepeatOverdueDays = request.RepeatOverdueDays;
         rules.TellManagerWhenOverdue = request.TellManagerWhenOverdue;
         rules.AuditorsNotResponsible = request.AuditorsNotResponsible ?? rules.AuditorsNotResponsible;
+        rules.WarnLicenceDaysBefore = request.WarnLicenceDaysBefore ?? rules.WarnLicenceDaysBefore;
+        rules.RemindCheckDaysBefore = request.RemindCheckDaysBefore ?? rules.RemindCheckDaysBefore;
         rules.Version++;
         await db.SaveChangesAsync();
         return Dto(rules);
@@ -100,7 +107,8 @@ public sealed class EhsSetup(ApplicationDbContext db)
     private static EhsRulesDto Dto(EhsRules rules) => new()
     {
         ActionsAreChecked = rules.ActionsAreChecked, RootCauseNeeded = rules.RootCauseNeeded, RemindDaysBefore = rules.RemindDaysBefore,
-        RepeatOverdueDays = rules.RepeatOverdueDays, TellManagerWhenOverdue = rules.TellManagerWhenOverdue, AuditorsNotResponsible = rules.AuditorsNotResponsible, Version = rules.Version,
+        RepeatOverdueDays = rules.RepeatOverdueDays, TellManagerWhenOverdue = rules.TellManagerWhenOverdue, AuditorsNotResponsible = rules.AuditorsNotResponsible,
+        WarnLicenceDaysBefore = rules.WarnLicenceDaysBefore, RemindCheckDaysBefore = rules.RemindCheckDaysBefore, Version = rules.Version,
     };
 
     private Task<Result<T>> ChangeList<T>(string key, Guid actor, Func<Task<Result<T>>> change) => EhsWork.Write(db, "lists", key, actor, _ => change());
@@ -112,6 +120,9 @@ public sealed class EhsSetup(ApplicationDbContext db)
         .. await db.EhsReports.IgnoreQueryFilters().Where(row => row.SeverityId != null && ids.Contains(row.SeverityId.Value)).Select(row => row.SeverityId.Value).Distinct().ToListAsync(),
         .. await db.EhsPersonInjuries.IgnoreQueryFilters().Where(row => ids.Contains(row.InjuryTypeId)).Select(row => row.InjuryTypeId).Distinct().ToListAsync(),
         .. await db.EhsFindings.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),
+        .. await db.EhsRegulationTypes.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),
+        .. await db.EhsRegulations.IgnoreQueryFilters().Where(row => row.GoverningBodyId != null && ids.Contains(row.GoverningBodyId.Value)).Select(row => row.GoverningBodyId.Value).Distinct().ToListAsync(),
+        .. await db.EhsLicences.IgnoreQueryFilters().Where(row => row.IssuedById != null && ids.Contains(row.IssuedById.Value)).Select(row => row.IssuedById.Value).Distinct().ToListAsync(),
         .. await db.EhsFindingItems.IgnoreQueryFilters().Where(row => ids.Contains(row.ItemId)).Select(row => row.ItemId).Distinct().ToListAsync(),
     ];
 

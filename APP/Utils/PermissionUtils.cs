@@ -381,6 +381,28 @@ public static class PermissionKeys
     public const string CanCloseEhsAudit = "CanCloseEhsAudit";
     /// <summary>Open a closed EHS audit again.</summary>
     public const string CanReopenEhsAudit = "CanReopenEhsAudit";
+    /// <summary>See the regulations with their checks, files and history.</summary>
+    public const string CanViewEhsRegulations = "CanViewEhsRegulations";
+    /// <summary>Add a regulation.</summary>
+    public const string CanCreateEhsRegulation = "CanCreateEhsRegulation";
+    /// <summary>Change a regulation, end it or put it back in force.</summary>
+    public const string CanEditEhsRegulation = "CanEditEhsRegulation";
+    /// <summary>Delete a regulation nothing belongs to.</summary>
+    public const string CanDeleteEhsRegulation = "CanDeleteEhsRegulation";
+    /// <summary>Record whether a regulation is met.</summary>
+    public const string CanAssessEhsRegulation = "CanAssessEhsRegulation";
+    /// <summary>See the company's licences and permits with their terms, files and history.</summary>
+    public const string CanViewEhsLicences = "CanViewEhsLicences";
+    /// <summary>Add a licence or permit.</summary>
+    public const string CanCreateEhsLicence = "CanCreateEhsLicence";
+    /// <summary>Change a licence, end it or mark it as needed again.</summary>
+    public const string CanEditEhsLicence = "CanEditEhsLicence";
+    /// <summary>Delete a licence nothing belongs to.</summary>
+    public const string CanDeleteEhsLicence = "CanDeleteEhsLicence";
+    /// <summary>Record a term of a licence, or that its renewal was applied for.</summary>
+    public const string CanRenewEhsLicence = "CanRenewEhsLicence";
+    /// <summary>Withdraw a wrong term of a licence.</summary>
+    public const string CanWithdrawEhsLicenceTerm = "CanWithdrawEhsLicenceTerm";
     /// <summary>See the safety certificates of all employees.</summary>
     public const string CanViewSafetyCertificates = "CanViewSafetyCertificates";
     /// <summary>Record a safety certificate for employees and add its document.</summary>
@@ -2322,6 +2344,12 @@ public static class PermissionKeys
     public const string CanAcceptFinanceGroupDealingCancellation = "CanAcceptFinanceGroupDealingCancellation";
     /// <summary>See what the companies of a group owe each other and that both sides agree.</summary>
     public const string CanViewFinanceGroupBalances = "CanViewFinanceGroupBalances";
+    /// <summary>See the goods a company bought from its group and the received batches linked to them.</summary>
+    public const string CanViewFinanceGroupGoods = "CanViewFinanceGroupGoods";
+    /// <summary>Link a received batch to goods bought from the group.</summary>
+    public const string CanLinkFinanceGroupGoods = "CanLinkFinanceGroupGoods";
+    /// <summary>Undo a wrong link between a received batch and goods bought from the group.</summary>
+    public const string CanUndoFinanceGroupGoodsLink = "CanUndoFinanceGroupGoodsLink";
     /// <summary>See the entries in the own book of a group.</summary>
     public const string CanViewFinanceGroupEntries = "CanViewFinanceGroupEntries";
     /// <summary>Prepare an entry in the own book of a group.</summary>
@@ -4331,6 +4359,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanRequestFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanAcceptFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanViewFinanceGroupBalances);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanViewFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanLinkFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanUndoFinanceGroupGoodsLink);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanViewFinanceGroupEntries);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanCreateFinanceGroupEntry);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanApproveFinanceGroupEntry);
@@ -8287,6 +8318,17 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanRequestEhsAuditClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCloseEhsAudit);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReopenEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsRegulations);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanAssessEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsLicences);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanRenewEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanWithdrawEhsLicenceTerm);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanViewSafetyCertificates);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanRecordSafetyCertificate);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanWithdrawSafetyCertificate);

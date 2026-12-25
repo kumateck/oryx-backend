@@ -3923,9 +3923,15 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LicenceId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Number")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("RegulationId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ReportId")
                         .HasColumnType("uuid");
@@ -3961,8 +3967,12 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("LastUpdatedById");
 
+                    b.HasIndex("LicenceId");
+
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("RegulationId");
 
                     b.HasIndex("ReportId");
 
@@ -3970,7 +3980,63 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.ToTable("EhsActions", t =>
                         {
-                            t.HasCheckConstraint("CK_EhsActions_OneRecord", "(\"ReportId\" IS NULL) <> (\"InspectionId\" IS NULL)");
+                            t.HasCheckConstraint("CK_EhsActions_OneRecord", "num_nonnulls(\"ReportId\", \"InspectionId\", \"RegulationId\", \"LicenceId\") = 1");
+                        });
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Day")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("NextCheck")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RegulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Result")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RegulationId", "Day");
+
+                    b.ToTable("EhsAssessments", t =>
+                        {
+                            t.HasCheckConstraint("CK_EhsAssessments_NextCheck", "\"NextCheck\" > \"Day\"");
                         });
                 });
 
@@ -4305,6 +4371,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("ActionId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssessmentId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CommentId")
                         .HasColumnType("uuid");
 
@@ -4333,11 +4402,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LicenceTermId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
                     b.Property<Guid?>("QuestionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RegulationId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ReportId")
@@ -4359,6 +4434,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("ActionId");
 
+                    b.HasIndex("AssessmentId");
+
                     b.HasIndex("CommentId");
 
                     b.HasIndex("CreatedById");
@@ -4371,7 +4448,11 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("LastUpdatedById");
 
+                    b.HasIndex("LicenceTermId");
+
                     b.HasIndex("QuestionId");
+
+                    b.HasIndex("RegulationId");
 
                     b.HasIndex("ReportId");
 
@@ -4379,7 +4460,7 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.ToTable("EhsFiles", t =>
                         {
-                            t.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"TrainingRecordId\") = 1");
+                            t.HasCheckConstraint("CK_EhsFiles_OneOwner", "num_nonnulls(\"ReportId\", \"InspectionId\", \"FindingId\", \"ActionId\", \"RegulationId\", \"AssessmentId\", \"LicenceTermId\", \"TrainingRecordId\") = 1");
                         });
                 });
 
@@ -4590,6 +4671,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LicenceId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("NewValue")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
@@ -4607,6 +4691,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("RegulationId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ReportId")
                         .HasColumnType("uuid");
@@ -4626,11 +4713,15 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasIndex("LastUpdatedById");
 
+                    b.HasIndex("LicenceId");
+
+                    b.HasIndex("RegulationId");
+
                     b.HasIndex("ReportId");
 
                     b.ToTable("EhsHistory", null, t =>
                         {
-                            t.HasCheckConstraint("CK_EhsHistory_OneRecord", "num_nonnulls(\"ReportId\", \"InspectionId\", \"ChecklistId\") = 1");
+                            t.HasCheckConstraint("CK_EhsHistory_OneRecord", "num_nonnulls(\"ReportId\", \"InspectionId\", \"ChecklistId\", \"RegulationId\", \"LicenceId\") = 1");
                         });
                 });
 
@@ -4858,6 +4949,192 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("EhsInspectionSites");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IssuedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid?>("RegulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RenewalAppliedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RenewalNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ResponsibleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("IssuedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("RegulationId");
+
+                    b.HasIndex("ResponsibleId");
+
+                    b.ToTable("EhsLicences");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicenceSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LicenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("LicenceId", "SiteId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("EhsLicenceSites");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicenceTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("FirstDay")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastDay")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LicenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WithdrawReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WithdrawnById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("WithdrawnById");
+
+                    b.HasIndex("LicenceId", "FirstDay");
+
+                    b.ToTable("EhsLicenceTerms", t =>
+                        {
+                            t.HasCheckConstraint("CK_EhsLicenceTerms_Days", "\"LastDay\" IS NULL OR \"LastDay\" >= \"FirstDay\"");
+
+                            t.HasCheckConstraint("CK_EhsLicenceTerms_Withdrawn", "(\"WithdrawnAt\" IS NULL) = (\"WithdrawReason\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsListItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5021,6 +5298,176 @@ namespace INFRASTRUCTURE.Migrations
                         .HasFilter("\"DeletedAt\" IS NULL");
 
                     b.ToTable("EhsPersonInjuries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GoverningBodyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ReferenceKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Requirements")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<Guid>("ResponsibleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("GoverningBodyId");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("ReferenceKey")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.HasIndex("ResponsibleId");
+
+                    b.ToTable("EhsRegulations");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulationSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RegulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("RegulationId", "SiteId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("EhsRegulationSites");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulationType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastDeletedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LastUpdatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RegulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastDeletedById");
+
+                    b.HasIndex("LastUpdatedById");
+
+                    b.HasIndex("TypeId");
+
+                    b.HasIndex("RegulationId", "TypeId")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    b.ToTable("EhsRegulationTypes");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsReport", b =>
@@ -5228,6 +5675,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("RemindCheckDaysBefore")
+                        .HasColumnType("integer");
+
                     b.Property<int>("RemindDaysBefore")
                         .HasColumnType("integer");
 
@@ -5247,6 +5697,9 @@ namespace INFRASTRUCTURE.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
+                    b.Property<int>("WarnLicenceDaysBefore")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
@@ -5257,6 +5710,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.ToTable("EhsRules", null, t =>
                         {
+                            t.HasCheckConstraint("CK_EhsRules_ComplianceDays", "\"WarnLicenceDaysBefore\" BETWEEN 0 AND 365 AND \"RemindCheckDaysBefore\" BETWEEN 0 AND 365");
+
                             t.HasCheckConstraint("CK_EhsRules_Days", "\"RemindDaysBefore\" BETWEEN 0 AND 60 AND \"RepeatOverdueDays\" BETWEEN 1 AND 60");
 
                             t.HasCheckConstraint("CK_EhsRules_OnlyOne", "\"Id\" = '6b1f0f0e-5a5c-4a0c-9d3f-0e4c5e485301'");
@@ -10236,6 +10691,72 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("GroupId", "Status", "Date");
 
                     b.ToTable("FinanceGroupEntries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceGroupGoodsLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MaterialBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(29, 10)
+                        .HasColumnType("numeric(29,10)");
+
+                    b.Property<string>("UndoReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UndoneById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("UndoneFromDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LotId");
+
+                    b.HasIndex("MaterialBatchId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_FinanceGroupGoodsLinks_OneLive")
+                        .HasFilter("\"UndoneAt\" IS NULL");
+
+                    b.HasIndex("UndoneById");
+
+                    b.HasIndex("CompanyId", "MaterialBatchId");
+
+                    b.ToTable("FinanceGroupGoodsLinks", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinanceGroupGoodsLinks_Quantity", "\"Quantity\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceGroupInflation", b =>
@@ -46650,6 +47171,16 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsLicence", "Licence")
+                        .WithMany("Actions")
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany("Actions")
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Ehs.EhsReport", "Report")
                         .WithMany("Actions")
                         .HasForeignKey("ReportId")
@@ -46672,9 +47203,42 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("LastUpdatedBy");
 
+                    b.Navigation("Licence");
+
+                    b.Navigation("Regulation");
+
                     b.Navigation("Report");
 
                     b.Navigation("Responsible");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsAssessment", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany("Assessments")
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Regulation");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsAudit", b =>
@@ -46857,6 +47421,11 @@ namespace INFRASTRUCTURE.Migrations
                         .HasForeignKey("ActionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsAssessment", "Assessment")
+                        .WithMany()
+                        .HasForeignKey("AssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Ehs.EhsComment", "Comment")
                         .WithMany()
                         .HasForeignKey("CommentId")
@@ -46884,9 +47453,19 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsLicenceTerm", "LicenceTerm")
+                        .WithMany()
+                        .HasForeignKey("LicenceTermId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Ehs.EhsInspectionQuestion", "Question")
                         .WithMany()
                         .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany()
+                        .HasForeignKey("RegulationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DOMAIN.Entities.Ehs.EhsReport", "Report")
@@ -46901,6 +47480,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("Action");
 
+                    b.Navigation("Assessment");
+
                     b.Navigation("Comment");
 
                     b.Navigation("CreatedBy");
@@ -46913,7 +47494,11 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Navigation("LastUpdatedBy");
 
+                    b.Navigation("LicenceTerm");
+
                     b.Navigation("Question");
+
+                    b.Navigation("Regulation");
 
                     b.Navigation("Report");
 
@@ -47068,6 +47653,16 @@ namespace INFRASTRUCTURE.Migrations
                         .WithMany()
                         .HasForeignKey("LastUpdatedById");
 
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsLicence", "Licence")
+                        .WithMany()
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany()
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Ehs.EhsReport", "Report")
                         .WithMany()
                         .HasForeignKey("ReportId")
@@ -47082,6 +47677,10 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Licence");
+
+                    b.Navigation("Regulation");
 
                     b.Navigation("Report");
                 });
@@ -47208,6 +47807,121 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Site");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicence", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsListItem", "IssuedBy")
+                        .WithMany()
+                        .HasForeignKey("IssuedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany("Licences")
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "Responsible")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("IssuedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Regulation");
+
+                    b.Navigation("Responsible");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicenceSite", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsLicence", "Licence")
+                        .WithMany("Sites")
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Sites.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Licence");
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicenceTerm", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsLicence", "Licence")
+                        .WithMany("Terms")
+                        .HasForeignKey("LicenceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "WithdrawnBy")
+                        .WithMany()
+                        .HasForeignKey("WithdrawnById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Licence");
+
+                    b.Navigation("WithdrawnBy");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsListItem", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -47300,6 +48014,115 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastUpdatedBy");
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulation", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsListItem", "GoverningBody")
+                        .WithMany()
+                        .HasForeignKey("GoverningBodyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "Responsible")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("GoverningBody");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Responsible");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulationSite", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany("Sites")
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Sites.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Regulation");
+
+                    b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulationType", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastDeletedBy")
+                        .WithMany()
+                        .HasForeignKey("LastDeletedById");
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "LastUpdatedBy")
+                        .WithMany()
+                        .HasForeignKey("LastUpdatedById");
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsRegulation", "Regulation")
+                        .WithMany("Types")
+                        .HasForeignKey("RegulationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Ehs.EhsListItem", "Type")
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastDeletedBy");
+
+                    b.Navigation("LastUpdatedBy");
+
+                    b.Navigation("Regulation");
+
+                    b.Navigation("Type");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsReport", b =>
@@ -49947,6 +50770,48 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("DecidedBy");
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceGroupGoodsLink", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceCompany", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.FinanceLedger.FinanceLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Materials.Batch.MaterialBatch", "MaterialBatch")
+                        .WithMany()
+                        .HasForeignKey("MaterialBatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", "UndoneBy")
+                        .WithMany()
+                        .HasForeignKey("UndoneById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Lot");
+
+                    b.Navigation("MaterialBatch");
+
+                    b.Navigation("UndoneBy");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.FinanceLedger.FinanceGroupInflation", b =>
@@ -69015,9 +69880,31 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Sites");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsLicence", b =>
+                {
+                    b.Navigation("Actions");
+
+                    b.Navigation("Sites");
+
+                    b.Navigation("Terms");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsPerson", b =>
                 {
                     b.Navigation("Injuries");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsRegulation", b =>
+                {
+                    b.Navigation("Actions");
+
+                    b.Navigation("Assessments");
+
+                    b.Navigation("Licences");
+
+                    b.Navigation("Sites");
+
+                    b.Navigation("Types");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Ehs.EhsReport", b =>
