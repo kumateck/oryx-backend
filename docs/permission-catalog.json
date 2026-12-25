@@ -12553,6 +12553,13 @@
   {
     "module": "Environment, Health and Safety",
     "submodule": "Incidents",
+    "key": "CanPrintIncident",
+    "name": "Can Print Incident",
+    "description": "Allows the user to  print incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
     "key": "CanViewInjuryDetails",
     "name": "Can View Injury Details",
     "description": "Allows the user to  view injury details."
@@ -12612,6 +12619,13 @@
     "key": "CanReopenObservation",
     "name": "Can Reopen Observation",
     "description": "Allows the user to  reopen observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanPrintObservation",
+    "name": "Can Print Observation",
+    "description": "Allows the user to  print observation."
   },
   {
     "module": "Environment, Health and Safety",
@@ -12678,6 +12692,13 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "EHS Inspections",
+    "key": "CanPrintEhsInspection",
+    "name": "Can Print Ehs Inspection",
+    "description": "Allows the user to  print ehs inspection."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "EHS Audits",
     "key": "CanViewAllEhsAudits",
     "name": "Can View All Ehs Audits",
@@ -12738,6 +12759,13 @@
     "key": "CanReopenEhsAudit",
     "name": "Can Reopen Ehs Audit",
     "description": "Allows the user to  reopen ehs audit."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "EHS Audits",
+    "key": "CanPrintEhsAudit",
+    "name": "Can Print Ehs Audit",
+    "description": "Allows the user to  print ehs audit."
   },
   {
     "module": "Environment, Health and Safety",

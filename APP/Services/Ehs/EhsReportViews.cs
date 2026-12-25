@@ -66,9 +66,10 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         return PaginationHelper.Page(rows, page, pageSize, total);
     }
 
-    public async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, Guid actor)
+    public async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, Guid actor) => await Get(kind, id, await EhsAccess.For(db, actor));
+
+    internal async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, EhsAccess access)
     {
-        var access = await EhsAccess.For(db, actor);
         var report = await db.EhsReports.AsNoTracking().Include(item => item.Site).Include(item => item.Department).Include(item => item.ReportedBy).Include(item => item.ReportedFor)
             .Include(item => item.ClosureRequestedBy).Include(item => item.ClosedBy).Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
         if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
@@ -93,7 +94,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
             Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
             MissingToClose = report.Status is EhsReportStatus.InProgress or EhsReportStatus.AwaitingClosure ? await EhsReports.Missing(db, report) : [],
             ClosureRequestedAt = report.ClosureRequestedAt, ClosureRequestedBy = NameOf(report.ClosureRequestedBy), ClosedAt = report.ClosedAt, ClosedBy = NameOf(report.ClosedBy),
-            MayDecideClosure = report.Status == EhsReportStatus.AwaitingClosure && access.Holds(EhsReports.CloseKey(kind)) && await DirectApprovals.MayDecide(db, DirectApprovalTypes.EhsClosureType(kind), id, actor),
+            MayDecideClosure = report.Status == EhsReportStatus.AwaitingClosure && access.Holds(EhsReports.CloseKey(kind)) && await DirectApprovals.MayDecide(db, DirectApprovalTypes.EhsClosureType(kind), id, access.Actor),
             StatusReason = await EhsReports.StatusReason(db, report),
         };
     }

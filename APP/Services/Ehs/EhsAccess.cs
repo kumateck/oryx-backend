@@ -20,6 +20,9 @@ internal sealed class EhsAccess
 
     internal static async Task<EhsAccess> For(ApplicationDbContext db, Guid actor) => new(db, actor, await CurrentPermissionSet.Load(db, actor));
 
+    /// <summary>The same person as if they might not see injury details, for a sheet that must not show them.</summary>
+    internal EhsAccess WithoutInjuries() => new(db, Actor, grants.Where(key => key != PermissionKeys.CanViewInjuryDetails).ToHashSet());
+
     internal Guid Actor { get; }
     internal bool Holds(string key) => grants.Contains(key);
     internal bool SeesInjuries => Holds(PermissionKeys.CanViewInjuryDetails);
