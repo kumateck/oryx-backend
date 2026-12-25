@@ -103,6 +103,20 @@ public static class PayrollItems
 /// <summary>The days a month is divided by, and those a person was employed on and paid for.</summary>
 public sealed record PayDays(IReadOnlyList<DateTime> Month, IReadOnlyList<DateTime> Employed, IReadOnlyList<DateTime> Paid)
 {
+    /// <summary>Set when a month's pay is always divided by the same number of days.</summary>
+    public int? Fixed { get; init; }
+
+    /// <summary>The number a month's pay is divided by.</summary>
+    public int PeriodDays => Fixed ?? Month.Count;
+
+    /// <summary>
+    /// With a fixed number of days, a whole month is full pay however many working days it has; part of a month pays the days
+    /// employed, up to full pay; and each day of unpaid leave takes one day off.
+    /// </summary>
+    public int PaidDays => Fixed is not { } days ? Paid.Count
+        : Paid.Count == 0 ? 0
+        : Math.Max(0, (Employed.Count == Month.Count ? days : Math.Min(days, Employed.Count)) - UnpaidLeave);
+
     public int UnpaidLeave => Employed.Count - Paid.Count;
 }
 
@@ -116,9 +130,12 @@ public sealed class PayCalendar
 
     private readonly HashSet<DayOfWeek> working;
     private readonly ILookup<Guid, (DateTime From, DateTime To)> unpaidLeave;
+    private readonly int fixedDays;
 
-    public PayCalendar(PartMonthRule rule, IEnumerable<DayOfWeek> workingDays, IEnumerable<(Guid Person, DateTime From, DateTime To)> unpaid)
+    public PayCalendar(PartMonthRule rule, IEnumerable<DayOfWeek> workingDays, IEnumerable<(Guid Person, DateTime From, DateTime To)> unpaid,
+        int fixedDays = 22)
     {
+        this.fixedDays = fixedDays;
         Rule = rule;
         working = workingDays.ToHashSet();
         if (working.Count == 0) working.UnionWith(Weekdays);
@@ -138,7 +155,7 @@ public sealed class PayCalendar
                     || (l.LeaveStatus == LeaveStatus.Recalled && l.RecallDate != null)))
             .Select(l => new { l.EmployeeId, l.StartDate, l.EndDate, l.LeaveStatus, l.RecallDate }).ToListAsync();
         return new PayCalendar(rules.PartMonth, workingDays, leave.Select(l =>
-            (l.EmployeeId, l.StartDate, l.LeaveStatus == LeaveStatus.Recalled ? l.RecallDate!.Value.Date.AddDays(-1) : l.EndDate)));
+            (l.EmployeeId, l.StartDate, l.LeaveStatus == LeaveStatus.Recalled ? l.RecallDate!.Value.Date.AddDays(-1) : l.EndDate)), rules.PartMonthDays);
     }
 
     /// <summary><paramref name="end"/> is the day after the period.</summary>
@@ -146,11 +163,12 @@ public sealed class PayCalendar
     {
         var month = Enumerable.Range(0, (end.Date - start.Date).Days).Select(day => start.Date.AddDays(day))
             .Where(day => Rule == PartMonthRule.CalendarDays || working.Contains(day.DayOfWeek)).ToList();
+        int? divisor = Rule == PartMonthRule.FixedDays ? fixedDays : null;
         var left = person.Left;
-        if (person.Settlement || person.Joined >= end || left < start.Date) return new PayDays(month, [], []);
+        if (person.Settlement || person.Joined >= end || left < start.Date) return new PayDays(month, [], []) { Fixed = divisor };
 
         var employed = Rule == PartMonthRule.FullMonth ? month : month.Where(day => day >= person.Joined && !(day > left)).ToList();
         var away = unpaidLeave[person.Id].ToList();
-        return new PayDays(month, employed, away.Count == 0 ? employed : employed.Where(day => !away.Any(l => day >= l.From && day <= l.To)).ToList());
+        return new PayDays(month, employed, away.Count == 0 ? employed : employed.Where(day => !away.Any(l => day >= l.From && day <= l.To)).ToList()) { Fixed = divisor };
     }
 }

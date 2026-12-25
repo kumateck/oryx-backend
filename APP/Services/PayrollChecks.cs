@@ -77,7 +77,7 @@ public static class PayrollChecks
 
         return people.Values.Where(p => !paid.Contains(p.Id)).Select(p => p.Label)
             .Concat(slips.Where(slip => people.TryGetValue(slip.EmployeeId, out var person)
-                ? calendar.For(person, start, end).Paid.Count != slip.PaidDays
+                ? calendar.For(person, start, end).PaidDays != slip.PaidDays
                 : slip.PaidDays > 0).Select(s => s.Name))
             .OrderBy(name => name).ToList();
     }
@@ -109,8 +109,8 @@ public static class PayrollChecks
                     slip.Person.DateEmployed.Date, slip.Person.Status == EmployeeStatus.Inactive ? slip.Person.ExitDate?.Date : null);
                 var days = calendar.For(person, first, last);
                 // A different divisor means the company changed its part-month rule since, which does not reopen the month.
-                if (days.Month.Count == slip.PeriodDays && days.Paid.Count != slip.PaidDays)
-                    add(person, $"{first:MMMM yyyy} was paid for {slip.PaidDays} of {slip.PeriodDays} days, but the records now give {days.Paid.Count}. " +
+                if (days.PeriodDays == slip.PeriodDays && days.PaidDays != slip.PaidDays)
+                    add(person, $"{first:MMMM yyyy} was paid for {slip.PaidDays} of {slip.PeriodDays} days, but the records now give {days.PaidDays}. " +
                         "An exit, employment date or unpaid leave was recorded late. Correct it with an addition or a deduction if that has not been done.");
                 if (backdated[person.Id].Any(c => c.CreatedAt > slip.CreatedAt))
                     add(person, $"A salary that applies to {first:MMMM yyyy} was entered after that month was paid. Add the difference as arrears if that has not been done.");

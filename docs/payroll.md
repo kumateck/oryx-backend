@@ -18,7 +18,9 @@ the [GRA PAYE page](https://gra.gov.gh/domestic-tax/tax-types/paye/) and SSNIT's
 
 ## One payslip
 
-1. **Days.** `payroll/rules` sets what a part month is divided by: calendar days (the default), working days, or nothing, which pays the full month.
+1. **Days.** `payroll/rules` sets what a part month is divided by: calendar days (the default), working days, a fixed number of days, or nothing, which pays the full month.
+   With a fixed number (`partMonthDays`, 22 unless changed) a whole month is full pay, someone who joins or leaves is paid the working days
+   they were employed up to that number, and each day of unpaid leave takes one day off, however many working days the month has.
    Working days come from the company working days, or Monday to Friday if none are set. Approved unpaid leave always lowers pay; with
    full-month pay it is counted in working days.
 2. **Salary and allowances** are paid for those days, at the salary in force on each day. With full-month pay the latest salary is used.

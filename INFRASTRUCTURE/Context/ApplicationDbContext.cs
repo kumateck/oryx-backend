@@ -691,6 +691,8 @@ public partial class ApplicationDbContext(
 
     #region Attendance Records
     public DbSet<AttendanceRecords> AttendanceRecords { get; set; }
+    public DbSet<AttendanceCorrection> AttendanceCorrections { get; set; }
+    public DbSet<AttendanceSettings> AttendanceSettings { get; set; }
 
     #endregion
 
@@ -2720,6 +2722,15 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<AttendanceRecords>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceSettings>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceCorrection>(entity =>
+        {
+            entity.HasQueryFilter(correction => !correction.DeletedAt.HasValue && !correction.Employee.DeletedAt.HasValue);
+            entity.HasIndex(correction => correction.TimeStamp);
+            // One correction of a kind for a minute while it counts, whoever enters it.
+            entity.HasIndex(correction => new { correction.EmployeeId, correction.TimeStamp, correction.WorkState }).IsUnique()
+                .HasFilter("\"WithdrawnAt\" IS NULL AND \"DeletedAt\" IS NULL");
+        });
 
         #endregion
 
