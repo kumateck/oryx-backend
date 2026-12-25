@@ -19,6 +19,8 @@ public class NotificationUtils
             NotificationType.ShiftHandover,
             NotificationType.EmploymentContract,
             NotificationType.Leaver,
+            NotificationType.EmployeeDetailChange,
+            NotificationType.OwnDetailChangeDecided,
             NotificationType.ApprovalRejected,
             NotificationType.ReviewRequested,
             NotificationType.ReviewReturned,

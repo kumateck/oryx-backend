@@ -22,6 +22,7 @@ using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Designations;
 using DOMAIN.Entities.EmployeeHistories;
 using DOMAIN.Entities.ErrorLogs;
+using DOMAIN.Entities.EmployeeDetailChanges;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Formulas;
@@ -533,6 +534,7 @@ public partial class ApplicationDbContext(
     #region Employee
 
     public DbSet<Employee> Employees { get; set; }
+    public DbSet<EmployeeDetailChange> EmployeeDetailChanges { get; set; }
 
     #endregion
 
@@ -2243,6 +2245,18 @@ public partial class ApplicationDbContext(
         #region Employee
 
         modelBuilder.Entity<Employee>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<EmployeeDetailChange>(entity =>
+        {
+            entity.HasQueryFilter(change => !change.DeletedAt.HasValue && !change.Employee.DeletedAt.HasValue);
+            entity.HasIndex(change => new { change.Status, change.CreatedAt });
+            // One request of a kind waits at a time, so nobody decides between two versions of the same detail.
+            entity.HasIndex(change => new { change.EmployeeId, change.Kind }).IsUnique().HasFilter("\"Status\" = 0 AND \"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<EmployeeDetailChangeLine>(entity =>
+        {
+            entity.HasQueryFilter(line => !line.EmployeeDetailChange.DeletedAt.HasValue && !line.EmployeeDetailChange.Employee.DeletedAt.HasValue);
+            entity.HasIndex(line => new { line.EmployeeDetailChangeId, line.Field }).IsUnique();
+        });
 
         #endregion
 
