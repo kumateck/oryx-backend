@@ -42,13 +42,14 @@ public sealed class EhsDatabase : IAsyncLifetime
         await Migrate(db, up: true);
     }
 
-    internal static async Task Migrate(ApplicationDbContext db, bool up)
+    internal static async Task Migrate(ApplicationDbContext db, bool up, string only = null)
     {
         var migrations = db.Database.GetMigrations().ToList();
-        var index = migrations.FindIndex(id => id.EndsWith("_AddEhs"));
         await db.Database.ExecuteSqlRawAsync("""CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL)""");
         var migrator = db.GetService<IMigrator>();
-        await db.Database.ExecuteSqlRawAsync((up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1])).Replace("{", "{{").Replace("}", "}}"));
+        string[] names = only is null ? ["_AddEhs", "_AddEhsChecklists"] : [only];
+        foreach (var index in (up ? names : names.Reverse()).Select(name => migrations.FindIndex(id => id.EndsWith(name))))
+            await db.Database.ExecuteSqlRawAsync((up ? migrator.GenerateScript(migrations[index - 1], migrations[index]) : migrator.GenerateScript(migrations[index], migrations[index - 1])).Replace("{", "{{").Replace("}", "}}"));
     }
 
     public async Task DisposeAsync()

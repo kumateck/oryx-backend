@@ -64,4 +64,7 @@ public enum NotificationType
     EhsActionAssigned = 202,
     EhsActionReturned = 203,
     EhsActionDue = 204,
+    EhsInspectionAssigned = 205,
+    EhsInspectionReturned = 206,
+    EhsInspectionDue = 207,
 }

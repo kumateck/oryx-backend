@@ -16,7 +16,7 @@ namespace APP.Services.Ehs;
 /// </summary>
 internal static class EhsAlerts
 {
-    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction";
+    internal const string Incident = "EhsIncident", Observation = "EhsObservation", Action = "EhsAction", Inspection = "EhsInspection";
 
     internal static bool Urgent(EhsReport report) => report.SomebodyHurt || report.StillDangerous;
 
@@ -48,12 +48,36 @@ internal static class EhsAlerts
     internal static void Due(ApplicationDbContext db, EhsAction action, DateTime today, List<Guid> people, string key)
     {
         var late = action.DueDate < today;
-        var when = late ? $"was due on {ShiftRules.Day(action.DueDate)} and is not finished" : action.DueDate == today ? "is due today" : $"is due on {ShiftRules.Day(action.DueDate)}";
-        Stage(db, action, NotificationType.EhsActionDue, when, null, people, late ? "Overdue" : "Due", key);
+        Stage(db, action, NotificationType.EhsActionDue, When(action.DueDate, today, "finished"), null, people, late ? "Overdue" : "Due", key);
+    }
+
+    /// <summary>Tells the inspector. Somebody who takes an inspection themself knows about it.</summary>
+    internal static async Task InspectionAssigned(ApplicationDbContext db, EhsInspection inspection, Guid actor)
+    {
+        if (inspection.InspectorId != actor) await Stage(db, inspection, NotificationType.EhsInspectionAssigned, "was assigned", $"It is due on {ShiftRules.Day(inspection.DueDate)}.", [inspection.InspectorId], "Assigned");
+    }
+
+    internal static async Task InspectionReturned(ApplicationDbContext db, EhsInspection inspection, Guid actor)
+    {
+        if (inspection.InspectorId != actor) await Stage(db, inspection, NotificationType.EhsInspectionReturned, "was returned", "Open it to read why.", [inspection.InspectorId], "Returned");
+    }
+
+    internal static Task Due(ApplicationDbContext db, EhsInspection inspection, DateTime today, List<Guid> people, string key) =>
+        Stage(db, inspection, NotificationType.EhsInspectionDue, When(inspection.DueDate, today, "submitted"), null, people, inspection.DueDate < today ? "Overdue" : "Due", key);
+
+    private static string When(DateTime due, DateTime today, string done) =>
+        due < today ? $"was due on {ShiftRules.Day(due)} and is not {done}" : due == today ? "is due today" : $"is due on {ShiftRules.Day(due)}";
+
+    private static async Task Stage(ApplicationDbContext db, EhsInspection inspection, NotificationType type, string what, string then, List<Guid> people, string status, string key = null)
+    {
+        // The sites may have changed a moment ago, so they are read from what the context holds.
+        var sites = await EhsInspections.SiteNames(db, db.EhsInspectionSites.Local.Where(item => item.InspectionId == inspection.Id).Select(item => item.SiteId).ToList());
+        new AlertRequestStager(db).Stage($"EHS inspection {inspection.Number}, {inspection.Title} ({sites}), {what}.{(then is null ? "" : $" {then}")}", type, users: people.Select(id => new User { Id = id }).ToList(),
+            sourceKey: key, relatedEntityType: Inspection, relatedEntityId: inspection.Id, relatedEntityCode: inspection.Number, relatedEntityName: inspection.Title, relatedEntityStatus: status);
     }
 
     private static void Stage(ApplicationDbContext db, EhsAction action, NotificationType type, string what, string then, List<Guid> people, string status, string key = null) =>
-        new AlertRequestStager(db).Stage($"EHS action {action.Number}, {action.Title} ({action.Report.Number}, {action.Report.Site?.Name}), {what}.{(then is null ? "" : $" {then}")}", type,
+        new AlertRequestStager(db).Stage($"EHS action {action.Number}, {action.Title} ({EhsRecord.Of(action).Number}, {EhsRecord.Of(action).Site}), {what}.{(then is null ? "" : $" {then}")}", type,
             users: people.Select(id => new User { Id = id }).ToList(), sourceKey: key, relatedEntityType: Action, relatedEntityId: action.Id, relatedEntityCode: action.Number,
             relatedEntityName: action.Title, relatedEntityStatus: status);
 }

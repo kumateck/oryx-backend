@@ -9,15 +9,15 @@ using SHARED;
 namespace APP.Services.Ehs;
 
 /// <summary>
-/// Actions on a report. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
-/// Every change locks the report, so that an action cannot change while somebody closes the report it belongs to.
+/// Actions on a report or an inspection. The EHS team gives, changes, checks and cancels them; only the responsible person starts and finishes one.
+/// Every change locks that record, so that an action cannot change while somebody closes the record it belongs to.
 /// </summary>
 public sealed class EhsActions(ApplicationDbContext db)
 {
     // One answer for "does not exist" and "not yours", so nobody can find out which actions exist.
     internal static readonly Error NoAction = Error.NotFound("Ehs.Action", "The action was not found.");
     private static readonly Error Locked = Error.Conflict("Ehs.Locked", "This action is no longer open for changes.");
-    private static readonly Error NoRecord = Error.Forbidden("Ehs.Record", "Only somebody who may see the report behind this action can do that.");
+    private static readonly Error NoRecord = Error.Forbidden("Ehs.Record", "Only somebody who may see the record behind this action can do that.");
     private static readonly Error NotYours = Error.Forbidden("Ehs.NotYours", "Only the responsible person can do that.");
     private static readonly Error OwnAction = Error.Forbidden("Ehs.OwnAction", "Somebody else must check your action.");
     private static readonly Error NeedsReason = Error.Validation("Ehs.Reason", "Give a reason of 1000 characters or fewer.");
@@ -26,12 +26,12 @@ public sealed class EhsActions(ApplicationDbContext db)
     private const string ReturnedChange = "Action returned", PersonChange = "Action responsible person";
     internal const string FindingChange = "Action finding";
 
-    public Task<Result<Guid>> Give(CreateEhsActionRequest request, Guid actor) => EhsWork.Write<Guid>(db, request.ReportId.ToString(), PermissionKeys.CanCreateEhsAction, actor, async grants =>
+    public Task<Result<Guid>> Give(CreateEhsActionRequest request, Guid actor) => EhsWork.Write<Guid>(db, (request.ReportId ?? request.InspectionId).ToString(), PermissionKeys.CanCreateEhsAction, actor, async grants =>
     {
-        var report = await db.EhsReports.Include(item => item.Site).FirstOrDefaultAsync(item => item.Id == request.ReportId);
-        if (report is null || !await new EhsAccess(db, actor, grants).SeesAllOf(report)) return EhsReports.NoReport;
-        if (EhsReports.Closed(report) is { } closed) return closed;
-        var action = new EhsAction { Id = Guid.NewGuid(), ReportId = report.Id, Report = report };
+        var record = await EhsRecord.Load(db, request.ReportId, request.InspectionId);
+        if (record is null || !await record.SeenBy(new EhsAccess(db, actor, grants))) return EhsReports.NoReport;
+        if (record.Closed() is { } closed) return closed;
+        var action = new EhsAction { Id = Guid.NewGuid(), ReportId = record.ReportId, Report = record.Report, InspectionId = record.InspectionId, Inspection = record.Inspection };
         if (await Problem(action, request) is { } problem) return problem;
         await EhsWork.Lock(db, "numbers");
         Fill(action, request);
@@ -180,16 +180,17 @@ public sealed class EhsActions(ApplicationDbContext db)
 
     private async Task<Result<Guid>> Change(Guid id, string key, Guid actor, bool own, Func<EhsAction, Task<Result<Guid>>> change)
     {
-        // An action never moves to another report, so this may be read before the lock.
-        var reportId = await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId).FirstOrDefaultAsync() ?? Guid.Empty;
-        return await EhsWork.Write<Guid>(db, reportId.ToString(), key, actor, async grants =>
+        // An action never moves to another record, so this may be read before the lock.
+        var recordId = await db.EhsActions.Where(item => item.Id == id).Select(item => item.ReportId ?? item.InspectionId).FirstOrDefaultAsync() ?? Guid.Empty;
+        return await EhsWork.Write<Guid>(db, recordId.ToString(), key, actor, async grants =>
         {
             var access = new EhsAccess(db, actor, grants);
-            var action = await db.EhsActions.Include(item => item.Report).ThenInclude(item => item.Site).FirstOrDefaultAsync(item => item.Id == id && item.ReportId == reportId);
+            var action = await db.EhsActions.Include(item => item.Report).ThenInclude(item => item.Site).Include(item => item.Inspection).ThenInclude(item => item.Sites).ThenInclude(item => item.Site).FirstOrDefaultAsync(item => item.Id == id);
             if (action is null || !await access.Sees(action)) return NoAction;
             if (own && action.ResponsibleId != actor) return NotYours;
-            if (!own && !await access.SeesAllOf(action.Report)) return NoRecord;
-            if (EhsReports.Closed(action.Report) is not null) return Locked;
+            var record = EhsRecord.Of(action);
+            if (!own && !await record.SeenBy(access)) return NoRecord;
+            if (record.Closed() is not null) return Locked;
             var changed = await change(action);
             if (changed.IsSuccess) await db.SaveChangesAsync();
             return changed;
@@ -200,7 +201,7 @@ public sealed class EhsActions(ApplicationDbContext db)
     {
         if (string.IsNullOrWhiteSpace(request.Title) || EhsReports.TooLong(request.Title, 200)) return Error.Validation("Ehs.Title", "Say in 200 characters or fewer what must be done.");
         if (EhsReports.TooLong(request.Description, 4000)) return Error.Validation("Ehs.Details", "Keep the description to 4000 characters or fewer.");
-        if (request.FindingId is { } finding && !await db.EhsFindings.AnyAsync(item => item.Id == finding && item.ReportId == action.ReportId)) return Error.Validation("Ehs.Finding", "Choose one of the findings of this report.");
+        if (request.FindingId is { } finding && !await db.EhsFindings.AnyAsync(item => item.Id == finding && item.ReportId == action.ReportId && item.InspectionId == action.InspectionId)) return Error.Validation("Ehs.Finding", "Choose one of the findings of this record.");
         if ((action.DueDate == default || Date(request.DueDate) != action.DueDate) && Date(request.DueDate) < DateTime.UtcNow.Date) return Error.Validation("Ehs.DueDate", "Choose today or a later day as the due date.");
         if (request.ResponsibleId != action.ResponsibleId && !await CanBeResponsible(db).AnyAsync(user => user.Id == request.ResponsibleId))
             return Error.Validation("Ehs.Responsible", "Choose somebody who can sign in and may see their own EHS work.");
@@ -237,5 +238,5 @@ public sealed class EhsActions(ApplicationDbContext db)
     private static DateTime Date(DateOnly day) => day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
     private void Note(EhsAction action, string change, string was, string now, string reason = null) =>
-        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = action.ReportId, PartId = action.Id, Change = change, OldValue = was, NewValue = now, Reason = reason });
+        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = action.ReportId, InspectionId = action.InspectionId, PartId = action.Id, Change = change, OldValue = was, NewValue = now, Reason = reason });
 }

@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Base;
-using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Sites;
 using DOMAIN.Entities.Users;
 
@@ -22,6 +21,9 @@ public class EhsInspection : BaseEntity
 {
     [StringLength(30)] public string Number { get; set; }
     [StringLength(200)] public string Title { get; set; }
+    /// <summary>Where the questions came from. It only tells whether a checklist was ever used; the questions themselves are copied.</summary>
+    public Guid? ChecklistId { get; set; }
+    public EhsChecklist Checklist { get; set; }
     /// <summary>The checklist's name when the inspection was assigned. Its questions were copied at that moment.</summary>
     [StringLength(200)] public string ChecklistName { get; set; }
     public Guid InspectorId { get; set; }
@@ -60,11 +62,12 @@ public class EhsInspectionQuestion : BaseEntity
     public EhsInspection Inspection { get; set; }
     [StringLength(200)] public string Section { get; set; }
     [StringLength(1000)] public string Text { get; set; }
-    public QuestionType Type { get; set; }
+    public EhsQuestionType Type { get; set; }
     public List<string> Options { get; set; } = [];
     public bool Required { get; set; }
     public int Order { get; set; }
 
+    /// <summary>The text, the day as 2026-12-31, the option, several options as JSON, or the name of an <see cref="EhsCompliance"/>. Files and signatures are EHS files instead.</summary>
     [StringLength(4000)] public string Answer { get; set; }
     [StringLength(2000)] public string Comment { get; set; }
     public DateTime? AnsweredAt { get; set; }

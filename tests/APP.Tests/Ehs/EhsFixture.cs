@@ -42,6 +42,9 @@ internal sealed class EhsFixture
     internal EhsActions Actions(Guid person) => new(Db(person));
     internal EhsActionViews ActionViews(Guid person) => new(Db(person));
     internal EhsReminders Reminders() => new(Db());
+    internal EhsChecklists Checklists(Guid person) => new(Db(person));
+    internal EhsInspections Inspections(Guid person) => new(Db(person));
+    internal EhsInspectionViews InspectionViews(Guid person) => new(Db(person));
 
     internal async Task<Guid> Person(params string[] keys)
     {
@@ -113,6 +116,43 @@ internal sealed class EhsFixture
         db.EhsActions.Add(action);
         await db.SaveChangesAsync();
         return action.Id;
+    }
+
+    /// <summary>A checklist with one question of every kind, the first of each required.</summary>
+    internal async Task<Guid> Checklist(params EhsQuestionType[] types)
+    {
+        await using var db = Db();
+        var name = $"Checklist {Guid.NewGuid():N}";
+        var checklist = new EhsChecklist { Id = Guid.NewGuid(), Name = name, NameKey = name.ToUpperInvariant() };
+        if (types.Length == 0) types = [EhsQuestionType.Compliance, EhsQuestionType.ShortAnswer];
+        checklist.Questions = types.Select((type, place) => new EhsChecklistQuestion
+        {
+            Id = Guid.NewGuid(), ChecklistId = checklist.Id, Section = "Yard", Text = $"Question {place + 1}", Type = type, Required = place == 0, Order = place + 1,
+            Options = type is EhsQuestionType.SingleChoice or EhsQuestionType.Dropdown or EhsQuestionType.Checkbox ? ["Red", "Green", "Blue"] : [],
+        }).ToList();
+        db.EhsChecklists.Add(checklist);
+        await db.SaveChangesAsync();
+        return checklist.Id;
+    }
+
+    internal async Task<Guid> Inspection(Guid inspector, EhsInspectionStatus status = EhsInspectionStatus.Assigned, int days = 5, params EhsQuestionType[] types)
+    {
+        var checklist = await Checklist(types); var site = await Site();
+        await using var db = Db();
+        var questions = await db.EhsChecklistQuestions.AsNoTracking().Where(item => item.ChecklistId == checklist).ToListAsync();
+        var inspection = new EhsInspection { Id = Guid.NewGuid(), Number = $"I-{Guid.NewGuid():N}"[..20], Title = "Monthly round", ChecklistId = checklist, ChecklistName = "Yard", InspectorId = inspector, DueDate = DateTime.UtcNow.Date.AddDays(days), Status = status };
+        inspection.Sites.Add(new() { Id = Guid.NewGuid(), InspectionId = inspection.Id, SiteId = site });
+        inspection.Questions = questions.Select(item => new EhsInspectionQuestion { Id = Guid.NewGuid(), InspectionId = inspection.Id, Section = item.Section, Text = item.Text, Type = item.Type, Options = item.Options, Required = item.Required, Order = item.Order }).ToList();
+        db.EhsInspections.Add(inspection);
+        await db.SaveChangesAsync();
+        return inspection.Id;
+    }
+
+    internal async Task SetInspectionStatus(Guid inspection, EhsInspectionStatus status)
+    {
+        await using var db = Db();
+        (await db.EhsInspections.SingleAsync(item => item.Id == inspection)).Status = status;
+        await db.SaveChangesAsync();
     }
 
     internal async Task SetStatus(Guid report, EhsReportStatus status)

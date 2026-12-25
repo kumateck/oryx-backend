@@ -88,7 +88,7 @@ public class EhsComment : BaseEntity
     [StringLength(4000)] public string Text { get; set; }
 }
 
-/// <summary>One change to a report, inspection, finding or action. Lines are added, never changed.</summary>
+/// <summary>One change to a report, inspection, finding, action or checklist. Lines are added, never changed.</summary>
 public class EhsHistory : BaseEntity
 {
     /// <summary>The report or inspection it happened in, so its page shows everything together.</summary>
@@ -96,6 +96,9 @@ public class EhsHistory : BaseEntity
     public EhsReport Report { get; set; }
     public Guid? InspectionId { get; set; }
     public EhsInspection Inspection { get; set; }
+    /// <summary>The checklist that changed, when it was no record but the set-up.</summary>
+    public Guid? ChecklistId { get; set; }
+    public EhsChecklist Checklist { get; set; }
     /// <summary>The finding, action or person that changed, when it was not the record itself.</summary>
     public Guid? PartId { get; set; }
     [StringLength(100)] public string Change { get; set; }

@@ -6,23 +6,23 @@ using SHARED;
 
 namespace APP.Services.Ehs;
 
-/// <summary>What the EHS team found wrong. A finding is a part of its report, so it is locked, checked and counted with the report's version.</summary>
+/// <summary>What the EHS team found wrong. A finding is a part of its report or inspection, so it is locked, checked and counted with the version of that record.</summary>
 public sealed class EhsFindings(ApplicationDbContext db)
 {
     private static readonly Error NoFinding = Error.NotFound("Ehs.Finding", "The finding was not found.");
 
-    public Task<Result<Guid>> Add(CreateEhsFindingRequest request, Guid actor) => Change(request.ReportId, PermissionKeys.CanCreateEhsFinding, request.Version, actor, async report =>
+    public Task<Result<Guid>> Add(CreateEhsFindingRequest request, Guid actor) => Change(request.ReportId, request.InspectionId, PermissionKeys.CanCreateEhsFinding, request.Version, actor, async record =>
     {
-        var finding = new EhsFinding { Id = Guid.NewGuid(), ReportId = report.Id };
+        var finding = new EhsFinding { Id = Guid.NewGuid(), ReportId = record.ReportId, InspectionId = record.InspectionId };
         if (await Fill(finding, request) is { } problem) return problem;
         db.EhsFindings.Add(finding);
         Note(finding, "Finding added", null, finding.Title);
         return finding.Id;
     });
 
-    public async Task<Result<Guid>> Save(Guid id, SaveEhsFindingRequest request, Guid actor) => await Change(await ReportOf(id), PermissionKeys.CanEditEhsFinding, request.Version, actor, async report =>
+    public async Task<Result<Guid>> Save(Guid id, SaveEhsFindingRequest request, Guid actor) => await ChangeOne(id, PermissionKeys.CanEditEhsFinding, request.Version, actor, async record =>
     {
-        var finding = await Load(id, report);
+        var finding = await Load(id);
         if (finding is null) return NoFinding;
         var before = await Values(finding);
         if (await Fill(finding, request) is { } problem) return problem;
@@ -31,11 +31,11 @@ public sealed class EhsFindings(ApplicationDbContext db)
         return id;
     });
 
-    public async Task<Result<Guid>> Remove(Guid id, int version, Guid actor) => await Change(await ReportOf(id), PermissionKeys.CanDeleteEhsFinding, version, actor, async report =>
+    public async Task<Result<Guid>> Remove(Guid id, int version, Guid actor) => await ChangeOne(id, PermissionKeys.CanDeleteEhsFinding, version, actor, async record =>
     {
-        var finding = await Load(id, report);
+        var finding = await Load(id);
         if (finding is null) return NoFinding;
-        if (await db.EhsActions.AnyAsync(item => item.FindingId == id)) return Error.Conflict("Ehs.FindingUsed", "This finding has actions, so it stays in the report.");
+        if (await db.EhsActions.AnyAsync(item => item.FindingId == id)) return Error.Conflict("Ehs.FindingUsed", "This finding has actions, so it stays in the record.");
         Note(finding, "Finding removed", finding.Title, null);
         db.EhsFindingSites.RemoveRange(finding.Sites);
         db.EhsFindingItems.RemoveRange(finding.Items);
@@ -44,14 +44,18 @@ public sealed class EhsFindings(ApplicationDbContext db)
     });
 
     /// <summary>The findings of a report, for everybody who may see the whole report.</summary>
-    public async Task<Result<List<EhsFindingDto>>> List(Guid reportId, Guid actor)
+    public Task<Result<List<EhsFindingDto>>> List(Guid reportId, Guid actor) => Of(reportId, null, actor);
+
+    public Task<Result<List<EhsFindingDto>>> OfInspection(Guid inspectionId, Guid actor) => Of(null, inspectionId, actor);
+
+    private async Task<Result<List<EhsFindingDto>>> Of(Guid? reportId, Guid? inspectionId, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        var report = await db.EhsReports.AsNoTracking().FirstOrDefaultAsync(item => item.Id == reportId);
-        if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
-        var findings = await db.EhsFindings.AsNoTracking().Where(item => item.ReportId == reportId).Include(item => item.Type).Include(item => item.Sites).ThenInclude(item => item.Site)
+        var record = await EhsRecord.Load(db, reportId, inspectionId);
+        if (record is null || !await record.SeenBy(access)) return EhsReports.NoReport;
+        var findings = await db.EhsFindings.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId).Include(item => item.Type).Include(item => item.Question).Include(item => item.Sites).ThenInclude(item => item.Site)
             .Include(item => item.Items).ThenInclude(item => item.Item).AsSplitQuery().OrderBy(item => item.CreatedAt).ToListAsync();
-        var actions = (await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.FindingId != null).Select(item => item.FindingId.Value).ToListAsync()).ToLookup(item => item);
+        var actions = (await db.EhsActions.AsNoTracking().Where(item => item.ReportId == reportId && item.InspectionId == inspectionId && item.FindingId != null).Select(item => item.FindingId.Value).ToListAsync()).ToLookup(item => item);
         var answer = new List<EhsFindingDto>();
         foreach (var finding in findings)
             answer.Add(new EhsFindingDto
@@ -59,7 +63,7 @@ public sealed class EhsFindings(ApplicationDbContext db)
                 Id = finding.Id, Title = finding.Title, Description = finding.Description, Type = new() { Id = finding.TypeId, Name = finding.Type?.Name },
                 Sites = finding.Sites.Where(item => item.Site is not null).OrderBy(item => item.Site.Name).Select(item => new EhsChoiceDto { Id = item.SiteId, Name = item.Site.Name }).ToList(),
                 Cause = finding.Cause, CauseTypes = Of(finding, EhsListKind.CauseType), Effect = finding.Effect, EffectTypes = Of(finding, EhsListKind.EffectType),
-                Criteria = finding.Criteria, Recommendation = finding.Recommendation, ActionCount = actions[finding.Id].Count(),
+                Criteria = finding.Criteria, Recommendation = finding.Recommendation, QuestionId = finding.QuestionId, Question = finding.Question?.Text, ActionCount = actions[finding.Id].Count(),
                 Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await EhsReportViews.Files(db.EhsFiles.Where(item => item.FindingId == finding.Id && (access.SeesInjuries || !item.ShowsInjury))) : [],
             });
         return answer;
@@ -68,25 +72,29 @@ public sealed class EhsFindings(ApplicationDbContext db)
     private static List<EhsChoiceDto> Of(EhsFinding finding, EhsListKind kind) =>
         finding.Items.Where(item => item.Item?.Kind == kind).OrderBy(item => item.Item.Order).Select(item => new EhsChoiceDto { Id = item.ItemId, Name = item.Item.Name }).ToList();
 
-    private async Task<Result<Guid>> Change(Guid reportId, string key, int version, Guid actor, Func<EhsReport, Task<Result<Guid>>> change) => await EhsWork.Write<Guid>(db, reportId.ToString(), key, actor, async grants =>
+    private async Task<Result<Guid>> Change(Guid? reportId, Guid? inspectionId, string key, int version, Guid actor, Func<EhsRecord, Task<Result<Guid>>> change) => await EhsWork.Write<Guid>(db, (reportId ?? inspectionId).ToString(), key, actor, async grants =>
     {
-        var report = await db.EhsReports.FirstOrDefaultAsync(item => item.Id == reportId);
-        if (report is null || !await new EhsAccess(db, actor, grants).SeesAllOf(report)) return EhsReports.NoReport;
-        if (EhsReports.Closed(report) is { } closed) return closed;
-        if (report.Version != version) return EhsWork.Changed;
+        var record = await EhsRecord.Load(db, reportId, inspectionId);
+        if (record is null || !await record.SeenBy(new EhsAccess(db, actor, grants))) return EhsReports.NoReport;
+        if (record.Closed() is { } closed) return closed;
+        if (record.Version != version) return EhsWork.Changed;
         // A choice must not be deleted while it is given to this finding.
         await EhsWork.Lock(db, "lists");
-        var changed = await change(report);
+        var changed = await change(record);
         if (changed.IsFailure) return changed;
-        report.Version++;
+        record.Touch();
         await db.SaveChangesAsync();
         return changed;
     });
 
-    /// <summary>A finding never moves to another report, so this may be read before the lock.</summary>
-    private async Task<Guid> ReportOf(Guid id) => await db.EhsFindings.Where(item => item.Id == id).Select(item => item.ReportId).FirstOrDefaultAsync() ?? Guid.Empty;
+    private async Task<Result<Guid>> ChangeOne(Guid id, string key, int version, Guid actor, Func<EhsRecord, Task<Result<Guid>>> change)
+    {
+        // A finding never moves to another record, so this may be read before the lock.
+        var of = await db.EhsFindings.Where(item => item.Id == id).Select(item => new { item.ReportId, item.InspectionId }).FirstOrDefaultAsync();
+        return await Change(of?.ReportId, of?.InspectionId, key, version, actor, change);
+    }
 
-    private Task<EhsFinding> Load(Guid id, EhsReport report) => db.EhsFindings.Include(item => item.Sites).Include(item => item.Items).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.ReportId == report.Id);
+    private Task<EhsFinding> Load(Guid id) => db.EhsFindings.Include(item => item.Sites).Include(item => item.Items).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id);
 
     private async Task<Error> Fill(EhsFinding finding, SaveEhsFindingRequest request)
     {
@@ -104,6 +112,10 @@ public sealed class EhsFindings(ApplicationDbContext db)
         var added = sites.Where(site => finding.Sites.All(item => item.SiteId != site)).ToList();
         if (await db.Sites.CountAsync(item => added.Contains(item.Id)) != added.Count) return Error.Validation("Ehs.Site", "Choose the sites from the list.");
 
+        if (request.QuestionId is { } question && question != finding.QuestionId && !await db.EhsInspectionQuestions.AnyAsync(item => item.Id == question && item.InspectionId == finding.InspectionId))
+            return Error.Validation("Ehs.Question", "Choose a question of this inspection.");
+
+        finding.QuestionId = request.QuestionId;
         finding.Title = request.Title.Trim();
         finding.Description = request.Description.Trim();
         finding.TypeId = request.TypeId;
@@ -135,10 +147,10 @@ public sealed class EhsFindings(ApplicationDbContext db)
             ("Finding title", finding.Title), ("Finding description", finding.Description), ("Finding type", await EhsReports.Names(db, [finding.TypeId])),
             ("Finding sites", sites.Count == 0 ? null : string.Join(", ", await db.Sites.IgnoreQueryFilters().Where(item => sites.Contains(item.Id)).OrderBy(item => item.Name).Select(item => item.Name).ToListAsync())),
             ("Finding cause", finding.Cause), ("Finding cause types", await Named(EhsListKind.CauseType)), ("Finding effect", finding.Effect), ("Finding effect types", await Named(EhsListKind.EffectType)),
-            ("Finding criteria", finding.Criteria), ("Finding recommendation", finding.Recommendation),
+            ("Finding criteria", finding.Criteria), ("Finding question", finding.QuestionId is null ? null : await db.EhsInspectionQuestions.Where(item => item.Id == finding.QuestionId).Select(item => item.Text).FirstOrDefaultAsync()), ("Finding recommendation", finding.Recommendation),
         ];
     }
 
     private void Note(EhsFinding finding, string change, string was, string now) =>
-        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = finding.ReportId, PartId = finding.Id, Change = change, OldValue = was, NewValue = now });
+        db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = finding.ReportId, InspectionId = finding.InspectionId, PartId = finding.Id, Change = change, OldValue = was, NewValue = now });
 }

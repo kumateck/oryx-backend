@@ -106,7 +106,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         return await Lines(db, db.EhsHistory.Where(item => item.ReportId == id && (access.SeesInjuries || !item.Private)));
     }
 
-    /// <summary>History lines, the newest first, each with the finding or action it is about. A person's name is never looked up here.</summary>
+    /// <summary>History lines, the newest first, each with the finding, action or question it is about. A person's name is never looked up here.</summary>
     internal static async Task<List<EhsHistoryDto>> Lines(ApplicationDbContext db, IQueryable<EhsHistory> history)
     {
         var lines = await history.AsNoTracking().OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Change)
@@ -114,6 +114,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         var parts = lines.Select(item => item.PartId).OfType<Guid>().Distinct().ToList();
         var names = await db.EhsActions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Number }).ToDictionaryAsync(item => item.Id, item => item.Number);
         foreach (var finding in await db.EhsFindings.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Title }).ToListAsync()) names[finding.Id] = finding.Title;
+        foreach (var question in await db.EhsInspectionQuestions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Text }).ToListAsync()) names[question.Id] = question.Text;
         foreach (var item in lines) if (item.PartId is { } part) item.Line.Part = names.GetValueOrDefault(part);
         return lines.Select(item => item.Line).ToList();
     }
