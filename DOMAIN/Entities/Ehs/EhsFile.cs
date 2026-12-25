@@ -1,0 +1,50 @@
+using System.ComponentModel.DataAnnotations;
+using DOMAIN.Entities.Base;
+
+namespace DOMAIN.Entities.Ehs;
+
+/// <summary>What a file was added to.</summary>
+public enum EhsFileOwner
+{
+    Report = 0,
+    Inspection = 1,
+    Finding = 2,
+    Action = 3
+}
+
+/// <summary>
+/// A photo or document on an EHS record. It is private: only its own address opens it, after checking who asks.
+/// Exactly one of the owners is filled.
+/// </summary>
+public class EhsFile : BaseEntity
+{
+    /// <summary>The storage folder. The general file addresses refuse it.</summary>
+    public const string Bucket = "ehs-files";
+
+    public Guid? ReportId { get; set; }
+    public EhsReport Report { get; set; }
+    public Guid? InspectionId { get; set; }
+    public EhsInspection Inspection { get; set; }
+    public Guid? FindingId { get; set; }
+    public EhsFinding Finding { get; set; }
+    public Guid? ActionId { get; set; }
+    public EhsAction Action { get; set; }
+    /// <summary>The comment on the action it was sent with.</summary>
+    public Guid? CommentId { get; set; }
+    public EhsComment Comment { get; set; }
+
+    [StringLength(200)] public string Name { get; set; }
+    [StringLength(100)] public string ContentType { get; set; }
+    public long Size { get; set; }
+    /// <summary>It shows an injury, so it also needs the injury details permission.</summary>
+    public bool ShowsInjury { get; set; }
+}
+
+public class EhsFileDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; }
+    public string ContentType { get; set; }
+    public long Size { get; set; }
+    public bool ShowsInjury { get; set; }
+}
