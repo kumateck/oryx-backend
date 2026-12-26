@@ -1,3 +1,4 @@
+using APP.Services.SpecificationLimits;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Services.Forms;
@@ -153,7 +154,9 @@ public class MaterialSpecificationRepository(ApplicationDbContext context, IMapp
             .Include(ms => ms.FormSections)
             .FirstOrDefaultAsync(ps => ps.Id == id);
 
-        return Result.Success(mapper.Map<MaterialSpecificationDto>(materialSpec));
+        var detail = mapper.Map<MaterialSpecificationDto>(materialSpec);
+        if (detail is not null) detail.OwnLimits = await SpecificationLimitService.Texts(context, SpecificationLimitService.Subject.Material, id);
+        return Result.Success(detail);
     }
 
     public async Task<

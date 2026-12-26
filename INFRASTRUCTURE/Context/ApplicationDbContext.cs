@@ -442,6 +442,7 @@ public partial class ApplicationDbContext(
     public DbSet<Form> Forms { get; set; }
     public DbSet<FormSection> FormSections { get; set; }
     public DbSet<FormSectionLimitRevision> FormSectionLimitRevisions { get; set; }
+    public DbSet<SpecificationLimitRevision> SpecificationLimitRevisions { get; set; }
     public DbSet<FormField> FormFields { get; set; }
     public DbSet<Question> Questions { get; set; }
     public DbSet<QuestionOption> QuestionOptions { get; set; }
@@ -2831,6 +2832,18 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<FormSectionLimitRevision>().HasOne<User>()
             .WithMany().HasForeignKey(item => item.SavedById).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<FormSectionLimitRevision>().HasIndex(item => new { item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<FormSection>()
+            .WithMany().HasForeignKey(item => item.FormSectionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<DOMAIN.Entities.MaterialSpecifications.MaterialSpecification>()
+            .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<DOMAIN.Entities.ProductSpecifications.ProductSpecification>()
+            .WithMany().HasForeignKey(item => item.ProductSpecificationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<User>()
+            .WithMany().HasForeignKey(item => item.SavedById).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasIndex(item => new { item.MaterialSpecificationId, item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().HasIndex(item => new { item.ProductSpecificationId, item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().ToTable(table => table.HasCheckConstraint("CK_SpecificationLimitRevisions_OneSpecification",
+            "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<SpecificationMicrobialLimit>().HasOne(item => item.FormField)
             .WithMany().HasForeignKey(item => item.FormFieldId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<SpecificationMicrobialLimit>().HasOne(item => item.MaterialSpecification)

@@ -535,6 +535,49 @@ public sealed class ProductAssayReportingTests
     }
 
     [Fact]
+    public async Task Typed_limits_judge_the_assays_that_reporting_does_not_and_the_specifications_own_limit_is_printed()
+    {
+        await using var f = new Fixture(); await f.Seed(PermissionKeys.CanViewProductAssayReporting, PermissionKeys.CanEditProductAssayReporting, PermissionKeys.CanCheckProductTest);
+        Assert.True((await f.Save(f.Rule(f.FirstField))).IsSuccess);
+        f.Spec.IsVerified = true;
+        var actor = f.Actor.UserId!.Value;
+        var section = await f.Db.FormFields.ToDictionaryAsync(field => field.Id, field => field.FormSectionId);
+        string Limits(Guid field, decimal minimum, decimal maximum) => APP.Services.SpecificationLimits.LimitRules.Write([new FormSectionLimit { FormFieldId = field,
+            Rule = new() { Kind = AcceptanceRuleKind.Range, Minimum = minimum, Maximum = maximum } }]);
+        // The recorded result is 101.39. The template's limit fails every test; the product's own limit accepts the third.
+        foreach (var field in new[] { f.FirstField, f.SecondField, f.OtherField })
+            f.Db.FormSectionLimitRevisions.Add(new() { Id = Guid.NewGuid(), FormSectionId = section[field], Number = 1, LimitsJson = Limits(field, 95, 100), SavedById = actor, SavedAt = DateTime.UtcNow });
+        f.Db.SpecificationLimitRevisions.Add(new() { Id = Guid.NewGuid(), ProductSpecificationId = f.Spec.Id, FormSectionId = section[f.OtherField], Number = 1, LimitsJson = Limits(f.OtherField, 98, 102), Reason = "Approved for this product", SavedById = actor, SavedAt = DateTime.UtcNow });
+        var atr = await f.Db.AnalyticalTestRequests.SingleAsync();
+        atr.SampledAt = DateTime.UtcNow.Date.AddDays(-3); atr.AcknowledgedAt = DateTime.UtcNow.Date.AddDays(-2); atr.TestedAt = DateTime.UtcNow.Date.AddDays(-1);
+        var approval = new DOMAIN.Entities.Approvals.Approval { Id = Guid.NewGuid(), ItemType = nameof(Response) };
+        approval.ApprovalStages = [new() { Id = Guid.NewGuid(), ApprovalId = approval.Id, Order = 1, Required = true, UserId = actor }];
+        f.Db.Approvals.Add(approval);
+        await f.Db.SaveChangesAsync();
+        var forms = new APP.Repository.FormRepository(f.Db, null!, null!, DispatchProxy.Create<APP.IRepository.IApprovalRepository, CertificateApprovals>(), null!, f.Calculation);
+        var submitted = await forms.GenerateCertificateOfAnalysisForProduct(f.Response.BatchManufacturingRecordId!.Value, f.Response.ProductionActivityStepId!.Value, actor,
+            [new() { FormSectionId = section[f.SecondField], Complies = true }, new() { FormSectionId = section[f.OtherField], Complies = false }], f.Response.Id);
+        Assert.True(submitted.IsSuccess, submitted.Error.Description);
+        async Task<bool?> Saved(Guid field) => (await f.Db.FormResponses.SingleAsync(answer => answer.FormFieldId == field)).Complies;
+        Assert.Equal((true, false, true), (await Saved(f.FirstField), await Saved(f.SecondField), await Saved(f.OtherField)));
+        var judged = APP.Services.SpecificationLimits.CertificateAcceptance.Recorded(f.Response)!.Tests.ToDictionary(test => test.FormSectionId, test => test.Origin);
+        Assert.Equal(2, judged.Count);
+        Assert.Equal((LimitOrigin.Template, LimitOrigin.Specification), (judged[section[f.SecondField]], judged[section[f.OtherField]]));
+
+        f.Response.Approved = true;
+        var stp = new DOMAIN.Entities.ProductStandardTestProcedures.ProductStandardTestProcedure { Id = Guid.NewGuid(), ProductId = f.Spec.ProductId, StpNumber = "STP" };
+        var ard = new DOMAIN.Entities.ProductAnalyticalRawData.ProductAnalyticalRawData { Id = Guid.NewGuid(), FormId = f.Form, StpId = stp.Id,
+            Stage = TestStage.Finished, AnalysisType = DOMAIN.Entities.QualityRoutines.AnalysisType.Chemical,
+            CoaItems = [new() { Id = Guid.NewGuid(), FormFieldId = f.OtherField, DisplayLabel = "Assay", SpecificationText = "95 to 100" }] };
+        f.Db.AddRange(stp, ard); atr.ChemicalArdId = ard.Id;
+        await f.Db.SaveChangesAsync();
+        var issued = await new APP.Repository.CommercialCertificateRepository(f.Db).GenerateForProduct(atr.Id, actor);
+        Assert.True(issued.IsSuccess, issued.Error.Description);
+        using var rows = JsonDocument.Parse((await f.Db.CommercialCertificates.SingleAsync()).RowsJson);
+        Assert.Equal("98 to 102", rows.RootElement[0].GetProperty("SpecificationText").GetString());
+    }
+
+    [Fact]
     public async Task Reused_template_references_follow_the_actual_product_specification_scope()
     {
         await using var f = new Fixture(); await f.Seed();

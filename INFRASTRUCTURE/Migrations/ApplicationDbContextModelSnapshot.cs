@@ -16253,6 +16253,9 @@ namespace INFRASTRUCTURE.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AcceptanceSnapshotJson")
+                        .HasColumnType("text");
+
                     b.Property<bool>("Approved")
                         .HasColumnType("boolean");
 
@@ -16651,6 +16654,57 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("SpecificationCoaReportings", t =>
                         {
                             t.HasCheckConstraint("CK_SpecificationCoaReportings_OneSpecification", "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Forms.SpecificationLimitRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FormSectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LimitsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("MaterialSpecificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ProductSpecificationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SavedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FormSectionId");
+
+                    b.HasIndex("SavedById");
+
+                    b.HasIndex("MaterialSpecificationId", "FormSectionId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("ProductSpecificationId", "FormSectionId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("SpecificationLimitRevisions", t =>
+                        {
+                            t.HasCheckConstraint("CK_SpecificationLimitRevisions_OneSpecification", "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)");
                         });
                 });
 
@@ -54508,6 +54562,31 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("MaterialSpecification");
 
                     b.Navigation("ProductSpecification");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Forms.SpecificationLimitRevision", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Forms.FormSection", null)
+                        .WithMany()
+                        .HasForeignKey("FormSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.MaterialSpecifications.MaterialSpecification", null)
+                        .WithMany()
+                        .HasForeignKey("MaterialSpecificationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.ProductSpecifications.ProductSpecification", null)
+                        .WithMany()
+                        .HasForeignKey("ProductSpecificationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DOMAIN.Entities.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("SavedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Forms.SpecificationMicrobialLimit", b =>
