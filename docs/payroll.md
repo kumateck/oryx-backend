@@ -25,7 +25,7 @@ the [GRA PAYE page](https://gra.gov.gh/domestic-tax/tax-types/paye/) and SSNIT's
    full-month pay it is counted in working days.
 2. **Salary and allowances** are paid for those days, at the salary in force on each day. With full-month pay the latest salary is used.
 3. **Additions and deductions** are used in full. A recurring one counts in every period it covers. A one-off counts once, in the first run that covers
-   its date, and the payslip line keeps its id. A cancelled run frees it.
+   its date, and the payslip line keeps its id. A cancelled run frees it. Staff loan repayments are one-off deductions made by the loan ([hr-functions.md](hr-functions.md)).
 4. **SSNIT and Tier 2** are charged on basic salary paid, up to the ceiling. Allowances, bonus, overtime and arrears are left out. An exempt person pays none.
 5. **Tier 3** is the enrolled person's percentage of basic salary, up to 16.5%, taken before tax.
 6. **Income tax** (`PayTax`) uses the latest set of bands that has started by the last day of the period. Older sets never count with it.
@@ -69,5 +69,5 @@ Migration `20261212144207_AddPayrollRulesAndReturns` adds the fields, the `Payro
 ## Not covered
 
 - Leave pay, notice pay and recovering an overpaid leaver are entered by hand. The checks on a run state the leave days owed to a leaver ([leave-balances.md](leave-balances.md)).
-- No employer Tier 3 contribution, no finance posting, and no own-payslip screen.
+- No employer Tier 3 contribution, no finance posting from this page.
 - Salary arrears are not counted for pension.

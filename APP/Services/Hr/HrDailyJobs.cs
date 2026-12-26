@@ -2,6 +2,7 @@ using APP.Repository;
 using APP.Services.Authorization;
 using APP.Services.Employees;
 using APP.Services.Leave;
+using APP.Services.MedicalChecks;
 using APP.Services.NotificationService;
 using APP.Services.Shifts;
 using APP.Utils;
@@ -10,6 +11,7 @@ using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.EmploymentContracts;
 using DOMAIN.Entities.Leavers;
 using DOMAIN.Entities.LeaveRequests;
+using DOMAIN.Entities.MedicalChecks;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.OvertimeRequests;
 using DOMAIN.Entities.Payroll;
@@ -210,6 +212,41 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
                 _ => $"{name} reaches {rules.TemporaryLimitMonths} months of temporary work on {day}. After that they count as permanent staff by law.",
             }, NotificationType.EmploymentContract, users: to, sourceKey: key, relatedEntityType: nameof(EmploymentContract), relatedEntityId: person.Id,
                 relatedEntityName: name, relatedEntityStatus: attention.ToString());
+            sent++;
+        }
+        return sent;
+    }
+
+    /// <summary>
+    /// Tells HR once a week how many medical checks are due, and each person once about their own. A first setup leaves
+    /// everybody without a check, so HR gets one count instead of an alert for each person.
+    /// </summary>
+    public async Task<int> RemindMedicalChecks(DateTime now, CancellationToken token = default)
+    {
+        var due = await MedicalWatch.For(context, now, token);
+        if (due.Count == 0) return 0;
+        var sent = 0;
+        var weekKey = $"medical-due:{System.Globalization.ISOWeek.GetYear(now)}-{System.Globalization.ISOWeek.GetWeekOfYear(now)}";
+        if (!await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == weekKey, token))
+        {
+            var mayTell = await new AlertDepartments(context).MayTell(token);
+            var people = (await PermissionHolders.Query(context, [PermissionKeys.CanRecordMedicalCheck]).ToListAsync(token)).Where(user => mayTell(user, null)).ToList();
+            if (people.Count != 0)
+            {
+                int Count(MedicalDueState state) => due.Count(item => item.State == state);
+                alerts.Stage($"Medical checks: {Count(MedicalDueState.Overdue)} overdue, {Count(MedicalDueState.DueSoon)} due soon and {Count(MedicalDueState.NeverDone)} never done.",
+                    NotificationType.MedicalCheckDue, users: people, sourceKey: weekKey);
+                sent++;
+            }
+        }
+        foreach (var item in due.Where(item => item.Last is not null && item.Person.UserId is not null))
+        {
+            var key = $"medical-own:{item.Last.Id}:{item.Last.NextDueOn:yyyyMMdd}";
+            if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
+            var own = await context.Users.Where(user => user.Id == item.Person.UserId && !user.IsDisabled).ToListAsync(token);
+            if (own.Count == 0) continue;
+            // The kind of check and the result stay with HR.
+            alerts.Stage($"You have a medical check due on {ShiftRules.Day(item.Last.NextDueOn!.Value)}. Ask HR where and when to go.", NotificationType.OwnMedicalCheckDue, users: own, sourceKey: key);
             sent++;
         }
         return sent;

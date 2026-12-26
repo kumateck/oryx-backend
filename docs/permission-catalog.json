@@ -9087,6 +9087,195 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "My Details",
+    "key": "CanViewOwnDetails",
+    "name": "Can View Own Details",
+    "description": "Allows the user to  view own details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Details",
+    "key": "CanRequestOwnDetailChange",
+    "name": "Can Request Own Detail Change",
+    "description": "Allows the user to  request own detail change."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanViewEmployeeDetailChanges",
+    "name": "Can View Employee Detail Changes",
+    "description": "Allows the user to  view employee detail changes."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanApproveEmployeeDetailChange",
+    "name": "Can Approve Employee Detail Change",
+    "description": "Allows the user to  approve employee detail change."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanRejectEmployeeDetailChange",
+    "name": "Can Reject Employee Detail Change",
+    "description": "Allows the user to  reject employee detail change."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Loans",
+    "key": "CanViewOwnLoans",
+    "name": "Can View Own Loans",
+    "description": "Allows the user to  view own loans."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Loans",
+    "key": "CanRequestOwnLoan",
+    "name": "Can Request Own Loan",
+    "description": "Allows the user to  request own loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanViewStaffLoans",
+    "name": "Can View Staff Loans",
+    "description": "Allows the user to  view staff loans."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanCreateStaffLoan",
+    "name": "Can Create Staff Loan",
+    "description": "Allows the user to  create staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanApproveStaffLoan",
+    "name": "Can Approve Staff Loan",
+    "description": "Allows the user to  approve staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanRejectStaffLoan",
+    "name": "Can Reject Staff Loan",
+    "description": "Allows the user to  reject staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanCancelStaffLoan",
+    "name": "Can Cancel Staff Loan",
+    "description": "Allows the user to  cancel staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanPayOutStaffLoan",
+    "name": "Can Pay Out Staff Loan",
+    "description": "Allows the user to  pay out staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanChangeStaffLoanPlan",
+    "name": "Can Change Staff Loan Plan",
+    "description": "Allows the user to  change staff loan plan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanRecordStaffLoanRepayment",
+    "name": "Can Record Staff Loan Repayment",
+    "description": "Allows the user to  record staff loan repayment."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanDeleteStaffLoanRepayment",
+    "name": "Can Delete Staff Loan Repayment",
+    "description": "Allows the user to  delete staff loan repayment."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loans",
+    "key": "CanWriteOffStaffLoan",
+    "name": "Can Write Off Staff Loan",
+    "description": "Allows the user to  write off staff loan."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loan Rules",
+    "key": "CanViewStaffLoanRules",
+    "name": "Can View Staff Loan Rules",
+    "description": "Allows the user to  view staff loan rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Staff Loan Rules",
+    "key": "CanManageStaffLoanRules",
+    "name": "Can Manage Staff Loan Rules",
+    "description": "Allows the user to  manage staff loan rules."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Checks",
+    "key": "CanViewMedicalChecks",
+    "name": "Can View Medical Checks",
+    "description": "Allows the user to  view medical checks."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Checks",
+    "key": "CanRecordMedicalCheck",
+    "name": "Can Record Medical Check",
+    "description": "Allows the user to  record medical check."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Checks",
+    "key": "CanEditMedicalCheck",
+    "name": "Can Edit Medical Check",
+    "description": "Allows the user to  edit medical check."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Checks",
+    "key": "CanDeleteMedicalCheck",
+    "name": "Can Delete Medical Check",
+    "description": "Allows the user to  delete medical check."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Check Types",
+    "key": "CanViewMedicalCheckTypes",
+    "name": "Can View Medical Check Types",
+    "description": "Allows the user to  view medical check types."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Check Types",
+    "key": "CanCreateMedicalCheckType",
+    "name": "Can Create Medical Check Type",
+    "description": "Allows the user to  create medical check type."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Check Types",
+    "key": "CanEditMedicalCheckType",
+    "name": "Can Edit Medical Check Type",
+    "description": "Allows the user to  edit medical check type."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Medical Check Types",
+    "key": "CanDeleteMedicalCheckType",
+    "name": "Can Delete Medical Check Type",
+    "description": "Allows the user to  delete medical check type."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Attendance Corrections",
     "key": "CanViewAttendanceCorrections",
     "name": "Can View Attendance Corrections",

@@ -145,42 +145,30 @@ public class WarehouseRepository(
         int page,
         int pageSize,
         string searchQuery,
-        WarehouseType? type
+        WarehouseType? type,
+        Result<LiveReader> reader = null
     )
     {
-        var role = await context.Roles.FirstOrDefaultAsync(r => r.Id == roleId);
-        if (role is null)
-            return Error.NotFound("Role.NotFound", "Role not found");
-
-        var department = await context.Departments.FirstOrDefaultAsync(d => d.Id == departmentId);
-        if (department is null)
-            return Error.NotFound("Department.NotFound", "Department not found");
+        reader ??= await LiveReader.Load(context, roleId, departmentId);
+        if (reader.IsFailure)
+            return reader.Error;
+        var (roleType, division) = reader.Value;
 
         var query = context
             .Warehouses.IgnoreQueryFilters()
             .AsSplitQuery()
+            // The list returns only names and locations. Loading the lots on each shelf also fails in a report for a past date.
             .Include(w => w.Locations)
-                .ThenInclude(wl => wl.Racks)
-                    .ThenInclude(r => r.Shelves)
-                        .ThenInclude(s => s.MaterialBatches)
-                            .ThenInclude(smb => smb.MaterialBatch)
-                                .ThenInclude(mb => mb.Material)
-            .Include(w => w.Locations)
-                .ThenInclude(wl => wl.Racks)
-                    .ThenInclude(r => r.Shelves)
-                        .ThenInclude(s => s.MaterialBatches)
-                            .ThenInclude(smb => smb.MaterialBatch)
-                                .ThenInclude(mb => mb.Checklist)
             .Where(w => w.Type != WarehouseType.Production)
             .AsQueryable();
 
-        if (role.Type == DepartmentType.Production)
+        if (roleType == DepartmentType.Production)
         {
             query = query.Where(w =>
                 w.DepartmentId == departmentId
                 || (
                     w.Type == WarehouseType.FinishedGoodsStorage
-                    && w.Division == department.Division
+                    && w.Division == division
                 )
             );
         }

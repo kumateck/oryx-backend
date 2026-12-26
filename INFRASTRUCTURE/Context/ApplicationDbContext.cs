@@ -22,6 +22,9 @@ using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Designations;
 using DOMAIN.Entities.EmployeeHistories;
 using DOMAIN.Entities.ErrorLogs;
+using DOMAIN.Entities.EmployeeDetailChanges;
+using DOMAIN.Entities.MedicalChecks;
+using DOMAIN.Entities.StaffLoans;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Formulas;
@@ -534,6 +537,12 @@ public partial class ApplicationDbContext(
     #region Employee
 
     public DbSet<Employee> Employees { get; set; }
+    public DbSet<EmployeeDetailChange> EmployeeDetailChanges { get; set; }
+    public DbSet<StaffLoan> StaffLoans { get; set; }
+    public DbSet<StaffLoanRepayment> StaffLoanRepayments { get; set; }
+    public DbSet<StaffLoanRules> StaffLoanRules { get; set; }
+    public DbSet<MedicalCheckType> MedicalCheckTypes { get; set; }
+    public DbSet<MedicalCheck> MedicalChecks { get; set; }
 
     #endregion
 
@@ -2247,6 +2256,50 @@ public partial class ApplicationDbContext(
         #region Employee
 
         modelBuilder.Entity<Employee>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<EmployeeDetailChange>(entity =>
+        {
+            entity.HasQueryFilter(change => !change.DeletedAt.HasValue && !change.Employee.DeletedAt.HasValue);
+            entity.HasIndex(change => new { change.Status, change.CreatedAt });
+            // One request of a kind waits at a time, so nobody decides between two versions of the same detail.
+            entity.HasIndex(change => new { change.EmployeeId, change.Kind }).IsUnique().HasFilter("\"Status\" = 0 AND \"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<EmployeeDetailChangeLine>(entity =>
+        {
+            entity.HasQueryFilter(line => !line.EmployeeDetailChange.DeletedAt.HasValue && !line.EmployeeDetailChange.Employee.DeletedAt.HasValue);
+            entity.HasIndex(line => new { line.EmployeeDetailChangeId, line.Field }).IsUnique();
+        });
+
+        #endregion
+
+        #region Staff loans and medical checks
+
+        modelBuilder.Entity<StaffLoan>(entity =>
+        {
+            entity.HasQueryFilter(loan => !loan.DeletedAt.HasValue && !loan.Employee.DeletedAt.HasValue);
+            entity.HasOne(loan => loan.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(loan => new { loan.Status, loan.CreatedAt });
+            entity.Property(loan => loan.Status).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<StaffLoanRepayment>().HasQueryFilter(item => !item.DeletedAt.HasValue && !item.StaffLoan.DeletedAt.HasValue && !item.StaffLoan.Employee.DeletedAt.HasValue);
+        modelBuilder.Entity<StaffLoanRules>().HasQueryFilter(item => !item.DeletedAt.HasValue);
+        modelBuilder.Entity<PayrollDeduction>().HasOne(item => item.StaffLoan).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<MedicalCheckType>(entity =>
+        {
+            entity.HasQueryFilter(type => !type.DeletedAt.HasValue);
+            entity.HasIndex(type => type.Name).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<MedicalCheckTypeDepartment>(entity =>
+        {
+            entity.HasKey(item => new { item.MedicalCheckTypeId, item.DepartmentId });
+            entity.HasQueryFilter(item => !item.MedicalCheckType.DeletedAt.HasValue && !item.Department.DeletedAt.HasValue);
+        });
+        modelBuilder.Entity<MedicalCheck>(entity =>
+        {
+            entity.HasQueryFilter(check => !check.DeletedAt.HasValue && !check.Employee.DeletedAt.HasValue);
+            entity.HasOne(check => check.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(check => check.MedicalCheckType).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(check => new { check.EmployeeId, check.MedicalCheckTypeId, check.CheckedOn });
+        });
 
         #endregion
 
