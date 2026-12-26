@@ -14,7 +14,8 @@ public class Payment : BaseEntity, IRequireApproval
     public Currency Currency { get; set; }
     public DateTime PaymentDate { get; set; }
     public PaymentMethod Method { get; set; }
-    [Required, StringLength(255)] public string Reference { get; set; }
+    /// <summary>Blank only for a payment of billing-sheet charges, which may have no reference.</summary>
+    [Required(AllowEmptyStrings = true), StringLength(255)] public string Reference { get; set; }
     [StringLength(2000)] public string Notes { get; set; }
     public Guid RecordedById { get; set; }
     public User RecordedBy { get; set; }
@@ -25,6 +26,9 @@ public class Payment : BaseEntity, IRequireApproval
     public bool Approved { get; set; }
     public PaymentStatus Status { get; set; }
     public List<PaymentApproval> Approvals { get; set; } = [];
+
+    /// <summary>What to call the payment where people read about it.</summary>
+    public string Title() => string.IsNullOrWhiteSpace(Reference) ? "Payment without a reference" : $"Payment {Reference}";
 }
 
 public class PaymentApproval : ResponsibleApprovalStage

@@ -1532,10 +1532,6 @@ public class ProcurementRepository(
         if (chargeIds.Any(id => id == Guid.Empty) || chargeIds.Distinct().Count() != chargeIds.Count)
             return Error.Validation("Charge.Duplicate", "Each selected charge must be included exactly once.");
 
-        var references = request.Charges.Select(item => item.Reference?.Trim()).ToList();
-        if (references.Any(string.IsNullOrWhiteSpace))
-            return Error.Validation("Payment.Reference", "A payment reference is required for every charge.");
-
         await using var transaction = context.Database.IsRelational()
             && context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
