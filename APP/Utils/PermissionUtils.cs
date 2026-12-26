@@ -166,6 +166,11 @@ public static class PermissionSubmodules
     public const string AttendanceCorrections = "Attendance Corrections";
     public const string MyDetails = "My Details";
     public const string EmployeeDetailChanges = "Employee Detail Changes";
+    public const string MyLoans = "My Loans";
+    public const string StaffLoans = "Staff Loans";
+    public const string StaffLoanRules = "Staff Loan Rules";
+    public const string MedicalChecks = "Medical Checks";
+    public const string MedicalCheckTypes = "Medical Check Types";
     public const string AttendanceSettings = "Attendance Settings";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
@@ -2799,6 +2804,50 @@ public static class PermissionKeys
     public const string CanApproveEmployeeDetailChange = "CanApproveEmployeeDetailChange";
     /// <summary>Reject what an employee asked to change.</summary>
     public const string CanRejectEmployeeDetailChange = "CanRejectEmployeeDetailChange";
+    /// <summary>See your own loans and what is still owed.</summary>
+    public const string CanViewOwnLoans = "CanViewOwnLoans";
+    /// <summary>Ask for a loan or an advance for yourself, and take the request back.</summary>
+    public const string CanRequestOwnLoan = "CanRequestOwnLoan";
+    /// <summary>See staff loans and advances, with the amounts.</summary>
+    public const string CanViewStaffLoans = "CanViewStaffLoans";
+    /// <summary>Enter a loan request for another employee.</summary>
+    public const string CanCreateStaffLoan = "CanCreateStaffLoan";
+    /// <summary>Approve a loan request.</summary>
+    public const string CanApproveStaffLoan = "CanApproveStaffLoan";
+    /// <summary>Reject a loan request.</summary>
+    public const string CanRejectStaffLoan = "CanRejectStaffLoan";
+    /// <summary>Cancel a loan that is not paid out yet.</summary>
+    public const string CanCancelStaffLoan = "CanCancelStaffLoan";
+    /// <summary>Record that a loan was paid out, which starts the deductions from pay.</summary>
+    public const string CanPayOutStaffLoan = "CanPayOutStaffLoan";
+    /// <summary>Move what is still owed to other months.</summary>
+    public const string CanChangeStaffLoanPlan = "CanChangeStaffLoanPlan";
+    /// <summary>Record money paid back outside payroll.</summary>
+    public const string CanRecordStaffLoanRepayment = "CanRecordStaffLoanRepayment";
+    /// <summary>Remove a repayment entered by mistake.</summary>
+    public const string CanDeleteStaffLoanRepayment = "CanDeleteStaffLoanRepayment";
+    /// <summary>Close a loan the company will not get back.</summary>
+    public const string CanWriteOffStaffLoan = "CanWriteOffStaffLoan";
+    /// <summary>See the limits for loans and advances.</summary>
+    public const string CanViewStaffLoanRules = "CanViewStaffLoanRules";
+    /// <summary>Change the limits for loans and advances.</summary>
+    public const string CanManageStaffLoanRules = "CanManageStaffLoanRules";
+    /// <summary>See who needs a medical check, and the results.</summary>
+    public const string CanViewMedicalChecks = "CanViewMedicalChecks";
+    /// <summary>Record the result of a medical check.</summary>
+    public const string CanRecordMedicalCheck = "CanRecordMedicalCheck";
+    /// <summary>Correct a recorded medical check.</summary>
+    public const string CanEditMedicalCheck = "CanEditMedicalCheck";
+    /// <summary>Delete a medical check recorded by mistake.</summary>
+    public const string CanDeleteMedicalCheck = "CanDeleteMedicalCheck";
+    /// <summary>See the kinds of medical check and who needs them.</summary>
+    public const string CanViewMedicalCheckTypes = "CanViewMedicalCheckTypes";
+    /// <summary>Add a kind of medical check.</summary>
+    public const string CanCreateMedicalCheckType = "CanCreateMedicalCheckType";
+    /// <summary>Change a kind of medical check.</summary>
+    public const string CanEditMedicalCheckType = "CanEditMedicalCheckType";
+    /// <summary>Delete a kind of medical check that was never used.</summary>
+    public const string CanDeleteMedicalCheckType = "CanDeleteMedicalCheckType";
     /// <summary>Delete a leave request record (not cancel or recall).</summary>
     public const string CanDeleteLeaveRequest = "CanDeleteLeaveRequest";
     /// <summary>Delete an employee record.</summary>
@@ -6637,6 +6686,28 @@ public static class PermissionUtils
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanViewEmployeeDetailChanges);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanApproveEmployeeDetailChange);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanRejectEmployeeDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLoans, PermissionKeys.CanViewOwnLoans);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLoans, PermissionKeys.CanRequestOwnLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanViewStaffLoans);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanCreateStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanApproveStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanRejectStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanCancelStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanPayOutStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanChangeStaffLoanPlan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanRecordStaffLoanRepayment);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanDeleteStaffLoanRepayment);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanWriteOffStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoanRules, PermissionKeys.CanViewStaffLoanRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoanRules, PermissionKeys.CanManageStaffLoanRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanViewMedicalChecks);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanRecordMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanEditMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanDeleteMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanViewMedicalCheckTypes);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanCreateMedicalCheckType);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanEditMedicalCheckType);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanDeleteMedicalCheckType);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanViewAttendanceCorrections);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanWithdrawAttendanceCorrection);
