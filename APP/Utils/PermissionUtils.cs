@@ -164,6 +164,8 @@ public static class PermissionSubmodules
     public const string MyLeave = "My Leave";
     public const string AttendanceReportUpload = "Attendance Report Upload";
     public const string AttendanceCorrections = "Attendance Corrections";
+    public const string MyDetails = "My Details";
+    public const string EmployeeDetailChanges = "Employee Detail Changes";
     public const string AttendanceSettings = "Attendance Settings";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
@@ -2787,6 +2789,16 @@ public static class PermissionKeys
     public const string CanManageLeaveRules = "CanManageLeaveRules";
     public const string CanViewOwnLeave = "CanViewOwnLeave";
     public const string CanRequestOwnLeave = "CanRequestOwnLeave";
+    /// <summary>See your own details on record and what you asked HR to change.</summary>
+    public const string CanViewOwnDetails = "CanViewOwnDetails";
+    /// <summary>Ask HR to change your own details, and take the request back.</summary>
+    public const string CanRequestOwnDetailChange = "CanRequestOwnDetailChange";
+    /// <summary>See what employees asked to change, for the groups of details you may see.</summary>
+    public const string CanViewEmployeeDetailChanges = "CanViewEmployeeDetailChanges";
+    /// <summary>Approve what an employee asked to change, which updates their record. It also takes the keys to see and change those details.</summary>
+    public const string CanApproveEmployeeDetailChange = "CanApproveEmployeeDetailChange";
+    /// <summary>Reject what an employee asked to change.</summary>
+    public const string CanRejectEmployeeDetailChange = "CanRejectEmployeeDetailChange";
     /// <summary>Delete a leave request record (not cancel or recall).</summary>
     public const string CanDeleteLeaveRequest = "CanDeleteLeaveRequest";
     /// <summary>Delete an employee record.</summary>
@@ -6620,6 +6632,11 @@ public static class PermissionUtils
             PermissionSubmodules.AttendanceReportUpload,
             PermissionKeys.CanCancelAttendanceReportUpload
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyDetails, PermissionKeys.CanViewOwnDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyDetails, PermissionKeys.CanRequestOwnDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanViewEmployeeDetailChanges);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanApproveEmployeeDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanRejectEmployeeDetailChange);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanViewAttendanceCorrections);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection);
         addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanWithdrawAttendanceCorrection);
