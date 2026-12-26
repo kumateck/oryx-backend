@@ -16071,6 +16071,43 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("FormSections");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Forms.FormSectionLimitRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FormSectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LimitsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SavedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SavedById");
+
+                    b.HasIndex("FormSectionId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("FormSectionLimitRevisions");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Forms.PendingCertificateChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -54151,6 +54188,21 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("MaterialSpecification");
 
                     b.Navigation("ProductSpecification");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Forms.FormSectionLimitRevision", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Forms.FormSection", null)
+                        .WithMany()
+                        .HasForeignKey("FormSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("SavedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Forms.PendingCertificateChange", b =>

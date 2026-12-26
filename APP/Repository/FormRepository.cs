@@ -4,6 +4,7 @@ using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Services.Formulas;
 using APP.Services.Forms;
+using APP.Services.SpecificationLimits;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
@@ -234,6 +235,7 @@ public class FormRepository(
             || await context.CommercialCoaItems.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.RoutineCoaItems.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.SpecificationCoaReportings.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
+            || await context.FormSectionLimitRevisions.AnyAsync(r => context.FormSections.IgnoreQueryFilters().Any(s => s.Id == r.FormSectionId && s.FormId == formId))
             || await context
                 .FormSections.IgnoreQueryFilters()
                 .AnyAsync(s =>
@@ -356,6 +358,8 @@ public class FormRepository(
 
         var previous = field.QuestionId;
         mapper.Map(request, field);
+        if (field.QuestionId != previous && await FormSectionLimitService.Checks(context, field.FormSectionId, field.Id))
+            return Error.Conflict("FormField.Limit", "An acceptance limit checks this question. Remove the question and add the new one, then set its limit.");
         if (field.QuestionId != previous && await ProductTestFormulaSelection.PlacementProblem(context, [field.QuestionId]) is { } unapproved) return unapproved;
         field.LastUpdatedById = userId;
         field.UpdatedAt = DateTime.UtcNow;

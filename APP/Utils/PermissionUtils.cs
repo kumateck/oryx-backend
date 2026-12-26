@@ -3041,6 +3041,10 @@ public static class PermissionKeys
     public const string CanCreateTemplate = "CanCreateTemplate";
     public const string CanEditTemplate = "CanEditTemplate";
     public const string CanDeleteTemplate = "CanDeleteTemplate";
+    /// <summary>View the acceptance limits of a template's tests.</summary>
+    public const string CanViewTemplateLimits = "CanViewTemplateLimits";
+    /// <summary>Set or change the acceptance limits of a template's tests. Specifications that use the template need approval again.</summary>
+    public const string CanEditTemplateLimits = "CanEditTemplateLimits";
     public const string CanViewAlerts = "CanViewAlerts";
     public const string CanCreateNewAlerts = "CanCreateNewAlerts";
     public const string CanEditAlerts = "CanEditAlerts";
@@ -7485,6 +7489,8 @@ public static class PermissionUtils
             PermissionSubmodules.WorkflowBuilder,
             PermissionKeys.CanDeleteTemplate
         );
+        addPermission(PermissionModules.Settings, PermissionSubmodules.WorkflowBuilder, PermissionKeys.CanViewTemplateLimits);
+        addPermission(PermissionModules.Settings, PermissionSubmodules.WorkflowBuilder, PermissionKeys.CanEditTemplateLimits);
         addPermission(
             PermissionModules.Settings,
             PermissionSubmodules.AlertsNotifications,

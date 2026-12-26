@@ -102,6 +102,39 @@ public class LimitEvaluatorTests
         Assert.Equal(LimitOutcome.ActionOos, Outcome("110", actionLimit: limit));
     }
 
+    /// <summary>Both sides of a limit decide. The first alone used to, so 120% met this specification.</summary>
+    [Theory]
+    [InlineData("NLT 95.0% and NMT 110.0%")]
+    [InlineData("NLT 95.0% and NMT 110.0%of label claim")]
+    [InlineData("NLT 95.0% of label claim, NMT 110.0% of label claim")]
+    [InlineData("NMT 110.0% and NLT 95.0%")]
+    [InlineData("Not less than 95.0% and not more than 110.0%")]
+    [InlineData("≥95.0%, ≤110.0%")]
+    public void Two_sided_limits_are_judged_on_both_sides(string limit)
+    {
+        Assert.Equal(LimitOutcome.Compliant, Outcome("95.0", actionLimit: limit));
+        Assert.Equal(LimitOutcome.Compliant, Outcome("110.0", actionLimit: limit));
+        Assert.Equal(LimitOutcome.ActionOos, Outcome("94.9", actionLimit: limit));
+        Assert.Equal(LimitOutcome.ActionOos, Outcome("120", actionLimit: limit));
+    }
+
+    /// <summary>A second comparison that limits something else is referred, not ignored and not applied to this result.</summary>
+    [Theory]
+    [InlineData("NLT 80% and RSD NMT 2%")]
+    [InlineData("NMT 5% and NMT 10%")]
+    [InlineData("NLT 50 mg and NMT 110%")]
+    [InlineData("NLT 110% and NMT 95%")]
+    public void Comparisons_that_are_not_one_range_are_referred(string limit) =>
+        Assert.Equal(LimitOutcome.ManualReview, Outcome("98", actionLimit: limit));
+
+    /// <summary>A condition after the limit is not a second comparison.</summary>
+    [Fact]
+    public void A_time_condition_does_not_change_a_one_sided_limit()
+    {
+        Assert.Equal(LimitOutcome.Compliant, Outcome("90", actionLimit: "NLT 85% (Q) @ 15.0 min"));
+        Assert.Equal(LimitOutcome.ActionOos, Outcome("80", actionLimit: "NLT 85% (Q) @ 15.0 min"));
+    }
+
     /// <summary>
     /// The unit travels with the entered figure on real worksheets, so it must not stop the
     /// reading being extracted.
