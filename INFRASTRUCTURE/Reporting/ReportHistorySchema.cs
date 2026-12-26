@@ -42,6 +42,35 @@ public static class ReportHistorySchema
         """;
     }
 
+    /// <summary>
+    /// Versions recorded before a required column was added do not hold it, so the rows cannot be read back. This records those rows
+    /// again as they are now. Dates from here on are complete; earlier dates are left as they were recorded, never filled in.
+    /// </summary>
+    public const string RecordAddedColumns = """
+        DO $history$
+        DECLARE relation text; keys text[]; required text[];
+        BEGIN
+          FOR relation, required IN
+            SELECT c.relname::text, array_agg(a.attname::text) FROM public."ReportHistoryCoverage" h
+              JOIN pg_class c ON c.relname=h."TableName" AND c.relkind='r' JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='public'
+              JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND a.attnotnull AND a.atthasdef AND NOT a.attisdropped
+              GROUP BY c.relname ORDER BY c.relname
+          LOOP
+            EXECUTE format('LOCK TABLE public.%I IN SHARE ROW EXCLUSIVE MODE', relation);
+            SELECT array_agg(a.attname::text ORDER BY k.ordinality) INTO keys
+              FROM pg_index i JOIN LATERAL unnest(i.indkey) WITH ORDINALITY k(attnum,ordinality) ON true
+              JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=k.attnum
+              WHERE i.indrelid=format('public.%I',relation)::regclass AND i.indisprimary;
+            EXECUTE format('INSERT INTO public."ReportHistoryVersions" ("TableName","EntityKey","RecordedAt","TransactionId","IsDeleted","Payload")
+              SELECT %1$L,now_row.key,clock_timestamp(),txid_current(),false,public.oryx_report_payload(%1$L,now_row.payload)
+              FROM (SELECT to_jsonb(t) AS payload, public.oryx_report_key(to_jsonb(t),%2$L::text[]) AS key FROM public.%3$I t) now_row
+              JOIN LATERAL (SELECT v."Payload" FROM public."ReportHistoryVersions" v WHERE v."TableName"=%1$L AND v."EntityKey"=now_row.key
+                ORDER BY v."RecordedAt" DESC,v."Sequence" DESC LIMIT 1) latest ON true
+              WHERE NOT latest."Payload" ?& %4$L::text[]', relation, keys, relation, required);
+          END LOOP;
+        END $history$;
+        """;
+
     public const string Definitions = """
         CREATE TABLE IF NOT EXISTS public."ReportHistoryCoverage" (
           "TableName" text PRIMARY KEY, "AvailableFrom" timestamptz NOT NULL);

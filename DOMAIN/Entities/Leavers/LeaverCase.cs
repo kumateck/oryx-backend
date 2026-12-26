@@ -168,6 +168,8 @@ public class LeaverDetailsDto
     public DateTime NoticeDate { get; set; }
     public string Note { get; set; }
     public decimal LeaveLeft { get; set; }
+    /// <summary>Owed on staff loans. Empty when nothing is owed or the reader may not see loans.</summary>
+    public decimal? LoanLeft { get; set; }
     public decimal? LeaveDaysToPay { get; set; }
     public string FinalPayNote { get; set; }
     public string ClosedBy { get; set; }

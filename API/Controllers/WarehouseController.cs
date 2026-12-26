@@ -2,6 +2,7 @@ using API.Authorization;
 using API.Filters;
 using APP.Extensions;
 using APP.IRepository;
+using APP.Services.Authorization;
 using APP.Utils;
 using DOMAIN.Entities.BinCards;
 using DOMAIN.Entities.Checklists;
@@ -12,6 +13,7 @@ using DOMAIN.Entities.Warehouses;
 using DOMAIN.Entities.Warehouses.Request;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SHARED;
 
 namespace API.Controllers;
 
@@ -69,7 +71,7 @@ public class WarehouseController(IWarehouseRepository repository) : ControllerBa
     /// <summary>
     /// Retrieves a paginated list of warehouses based on search criteria.
     /// </summary>
-    [ReportHistory(PermissionKeys.CanViewHumanResourcesReport, PermissionKeys.CanViewWarehouseReport, PermissionKeys.CanViewQcAndQaReport, PermissionKeys.CanViewStoreAndInventoryReport, PermissionKeys.CanViewFgtnReport, PermissionKeys.CanViewProcurementReport, PermissionKeys.CanViewAttendanceReportUpload, OrAnyHubReport = true)]
+    [ReportHistory(PermissionKeys.CanViewHumanResourcesReport, PermissionKeys.CanViewWarehouseReport, PermissionKeys.CanViewQcAndQaReport, PermissionKeys.CanViewStoreAndInventoryReport, PermissionKeys.CanViewFgtnReport, PermissionKeys.CanViewProcurementReport, PermissionKeys.CanViewAttendanceReportUpload, OrAnyHubReport = true, NeedsReader = true)]
     [HttpGet]
     [AnyPermission("CanViewActiveEmployee", "CanViewDepartmentEmployee", "CanViewEmployeeDetails", "CanViewFgtnReport", "CanViewHumanResourcesReport", "CanViewInactiveEmployee", "CanViewLocations", "CanViewNewEmployee", "CanViewProcurementReport", "CanViewQcAndQaReport", "CanViewStoreAndInventoryReport", "CanViewWarehouseReport", "CanViewWarehouses", OrAnyHubReport = true)]
     [Authorize]
@@ -96,7 +98,8 @@ public class WarehouseController(IWarehouseRepository repository) : ControllerBa
             page,
             pageSize,
             searchQuery,
-            type
+            type,
+            HttpContext.Items[LiveReader.Key] as Result<LiveReader>
         );
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }

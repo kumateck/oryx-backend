@@ -36,6 +36,9 @@ public sealed class ReportHistoryScope : IAsyncDisposable
         finally { if (!wasOpen) await context.Database.CloseConnectionAsync(); }
     }
 
+    /// <summary>The earliest date any report can be read for. A report that reads a table recorded later starts later.</summary>
+    public static DateTime? AvailableFrom(Dictionary<string, DateTime> coverage) => coverage.Count > 0 ? coverage.Values.Min() : null;
+
     public static DateTime Cutoff(DateTimeOffset requested, DateTime utcNow)
     {
         var cutoff = requested.UtcDateTime;
@@ -49,14 +52,16 @@ public sealed class ReportHistoryScope : IAsyncDisposable
             throw new ReportHistoryUnavailableException("Historical reports require a separate, clean read transaction.");
         var coverage = await Coverage(context, cancellationToken);
         if (coverage.Count == 0) throw new ReportHistoryUnavailableException("Historical report capture is not installed on this server.");
-        var availableFrom = coverage.Values.Max();
-        if (cutoff < availableFrom) throw new ReportHistoryUnavailableException("The selected date is before recorded reporting history begins.", availableFrom);
+        // Tables joined the catalogue at different times. Only those already recorded by the chosen date are opened; the read guard
+        // refuses a report that needs a later one, so a new table never shortens the history of the other reports.
+        var recorded = coverage.Where(table => table.Value <= cutoff).Select(table => table.Key).ToHashSet(StringComparer.Ordinal);
+        if (recorded.Count == 0) throw new ReportHistoryUnavailableException("The selected date is before recorded reporting history begins.", AvailableFrom(coverage));
         var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var scope = new ReportHistoryScope(context, transaction, context.ChangeTracker.QueryTrackingBehavior);
         try
         {
             var timestamp = cutoff.ToString("O", CultureInfo.InvariantCulture);
-            foreach (var table in coverage.Keys)
+            foreach (var table in recorded)
             {
                 // Both names and timestamp are server-owned, typed/allowlisted values, never raw query text.
                 var quoted = table.Replace("\"", "\"\""); var literal = table.Replace("'", "''");
@@ -75,7 +80,8 @@ public sealed class ReportHistoryScope : IAsyncDisposable
             }
             // A changed search path also forces existing prepared statements to resolve the temporal views.
             await context.Database.ExecuteSqlRawAsync("SET LOCAL search_path=pg_temp,public", cancellationToken);
-            context.ReportHistoryTables = coverage.Keys.ToHashSet(StringComparer.Ordinal);
+            context.ReportHistoryTables = recorded;
+            context.ReportHistoryStarts = coverage;
             context.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
             context.ReportAsOfUtc = cutoff;
             return scope;
@@ -87,6 +93,7 @@ public sealed class ReportHistoryScope : IAsyncDisposable
     {
         context.ReportAsOfUtc = null;
         context.ReportHistoryTables = null;
+        context.ReportHistoryStarts = null;
         context.ChangeTracker.QueryTrackingBehavior = tracking;
         try { await transaction.RollbackAsync(); }
         finally { await transaction.DisposeAsync(); }
