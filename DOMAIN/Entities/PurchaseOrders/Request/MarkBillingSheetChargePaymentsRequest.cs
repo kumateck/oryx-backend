@@ -14,7 +14,8 @@ public class MarkBillingSheetChargePaymentsRequest
 public class MarkBillingSheetChargePayment
 {
     public Guid BillingSheetChargeId { get; set; }
-    [Required, StringLength(255)] public string Reference { get; set; } = string.Empty;
+    /// <summary>The bank or receipt reference; blank when there is none.</summary>
+    [Required(AllowEmptyStrings = true), StringLength(255)] public string Reference { get; set; } = string.Empty;
     [StringLength(2000)] public string Notes { get; set; }
 }
 
