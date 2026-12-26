@@ -89,7 +89,7 @@ public static class FinanceDailyRecords
     public static FinanceDailyFact Credited(CreditNote note) =>
         Fact(FinanceDailyArea.Sales, note.Status == CreditNoteStatus.Cancelled ? FinanceDailyKind.CreditNoteCancelled : FinanceDailyKind.CreditNoteApproved, note.Id, note.Number, note.CustomerId);
 
-    public static FinanceDailyFact Paid(Payment payment) => Fact(FinanceDailyArea.Payments, FinanceDailyKind.PaymentApproved, payment.Id, payment.Reference, payment.PayableId);
+    public static FinanceDailyFact Paid(Payment payment) => Fact(FinanceDailyArea.Payments, FinanceDailyKind.PaymentApproved, payment.Id, string.IsNullOrWhiteSpace(payment.Reference) ? null : payment.Reference, payment.PayableId);
 
     private static FinanceDailyFact Fact(FinanceDailyArea area, FinanceDailyKind kind, Guid source, string reference, Guid? subject = null, FinanceDailyDetails says = null) => new()
     {
