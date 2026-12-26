@@ -31275,6 +31275,48 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("ProductPackingRevisions");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Products.ProductReleaseTestRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Bulk")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ChangedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Finished")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Intermediate")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedById");
+
+                    b.HasIndex("ProductId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ProductReleaseTestRevisions");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Products.Production.BatchManufacturingRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -31783,6 +31825,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CompletedById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -31814,6 +31859,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("StartedById")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -31825,6 +31873,8 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompletedById");
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("LastDeletedById");
@@ -31834,6 +31884,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.HasIndex("OperationId");
 
                     b.HasIndex("ProductionActivityId");
+
+                    b.HasIndex("StartedById");
 
                     b.HasIndex("WorkflowId");
 
@@ -61884,6 +61936,25 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Products.ProductReleaseTestRevision", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Users.User", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DOMAIN.Entities.Products.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedBy");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Products.Production.BatchManufacturingRecord", b =>
                 {
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
@@ -62103,6 +62174,11 @@ namespace INFRASTRUCTURE.Migrations
 
             modelBuilder.Entity("DOMAIN.Entities.Products.Production.ProductionActivityStep", b =>
                 {
+                    b.HasOne("DOMAIN.Entities.Users.User", "CompletedBy")
+                        .WithMany()
+                        .HasForeignKey("CompletedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Users.User", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById");
@@ -62127,9 +62203,16 @@ namespace INFRASTRUCTURE.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("DOMAIN.Entities.Users.User", "StartedBy")
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DOMAIN.Entities.Forms.Form", "WorkFlow")
                         .WithMany()
                         .HasForeignKey("WorkflowId");
+
+                    b.Navigation("CompletedBy");
 
                     b.Navigation("CreatedBy");
 
@@ -62140,6 +62223,8 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("Operation");
 
                     b.Navigation("ProductionActivity");
+
+                    b.Navigation("StartedBy");
 
                     b.Navigation("WorkFlow");
                 });

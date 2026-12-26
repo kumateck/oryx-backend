@@ -766,6 +766,10 @@ public static class PermissionKeys
     public const string CanEditQaProductPackingStyles = "CanEditQaProductPackingStyles";
     /// <summary>View packing style revisions on the QA product page.</summary>
     public const string CanViewQaProductPackingStyleHistory = "CanViewQaProductPackingStyleHistory";
+    /// <summary>View the tests a product must pass before QA may release a batch, and the history of that list.</summary>
+    public const string CanViewProductReleaseTests = "CanViewProductReleaseTests";
+    /// <summary>Change the tests a product must pass before QA may release a batch.</summary>
+    public const string CanEditProductReleaseTests = "CanEditProductReleaseTests";
     /// <summary>Remove packing styles in QA.</summary>
     public const string CanDeleteQaProductPackingStyles = "CanDeleteQaProductPackingStyles";
     /// <summary>View the packing order in QA.</summary>
@@ -3479,6 +3483,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingStyleHistory);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanDeleteQaProductPackingStyles);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewProductReleaseTests);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditProductReleaseTests);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductProcedure);

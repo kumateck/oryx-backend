@@ -1003,6 +1003,20 @@
   {
     "module": "Quality Assurance",
     "submodule": "Products",
+    "key": "CanViewProductReleaseTests",
+    "name": "Can View Product Release Tests",
+    "description": "Allows the user to  view product release tests."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Products",
+    "key": "CanEditProductReleaseTests",
+    "name": "Can Edit Product Release Tests",
+    "description": "Allows the user to  edit product release tests."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Products",
     "key": "CanViewQaProductPackingOrder",
     "name": "Can View Qa Product Packing Order",
     "description": "Allows the user to  view qa product packing order."
