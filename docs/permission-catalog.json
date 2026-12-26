@@ -10417,6 +10417,20 @@
   },
   {
     "module": "Settings",
+    "submodule": "Workflow Builder",
+    "key": "CanViewTemplateLimits",
+    "name": "Can View Template Limits",
+    "description": "Allows the user to  view template limits."
+  },
+  {
+    "module": "Settings",
+    "submodule": "Workflow Builder",
+    "key": "CanEditTemplateLimits",
+    "name": "Can Edit Template Limits",
+    "description": "Allows the user to  edit template limits."
+  },
+  {
+    "module": "Settings",
     "submodule": "Alerts & Notifications",
     "key": "CanViewAlerts",
     "name": "Can View Alerts",

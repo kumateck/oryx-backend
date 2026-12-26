@@ -9,6 +9,7 @@ using INFRASTRUCTURE.Context;
 using Microsoft.EntityFrameworkCore;
 using APP.Services.Authorization;
 using APP.Services.Formulas;
+using APP.Services.SpecificationLimits;
 using SHARED;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -53,6 +54,38 @@ public class FormController(IFormRepository repository) : ControllerBase
 
         var result = await repository.GetForm(formId, responseId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// The acceptance limits of a template's tests.
+    /// </summary>
+    [HttpGet("{formId:guid}/limits", Name = "GetTemplateLimits")]
+    [Authorize(PermissionKeys.CanViewTemplateLimits)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(FormLimitsDto))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetTemplateLimits(Guid formId, [FromServices] FormSectionLimitService limits)
+    {
+        var result = await limits.Get(formId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Changes the acceptance limits of a template's tests. Every change is kept, and the specifications that use the template
+    /// need approval again.
+    /// </summary>
+    [HttpPut("{formId:guid}/limits", Name = "SaveTemplateLimits")]
+    [Authorize(PermissionKeys.CanEditTemplateLimits)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> SaveTemplateLimits(Guid formId, [FromBody] SaveFormLimitsRequest request, [FromServices] FormSectionLimitService limits)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await limits.Save(formId, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
     /// <summary>
