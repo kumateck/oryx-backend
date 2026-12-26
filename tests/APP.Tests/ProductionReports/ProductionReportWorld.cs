@@ -54,7 +54,7 @@ public abstract class ProductionReportWorld
 
     private ProductPackingRevision Version(int number, decimal yield, DateTime since) => new()
     {
-        Id = Guid.NewGuid(), ProductId = Painkiller.Id, ProductPackingId = Boxes.Id, RevisionNumber = number, Name = Boxes.Name, ExpectedYield = yield, BasePackingUomSymbol = "tab", UnitsPerPack = 100, ChangedAt = since,
+        Id = Guid.NewGuid(), ProductId = Painkiller.Id, ProductPackingId = Boxes.Id, RevisionNumber = number, Name = Boxes.Name, ExpectedYield = yield, BasePackingUomSymbol = "tab", UnitsPerPack = 100, UnitRows = "[]", Reason = "Test data", ChangedAt = since,
     };
 
     protected async Task<Guid> Person(Department department, params string[] keys)
