@@ -12,6 +12,9 @@ public sealed class ProductionStepRecordsDto
 {
     public Guid StepId { get; set; }
     public Guid ProductionScheduleProductId { get; set; }
+    /// <summary>Who started and completed the step; empty when that was not recorded.</summary>
+    public CollectionItemDto StartedBy { get; set; }
+    public CollectionItemDto CompletedBy { get; set; }
     public List<ProductionStepAnalysisDto> AnalyticalTests { get; set; } = [];
     public List<BatchManufacturingRecordDto> BatchRecords { get; set; } = [];
     public List<RequisitionDto> Requisitions { get; set; } = [];
