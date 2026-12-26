@@ -1,8 +1,8 @@
 # Specification acceptance rules
 
 `APP/Services/SpecificationLimits` judges a recorded result against typed limits instead of reading the specification's text.
-The checker is a set of pure functions. Limits are saved on the tests of a worksheet template (below). Nothing judges a
-certificate with them yet: values of a single specification, batch pinning and certificates follow separately.
+The checker is a set of pure functions. Limits are saved on the tests of a worksheet template, and a single product or material
+specification can set its own. A certificate of analysis judges each test with them.
 
 | Rule | Example |
 | --- | --- |
@@ -40,6 +40,35 @@ certificate with them yet: values of a single specification, batch pinning and c
 - A template with limits cannot be replaced as a whole (`PUT /api/v1/form/{formId}`), and a question under a limit cannot be swapped for another one.
 - A limit whose question was removed stays on record and checks nothing; it must be set again.
 - Keys: `CanViewTemplateLimits` and `CanEditTemplateLimits`. Roles that could view, create or edit templates received them.
+
+## A specification's own limits
+
+`GET` and `PUT /api/v1/{material-specifications|product-specifications}/{id}/acceptance-limits` (`SpecificationLimitService`).
+
+- They replace the template's limits test by test. A test without its own keeps the template's; an empty list goes back to them.
+- A change adds a row to `SpecificationLimitRevisions`, always needs a reason, and clears the approval of that specification only.
+- Rows that share a specification number are one document and change together. An item added to the document later uses the document's limits.
+- A question that has a microbial limit on the specification keeps it and cannot get a second limit here.
+- A later change of the template's limits does not alter a specification's own.
+- Reading one specification returns `ownLimits`, the wording its page and print use in place of the template's.
+- Keys: `CanView…` and `CanEdit…` for `ProductAcceptanceLimits`, `RawMaterialAcceptanceLimits` and `PackagingMaterialAcceptanceLimits`. Roles that could view or edit the specification received them.
+
+## Certificates
+
+`CertificateAcceptance` judges material batches and product test stages when a certificate is submitted or resubmitted. For each test it uses:
+
+1. the specification's own limits;
+2. else the template's limits;
+3. else the usual check, as before.
+
+- It does not drop to the next step when a limit exists but the result cannot be read against it: a person decides.
+- "Complies" and "Does not comply" are fixed by the limits. The preparer decides only what the limits leave open, and must decide it before submitting, unless the test is left off the certificate.
+- Results that assay reporting fully converted, and questions with a microbial limit on the specification, keep their own check. A test must meet all of them.
+- Intermediate and bulk stages use the in-process limits of a test when it has any, otherwise its release limits. Shelf-life limits never judge a certificate.
+- When a limit is used, the item's specification must be approved.
+- Calculated results come from the server's calculation. If it is unavailable, a person decides.
+- The limits, results, verdicts and who decided are kept in `Responses.AcceptanceSnapshotJson`. A later change of a limit does not alter a submitted certificate. Certificates submitted earlier have no snapshot and stay as they were.
+- The certificate prints the specification's own limit in place of the template's wording.
 
 ## Not covered
 

@@ -6854,6 +6854,48 @@
   },
   {
     "module": "Quality Control",
+    "submodule": "Product Specification",
+    "key": "CanViewProductAcceptanceLimits",
+    "name": "Can View Product Acceptance Limits",
+    "description": "Allows the user to  view product acceptance limits."
+  },
+  {
+    "module": "Quality Control",
+    "submodule": "Product Specification",
+    "key": "CanEditProductAcceptanceLimits",
+    "name": "Can Edit Product Acceptance Limits",
+    "description": "Allows the user to  edit product acceptance limits."
+  },
+  {
+    "module": "Quality Control",
+    "submodule": "Material Specification",
+    "key": "CanViewRawMaterialAcceptanceLimits",
+    "name": "Can View Raw Material Acceptance Limits",
+    "description": "Allows the user to  view raw material acceptance limits."
+  },
+  {
+    "module": "Quality Control",
+    "submodule": "Material Specification",
+    "key": "CanEditRawMaterialAcceptanceLimits",
+    "name": "Can Edit Raw Material Acceptance Limits",
+    "description": "Allows the user to  edit raw material acceptance limits."
+  },
+  {
+    "module": "Quality Control",
+    "submodule": "Material Specification",
+    "key": "CanViewPackagingMaterialAcceptanceLimits",
+    "name": "Can View Packaging Material Acceptance Limits",
+    "description": "Allows the user to  view packaging material acceptance limits."
+  },
+  {
+    "module": "Quality Control",
+    "submodule": "Material Specification",
+    "key": "CanEditPackagingMaterialAcceptanceLimits",
+    "name": "Can Edit Packaging Material Acceptance Limits",
+    "description": "Allows the user to  edit packaging material acceptance limits."
+  },
+  {
+    "module": "Quality Control",
     "submodule": "Material Specification",
     "key": "CanViewRawMaterialMicrobialLimits",
     "name": "Can View Raw Material Microbial Limits",

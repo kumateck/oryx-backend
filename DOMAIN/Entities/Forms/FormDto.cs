@@ -76,6 +76,14 @@ public class ResponseDetailDto : ResponseDto
     /// overridden by the specification. A section with no reported field is left off the certificate and out of its conclusion.
     /// </summary>
     public List<Guid> CoaHiddenFieldIds { get; set; } = [];
+
+    /// <summary>
+    /// The tests judged against typed limits: the specification's own, else the template's. As submitted for a submitted certificate,
+    /// otherwise as they would be judged now. Null for a certificate submitted before typed limits were used.
+    /// </summary>
+    public CertificateAcceptanceDto Acceptance { get; set; }
+    /// <summary>For a certificate awaiting approval, how its tests would be judged if it were resubmitted now.</summary>
+    public CertificateAcceptanceDto AcceptanceNow { get; set; }
 }
 
 public class FormResponseDto : WithAttachment

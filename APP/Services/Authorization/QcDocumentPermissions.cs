@@ -6,7 +6,7 @@ namespace APP.Services.Authorization;
 /// <summary>QC documents: standard test procedures, specifications and analytical raw data, for materials and products.</summary>
 public enum QcDocument { MaterialStp, MaterialSpecification, MaterialArd, ProductStp, ProductSpecification, ProductArd }
 
-public enum QcTask { Create, Edit, Delete, ViewMicrobialLimits, EditMicrobialLimits, ViewCoaReportedTests, EditCoaReportedTests }
+public enum QcTask { Create, Edit, Delete, ViewMicrobialLimits, EditMicrobialLimits, ViewCoaReportedTests, EditCoaReportedTests, ViewAcceptanceLimits, EditAcceptanceLimits }
 
 /// <summary>
 /// One key per QC document task (permissions audit phase 3). Material documents have a raw and a packaging key, chosen
@@ -36,6 +36,10 @@ public static class QcDocumentPermissions
         [(QcDocument.MaterialSpecification, QcTask.EditCoaReportedTests, MaterialKind.Raw)] = PermissionKeys.CanEditRawMaterialCoaReportedTests,
         [(QcDocument.MaterialSpecification, QcTask.ViewCoaReportedTests, MaterialKind.Package)] = PermissionKeys.CanViewPackagingMaterialCoaReportedTests,
         [(QcDocument.MaterialSpecification, QcTask.EditCoaReportedTests, MaterialKind.Package)] = PermissionKeys.CanEditPackagingMaterialCoaReportedTests,
+        [(QcDocument.MaterialSpecification, QcTask.ViewAcceptanceLimits, MaterialKind.Raw)] = PermissionKeys.CanViewRawMaterialAcceptanceLimits,
+        [(QcDocument.MaterialSpecification, QcTask.EditAcceptanceLimits, MaterialKind.Raw)] = PermissionKeys.CanEditRawMaterialAcceptanceLimits,
+        [(QcDocument.MaterialSpecification, QcTask.ViewAcceptanceLimits, MaterialKind.Package)] = PermissionKeys.CanViewPackagingMaterialAcceptanceLimits,
+        [(QcDocument.MaterialSpecification, QcTask.EditAcceptanceLimits, MaterialKind.Package)] = PermissionKeys.CanEditPackagingMaterialAcceptanceLimits,
         [(QcDocument.MaterialArd, QcTask.Create, MaterialKind.Raw)] = PermissionKeys.CanCreateRawMaterialArd,
         [(QcDocument.MaterialArd, QcTask.Edit, MaterialKind.Raw)] = PermissionKeys.CanEditRawMaterialArd,
         [(QcDocument.MaterialArd, QcTask.Delete, MaterialKind.Raw)] = PermissionKeys.CanDeleteRawMaterialArd,
@@ -56,6 +60,8 @@ public static class QcDocumentPermissions
         [(QcDocument.ProductSpecification, QcTask.EditMicrobialLimits)] = PermissionKeys.CanEditProductMicrobialLimits,
         [(QcDocument.ProductSpecification, QcTask.ViewCoaReportedTests)] = PermissionKeys.CanViewProductCoaReportedTests,
         [(QcDocument.ProductSpecification, QcTask.EditCoaReportedTests)] = PermissionKeys.CanEditProductCoaReportedTests,
+        [(QcDocument.ProductSpecification, QcTask.ViewAcceptanceLimits)] = PermissionKeys.CanViewProductAcceptanceLimits,
+        [(QcDocument.ProductSpecification, QcTask.EditAcceptanceLimits)] = PermissionKeys.CanEditProductAcceptanceLimits,
         [(QcDocument.ProductArd, QcTask.Create)] = PermissionKeys.CanCreateProductArd,
         [(QcDocument.ProductArd, QcTask.Edit)] = PermissionKeys.CanEditProductArd,
         [(QcDocument.ProductArd, QcTask.Delete)] = PermissionKeys.CanDeleteProductArd,

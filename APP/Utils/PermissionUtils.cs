@@ -1186,6 +1186,18 @@ public static class PermissionKeys
     public const string CanViewPackagingMaterialCoaReportedTests = "CanViewPackagingMaterialCoaReportedTests";
     /// <summary>Choose which packaging material specification tests print on the certificate of analysis, overriding the template.</summary>
     public const string CanEditPackagingMaterialCoaReportedTests = "CanEditPackagingMaterialCoaReportedTests";
+    /// <summary>View the acceptance limits a product specification uses for its tests.</summary>
+    public const string CanViewProductAcceptanceLimits = "CanViewProductAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a product specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditProductAcceptanceLimits = "CanEditProductAcceptanceLimits";
+    /// <summary>View the acceptance limits a raw material specification uses for its tests.</summary>
+    public const string CanViewRawMaterialAcceptanceLimits = "CanViewRawMaterialAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a raw material specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditRawMaterialAcceptanceLimits = "CanEditRawMaterialAcceptanceLimits";
+    /// <summary>View the acceptance limits a packaging material specification uses for its tests.</summary>
+    public const string CanViewPackagingMaterialAcceptanceLimits = "CanViewPackagingMaterialAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a packaging material specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditPackagingMaterialAcceptanceLimits = "CanEditPackagingMaterialAcceptanceLimits";
     /// <summary>View the per-product assay outputs and their COA reporting configuration.</summary>
     public const string CanViewProductAssayReporting = "CanViewProductAssayReporting";
     /// <summary>Change per-product assay COA reporting rules with a recorded reason.</summary>
@@ -5387,6 +5399,12 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialCoaReportedTests);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialCoaReportedTests);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditPackagingMaterialCoaReportedTests);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.ProductSpecification, PermissionKeys.CanViewProductAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.ProductSpecification, PermissionKeys.CanEditProductAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewRawMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditPackagingMaterialAcceptanceLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewRawMaterialMicrobialLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialMicrobialLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialMicrobialLimits);

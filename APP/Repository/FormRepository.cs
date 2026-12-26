@@ -236,6 +236,7 @@ public class FormRepository(
             || await context.RoutineCoaItems.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.SpecificationCoaReportings.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.FormSectionLimitRevisions.AnyAsync(r => context.FormSections.IgnoreQueryFilters().Any(s => s.Id == r.FormSectionId && s.FormId == formId))
+            || await context.SpecificationLimitRevisions.AnyAsync(r => context.FormSections.IgnoreQueryFilters().Any(s => s.Id == r.FormSectionId && s.FormId == formId))
             || await context
                 .FormSections.IgnoreQueryFilters()
                 .AnyAsync(s =>
@@ -1587,6 +1588,9 @@ public class FormRepository(
 
         var microbialLimits = await APP.Services.Forms.Microbial.MicrobialLimitRuntime.Apply(context, response);
         if (microbialLimits.IsFailure) return microbialLimits.Errors;
+        var acceptance = await CertificateAcceptance.Apply(context, response, userId,
+            (complies ?? []).GroupBy(item => item.FormSectionId).ToDictionary(group => group.Key, group => group.Last().Complies), calculationClient);
+        if (acceptance.IsFailure) return acceptance.Errors;
         if (!await CanCheck()) return Error.Forbidden("MaterialCertificate.Permission", "Your current permissions do not allow this certificate.");
         await approvalRepository.CreateInitialApprovalsAsync(nameof(Response), response.Id);
         if (!await CanCheck()) return Error.Forbidden("MaterialCertificate.Permission", "Your current permissions do not allow this certificate.");
@@ -1708,6 +1712,9 @@ public class FormRepository(
 
         var microbialLimits = await APP.Services.Forms.Microbial.MicrobialLimitRuntime.Apply(context, response);
         if (microbialLimits.IsFailure) return microbialLimits.Errors;
+        var acceptance = await CertificateAcceptance.Apply(context, response, userId,
+            (complies ?? []).GroupBy(item => item.FormSectionId).ToDictionary(group => group.Key, group => group.Last().Complies), calculationClient);
+        if (acceptance.IsFailure) return acceptance.Errors;
         dateValidation = await ProductCertificateGuard.Validate(context, batchManufacturingRecordId, productionActivityStepId, userId);
         if (dateValidation.IsFailure) return dateValidation.Errors;
         await approvalRepository.CreateInitialApprovalsAsync(nameof(Response), response.Id);
@@ -1767,6 +1774,8 @@ public class FormRepository(
         detail.HasPendingApproval = open
             && ResponseApprovalRoundManager.Current(formResponse.Approvals)
             .Any(item => item.Status == ApprovalStatus.Pending);
+        detail.Acceptance = formResponse.CheckedAt.HasValue ? CertificateAcceptance.Recorded(formResponse) : await CertificateAcceptance.Judge(context, formResponse, calculationClient);
+        if (formResponse.CheckedAt.HasValue && detail.HasPendingApproval) detail.AcceptanceNow = await CertificateAcceptance.Judge(context, formResponse, calculationClient);
         return detail;
     }
 

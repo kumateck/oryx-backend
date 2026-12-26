@@ -150,6 +150,10 @@ public class CommercialCertificateRepository(ApplicationDbContext context)
             var sectionReferences = await SpecificationTestReferences.Values(context, response);
             // A typed microbial limit on the specification prints instead of the COA item's typed-in text.
             var microbialLimitTexts = await APP.Services.Forms.Microbial.MicrobialLimitRuntime.Texts(context, response);
+            // A limit the specification set for itself prints instead too: the template's wording is not what judged the result.
+            var specificationLimitTexts = APP.Services.SpecificationLimits.CertificateAcceptance.SpecificationTexts(response)
+                // The column is printed as HTML, and an approved answer may contain "<" or "&".
+                .ToDictionary(text => text.Key, text => text.Value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;"));
             // The ARD's COA items set the printed label and order; the template and specification decide whether a test prints at all.
             var hiddenFields = await APP.Services.Forms.CoaReporting.CoaReportingRuntime.HiddenFields(context, response);
             var reportedItems = ard.Items.Where(item => !hiddenFields.Contains(item.FormFieldId)).ToList();
@@ -173,7 +177,7 @@ public class CommercialCertificateRepository(ApplicationDbContext context)
                     $"{System.Net.WebUtility.HtmlEncode(value.Label)}: {value.Minimum.ToString(CultureInfo.InvariantCulture)}–{value.Maximum.ToString(CultureInfo.InvariantCulture)} {value.Unit}").ToList();
                 var specification = reportingLimits is { Count: > 0 }
                     ? (reported.Results.Any(value => !value.Converted) ? item.SpecificationText + "<br/>" : "") + string.Join("<br/>", reportingLimits)
-                    : microbialLimitTexts.GetValueOrDefault(item.FormFieldId) ?? item.SpecificationText;
+                    : microbialLimitTexts.GetValueOrDefault(item.FormFieldId) ?? specificationLimitTexts.GetValueOrDefault(item.FormFieldId) ?? item.SpecificationText;
                 var fieldReference = fieldReferences.GetValueOrDefault(item.FormFieldId);
                 var reference = StoredReference(item.Reference) ?? StoredReference(fieldReference is null ? null : sectionReferences.GetValueOrDefault(fieldReference.FormSectionId)) ?? StoredReference(fieldReference?.QuestionReference);
                 rows.Add(new

@@ -86,6 +86,9 @@ public class Response : BaseEntity, IRequireApproval
 
     /// <summary>Immutable COA conversion evidence captured when the product certificate is submitted.</summary>
     public string AssayReportingSnapshotJson { get; set; }
+
+    /// <summary>The limits that judged this certificate and their decisions (<see cref="CertificateAcceptanceDto"/>), kept when it is submitted.</summary>
+    public string AcceptanceSnapshotJson { get; set; }
     public Guid FormId { get; set; }
     public Form Form { get; set; }
     public Guid? FormRevisionId { get; set; }
