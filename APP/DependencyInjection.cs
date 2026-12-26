@@ -288,6 +288,8 @@ public static class DependencyInjection
         services.AddScoped<IPerformanceRepository, PerformanceRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
         services.AddScoped<IEmployeeDetailChangeRepository, EmployeeDetailChangeRepository>();
+        services.AddScoped<IStaffLoanRepository, StaffLoanRepository>();
+        services.AddScoped<IMedicalCheckRepository, MedicalCheckRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();

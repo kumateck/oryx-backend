@@ -22,4 +22,6 @@ public class PayrollDeductionDto
     public bool IsRecurring { get; set; }
     public DateTime EffectiveFrom { get; set; }
     public DateTime? EffectiveTo { get; set; }
+    /// <summary>Set for a loan repayment, which is changed on the loan and not here.</summary>
+    public Guid? StaffLoanId { get; set; }
 }

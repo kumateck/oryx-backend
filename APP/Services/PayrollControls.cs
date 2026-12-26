@@ -15,6 +15,13 @@ namespace APP.Services;
 /// </summary>
 public static class PayrollControls
 {
+    /// <summary>Held while payslips are worked out, until the transaction ends. Postgres only.</summary>
+    public static Task LockSubmission(ApplicationDbContext context)
+    {
+        const string key = "payroll-submission";
+        return context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))");
+    }
+
     /// <summary>A payroll needs at least one stage that somebody must approve; it is never approved automatically.</summary>
     public static Task<Error> MissingWorkflow(ApplicationDbContext context) =>
         RequiredApprovals.Missing(context, nameof(PayrollRun), "PayrollRun.NoWorkflow");

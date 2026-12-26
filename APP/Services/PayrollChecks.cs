@@ -1,4 +1,5 @@
 using APP.Services.Leave;
+using APP.Services.StaffLoans;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Payroll;
 using INFRASTRUCTURE.Context;
@@ -27,10 +28,13 @@ public static class PayrollChecks
         var leavers = people.Where(p => p.Left is not null).ToList();
         var leaving = leavers.Select(p => p.Id).ToList();
         var records = await context.Employees.AsNoTracking().Where(e => leaving.Contains(e.Id)).ToDictionaryAsync(e => e.Id);
+        var loans = await StaffLoanBook.StillOwed(context, leaving);
+        foreach (var person in leavers.Where(p => loans.ContainsKey(p.Id)))
+            Add(person, $"Still owes {loans[person.Id]:N2} on a staff loan that this payroll does not take. Reject the payroll, move the rest of the loan to this month, then submit again.");
         foreach (var person in leavers)
             Add(person, person.Settlement
                 ? $"Left on {person.Left:dd MMM yyyy} and is paid only what is still owed."
-                : $"Left on {person.Left:dd MMM yyyy}, so this is their final pay. Add notice pay and any loan to recover before submitting. "
+                : $"Left on {person.Left:dd MMM yyyy}, so this is their final pay. Add notice pay before submitting. "
                     + (records.TryGetValue(person.Id, out var record) ? LeaveOwed(await new LeaveLedger(context).OnLeaving(record, person.Left!.Value)) : LeaveOwed(null)));
 
         var slips = await context.Payslips.AsNoTracking().Where(p => p.PayrollRunId == run.Id).ToDictionaryAsync(p => p.EmployeeId);
