@@ -5133,7 +5133,7 @@ public partial class ReportRepository(
             .Where(r => lotIds.Contains(r.MaterialBatchId) && r.WarehouseLocationShelfId.HasValue && r.UoMId == r.MaterialBatch.UoMId)
             .Select(r => new { r.MaterialBatchId, Shelf = r.WarehouseLocationShelfId!.Value, r.Quantity }).ToListAsync())
             .ToLookup(r => (r.MaterialBatchId, r.Shelf), r => r.Quantity);
-        var now = DateTime.UtcNow;
+        var now = context.ReportAsOfUtc ?? DateTime.UtcNow;
         string State(DateTime? expiry, DateTime? retest, BatchStatus status, bool unitMatches) =>
             MaterialValidity.IsExpired(new MaterialBatch { ExpiryDate = expiry, RetestDate = retest }, now) ? "Expired"
                 : status != BatchStatus.Available || !unitMatches ? "Not released" : "Usable";
