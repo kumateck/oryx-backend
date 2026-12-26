@@ -19,6 +19,8 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SHARED;
@@ -212,14 +214,7 @@ public class ReportHistoryPostgresTests
         await Execute(database, "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
         await using var context = Context(connection);
         await context.Database.EnsureCreatedAsync();
-        var unit = new DOMAIN.Entities.Base.UnitOfMeasure { Id=Guid.NewGuid(),Name="Pieces",Symbol="pcs" };
-        var item = new Item { Id=Guid.NewGuid(),Name="Fixture item",Code="FIX-1",UnitOfMeasure=unit,Store=Store.ItStore,AvailableQuantity=10,MinimumLevel=2,MaximumLevel=100,ReorderLevel=5,IsActive=true };
-        context.Items.Add(item);
-        var material = new DOMAIN.Entities.Materials.Material { Id=Guid.NewGuid(),Name="Raw fixture",Code="RAW-FIX",Kind=DOMAIN.Entities.Materials.MaterialKind.Raw };
-        var department = new DOMAIN.Entities.Departments.Department {Id=Guid.NewGuid(),Name="Warehouse owner"};
-        var shelf = new WarehouseLocationShelf {Id=Guid.NewGuid(),Name="Shelf",WarehouseLocationRack=new WarehouseLocationRack {Id=Guid.NewGuid(),Name="Rack",WarehouseLocation=new WarehouseLocation {Id=Guid.NewGuid(),Name="Location",Warehouse=new Warehouse {Id=Guid.NewGuid(),Name="Raw warehouse",Type=WarehouseType.RawMaterialStorage,Department=department}}}};
-        context.ShelfMaterialBatches.Add(new ShelfMaterialBatch {Id=Guid.NewGuid(),WarehouseLocationShelf=shelf,Quantity=10,UoM=unit,MaterialBatch=new MaterialBatch {Id=Guid.NewGuid(),Material=material,UoM=unit,BatchNumber="HISTORY-1",TotalQuantity=10}});
-        context.Products.Add(new DOMAIN.Entities.Products.Product { Id=Guid.NewGuid(),Name="Product fixture",Code="PROD-FIX",Prices=[new DOMAIN.Entities.Products.ProductPrices {Price=10,PriceUoM="box",Date=DateTime.UtcNow}] });
+        Seed(context);
         await context.SaveChangesAsync(); context.ChangeTracker.Clear();
         await using (var setup = await database.BeginTransactionAsync())
         { await Execute(database, ReportHistorySchema.InstallSql); await setup.CommitAsync(); }
@@ -256,4 +251,159 @@ public class ReportHistoryPostgresTests
         await Execute(database, ReportHistorySchema.RemoveSql);
     }
 
+    /// <summary>What servers began to record when 20261027170000_ReportHistoryCapture ran. Never add to this list.</summary>
+    private static readonly string[] FirstRecorded = [
+        "Attachments", "AttendanceRecords", "BatchManufacturingRecords", "Checklists", "CompanyWorkingDays", "Countries",
+        "Currencies", "Customers", "DeliveryModes", "Departments", "Designations", "DistributedFinishedProducts",
+        "DistributedRequisitionMaterials", "Employees", "Equipments", "FinishedGoodsTransferNotes", "FinishedProducts",
+        "FormRevisions", "Forms", "Grns", "Holidays", "ItemCategories", "Items", "ItemTransactionLogs", "LeaveEntitlements",
+        "LeaveRequests", "LeaveTypes", "ManufacturerMaterials", "Manufacturers", "MaterialBatches", "MaterialBatchEvents",
+        "MaterialBatchReservedQuantities", "MaterialCategories", "MaterialDepartments", "Materials", "MaterialSamplings",
+        "MaterialSpecifications", "MaterialTypes", "Operations", "OvertimeRequests", "PackageStyles", "ProductCategories",
+        "ProductionActivities", "ProductionActivitySteps", "ProductionScheduleProducts", "ProductionSchedules", "ProductPackages",
+        "ProductPackageSubstitutes", "ProductPackings", "ProductPrices", "Products", "ProductSpecifications", "PurchaseOrderItems",
+        "PurchaseOrders", "Responses", "RndFormulations", "RndProjects", "RndTrialBatches", "RoutineArds", "RoutineDefinitions",
+        "RoutineExecutions", "RoutineSamples", "RoutineTracks", "ShelfMaterialBatches", "ShiftAssignments", "ShiftCategories",
+        "ShiftSchedules", "ShiftTypes", "ShipmentInvoices", "SourceRequisitions", "StockTransfers", "SupplierManufacturers",
+        "Suppliers", "TermsOfPayments", "UnitOfMeasures", "users", "VendorItems", "Vendors", "WarehouseArrivalLocations",
+        "WarehouseLocationRacks", "WarehouseLocations", "WarehouseLocationShelves", "Warehouses"
+    ];
+
+    // The other tests install capture against today's tables, so they cannot show a table that servers never began to record.
+    [LocalReportHistoryFact]
+    public async Task Migrated_servers_record_every_table_the_historical_reports_read()
+    {
+        var connection = Connection();
+        await using var database = new NpgsqlConnection(connection); await database.OpenAsync();
+        await Execute(database, "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+        await using var context = Context(connection);
+        context.Database.SetCommandTimeout(600);
+        await context.GetService<IMigrator>().MigrateAsync("20261027170000_ReportHistoryCapture");
+        // That migration reads today's catalogue. Servers ran it with the first one, so anything added since needs its own migration.
+        await context.Database.ExecuteSqlAsync($"DELETE FROM \"ReportHistoryCoverage\" WHERE NOT \"TableName\" = ANY({FirstRecorded})");
+        await context.Database.MigrateAsync();
+        var (materialId, _) = Seed(context);
+        await context.SaveChangesAsync(); context.ChangeTracker.Clear();
+        // Versions recorded before a required column was added do not hold it, as on servers for Materials.IsWhitePlacebo.
+        await Execute(database, """
+            ALTER TABLE public."ReportHistoryVersions" DISABLE TRIGGER oryx_report_immutable;
+            UPDATE public."ReportHistoryVersions" v SET "Payload"=v."Payload" - ARRAY(SELECT a.attname::text FROM pg_attribute a
+              JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+              WHERE a.attrelid=format('public.%I',v."TableName")::regclass AND a.attnotnull);
+            ALTER TABLE public."ReportHistoryVersions" ENABLE TRIGGER oryx_report_immutable;
+            """);
+        await Execute(database, ReportHistorySchema.RecordAddedColumns);
+        var departmentId = await context.Departments.Where(row => row.Name == "Warehouse owner").Select(row => row.Id).SingleAsync();
+        var mapper = Repository.PurchaseUnitTestData.Mapper(context);
+        var reports = Reports(context);
+        var materials = new APP.Repository.MaterialRepository(context, mapper);
+        var collections = new APP.Repository.CollectionRepository(context, mapper);
+        var reads = new Dictionary<string, Func<Task<bool>>>
+        {
+            ["materials stock summary"] = async () => (await reports.GetMaterialsStockSummary(departmentId)).Value.Count == 1,
+            ["materials stock batch detail"] = async () => (await reports.GetMaterialsStockBatchDetail(departmentId)).Value.Count == 1,
+            ["approved materials"] = async () => (await materials.GetApprovedMaterialsByDepartmentV2(null, departmentId, null)).Value.Count == 1,
+            ["inventory valuation"] = async () => (await reports.GetInventoryValuationDetail()).IsSuccess,
+            ["product stock summary"] = async () => (await reports.GetProductStockSummaryReport()).IsSuccess,
+            ["product stock detail"] = async () => (await reports.GetProductStockDetailedReport()).IsSuccess,
+            ["store items"] = async () => (await reports.GetItemsPerStoreType(Store.ItStore, null, null, null)).IsSuccess,
+            ["store stock"] = async () => (await reports.GetStockSummaryPerStoreType()).IsSuccess,
+            ["vendor items"] = async () => (await reports.GetVendorItemMapping(null, null, null, null, null)).IsSuccess,
+            ["vendor item summary"] = async () => (await reports.GetVendorItemMappingPerStoreTypeSummary(null, null, null, null)).IsSuccess,
+            ["staff grades"] = async () => (await reports.GetPermanentStaffGradeReport(null)).IsSuccess,
+            ["employee master list"] = async () => (await reports.GetEmployeeMasterList(new())).IsSuccess,
+            ["attendance"] = async () => (await new APP.Repository.AttendanceRepository(context).GeneralAttendanceReport()).IsSuccess,
+            ["material"] = async () => (await materials.GetMaterial(materialId)).IsSuccess,
+            ["materials"] = async () => (await materials.GetMaterials()).IsSuccess,
+            ["materials page"] = async () => (await materials.GetMaterials(1, 10, null, DOMAIN.Entities.Materials.MaterialKind.Raw)).IsSuccess,
+            ["products"] = async () => (await new APP.Repository.ProductRepository(context, mapper).GetProducts(1, 10, null, null, null, null)).IsSuccess,
+            ["departments"] = async () => (await new APP.Repository.DepartmentRepository(context, mapper).GetDepartments(1, 10, null, null)).IsSuccess,
+            ["item categories"] = async () => (await collections.GetItemCollection("ItemCategory", null)).IsSuccess,
+            ["product categories"] = async () => (await collections.GetItemCollection("ProductCategory", null)).IsSuccess,
+            ["material categories"] = async () => (await collections.GetItemCollection("MaterialCategory", null)).IsSuccess,
+            ["vendors"] = async () => (await context.Vendors.AsNoTracking().ToListAsync()).Count >= 0,
+        };
+        var failed = new List<string>();
+        await using (await ReportHistoryScope.Open(context, await Clock(database)))
+            foreach (var (name, read) in reads)
+                try { if (!await read()) failed.Add(name); }
+                catch (Exception error) when (error is ReportHistoryUnavailableException or InvalidCastException or InvalidOperationException) { failed.Add($"{name}: {error.Message}"); }
+        Assert.Empty(failed);
+    }
+
+    [LocalReportHistoryFact]
+    public async Task Material_stock_replays_holds_and_expiry_and_starts_when_its_own_tables_do()
+    {
+        var connection = Connection();
+        await using var database = new NpgsqlConnection(connection); await database.OpenAsync();
+        await Execute(database, "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+        await using var context = Context(connection);
+        await context.Database.EnsureCreatedAsync();
+        await context.Database.OpenConnectionAsync();
+        // The hold belongs to a batch whose own schedule and product do not matter here, so its foreign keys are not checked.
+        await context.Database.ExecuteSqlRawAsync("SET session_replication_role = replica");
+        var (materialId, stock) = Seed(context);
+        var productionBatch = Guid.NewGuid(); var now = DateTime.UtcNow;
+        stock.MaterialBatch.Status = BatchStatus.Available;
+        stock.MaterialBatch.ExpiryDate = now.AddDays(-1);
+        context.MaterialBatchReservedQuantities.Add(new MaterialBatchReservedQuantity { Id = Guid.NewGuid(), MaterialBatch = stock.MaterialBatch, WarehouseLocationShelf = stock.WarehouseLocationShelf,
+            Warehouse = stock.WarehouseLocationShelf.WarehouseLocationRack.WarehouseLocation.Warehouse, UoM = stock.UoM, Quantity = 4, ProductionScheduleProductId = productionBatch });
+        context.Requisitions.Add(new DOMAIN.Entities.Requisitions.Requisition { Id = Guid.NewGuid(), Code = "REQ-FIX", RequisitionType = DOMAIN.Entities.Requisitions.RequisitionType.Stock,
+            Status = DOMAIN.Entities.Requisitions.RequestStatus.Pending, ProductionScheduleProductId = productionBatch,
+            Items = [new() { Id = Guid.NewGuid(), MaterialId = materialId, Quantity = 4, Status = DOMAIN.Entities.Requisitions.RequestStatus.Pending }] });
+        await context.SaveChangesAsync(); context.ChangeTracker.Clear();
+        await context.Database.ExecuteSqlRawAsync("SET session_replication_role = DEFAULT");
+        await context.Database.CloseConnectionAsync();
+        await using (var setup = await database.BeginTransactionAsync())
+        { await Execute(database, ReportHistorySchema.InstallSql); await setup.CommitAsync(); }
+        // Age the recording: everything from ten days ago, the requisition tables from five, in a migration (transaction) of their own.
+        await Execute(database, """
+            ALTER TABLE public."ReportHistoryVersions" DISABLE TRIGGER oryx_report_immutable;
+            UPDATE public."ReportHistoryVersions" SET "RecordedAt"="RecordedAt" - CASE WHEN "TableName" IN ('Requisitions','RequisitionItems','StockRequisitionIssues') THEN interval '5 days' ELSE interval '10 days' END,
+              "TransactionId"=CASE WHEN "TableName" IN ('Requisitions','RequisitionItems','StockRequisitionIssues') THEN 0 ELSE "TransactionId" END;
+            ALTER TABLE public."ReportHistoryVersions" ENABLE TRIGGER oryx_report_immutable;
+            UPDATE public."ReportHistoryCoverage" SET "AvailableFrom"="AvailableFrom" - CASE WHEN "TableName" IN ('Requisitions','RequisitionItems','StockRequisitionIssues') THEN interval '5 days' ELSE interval '10 days' END;
+            """);
+        await Execute(database, "UPDATE public.\"Requisitions\" SET \"Status\"=3");
+        var coverage = await ReportHistoryScope.Coverage(context);
+        Assert.Equal(coverage["Items"], ReportHistoryScope.AvailableFrom(coverage));
+
+        // Before the requisition tables were recorded: other reports work, material stock says when its own history starts.
+        await using (await ReportHistoryScope.Open(context, now.AddDays(-7)))
+        {
+            Assert.Equal(10, Assert.Single((await Reports(context).GetStockSummaryPerStoreType()).Value).TotalQuantity);
+            var refused = await Assert.ThrowsAsync<ReportHistoryUnavailableException>(() => Reports(context).GetMaterialsStockSummary());
+            Assert.Equal(coverage["Requisitions"], refused.AvailableFrom);
+            await Assert.ThrowsAsync<ReportHistoryUnavailableException>(() => Reports(context).GetMaterialsStockBatchDetail());
+        }
+        // Then: not yet issued, so held, and not yet expired.
+        await using (await ReportHistoryScope.Open(context, now.AddDays(-3)))
+        {
+            var row = Assert.Single((await Reports(context).GetMaterialsStockSummary()).Value);
+            Assert.Equal((10m, 0m, 4m, 6m), (row.TotalQuantity, row.ExpiredQuantity, row.ReservedQuantity, row.FreeQuantity));
+            var lot = Assert.Single((await Reports(context).GetMaterialsStockBatchDetail()).Value);
+            Assert.Equal(("Usable", 4m), (lot.StockState, lot.ReservedQuantity));
+        }
+        // Now: issued, and past its expiry date.
+        var today = Assert.Single((await Reports(context).GetMaterialsStockSummary()).Value);
+        Assert.Equal((10m, 10m, 0m, 0m), (today.TotalQuantity, today.ExpiredQuantity, today.ReservedQuantity, today.FreeQuantity));
+        await Assert.ThrowsAsync<ReportHistoryUnavailableException>(async () => { await using var ignored = await ReportHistoryScope.Open(context, now.AddDays(-20)); });
+    }
+
+    private static APP.Repository.ReportRepository Reports(ApplicationDbContext context) =>
+        new(context, null!, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<APP.Repository.ReportRepository>.Instance);
+
+    private static (Guid MaterialId, ShelfMaterialBatch Stock) Seed(ApplicationDbContext context)
+    {
+        var unit = new DOMAIN.Entities.Base.UnitOfMeasure { Id=Guid.NewGuid(),Name="Pieces",Symbol="pcs" };
+        var item = new Item { Id=Guid.NewGuid(),Name="Fixture item",Code="FIX-1",UnitOfMeasure=unit,Store=Store.ItStore,AvailableQuantity=10,MinimumLevel=2,MaximumLevel=100,ReorderLevel=5,IsActive=true };
+        context.Items.Add(item);
+        var material = new DOMAIN.Entities.Materials.Material { Id=Guid.NewGuid(),Name="Raw fixture",Code="RAW-FIX",Kind=DOMAIN.Entities.Materials.MaterialKind.Raw };
+        var department = new DOMAIN.Entities.Departments.Department {Id=Guid.NewGuid(),Name="Warehouse owner"};
+        var shelf = new WarehouseLocationShelf {Id=Guid.NewGuid(),Name="Shelf",WarehouseLocationRack=new WarehouseLocationRack {Id=Guid.NewGuid(),Name="Rack",WarehouseLocation=new WarehouseLocation {Id=Guid.NewGuid(),Name="Location",Warehouse=new Warehouse {Id=Guid.NewGuid(),Name="Raw warehouse",Type=WarehouseType.RawMaterialStorage,Department=department}}}};
+        var stock = new ShelfMaterialBatch {Id=Guid.NewGuid(),WarehouseLocationShelf=shelf,Quantity=10,UoM=unit,MaterialBatch=new MaterialBatch {Id=Guid.NewGuid(),Material=material,UoM=unit,BatchNumber="HISTORY-1",TotalQuantity=10}};
+        context.ShelfMaterialBatches.Add(stock);
+        context.Products.Add(new DOMAIN.Entities.Products.Product { Id=Guid.NewGuid(),Name="Product fixture",Code="PROD-FIX",Prices=[new DOMAIN.Entities.Products.ProductPrices {Price=10,PriceUoM="box",Date=DateTime.UtcNow}] });
+        return (material.Id, stock);
+    }
 }

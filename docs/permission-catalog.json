@@ -9073,6 +9073,41 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "My Details",
+    "key": "CanViewOwnDetails",
+    "name": "Can View Own Details",
+    "description": "Allows the user to  view own details."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "My Details",
+    "key": "CanRequestOwnDetailChange",
+    "name": "Can Request Own Detail Change",
+    "description": "Allows the user to  request own detail change."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanViewEmployeeDetailChanges",
+    "name": "Can View Employee Detail Changes",
+    "description": "Allows the user to  view employee detail changes."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanApproveEmployeeDetailChange",
+    "name": "Can Approve Employee Detail Change",
+    "description": "Allows the user to  approve employee detail change."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Detail Changes",
+    "key": "CanRejectEmployeeDetailChange",
+    "name": "Can Reject Employee Detail Change",
+    "description": "Allows the user to  reject employee detail change."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Attendance Corrections",
     "key": "CanViewAttendanceCorrections",
     "name": "Can View Attendance Corrections",

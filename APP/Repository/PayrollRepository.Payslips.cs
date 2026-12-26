@@ -48,18 +48,33 @@ public partial class PayrollRepository
         if (!await context.Employees.AnyAsync(e => e.Id == employeeId && e.UserId == actorId))
             return Error.Forbidden("Payslip.NotOwn", "You can only view your own payslips.");
 
-        var query = context.Payslips
-            .Include(p => p.PayrollRun)
-            .Include(p => p.Employee).ThenInclude(e => e.Department)
-            .Include(p => p.Employee).ThenInclude(e => e.Designation)
-            .Include(p => p.LineItems)
-            .Where(p => p.EmployeeId == employeeId && p.PayrollRun.Status == PayrollRunStatus.Processed)
-            .OrderByDescending(p => p.PayrollRun.PeriodStart)
-            .AsQueryable();
+        return await PaginationHelper.GetPaginatedResultAsync(
+            PaidPayslips(actorId).Where(p => p.EmployeeId == employeeId).OrderByDescending(p => p.PayrollRun.PeriodStart), page, pageSize, mapper.Map<PayslipDto>);
+    }
+
+    public async Task<Result<Paginateable<IEnumerable<PayslipDto>>>> GetOwnPayslips(Guid actorId, int page, int pageSize)
+    {
+        if (!await context.Employees.AnyAsync(e => e.UserId == actorId))
+            return Error.Validation("Payslip.NotEmployee", "Your login is not linked to an employee record. Ask HR to link it.");
 
         return await PaginationHelper.GetPaginatedResultAsync(
-            query, page, pageSize, mapper.Map<PayslipDto>);
+            PaidPayslips(actorId).OrderByDescending(p => p.PayrollRun.PeriodStart).ThenBy(p => p.Id), Math.Max(page, 1), Math.Clamp(pageSize, 1, 100), mapper.Map<PayslipDto>);
     }
+
+    /// <summary>Somebody else's payslip, or one not paid yet, is reported as not found.</summary>
+    public async Task<Result<PayslipDto>> GetOwnPayslip(Guid id, Guid actorId)
+    {
+        var payslip = await PaidPayslips(actorId).FirstOrDefaultAsync(p => p.Id == id);
+        return payslip is null ? Error.NotFound("Payslip.NotFound", "Payslip not found") : mapper.Map<PayslipDto>(payslip);
+    }
+
+    /// <summary>The payslips of the employee this login belongs to, once their payroll is processed.</summary>
+    private IQueryable<Payslip> PaidPayslips(Guid actorId) => context.Payslips
+        .Include(p => p.PayrollRun)
+        .Include(p => p.Employee).ThenInclude(e => e.Department)
+        .Include(p => p.Employee).ThenInclude(e => e.Designation)
+        .Include(p => p.LineItems)
+        .Where(p => p.Employee.UserId == actorId && p.PayrollRun.Status == PayrollRunStatus.Processed);
 
     /// <summary>
     /// A bulk bank-transfer advice (staff number, bank, branch, account, net pay) for a
