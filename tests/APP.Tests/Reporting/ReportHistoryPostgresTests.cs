@@ -1,12 +1,27 @@
 using System.Data;
+using API.Controllers;
+using API.Filters;
+using APP.Repository;
+using APP.Utils;
+using DOMAIN.Entities.Departments;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Items;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Warehouses;
 using DOMAIN.Entities.Materials.Batch;
 using INFRASTRUCTURE.Context;
 using INFRASTRUCTURE.Reporting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using SHARED;
 using SHARED.Services.Identity;
 using Xunit;
 
@@ -46,6 +61,87 @@ public class ReportHistoryPostgresTests
         Assert.Equal(now, ReportHistoryScope.Cutoff(new DateTimeOffset(now.Date.AddDays(1).AddTicks(-1)), now));
         Assert.Throws<ArgumentException>(() => ReportHistoryScope.Cutoff(new DateTimeOffset(now.AddDays(1)), now));
         Assert.Equal(now.AddDays(-1), ReportHistoryScope.Cutoff(new DateTimeOffset(now.AddDays(-1)), now));
+    }
+
+    private sealed class Reader(Guid id) : ICurrentUserService
+    { public Guid? UserId => id; public Guid? DepartmentId => null; public string DepartmentType => "Production"; }
+
+    /// <summary>Runs GET /warehouse through the history filter, as a request does after its token is accepted.</summary>
+    private static async Task<(int Status, string[] Names)> Warehouses(string connection, Guid reader, Guid role, Guid department, DateTime? asOf, WarehouseType? type = null)
+    {
+        await using var context = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).Options, new Reader(reader));
+        var http = new DefaultHttpContext(); http.Request.Method = "GET";
+        if (asOf is { } date) http.Request.QueryString = new QueryString("?asOfDate=" + Uri.EscapeDataString(date.ToString("O")));
+        http.Items["Sub"] = reader.ToString(); http.Items["Department"] = department.ToString(); http.Items["Roles"] = new List<Guid> { role };
+        var controller = new WarehouseController(new WarehouseRepository(context, Repository.PurchaseUnitTestData.Mapper(context), null!, NullLogger<WarehouseRepository>.Instance))
+        { ControllerContext = new ControllerContext { HttpContext = http } };
+        var method = typeof(WarehouseController).GetMethod(nameof(WarehouseController.GetWarehouses)) ?? throw new InvalidOperationException();
+        var action = new ActionExecutingContext(new ActionContext(http, new RouteData(), new ControllerActionDescriptor { MethodInfo = method }), [], new Dictionary<string, object?>(), controller);
+        ActionExecutedContext? executed = null; IResult? result = null;
+        await new ReportHistoryFilter(context, new Reader(reader)).OnActionExecutionAsync(action, async () =>
+        {
+            executed = new ActionExecutedContext(action, [], controller);
+            try { result = await controller.GetWarehouses(1, 30, null, type); }
+            catch (ReportHistoryUnavailableException error) { executed.Exception = error; }
+            return executed;
+        });
+        var refused = executed?.Result ?? action.Result;
+        if (refused is not null) return (Assert.IsAssignableFrom<Microsoft.AspNetCore.Mvc.Infrastructure.IStatusCodeActionResult>(refused).StatusCode ?? 0, []);
+        var page = Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.Ok<Paginateable<IEnumerable<WarehouseDto>>>>(result);
+        return (200, page.Value!.Data.Select(row => $"{row.Name}: {string.Join(",", row.Locations.Select(location => location.Name))}").Order().ToArray());
+    }
+
+    [LocalReportHistoryFact]
+    public async Task Warehouse_lookup_replays_warehouses_but_reads_the_callers_role_and_department_live()
+    {
+        var connection = Connection();
+        await using var database = new NpgsqlConnection(connection); await database.OpenAsync();
+        await Execute(database, "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+        await using var context = Context(connection);
+        await context.Database.EnsureCreatedAsync();
+        var own = new Department { Id = Guid.NewGuid(), Name = "Own", Type = DepartmentType.Production, Division = DOMAIN.Entities.Products.Division.BetaLactam };
+        var other = new Department { Id = Guid.NewGuid(), Name = "Other", Type = DepartmentType.Production, Division = DOMAIN.Entities.Products.Division.NonBetaLactam };
+        var unit = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Pieces", Symbol = "pcs" };
+        // A lot on a shelf: the lookup must not need its history.
+        var shelf = new WarehouseLocationShelf { Id = Guid.NewGuid(), Name = "Shelf", WarehouseLocationRack = new WarehouseLocationRack { Id = Guid.NewGuid(), Name = "Rack",
+            WarehouseLocation = new WarehouseLocation { Id = Guid.NewGuid(), Name = "Bay", Warehouse = new Warehouse { Id = Guid.NewGuid(), Name = "Raw", Type = WarehouseType.RawMaterialStorage, Department = own } } } };
+        context.ShelfMaterialBatches.Add(new ShelfMaterialBatch { Id = Guid.NewGuid(), WarehouseLocationShelf = shelf, Quantity = 10, UoM = unit, MaterialBatch = new MaterialBatch { Id = Guid.NewGuid(),
+            Material = new DOMAIN.Entities.Materials.Material { Id = Guid.NewGuid(), Name = "Raw fixture", Code = "RAW-FIX", Kind = DOMAIN.Entities.Materials.MaterialKind.Raw }, UoM = unit, BatchNumber = "HISTORY-1", TotalQuantity = 10 } });
+        context.Warehouses.AddRange(
+            new Warehouse { Id = Guid.NewGuid(), Name = "Other raw", Type = WarehouseType.RawMaterialStorage, Department = other },
+            new Warehouse { Id = Guid.NewGuid(), Name = "Goods beta", Type = WarehouseType.FinishedGoodsStorage, Division = DOMAIN.Entities.Products.Division.BetaLactam },
+            new Warehouse { Id = Guid.NewGuid(), Name = "Goods other", Type = WarehouseType.FinishedGoodsStorage, Division = DOMAIN.Entities.Products.Division.NonBetaLactam },
+            new Warehouse { Id = Guid.NewGuid(), Name = "Floor", Type = WarehouseType.Production, Department = own });
+        var role = new Role { Id = Guid.NewGuid(), Name = "Report reader", Type = DepartmentType.Production };
+        var user = new DOMAIN.Entities.Users.User { Id = Guid.NewGuid(), UserName = "reader", FirstName = "Report", LastName = "Reader", Department = own };
+        context.Roles.Add(role); context.Users.Add(user);
+        await context.SaveChangesAsync();
+        context.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = role.Id });
+        context.RoleClaims.Add(new IdentityRoleClaim<Guid> { Id = 9001, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = PermissionKeys.CanViewWarehouseReport });
+        await context.SaveChangesAsync();
+        context.PermissionTypes.Add(new PermissionType { Id = Guid.NewGuid(), RoleClaimId = 9001, Key = PermissionKeys.CanViewWarehouseReport, Type = "View" });
+        await context.SaveChangesAsync(); context.ChangeTracker.Clear();
+        await using (var setup = await database.BeginTransactionAsync())
+        { await Execute(database, ReportHistorySchema.InstallSql); await setup.CommitAsync(); }
+        var past = await Clock(database);
+        await Execute(database, "UPDATE public.\"Warehouses\" SET \"Name\"='Raw renamed' WHERE \"Name\"='Raw'; UPDATE public.\"WarehouseLocations\" SET \"Name\"='Bay renamed';");
+        Task<(int Status, string[] Names)> Read(DateTime? asOf, WarehouseType? type = null) => Warehouses(connection, user.Id, role.Id, own.Id, asOf, type);
+
+        // A production reader sees their own stores and their division's finished goods, on both dates.
+        var (status, names) = await Read(null);
+        Assert.Equal(200, status); Assert.Equal(["Goods beta: ", "Raw renamed: Bay renamed"], names);
+        (status, names) = await Read(past);
+        Assert.Equal(200, status); Assert.Equal(["Goods beta: ", "Raw: Bay"], names);
+        Assert.Equal(["Raw: Bay"], (await Read(past, WarehouseType.RawMaterialStorage)).Names);
+
+        // What the reader may see follows their access today, not on the chosen date.
+        await Execute(database, "UPDATE public.\"Departments\" SET \"Division\"=" + (int)DOMAIN.Entities.Products.Division.NonBetaLactam + " WHERE \"Name\"='Own'");
+        Assert.Equal(["Goods other: ", "Raw: Bay"], (await Read(past)).Names);
+        await Execute(database, "UPDATE public.roles SET \"Type\"=" + (int)DepartmentType.NonProduction);
+        Assert.Equal(["Goods beta: ", "Goods other: ", "Other raw: ", "Raw: Bay"], (await Read(past)).Names);
+        await Execute(database, "DELETE FROM public.\"PermissionTypes\"");
+        Assert.Equal(403, (await Read(past)).Status);
+        await Execute(database, ReportHistorySchema.RemoveSql);
     }
 
     [LocalReportHistoryFact]
