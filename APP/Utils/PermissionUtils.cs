@@ -773,6 +773,10 @@ public static class PermissionKeys
     public const string CanEditQaProductPackingStyles = "CanEditQaProductPackingStyles";
     /// <summary>View packing style revisions on the QA product page.</summary>
     public const string CanViewQaProductPackingStyleHistory = "CanViewQaProductPackingStyleHistory";
+    /// <summary>View the tests a product must pass before QA may release a batch, and the history of that list.</summary>
+    public const string CanViewProductReleaseTests = "CanViewProductReleaseTests";
+    /// <summary>Change the tests a product must pass before QA may release a batch.</summary>
+    public const string CanEditProductReleaseTests = "CanEditProductReleaseTests";
     /// <summary>Remove packing styles in QA.</summary>
     public const string CanDeleteQaProductPackingStyles = "CanDeleteQaProductPackingStyles";
     /// <summary>View the packing order in QA.</summary>
@@ -3313,6 +3317,14 @@ public static class PermissionKeys
     public const string CanViewProductionScheduleSummaryReport = "CanViewProductionScheduleSummaryReport";
     /// <summary>Run and print the batch value report: packing style, unit price, expected and actual quantity.</summary>
     public const string CanViewProductionBatchValueReport = "CanViewProductionBatchValueReport";
+    /// <summary>Run, print and export the batch yield report: what packed batches gave against their expected yield, and where the difference arose.</summary>
+    public const string CanViewBatchYieldReport = "CanViewBatchYieldReport";
+    /// <summary>Run, print and export the planned output report: batches planned to end in a period, what was packed, and what is late or missing.</summary>
+    public const string CanViewPlannedOutputReport = "CanViewPlannedOutputReport";
+    /// <summary>Run, print and export the packaging use report: packaging material received for packed batches and what became of it.</summary>
+    public const string CanViewPackagingUseReport = "CanViewPackagingUseReport";
+    /// <summary>Run, print and export the batch time report: how long batches took, step by step, and where they wait.</summary>
+    public const string CanViewBatchTimeReport = "CanViewBatchTimeReport";
     /// <summary>Run and print the product list report.</summary>
     public const string CanViewProductListReport = "CanViewProductListReport";
     /// <summary>Run and print the department product list report.</summary>
@@ -3540,6 +3552,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingStyleHistory);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanDeleteQaProductPackingStyles);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewProductReleaseTests);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditProductReleaseTests);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductProcedure);
@@ -8035,6 +8049,10 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionMonthlyReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionScheduleSummaryReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionBatchValueReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewBatchYieldReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewPlannedOutputReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewPackagingUseReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewBatchTimeReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewProductListReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewDepartmentProductListReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewProductStockSummaryReport);

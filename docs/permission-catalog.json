@@ -1003,6 +1003,20 @@
   {
     "module": "Quality Assurance",
     "submodule": "Products",
+    "key": "CanViewProductReleaseTests",
+    "name": "Can View Product Release Tests",
+    "description": "Allows the user to  view product release tests."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Products",
+    "key": "CanEditProductReleaseTests",
+    "name": "Can Edit Product Release Tests",
+    "description": "Allows the user to  edit product release tests."
+  },
+  {
+    "module": "Quality Assurance",
+    "submodule": "Products",
     "key": "CanViewQaProductPackingOrder",
     "name": "Can View Qa Product Packing Order",
     "description": "Allows the user to  view qa product packing order."
@@ -11646,6 +11660,34 @@
     "key": "CanViewProductionBatchValueReport",
     "name": "Can View Production Batch Value Report",
     "description": "Allows the user to  view production batch value report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Production and Batch Record Reports",
+    "key": "CanViewBatchYieldReport",
+    "name": "Can View Batch Yield Report",
+    "description": "Allows the user to  view batch yield report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Production and Batch Record Reports",
+    "key": "CanViewPlannedOutputReport",
+    "name": "Can View Planned Output Report",
+    "description": "Allows the user to  view planned output report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Production and Batch Record Reports",
+    "key": "CanViewPackagingUseReport",
+    "name": "Can View Packaging Use Report",
+    "description": "Allows the user to  view packaging use report."
+  },
+  {
+    "module": "Reports",
+    "submodule": "Production and Batch Record Reports",
+    "key": "CanViewBatchTimeReport",
+    "name": "Can View Batch Time Report",
+    "description": "Allows the user to  view batch time report."
   },
   {
     "module": "Reports",

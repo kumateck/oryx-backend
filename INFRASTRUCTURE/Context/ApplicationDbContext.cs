@@ -229,6 +229,7 @@ public partial class ApplicationDbContext(
     public DbSet<ProductSpecification> ProductSpecifications { get; set; }
     public DbSet<ProductPacking> ProductPackings { get; set; }
     public DbSet<ProductPackingRevision> ProductPackingRevisions { get; set; }
+    public DbSet<ProductReleaseTestRevision> ProductReleaseTestRevisions { get; set; }
 
     #endregion
 
@@ -1103,6 +1104,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        RecordProductionStepPeople();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
         return SaveWithFinanceDailyFacts();
@@ -1123,6 +1125,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        RecordProductionStepPeople();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
         return await SaveWithFinanceDailyFactsAsync(cancellationToken);
@@ -1349,6 +1352,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<ProductionActivity>().HasQueryFilter(item => item.DeletedAt == null);
         modelBuilder.Entity<ProductionActivityStep>().HasQueryFilter(item => item.DeletedAt == null && item.ProductionActivity.DeletedAt == null && item.Operation.DeletedAt == null);
         ConfigureProductionMaterials(modelBuilder);
+        ConfigureBatchRelease(modelBuilder);
         ConfigureRelationships(modelBuilder);
         ConfigureConstraints(modelBuilder);
     }
