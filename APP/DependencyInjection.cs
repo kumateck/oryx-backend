@@ -246,6 +246,12 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsReports>();
         services.AddScoped<APP.Services.Ehs.EhsReportViews>();
         services.AddScoped<APP.Services.Ehs.EhsOverview>();
+        services.AddScoped<APP.Services.Ehs.EhsPrints>();
+        services.AddScoped<APP.Services.Ehs.EhsHoursBook>();
+        services.AddScoped<APP.Services.Kpis.FinancialKpis>();
+        services.AddScoped<APP.Services.Kpis.EhsKpis>();
+        services.AddScoped<APP.Services.Kpis.GlobalKpis>();
+        services.AddScoped<APP.Services.Kpis.ProductProfitability>();
         services.AddScoped<APP.Services.Ehs.EhsFindings>();
         services.AddScoped<APP.Services.Ehs.EhsActions>();
         services.AddScoped<APP.Services.Ehs.EhsActionViews>();
@@ -286,6 +292,9 @@ public static class DependencyInjection
         services.AddScoped<IPayrollRepository, PayrollRepository>();
         services.AddScoped<IPerformanceRepository, PerformanceRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+        services.AddScoped<IEmployeeDetailChangeRepository, EmployeeDetailChangeRepository>();
+        services.AddScoped<IStaffLoanRepository, StaffLoanRepository>();
+        services.AddScoped<IMedicalCheckRepository, MedicalCheckRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();

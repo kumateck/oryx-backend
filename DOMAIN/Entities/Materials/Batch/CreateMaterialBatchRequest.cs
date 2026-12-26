@@ -48,4 +48,13 @@ public class CreateFinishedGoodsTransferNoteRequest
     public bool IsPartial { get; set; } = false;
     /// <summary>Set to send repackaged shippers again: the transfer carries only the packs of this record.</summary>
     public Guid? RepackagingId { get; set; }
+
+    /// <summary>The customer the goods were made for. The desktop starts from the batch's market.</summary>
+    public Guid? CustomerId { get; set; }
+
+    /// <summary>
+    /// The goods are surplus for general stock, not for a customer. A transfer that names no customer is general
+    /// stock too; one cannot name a customer and be general stock.
+    /// </summary>
+    public bool ForGeneralStock { get; set; }
 }

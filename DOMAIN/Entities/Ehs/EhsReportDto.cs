@@ -64,6 +64,14 @@ public class SaveEhsInvolvedRequest : SaveEhsWitnessRequest
 {
     public List<Guid> InjuryTypeIds { get; set; } = [];
     public bool Fatal { get; set; }
+    /// <summary>For somebody who is not an employee: they work under this company's control. Left out, it stays as it is.</summary>
+    public bool? Contractor { get; set; }
+    /// <summary>Left out, it stays as it is.</summary>
+    public EhsInjuryOutcome? Outcome { get; set; }
+    /// <summary>Left out, it stays as it is.</summary>
+    public int? DaysAway { get; set; }
+    /// <summary>Left out, it stays as it is.</summary>
+    public int? DaysRestricted { get; set; }
 }
 
 public class EhsReportQuery
@@ -130,6 +138,10 @@ public class EhsPersonDto
     public string Name { get; set; }
     public string Company { get; set; }
     public bool Fatal { get; set; }
+    public bool Contractor { get; set; }
+    public EhsInjuryOutcome Outcome { get; set; }
+    public int DaysAway { get; set; }
+    public int DaysRestricted { get; set; }
     public List<EhsChoiceDto> Injuries { get; set; } = [];
 }
 

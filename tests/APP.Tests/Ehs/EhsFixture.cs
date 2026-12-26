@@ -50,6 +50,7 @@ internal sealed class EhsFixture
     internal EhsComplianceViews Compliance(Guid person) => new(Db(person));
     internal EhsCertificates Certificates(Guid person) => new(Db(person));
     internal EhsOverview Overview(Guid person) => new(Db(person));
+    internal EhsPrints Prints(Guid person) { var db = Db(person); return new(db, new(db), new(db), new(db)); }
 
     internal async Task<Guid> Person(params string[] keys)
     {

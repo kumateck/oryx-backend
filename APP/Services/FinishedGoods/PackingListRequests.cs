@@ -66,7 +66,7 @@ public sealed class PackingListRequests(ApplicationDbContext context)
                     .Select(line =>
                     {
                         var batches = notes.Where(item => item.ProductId == line.ProductId && item.note.ProductPackingId == line.ProductPackingId
-                                && FinishedGoodsStock.Eligible(item.note) is null)
+                                && FinishedGoodsStock.Eligible(item.note) is null && FinishedGoodsStock.HeldForAnother(item.note, customerId) is null)
                             .Select(item => Batch(item.note)).Where(batch => batch is not null)
                             .Select(batch => batch with { AvailablePacks = batch.AvailablePacks + Own(line.ProductId, line.ProductPackingId, batch.FinishedGoodsTransferNoteId) })
                             .Where(batch => batch.AvailablePacks > 0)

@@ -16,11 +16,18 @@ public sealed class AttendanceBook
     private sealed record Person(Guid Id, string StaffNumber, string Name, string Department, EmployeeStatus Status,
         EmployeeActiveStatus? ActiveStatus, DateTime? SuspendedFrom, DateTime? SuspendedTo, DateTime? ExitDate);
 
-    private sealed record Leave(Guid EmployeeId, DateTime StartDate, DateTime EndDate, RequestCategory Category);
+    private sealed record Leave(Guid EmployeeId, DateTime StartDate, DateTime EndDate, RequestCategory Category)
+    {
+        public bool Covers(DateTime day) => StartDate.Date <= day && EndDate.Date >= day;
+    }
 
     public required IReadOnlyList<AttendanceDayDto> Days { get; init; }
     public required IReadOnlyList<AttendanceNotUploadedDto> NotUploaded { get; init; }
     public bool AnyRecorded { get; private init; }
+    public required AttendanceSettings Settings { get; init; }
+
+    public static async Task<AttendanceSettings> Rules(ApplicationDbContext context) =>
+        await context.AttendanceSettings.OrderBy(settings => settings.CreatedAt).FirstOrDefaultAsync() ?? new AttendanceSettings();
 
     public static async Task<AttendanceBook> Load(ApplicationDbContext context, DateTime from, DateTime to,
         DateTime now, Guid? departmentId = null, string departmentName = null)
@@ -49,6 +56,12 @@ public sealed class AttendanceBook
         var uploaded = punches.Where(punch => punch.WorkState == WorkState.CheckIn).Select(punch => punch.TimeStamp.Date).ToHashSet();
         var punchesOf = punches.Where(punch => punch.EmployeeId != null)
             .ToLookup(punch => punch.EmployeeId.Trim(), punch => new Punch(punch.TimeStamp, punch.WorkState), StringComparer.OrdinalIgnoreCase);
+        // What HR entered fills a gap for one person. It does not show that a day was uploaded.
+        var corrections = (await context.AttendanceCorrections.AsNoTracking()
+                .Where(item => item.WithdrawnAt == null && item.TimeStamp >= readFrom && item.TimeStamp < readTo)
+                .Select(item => new { item.EmployeeId, item.TimeStamp, item.WorkState }).ToListAsync())
+            .ToLookup(item => item.EmployeeId, item => new Punch(item.TimeStamp, item.WorkState));
+        var settings = await Rules(context);
 
         // A shift that was worked stays on record after its shift type or line is removed from the settings.
         var shifts = (await context.ShiftAssignments.IgnoreQueryFilters().AsNoTracking()
@@ -58,9 +71,8 @@ public sealed class AttendanceBook
             .Where(item => ids.Contains(item.EmployeeId))
             .ToLookup(item => item.EmployeeId, item => new PlannedShift(item.ScheduleDate.Date, item.ShiftName, item.StartTime, item.EndTime, item.UnpaidBreakMinutes, item.RunsOnHolidays));
 
-        // An exit pass covers hours, not a day.
         var leave = (await context.LeaveRequests.AsNoTracking().IgnoreAutoIncludes()
-                .Where(item => item.LeaveStatus == LeaveStatus.Approved && item.RequestCategory != RequestCategory.ExitPassRequest
+                .Where(item => item.LeaveStatus == LeaveStatus.Approved
                     && item.StartDate < readTo && item.EndDate >= readFrom)
                 .Select(item => new Leave(item.EmployeeId, item.StartDate, item.EndDate, item.RequestCategory)).ToListAsync())
             .ToLookup(item => item.EmployeeId);
@@ -71,12 +83,13 @@ public sealed class AttendanceBook
         var days = new List<AttendanceDayDto>();
         foreach (var person in people)
         {
-            var worked = AttendanceRules.Match(
-                string.IsNullOrWhiteSpace(person.StaffNumber) ? [] : punchesOf[person.StaffNumber.Trim()], shifts[person.Id].ToList());
+            var entered = corrections[person.Id].ToHashSet();
+            IEnumerable<Punch> clocked = string.IsNullOrWhiteSpace(person.StaffNumber) ? [] : punchesOf[person.StaffNumber.Trim()];
+            var worked = AttendanceRules.Match(clocked.Concat(entered), shifts[person.Id].ToList());
             foreach (var item in worked.Where(item => item.Date >= first && item.Date <= last))
             {
                 var status = Status(item, person, leave[person.Id], holidays, uploaded, recorded, now);
-                if (status is { } known) days.Add(Line(item, person, known, recorded, now));
+                if (status is { } known) days.Add(Line(item, person, known, recorded, now, settings, leave[person.Id], entered));
             }
         }
 
@@ -92,6 +105,7 @@ public sealed class AttendanceBook
         {
             Days = days.OrderBy(day => day.Date).ThenBy(day => day.Department).ThenBy(day => day.StaffName).ToList(),
             NotUploaded = missing,
+            Settings = settings,
             AnyRecorded = recorded.Any(day => day >= first && day <= last),
         };
     }
@@ -107,7 +121,8 @@ public sealed class AttendanceBook
         var day = item.Date;
         if (person.ExitDate is { } exit && exit.Date < day) return null;
         if (person.Status == EmployeeStatus.Inactive && person.ExitDate is null) return null;
-        var request = leave.Where(request => request.StartDate.Date <= day && request.EndDate.Date >= day)
+        // An exit pass covers hours, not a day.
+        var request = leave.Where(request => request.Category != RequestCategory.ExitPassRequest && request.Covers(day))
             .Select(request => (RequestCategory?)request.Category).FirstOrDefault();
         if (request is { } category)
             return category switch
@@ -136,8 +151,10 @@ public sealed class AttendanceBook
         return expected <= now && recorded.Contains(expected.Date);
     }
 
-    private static AttendanceDayDto Line(WorkedShift item, Person person, AttendanceDayStatus status, HashSet<DateTime> recorded, DateTime now) => new()
+    private static AttendanceDayDto Line(WorkedShift item, Person person, AttendanceDayStatus status, HashSet<DateTime> recorded, DateTime now,
+        AttendanceSettings settings, IEnumerable<Leave> leave, HashSet<Punch> entered) => new()
     {
+        EmployeeId = person.Id,
         Date = item.Date,
         StaffNumber = person.StaffNumber,
         StaffName = person.Name.Trim(),
@@ -150,12 +167,18 @@ public sealed class AttendanceBook
         Status = status,
         LateMinutes = item.LateMinutes,
         LeftEarlyMinutes = item.EarlyMinutes,
+        // Any approved request for the day is permission, an exit pass included. A night shift ends on the next day.
+        Late = item.LateMinutes > settings.LateAfterMinutes && !leave.Any(request => request.Covers(item.Date)),
+        LeftEarly = item.EarlyMinutes > settings.EarlyBeforeMinutes
+            && !leave.Any(request => request.Covers(item.Date) || request.Covers(item.Shift.End.Date)),
         MinutesBeforeShift = item.MinutesBefore,
         MinutesAfterShift = item.MinutesAfter,
         PlannedHours = item.Shift is { } shift ? Math.Round(shift.Hours, 2) : 0,
         WorkedHours = Math.Round(item.Hours, 2),
         MissingClockIn = item.MissingIn,
         MissingClockOut = MissingOut(item, recorded, now),
+        Corrected = entered.Count > 0 && item.Spells.Any(spell => spell.In is { } start && entered.Contains(new Punch(start, WorkState.CheckIn))
+            || spell.Out is { } end && entered.Contains(new Punch(end, WorkState.CheckOut))),
     };
 
     private static DateTime Utc(DateTime date) => DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);

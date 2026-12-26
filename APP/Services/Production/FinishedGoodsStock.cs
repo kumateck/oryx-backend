@@ -69,6 +69,12 @@ public static class FinishedGoodsStock
         return null;
     }
 
+    /// <summary>Why these goods cannot serve the customer: the transfer note holds them for another one. Nothing for general stock.</summary>
+    public static Error HeldForAnother(FinishedGoodsTransferNote note, Guid? customerId) =>
+        note?.HeldForCustomerId is { } heldFor && heldFor != customerId
+            ? Error.Validation("FinishedGoodsTransferNote.OtherCustomer", $"Transfer note {note.TransferNoteNumber ?? note.Id.ToString()} is held for another customer.")
+            : null;
+
     public static async Task Post(ApplicationDbContext db, FinishedGoodsTransferNote note, decimal change,
         string type, string reference, Guid actor, string description, string waybill = null)
     {

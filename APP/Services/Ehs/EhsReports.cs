@@ -68,7 +68,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
             return Error.Validation("Ehs.Observation", "Only an incident has a severity and is marked as work related.");
         if (request.DepartmentId is { } department && department != report.DepartmentId && !await db.Departments.AnyAsync(item => item.Id == department))
             return Error.Validation("Ehs.Department", "Choose a department from the list.");
-        if (!request.SomebodyHurt && await db.EhsPeople.AnyAsync(item => item.ReportId == id && (item.Fatal || item.Injuries.Count > 0)))
+        if (!request.SomebodyHurt && await db.EhsPeople.AnyAsync(item => item.ReportId == id && (item.Fatal || item.Outcome != EhsInjuryOutcome.NotClassified || item.Injuries.Count > 0)))
             return Error.Validation("Ehs.Hurt", "Injuries are recorded for this incident, so somebody was hurt.");
 
         // A choice must not be deleted while it is given to this report.

@@ -1,3 +1,4 @@
+using APP.Services.Authorization;
 using APP.Utils;
 using DOMAIN.Entities.BinCards;
 using DOMAIN.Entities.Checklists;
@@ -21,7 +22,8 @@ public interface IWarehouseRepository
         int page,
         int pageSize,
         string searchQuery,
-        WarehouseType? type
+        WarehouseType? type,
+        Result<LiveReader> reader = null
     );
     Task<Result<List<WarehouseDto>>> GetWarehousesByDepartment(Guid departmentId);
     Task<Result> UpdateWarehouse(CreateWarehouseRequest request, Guid warehouseId, Guid userId);

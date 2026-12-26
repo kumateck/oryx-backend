@@ -1,4 +1,5 @@
 using APP.Services.Leave;
+using APP.Services.StaffLoans;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Payroll;
 using INFRASTRUCTURE.Context;
@@ -27,10 +28,13 @@ public static class PayrollChecks
         var leavers = people.Where(p => p.Left is not null).ToList();
         var leaving = leavers.Select(p => p.Id).ToList();
         var records = await context.Employees.AsNoTracking().Where(e => leaving.Contains(e.Id)).ToDictionaryAsync(e => e.Id);
+        var loans = await StaffLoanBook.StillOwed(context, leaving);
+        foreach (var person in leavers.Where(p => loans.ContainsKey(p.Id)))
+            Add(person, $"Still owes {loans[person.Id]:N2} on a staff loan that this payroll does not take. Reject the payroll, move the rest of the loan to this month, then submit again.");
         foreach (var person in leavers)
             Add(person, person.Settlement
                 ? $"Left on {person.Left:dd MMM yyyy} and is paid only what is still owed."
-                : $"Left on {person.Left:dd MMM yyyy}, so this is their final pay. Add notice pay and any loan to recover before submitting. "
+                : $"Left on {person.Left:dd MMM yyyy}, so this is their final pay. Add notice pay before submitting. "
                     + (records.TryGetValue(person.Id, out var record) ? LeaveOwed(await new LeaveLedger(context).OnLeaving(record, person.Left!.Value)) : LeaveOwed(null)));
 
         var slips = await context.Payslips.AsNoTracking().Where(p => p.PayrollRunId == run.Id).ToDictionaryAsync(p => p.EmployeeId);
@@ -77,7 +81,7 @@ public static class PayrollChecks
 
         return people.Values.Where(p => !paid.Contains(p.Id)).Select(p => p.Label)
             .Concat(slips.Where(slip => people.TryGetValue(slip.EmployeeId, out var person)
-                ? calendar.For(person, start, end).Paid.Count != slip.PaidDays
+                ? calendar.For(person, start, end).PaidDays != slip.PaidDays
                 : slip.PaidDays > 0).Select(s => s.Name))
             .OrderBy(name => name).ToList();
     }
@@ -109,8 +113,8 @@ public static class PayrollChecks
                     slip.Person.DateEmployed.Date, slip.Person.Status == EmployeeStatus.Inactive ? slip.Person.ExitDate?.Date : null);
                 var days = calendar.For(person, first, last);
                 // A different divisor means the company changed its part-month rule since, which does not reopen the month.
-                if (days.Month.Count == slip.PeriodDays && days.Paid.Count != slip.PaidDays)
-                    add(person, $"{first:MMMM yyyy} was paid for {slip.PaidDays} of {slip.PeriodDays} days, but the records now give {days.Paid.Count}. " +
+                if (days.PeriodDays == slip.PeriodDays && days.PaidDays != slip.PaidDays)
+                    add(person, $"{first:MMMM yyyy} was paid for {slip.PaidDays} of {slip.PeriodDays} days, but the records now give {days.PaidDays}. " +
                         "An exit, employment date or unpaid leave was recorded late. Correct it with an addition or a deduction if that has not been done.");
                 if (backdated[person.Id].Any(c => c.CreatedAt > slip.CreatedAt))
                     add(person, $"A salary that applies to {first:MMMM yyyy} was entered after that month was paid. Add the difference as arrears if that has not been done.");

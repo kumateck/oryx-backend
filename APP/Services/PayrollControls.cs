@@ -1,5 +1,6 @@
 using APP.Services.Approvals;
 using APP.Utils;
+using DOMAIN.Entities.EmployeeDetailChanges;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Payroll;
 using INFRASTRUCTURE.Context;
@@ -14,6 +15,13 @@ namespace APP.Services;
 /// </summary>
 public static class PayrollControls
 {
+    /// <summary>Held while payslips are worked out, until the transaction ends. Postgres only.</summary>
+    public static Task LockSubmission(ApplicationDbContext context)
+    {
+        const string key = "payroll-submission";
+        return context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))");
+    }
+
     /// <summary>A payroll needs at least one stage that somebody must approve; it is never approved automatically.</summary>
     public static Task<Error> MissingWorkflow(ApplicationDbContext context) =>
         RequiredApprovals.Missing(context, nameof(PayrollRun), "PayrollRun.NoWorkflow");
@@ -42,7 +50,7 @@ public static class PayrollControls
     }
 
     /// <summary>
-    /// Salaries, additions, deductions and tax reliefs entered or removed since the last approved payroll was generated,
+    /// Salaries, additions, deductions and tax reliefs entered or removed, and accounts changed, since the last approved payroll was generated,
     /// for the employees in this run and effective in its period.
     /// </summary>
     public static async Task<List<PayrollPayChangeDto>> PayChanges(ApplicationDbContext context, PayrollRun run)
@@ -89,6 +97,13 @@ public static class PayrollControls
                 ChangedById = r.DeletedAt == null ? r.CreatedById : r.LastDeletedById, ChangedAt = r.DeletedAt ?? r.CreatedAt,
             }).ToListAsync();
 
-        return [.. salaries, .. additions, .. deductions, .. reliefs];
+        var accounts = await context.EmployeeDetailChanges.AsNoTracking()
+            .Where(c => paid.Contains(c.EmployeeId) && c.Kind == DetailChangeKind.Bank && c.Status == DetailChangeStatus.Approved && c.DecidedAt > since)
+            .Select(c => new PayrollPayChangeDto
+            {
+                EmployeeId = c.EmployeeId, Kind = PayChangeKind.BankAccount, EffectiveFrom = c.DecidedAt.Value, ChangedById = c.DecidedById, ChangedAt = c.DecidedAt.Value,
+            }).ToListAsync();
+
+        return [.. salaries, .. additions, .. deductions, .. reliefs, .. accounts];
     }
 }

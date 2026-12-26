@@ -88,6 +88,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
         if (request.RepeatOverdueDays is < 1 or > 60) return Error.Validation("Ehs.RepeatDays", "The reminder can be repeated every 1 to 60 days.");
         if (request.WarnLicenceDaysBefore is < 0 or > 365) return Error.Validation("Ehs.WarnDays", "The warning can be sent 0 to 365 days before a licence ends.");
         if (request.RemindCheckDaysBefore is < 0 or > 365) return Error.Validation("Ehs.CheckDays", "The reminder can be sent 0 to 365 days before the next check.");
+        if (request.InjuryRateHours is not (null or 200_000 or 1_000_000)) return Error.Validation("Ehs.RateHours", "Injury rates are given for 200,000 or 1,000,000 hours.");
         var rules = await db.EhsRules.FirstOrDefaultAsync(item => item.Id == EhsRules.OnlyId);
         if ((rules?.Version ?? 0) != request.Version) return EhsWork.Changed;
         if (rules is null) db.EhsRules.Add(rules = new EhsRules { Id = EhsRules.OnlyId });
@@ -99,6 +100,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
         rules.AuditorsNotResponsible = request.AuditorsNotResponsible ?? rules.AuditorsNotResponsible;
         rules.WarnLicenceDaysBefore = request.WarnLicenceDaysBefore ?? rules.WarnLicenceDaysBefore;
         rules.RemindCheckDaysBefore = request.RemindCheckDaysBefore ?? rules.RemindCheckDaysBefore;
+        rules.InjuryRateHours = request.InjuryRateHours ?? rules.InjuryRateHours;
         rules.Version++;
         await db.SaveChangesAsync();
         return Dto(rules);
@@ -108,7 +110,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
     {
         ActionsAreChecked = rules.ActionsAreChecked, RootCauseNeeded = rules.RootCauseNeeded, RemindDaysBefore = rules.RemindDaysBefore,
         RepeatOverdueDays = rules.RepeatOverdueDays, TellManagerWhenOverdue = rules.TellManagerWhenOverdue, AuditorsNotResponsible = rules.AuditorsNotResponsible,
-        WarnLicenceDaysBefore = rules.WarnLicenceDaysBefore, RemindCheckDaysBefore = rules.RemindCheckDaysBefore, Version = rules.Version,
+        WarnLicenceDaysBefore = rules.WarnLicenceDaysBefore, RemindCheckDaysBefore = rules.RemindCheckDaysBefore, InjuryRateHours = rules.InjuryRateHours, Version = rules.Version,
     };
 
     private Task<Result<T>> ChangeList<T>(string key, Guid actor, Func<Task<Result<T>>> change) => EhsWork.Write(db, "lists", key, actor, _ => change());

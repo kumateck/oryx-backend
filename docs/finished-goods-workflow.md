@@ -52,9 +52,19 @@ No return to upstream production redesign. No deployment is implied.
   is enough, otherwise one more full batch. It saves nothing and says why when a style has no
   expected yield or unit breakdown. The schedule's market type stays optional, and the server still
   accepts the same product more than once on a schedule.
-- Finished goods transfers are unchanged: all transferred goods are general stock and packing lists
-  are built by hand. Holding goods for a customer from the transfer note, generating packing lists
-  from it, and releasing the leftover are kept on the `feature/fg-customer-allocation` branch.
+- **Goods for a customer** (25 December 2026). A finished goods transfer may name the customer the goods were made for
+  (`CustomerId`, nullable). A transfer that names nobody is general stock, as before. Repackaged goods that are sent again
+  stay with the customer.
+- Goods held for a customer go only to that customer: another customer's packing list, batch substitution, loading
+  replacement and order amendment do not offer or accept them, and they are not earlier stock in another customer's FEFO check.
+- `POST /api/v1/production-orders/allocate/from-transfer-note/{id}` (`CanGeneratePackingList`) builds packing lists from a
+  received transfer that names a customer. It fills that customer's approved, open orders for the product and packing style,
+  earliest promised delivery first, one list per order, in whole packs, up to what each order still needs. Each list belongs
+  to the product's department and customer request, passes the checks of a hand-made list and is submitted to Costing.
+  All lists are saved together, or none. Packs left over become general stock (`CustomerHoldReleasedAt`); the customer stays
+  on record. With no open order, everything becomes general stock.
+- Migration `AddFinishedGoodsTransferNoteCustomer` adds the two nullable columns, an index and a restricting foreign key.
+  No key is added.
 - Department production orders sit on top of customer orders (`/api/v1/department-production-orders`).
   `GET sources`, `POST preview` and `POST` (generate) need `ConvertCustomerQuotation`; the list and
   `GET {id}` need `CanViewOrder`. Generating takes quotation ids and open customer order ids and runs in

@@ -12,6 +12,7 @@ public interface IProductionOrderRepository
     Task<Result<Paginateable<IEnumerable<ProductionOrderDto>>>>
         GetProductionOrders(int page, int pageSize, string searchQuery, ProductionOrderStatus? status);
     Task<Result<ProductionOrderDetailDto>> GetProductionOrder(Guid id);
+    Task<Result<List<Guid>>> GeneratePackingListsFromTransferNote(Guid transferNoteId, GeneratePackingListFromTransferNoteRequest request);
     Task<Result> UpdateProductionOrder(Guid id, CreateProductionOrderRequest request);
     Task<Result> DeleteProductionOrder(Guid id, Guid userId);
 

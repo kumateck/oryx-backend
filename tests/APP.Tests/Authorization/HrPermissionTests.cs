@@ -34,6 +34,49 @@ public sealed class HrPermissionTests
     [InlineData(typeof(EmployeeController), "AssignEmployee", PermissionKeys.CanUpdateEmployeeInfo)]
     [InlineData(typeof(EmployeeController), "UpdateEmployee", PermissionKeys.CanUpdateEmployeeInfo)]
     [InlineData(typeof(EmployeeController), "UpdateEmployeeEmail", PermissionKeys.CanUpdateEmployeeEmail)]
+    [InlineData(typeof(EmployeeController), "UpdateEmployeeBankDetails", PermissionKeys.CanEditEmployeeBankDetails)]
+    [InlineData(typeof(EmployeeController), "UpdateEmployeeIdentityNumbers", PermissionKeys.CanEditEmployeeIdentityNumbers)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceCorrections", PermissionKeys.CanViewAttendanceCorrections)]
+    [InlineData(typeof(AttendanceRecordController), "CreateAttendanceCorrection", PermissionKeys.CanCreateAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceCorrectionPeople", PermissionKeys.CanCreateAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "WithdrawAttendanceCorrection", PermissionKeys.CanWithdrawAttendanceCorrection)]
+    [InlineData(typeof(AttendanceRecordController), "GetAttendanceSettings", PermissionKeys.CanViewAttendanceSettings)]
+    [InlineData(typeof(AttendanceRecordController), "UpdateAttendanceSettings", PermissionKeys.CanManageAttendanceSettings)]
+    [InlineData(typeof(PayrollController), "GetMyPayslips", PermissionKeys.CanViewOwnPayslip)]
+    [InlineData(typeof(PayrollController), "GetMyPayslip", PermissionKeys.CanViewOwnPayslip)]
+    [InlineData(typeof(MyDetailsController), "GetMyDetails", PermissionKeys.CanViewOwnDetails)]
+    [InlineData(typeof(MyDetailsController), "RequestMyDetailChange", PermissionKeys.CanRequestOwnDetailChange)]
+    [InlineData(typeof(MyDetailsController), "WithdrawMyDetailChange", PermissionKeys.CanRequestOwnDetailChange)]
+    [InlineData(typeof(EmployeeDetailChangeController), "GetEmployeeDetailChanges", PermissionKeys.CanViewEmployeeDetailChanges)]
+    [InlineData(typeof(EmployeeDetailChangeController), "ApproveEmployeeDetailChange", PermissionKeys.CanApproveEmployeeDetailChange)]
+    [InlineData(typeof(EmployeeDetailChangeController), "RejectEmployeeDetailChange", PermissionKeys.CanRejectEmployeeDetailChange)]
+    [InlineData(typeof(MyLoansController), "GetMyLoans", PermissionKeys.CanViewOwnLoans)]
+    [InlineData(typeof(MyLoansController), "AskForMyLoan", PermissionKeys.CanRequestOwnLoan)]
+    [InlineData(typeof(MyLoansController), "WithdrawMyLoan", PermissionKeys.CanRequestOwnLoan)]
+    [InlineData(typeof(StaffLoanController), "GetStaffLoans", PermissionKeys.CanViewStaffLoans)]
+    [InlineData(typeof(StaffLoanController), "GetStaffLoan", PermissionKeys.CanViewStaffLoans)]
+    [InlineData(typeof(StaffLoanController), "GetStaffLoanOptions", PermissionKeys.CanCreateStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "CreateStaffLoan", PermissionKeys.CanCreateStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "ApproveStaffLoan", PermissionKeys.CanApproveStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "RejectStaffLoan", PermissionKeys.CanRejectStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "CancelStaffLoan", PermissionKeys.CanCancelStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "PayOutStaffLoan", PermissionKeys.CanPayOutStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "ChangeStaffLoanPlan", PermissionKeys.CanChangeStaffLoanPlan)]
+    [InlineData(typeof(StaffLoanController), "RecordStaffLoanRepayment", PermissionKeys.CanRecordStaffLoanRepayment)]
+    [InlineData(typeof(StaffLoanController), "DeleteStaffLoanRepayment", PermissionKeys.CanDeleteStaffLoanRepayment)]
+    [InlineData(typeof(StaffLoanController), "WriteOffStaffLoan", PermissionKeys.CanWriteOffStaffLoan)]
+    [InlineData(typeof(StaffLoanController), "GetStaffLoanRules", PermissionKeys.CanViewStaffLoanRules)]
+    [InlineData(typeof(StaffLoanController), "UpdateStaffLoanRules", PermissionKeys.CanManageStaffLoanRules)]
+    [InlineData(typeof(MedicalCheckController), "GetMedicalChecksDue", PermissionKeys.CanViewMedicalChecks)]
+    [InlineData(typeof(MedicalCheckController), "GetMedicalChecks", PermissionKeys.CanViewMedicalChecks)]
+    [InlineData(typeof(MedicalCheckController), "GetMedicalCheckOptions", PermissionKeys.CanRecordMedicalCheck)]
+    [InlineData(typeof(MedicalCheckController), "RecordMedicalCheck", PermissionKeys.CanRecordMedicalCheck)]
+    [InlineData(typeof(MedicalCheckController), "UpdateMedicalCheck", PermissionKeys.CanEditMedicalCheck)]
+    [InlineData(typeof(MedicalCheckController), "DeleteMedicalCheck", PermissionKeys.CanDeleteMedicalCheck)]
+    [InlineData(typeof(MedicalCheckTypeController), "GetMedicalCheckTypes", PermissionKeys.CanViewMedicalCheckTypes)]
+    [InlineData(typeof(MedicalCheckTypeController), "CreateMedicalCheckType", PermissionKeys.CanCreateMedicalCheckType)]
+    [InlineData(typeof(MedicalCheckTypeController), "UpdateMedicalCheckType", PermissionKeys.CanEditMedicalCheckType)]
+    [InlineData(typeof(MedicalCheckTypeController), "DeleteMedicalCheckType", PermissionKeys.CanDeleteMedicalCheckType)]
     [InlineData(typeof(EmployeeController), "UploadEmployees", PermissionKeys.CanRegisterEmployee)]
     [InlineData(typeof(EmployeeController), "DeleteEmployee", PermissionKeys.CanDeleteEmployee)]
     [InlineData(typeof(ShiftScheduleController), "AssignShiftToEmployee", PermissionKeys.CanCreateShiftSchedule)]
@@ -229,5 +272,22 @@ public sealed class HrPermissionTests
             Assert.Contains(grant.Existing, registered);
             Assert.Single(registered, key => key == grant.Granted);
         });
+    }
+
+    [Fact]
+    public void Bank_and_identity_keys_reach_whoever_used_the_general_key_and_attendance_keys_reach_nobody()
+    {
+        var registered = PermissionUtils.GeneratePermissions().Select(permission => permission.Key).ToList();
+        Assert.Equal([PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanViewEmployeeIdentityNumbers], AddAttendanceCorrections.Views.Select(grant => grant.Granted));
+        Assert.All(AddAttendanceCorrections.Views, grant => Assert.Equal(PermissionKeys.CanViewEmployeePrivateDetails, grant.Existing));
+        Assert.Equal([PermissionKeys.CanEditEmployeeBankDetails, PermissionKeys.CanEditEmployeeIdentityNumbers], AddAttendanceCorrections.Edits.Select(grant => grant.Granted));
+        Assert.All(AddAttendanceCorrections.Edits, grant =>
+            Assert.Equal((PermissionKeys.CanUpdateEmployeeInfo, PermissionKeys.CanViewEmployeePrivateDetails), (grant.Existing, grant.AlsoHeld)));
+
+        string[] attendance = [PermissionKeys.CanViewAttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection, PermissionKeys.CanWithdrawAttendanceCorrection,
+            PermissionKeys.CanViewAttendanceSettings, PermissionKeys.CanManageAttendanceSettings];
+        var granted = AddAttendanceCorrections.Views.Select(grant => grant.Granted).Concat(AddAttendanceCorrections.Edits.Select(grant => grant.Granted)).ToList();
+        Assert.Empty(attendance.Intersect(granted));
+        Assert.All(granted.Concat(attendance), key => Assert.Single(registered, other => other == key));
     }
 }
