@@ -1401,6 +1401,12 @@ public class FormRepository(
 
     public async Task<Result> SubmitFormAssignee(CreateFormAssigneeRequest request, Guid userId)
     {
+        if (request.MaterialBatchId.HasValue && request.BatchManufacturingRecordId.HasValue ||
+            request.RoutineTrackId.HasValue && (request.MaterialBatchId.HasValue || request.BatchManufacturingRecordId.HasValue))
+            return Error.Validation("FormAssignee.Context", "Choose a single test for this assignment.");
+
+        await using var transaction = context.Database.IsRelational()
+            ? await context.Database.BeginTransactionAsync() : null;
         var sample = await MaterialSampleBinding.ResolveAsync(
             context, request.MaterialBatchId, request.MaterialSamplingId);
         if (sample.IsFailure) return sample.Errors;
@@ -1461,15 +1467,20 @@ public class FormRepository(
             );
         }
 
+        string analystKey = null;
+        string assignKey = null;
         if (request.MaterialBatchId.HasValue)
         {
-            var materialBatch = await context.MaterialBatches.FirstOrDefaultAsync(m =>
+            var materialBatch = await context.MaterialBatches.Include(m => m.Material).FirstOrDefaultAsync(m =>
                 m.Id == request.MaterialBatchId
             );
 
-            if (materialBatch == null)
+            if (materialBatch?.Material == null)
                 return MaterialErrors.NotFound(request.MaterialBatchId.Value);
 
+            (assignKey, analystKey) = materialBatch.Material.Kind == MaterialKind.Raw
+                ? (PermissionKeys.CanAssignRawMaterialTest, PermissionKeys.CanStartRawMaterialTest)
+                : (PermissionKeys.CanAssignPackagingMaterialTest, PermissionKeys.CanStartPackagingMaterialTest);
             if (!await APP.Services.Materials.MaterialRetestTesting.AdvanceAsync(context, materialBatch.Id, MaterialRetestStatus.Assigned, userId, "Analysts assigned."))
                 materialBatch.Status = BatchStatus.TestAssigned;
             materialBatch.IssueNumber = request.IssueNumber;
@@ -1490,6 +1501,8 @@ public class FormRepository(
             if (atr == null)
                 return Error.NotFound("Atr", "Atr not found for bmr");
 
+            assignKey = PermissionKeys.CanAssignProductTest;
+            analystKey = PermissionKeys.CanStartProductTest;
             atr.Status = AnalyticalTestStatus.Assigned;
             atr.AssignedAt = DateTime.UtcNow;
             atr.IssueNumber = request.IssueNumber;
@@ -1506,8 +1519,27 @@ public class FormRepository(
                 .ToList();
         }
 
+        if (analystKey != null)
+        {
+            // Resolve every proposed analyst against the same live grants used by the directory.
+            var ids = formAssignee.FieldAssignees.Select(field => field.AssigneeId.GetValueOrDefault()).Distinct().ToList();
+            if (ids.Count == 0 || ids.Contains(Guid.Empty) ||
+                await PermissionHolders.Query(context, [analystKey]).CountAsync(user => ids.Contains(user.Id)) != ids.Count)
+            {
+                context.ChangeTracker.Clear();
+                return Error.Validation("FormAssignee.Analyst", "Choose active analysts who can perform this kind of test. Reload the list and try again.");
+            }
+            var grants = await CurrentPermissionSet.Load(context, userId);
+            // The material batch page also permits the tester to assign work for that material kind.
+            if (!grants.Contains(assignKey) && !(request.MaterialBatchId.HasValue && grants.Contains(analystKey)))
+            {
+                context.ChangeTracker.Clear();
+                return Error.Forbidden("FormAssignee.Permission", "You do not have permission to assign this test.");
+            }
+        }
         await context.FormAssignees.AddAsync(formAssignee);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return Result.Success();
     }
 
