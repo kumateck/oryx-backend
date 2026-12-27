@@ -172,7 +172,9 @@ public sealed class EhsFiles(ApplicationDbContext db, IBlobStorageService storag
                 var all = await access.SeesAllOf(report);
                 if (!own && !all) return NoRecord;
                 if (own && report.Status == EhsReportStatus.Reported) return null;
-                if (!all || !access.Holds(EditKeyOf(report.Kind))) return own ? locked : EhsWork.Refused(EditKeyOf(report.Kind));
+                // The files chosen while recording it are sent right after it, by the person who recorded it.
+                var recorded = own && access.Holds(EhsReports.RecordKey(report.Kind));
+                if (!all || !recorded && !access.Holds(EditKeyOf(report.Kind))) return own ? locked : EhsWork.Refused(EditKeyOf(report.Kind));
                 return report.Status is EhsReportStatus.Reported or EhsReportStatus.InProgress ? null : locked;
             }
             case EhsFileOwner.Inspection:

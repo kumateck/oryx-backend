@@ -15,7 +15,8 @@ public enum EhsListKind
     EffectType = 6,
     RegulationType = 7,
     /// <summary>Who makes a regulation or issues a licence. It may be empty.</summary>
-    GoverningBody = 8
+    GoverningBody = 8,
+    CostType = 9
 }
 
 /// <summary>A choice in one of the EHS lists. One that is used can be switched off, not deleted.</summary>

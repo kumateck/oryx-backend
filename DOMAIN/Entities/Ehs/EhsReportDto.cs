@@ -35,7 +35,17 @@ public class SaveEhsReportRequest
     public EhsWorkRelated WorkRelated { get; set; }
     public string RootCause { get; set; }
     public string Notes { get; set; }
+    /// <summary>The other sites, beside the main one. Left out, they stay as they are.</summary>
+    public List<Guid> OtherSiteIds { get; set; }
     public int Version { get; set; }
+}
+
+/// <summary>An incident or observation recorded by the EHS team itself: what happened, when and where in one go. The rest follows afterwards.</summary>
+public class RecordEhsReportRequest : SaveEhsReportRequest
+{
+    /// <summary>The colleague it is recorded for, chosen from the staff or typed.</summary>
+    public Guid? ReportedForId { get; set; }
+    public string ReportedForName { get; set; }
 }
 
 /// <summary>The version that was read, so a change by somebody else since then is noticed.</summary>
@@ -100,6 +110,7 @@ public class EhsReportLineDto
     public DateTime ReportedAt { get; set; }
     public string ReportedBy { get; set; }
     public string Site { get; set; }
+    public List<string> OtherSites { get; set; } = [];
     public List<string> Types { get; set; }
     public string Severity { get; set; }
     public bool SomebodyHurt { get; set; }
@@ -155,6 +166,7 @@ public class EhsReportDto
     public string Details { get; set; }
     public DateTime HappenedAt { get; set; }
     public EhsChoiceDto Site { get; set; }
+    public List<EhsChoiceDto> OtherSites { get; set; } = [];
     public string ExactPlace { get; set; }
     public EhsChoiceDto Department { get; set; }
     public string ReportedBy { get; set; }
@@ -235,4 +247,6 @@ public class EhsOptionsDto
     public List<EhsTypeChoiceDto> FindingTypes { get; set; }
     public List<EhsTypeChoiceDto> CauseTypes { get; set; }
     public List<EhsTypeChoiceDto> EffectTypes { get; set; }
+    public List<EhsTypeChoiceDto> CostTypes { get; set; }
+    public List<EhsCurrencyChoiceDto> Currencies { get; set; }
 }

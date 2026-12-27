@@ -27,7 +27,7 @@ public sealed class EhsActionViews(ApplicationDbContext db)
         if (query.Status is { } status) actions = actions.Where(item => item.Status == status);
         if (query.Overdue) actions = actions.Where(item => item.DueDate < today && (item.Status == EhsActionStatus.Open || item.Status == EhsActionStatus.InProgress));
         if (query.ResponsibleId is { } responsible) actions = actions.Where(item => item.ResponsibleId == responsible);
-        if (query.SiteId is { } site) actions = actions.Where(item => item.Report != null && item.Report.SiteId == site || item.Inspection != null && item.Inspection.Sites.Any(link => link.SiteId == site)
+        if (query.SiteId is { } site) actions = actions.Where(item => item.Report != null && (item.Report.SiteId == site || item.Report.OtherSites.Any(link => link.SiteId == site)) || item.Inspection != null && item.Inspection.Sites.Any(link => link.SiteId == site)
             || item.Regulation != null && (item.Regulation.Sites.Count == 0 || item.Regulation.Sites.Any(link => link.SiteId == site)) || item.Licence != null && (item.Licence.Sites.Count == 0 || item.Licence.Sites.Any(link => link.SiteId == site)));
         if (query.From is { } from) actions = actions.Where(item => item.DueDate >= from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         if (query.To is { } to) actions = actions.Where(item => item.DueDate <= to.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));

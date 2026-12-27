@@ -77,10 +77,10 @@ internal sealed class EhsFixture
         await db.SaveChangesAsync();
     }
 
-    internal async Task<Guid> Site()
+    internal async Task<Guid> Site(string name = "Example site")
     {
         await using var db = Db();
-        var site = new Site { Id = Guid.NewGuid(), Name = "Example site" };
+        var site = new Site { Id = Guid.NewGuid(), Name = name };
         db.Sites.Add(site);
         await db.SaveChangesAsync();
         return site.Id;
@@ -113,6 +113,22 @@ internal sealed class EhsFixture
         db.AddRange(site, report);
         await db.SaveChangesAsync();
         return report.Id;
+    }
+
+    /// <summary>A finding with everything an incident asks for.</summary>
+    internal async Task<CreateEhsFindingRequest> Finding(Guid report, int version = 0) => new()
+    {
+        ReportId = report, Title = " No handrail ", Description = "The stairs have no handrail.", TypeId = await Choice(EhsListKind.FindingType, "Unsafe"), SiteIds = [await Site()], Criteria = "Building rules",
+        Cause = "Never fitted", CauseTypeIds = [await Choice(EhsListKind.CauseType, "Equipment")], Effect = "A fall", EffectTypeIds = [await Choice(EhsListKind.EffectType, "Injury")], Version = version,
+    };
+
+    internal async Task<Guid> Currency(string name = "Cedi", string symbol = "GHS")
+    {
+        await using var db = Db();
+        var currency = new DOMAIN.Entities.Currencies.Currency { Id = Guid.NewGuid(), Name = name, Symbol = symbol };
+        db.Currencies.Add(currency);
+        await db.SaveChangesAsync();
+        return currency.Id;
     }
 
     internal async Task<Guid> Action(Guid report, Guid responsible, EhsActionStatus status = EhsActionStatus.Open)

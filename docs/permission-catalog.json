@@ -12923,6 +12923,41 @@
   },
   {
     "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanRecordIncident",
+    "name": "Can Record Incident",
+    "description": "Allows the user to  record incident."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanViewIncidentCosts",
+    "name": "Can View Incident Costs",
+    "description": "Allows the user to  view incident costs."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanCreateIncidentCost",
+    "name": "Can Create Incident Cost",
+    "description": "Allows the user to  create incident cost."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanEditIncidentCost",
+    "name": "Can Edit Incident Cost",
+    "description": "Allows the user to  edit incident cost."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Incidents",
+    "key": "CanDeleteIncidentCost",
+    "name": "Can Delete Incident Cost",
+    "description": "Allows the user to  delete incident cost."
+  },
+  {
+    "module": "Environment, Health and Safety",
     "submodule": "Observations",
     "key": "CanViewAllObservations",
     "name": "Can View All Observations",
@@ -12941,6 +12976,13 @@
     "key": "CanEditObservation",
     "name": "Can Edit Observation",
     "description": "Allows the user to  edit observation."
+  },
+  {
+    "module": "Environment, Health and Safety",
+    "submodule": "Observations",
+    "key": "CanRecordObservation",
+    "name": "Can Record Observation",
+    "description": "Allows the user to  record observation."
   },
   {
     "module": "Environment, Health and Safety",

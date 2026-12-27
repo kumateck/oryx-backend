@@ -41,6 +41,7 @@ public class EhsReport : BaseEntity
     [StringLength(4000)] public string Details { get; set; }
     public DateTime HappenedAt { get; set; }
     public Guid SiteId { get; set; }
+    /// <summary>Where it happened. For an incident at several sites this is the main one, which injury figures count.</summary>
     public Site Site { get; set; }
     [StringLength(300)] public string ExactPlace { get; set; }
     public Guid? DepartmentId { get; set; }
@@ -72,6 +73,9 @@ public class EhsReport : BaseEntity
     public int Version { get; set; }
 
     public List<EhsReportType> Types { get; set; } = [];
+    /// <summary>The other sites it happened at. The main site is never among them.</summary>
+    public List<EhsReportSite> OtherSites { get; set; } = [];
+    public List<EhsIncidentCost> Costs { get; set; } = [];
     public List<EhsPerson> People { get; set; } = [];
     public List<EhsFinding> Findings { get; set; } = [];
     public List<EhsAction> Actions { get; set; } = [];
@@ -84,6 +88,15 @@ public class EhsReportType : BaseEntity
     public EhsReport Report { get; set; }
     public Guid TypeId { get; set; }
     public EhsListItem Type { get; set; }
+}
+
+/// <summary>Another site an incident touched, beside the main one.</summary>
+public class EhsReportSite : BaseEntity
+{
+    public Guid ReportId { get; set; }
+    public EhsReport Report { get; set; }
+    public Guid SiteId { get; set; }
+    public Site Site { get; set; }
 }
 
 public enum EhsPersonRole

@@ -7,6 +7,8 @@ public partial class ApplicationDbContext
 {
     public DbSet<EhsReport> EhsReports => Set<EhsReport>();
     public DbSet<EhsReportType> EhsReportTypes => Set<EhsReportType>();
+    public DbSet<EhsReportSite> EhsReportSites => Set<EhsReportSite>();
+    public DbSet<EhsIncidentCost> EhsIncidentCosts => Set<EhsIncidentCost>();
     public DbSet<EhsPerson> EhsPeople => Set<EhsPerson>();
     public DbSet<EhsPersonInjury> EhsPersonInjuries => Set<EhsPersonInjury>();
     public DbSet<EhsInspection> EhsInspections => Set<EhsInspection>();
@@ -63,6 +65,25 @@ public partial class ApplicationDbContext
             link.HasIndex(item => new { item.ReportId, item.TypeId }).IsUnique().HasFilter(Live);
             link.HasOne(item => item.Report).WithMany(item => item.Types).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
             link.HasOne(item => item.Type).WithMany().HasForeignKey(item => item.TypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsReportSite>(link =>
+        {
+            link.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Report.DeletedAt.HasValue);
+            link.HasIndex(item => new { item.ReportId, item.SiteId }).IsUnique().HasFilter(Live);
+            link.HasOne(item => item.Report).WithMany(item => item.OtherSites).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Site).WithMany().HasForeignKey(item => item.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EhsIncidentCost>(cost =>
+        {
+            cost.ToTable("EhsIncidentCosts", table => table.HasCheckConstraint("CK_EhsIncidentCosts_Amounts", "\"Rate\" > 0 AND \"Quantity\" > 0 AND \"Total\" > 0"));
+            cost.HasQueryFilter(item => !item.DeletedAt.HasValue && !item.Report.DeletedAt.HasValue);
+            cost.Property(item => item.Rate).HasPrecision(18, 4);
+            cost.Property(item => item.Quantity).HasPrecision(18, 4);
+            cost.Property(item => item.Total).HasPrecision(24, 2);
+            cost.HasOne(item => item.Report).WithMany(item => item.Costs).HasForeignKey(item => item.ReportId).OnDelete(DeleteBehavior.Restrict);
+            cost.HasOne(item => item.Type).WithMany().HasForeignKey(item => item.TypeId).OnDelete(DeleteBehavior.Restrict);
+            cost.HasOne(item => item.Currency).WithMany().HasForeignKey(item => item.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            cost.HasOne(item => item.Action).WithMany().HasForeignKey(item => item.ActionId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<EhsPerson>(person =>
         {

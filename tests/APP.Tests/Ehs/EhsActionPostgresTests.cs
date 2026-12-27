@@ -23,13 +23,14 @@ public sealed class EhsActionPostgresTests(EhsDatabase database) : IClassFixture
     public async Task The_whole_way_of_a_finding_and_its_action()
     {
         var officer = await ehs.Person(Keys); var worker = await ehs.Person(PermissionKeys.CanViewOwnEhsWork, PermissionKeys.CanAddEhsFile, PermissionKeys.CanViewEhsFile); var report = await Record(officer);
+        var full = await ehs.Finding(report);
         var form = new CreateEhsFindingRequest
         {
             ReportId = report, Title = "No handrail", Description = "None", TypeId = await ehs.Choice(EhsListKind.FindingType, "Unsafe"), SiteIds = [await ehs.Site()],
-            CauseTypeIds = [await ehs.Choice(EhsListKind.CauseType, "Equipment")], EffectTypeIds = [await ehs.Choice(EhsListKind.EffectType, "Injury")],
+            CauseTypeIds = [await ehs.Choice(EhsListKind.CauseType, "Equipment")], EffectTypeIds = [await ehs.Choice(EhsListKind.EffectType, "Injury")], Criteria = full.Criteria, Cause = full.Cause, Effect = full.Effect,
         };
         var finding = Good(await ehs.Findings(officer).Add(form, officer));
-        form.CauseTypeIds = []; form.EffectTypeIds.Add(await ehs.Choice(EhsListKind.EffectType, "Damage")); form.SiteIds = [await ehs.Site()]; form.Version = 1;
+        form.CauseTypeIds = full.CauseTypeIds; form.EffectTypeIds.Add(await ehs.Choice(EhsListKind.EffectType, "Damage")); form.SiteIds = [await ehs.Site()]; form.Version = 1;
         Good(await ehs.Findings(officer).Save(finding, form, officer));
         var action = Action(report, worker); action.FindingId = finding;
         var id = Good(await ehs.Actions(officer).Give(action, officer));
@@ -43,7 +44,7 @@ public sealed class EhsActionPostgresTests(EhsDatabase database) : IClassFixture
         Good(await ehs.Actions(officer).Close(id, 4, officer));
 
         var listed = Assert.Single(Good(await ehs.Findings(officer).List(report, officer)));
-        Assert.Equal((2, 0, 1, 1), (listed.EffectTypes.Count, listed.CauseTypes.Count, listed.Sites.Count, listed.ActionCount));
+        Assert.Equal((2, 1, 1, 1), (listed.EffectTypes.Count, listed.CauseTypes.Count, listed.Sites.Count, listed.ActionCount));
         Assert.Equal(finding, Assert.Single(Good(await ehs.ActionViews(officer).OfReport(report, officer))).FindingId);
         var shown = Good(await ehs.ActionViews(officer).Get(id, officer));
         Assert.Equal((EhsActionStatus.Closed, 5, 2, "No handrail"), (shown.Status, shown.Version, shown.Comments.Count, shown.Finding));
@@ -72,9 +73,8 @@ public sealed class EhsActionPostgresTests(EhsDatabase database) : IClassFixture
             ? ehs.Actions(officer).Cancel(id, new() { Reason = "No longer needed" }, officer) : ehs.Actions(worker).Finish(id, new() { Comment = "Done" }, worker)));
         Assert.Single(results, item => item.IsSuccess);
 
-        var type = await ehs.Choice(EhsListKind.FindingType, "Unsafe");
-        var finding = Good(await ehs.Findings(officer).Add(new() { ReportId = report, Title = "First", Description = "First", TypeId = type }, officer));
-        var saved = await Task.WhenAll(Enumerable.Range(0, 6).Select(number => ehs.Findings(officer).Save(finding, new() { Title = $"Title {number}", Description = "Same", TypeId = type, Version = 1 }, officer)));
+        var form = await ehs.Finding(report); var finding = Good(await ehs.Findings(officer).Add(form, officer)); form.Version = 1;
+        var saved = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => ehs.Findings(officer).Save(finding, form, officer)));
         Assert.Single(saved, item => item.IsSuccess);
         Assert.All(saved.Where(item => item.IsFailure), item => Assert.Equal("Ehs.Changed", item.Error.Code));
     }
@@ -82,8 +82,8 @@ public sealed class EhsActionPostgresTests(EhsDatabase database) : IClassFixture
     [EhsPostgresFact]
     public async Task A_finding_is_not_removed_while_somebody_gives_it_an_action()
     {
-        var officer = await ehs.Person(Keys); var report = await Record(officer); var type = await ehs.Choice(EhsListKind.FindingType, "Unsafe");
-        var finding = Good(await ehs.Findings(officer).Add(new() { ReportId = report, Title = "First", Description = "First", TypeId = type }, officer));
+        var officer = await ehs.Person(Keys); var report = await Record(officer);
+        var finding = Good(await ehs.Findings(officer).Add(await ehs.Finding(report), officer));
         var action = Action(report, officer); action.FindingId = finding;
         var results = await Task.WhenAll(ehs.Actions(officer).Give(action, officer), ehs.Findings(officer).Remove(finding, 1, officer));
         Assert.Single(results, item => item.IsSuccess);

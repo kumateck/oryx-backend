@@ -90,7 +90,7 @@ public class EhsWorkController(EhsReportViews views, EhsActions actions, EhsActi
 
     /// <summary>Everybody who works here, by name and department only.</summary>
     [HttpGet("people")]
-    [AnyPermission(PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanEditIncident, PermissionKeys.CanEditObservation, PermissionKeys.CanEditInjuryDetails)]
+    [AnyPermission(PermissionKeys.CanReportIncident, PermissionKeys.CanReportObservation, PermissionKeys.CanRecordIncident, PermissionKeys.CanRecordObservation, PermissionKeys.CanEditIncident, PermissionKeys.CanEditObservation, PermissionKeys.CanEditInjuryDetails)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<EhsPersonChoiceDto>))]
     public async Task<IResult> GetEhsPeople() => Answer(await views.People());
 }
