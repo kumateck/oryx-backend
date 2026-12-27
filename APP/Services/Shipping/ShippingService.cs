@@ -109,7 +109,7 @@ public sealed partial class ShippingService(ApplicationDbContext context, TimePr
                 Status = started.Contains(transaction.Id) ? "Partially Loaded" : "Ready for Loading",
                 PackingLists = transaction.PackingLists.Where(item => item.ReleasedAt == null).Select(item => item.AllocateProductionOrder?.Code).Where(code => code != null).Order().ToList(),
                 Lines = lines, Owed = owed,
-                Stock = await FreeStock(lines.Select(line => line.ProductPackingId).Concat(owed.Select(line => line.ProductPackingId)).Distinct().ToList()),
+                Stock = await FreeStock(lines.Select(line => line.ProductPackingId).Concat(owed.Select(line => line.ProductPackingId)).Distinct().ToList(), transaction.CustomerId),
             });
         }
         return ready;

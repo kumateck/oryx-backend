@@ -45,7 +45,7 @@ public readonly record struct LimitEvaluation(LimitOutcome Outcome, string Limit
 /// Parses the limit grammar the real Specification documents actually use, and judges a
 /// submitted value against it.
 /// <para>
-/// The grammar is deliberately closed to the four forms below — every form observed across the
+/// The grammar is deliberately closed to the forms below — every form observed across the
 /// real ARD/COA/Specification documents reviewed, and nothing invented beyond them. A limit
 /// this cannot parse is <b>never</b> treated as a pass: it comes back as
 /// <see cref="LimitOutcome.ManualReview"/> so the ambiguity surfaces as a data-quality signal
@@ -55,6 +55,7 @@ public readonly record struct LimitEvaluation(LimitOutcome Outcome, string Limit
 ///   <item><description><c>NMT &lt;number&gt; &lt;unit&gt;</c> — Not More Than; value must be &lt;= number.</description></item>
 ///   <item><description><c>NLT &lt;number&gt; &lt;unit&gt;</c> — Not Less Than; value must be &gt;= number.</description></item>
 ///   <item><description><c>&lt;number&gt;-&lt;number&gt; &lt;unit&gt;</c> or <c>&lt;number&gt; to &lt;number&gt;</c> — inclusive range.</description></item>
+///   <item><description>Both one-sided forms joined, "NLT 95.0% and NMT 110.0%" — an inclusive range. A second comparison that cannot be paired this way is referred, never ignored.</description></item>
 ///   <item><description>Anything else — an exact qualitative match, case-insensitive, after the normalization defined in <see cref="NormalizeQualitative"/>.</description></item>
 /// </list>
 /// <para>
@@ -170,6 +171,10 @@ public static partial class LimitEvaluator
                 $"No value was submitted to judge against the limit '{limit}'.");
 
         var value = submittedValue.Trim();
+
+        var twoSided = JudgeTwoSided(value, limit);
+        if (twoSided is not null)
+            return twoSided.Value;
 
         var notMoreThan = NotMoreThan.Match(limit);
         if (notMoreThan.Success && TryNumber(notMoreThan.Groups["number"].Value, out var maximum))

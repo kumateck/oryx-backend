@@ -31,11 +31,16 @@ internal sealed partial class FinanceDailyMapping
             .Select(item => new { item.Code, item.SupplierId, Supplier = item.Supplier.Name, item.DueDate, item.DeletedAt }).FirstOrDefaultAsync() ?? throw new FinanceDailyWait("The supplier invoice was not found.");
         if (invoice.DeletedAt is not null) return Nothing("The invoice was deleted before finance recorded it.");
         if (invoice.SupplierId is not { } supplier) throw new FinanceDailyWait($"Invoice {invoice.Code} has no supplier.");
+        var batches = await Of(fact.SourceId);
+        if (await FinanceGroupGoods.Linked(db, fact.CompanyId, batches) is { Count: > 0 } linked)
+            return linked.Count == batches.Count ? Nothing("These goods were bought from a company of the group, and the dealing already records what is owed for them.")
+                : Person($"Invoice {invoice.Code} also has goods bought from a company of the group, for which the dealing already records what is owed. Enter the rest of the invoice by hand, then close this.");
+        var again = await Again([.. batches]);
         var values = await InvoiceValue(fact.SourceId);
         if (values.Values.All(value => value == 0)) return Nothing("The invoice has no value.");
         return Send([.. values.Where(item => item.Value > 0).Select(item =>
         {
-            var made = Fact(FinanceEventType.SupplierInvoiced, FinanceDailyKeys.SupplierInvoice(fact.SourceId, item.Key), invoice.Code, $"Invoice {invoice.Code} from {invoice.Supplier}");
+            var made = Fact(FinanceEventType.SupplierInvoiced, FinanceDailyKeys.SupplierInvoice(fact.SourceId, item.Key) + again, invoice.Code, $"Invoice {invoice.Code} from {invoice.Supplier}");
             (made.Amounts, made.PartyKey, made.PartyName, made.DueDate) = (Value(item.Value, item.Key), FinanceDailyKeys.Supplier(supplier), Cut(invoice.Supplier, 200), invoice.DueDate is { } due ? DateOnly.FromDateTime(due) : null);
             return made;
         })]);
@@ -69,6 +74,7 @@ internal sealed partial class FinanceDailyMapping
             .Select(item => new { item.Id, item.BatchNumber, item.MaterialId, item.Checklist.ManufacturerId, item.TotalQuantity, Unit = item.UoM.Symbol, item.Status }).ToListAsync();
         if (batches.Count == 0) throw new FinanceDailyWait($"No goods of invoice {invoice} are received yet.");
         if (batches.Any(item => item.Status != BatchStatus.Rejected)) batches = batches.Where(item => item.Status != BatchStatus.Rejected).ToList();
+        var bought = await FinanceGroupGoods.Linked(db, fact.CompanyId, batches.Select(item => item.Id));
         var lots = new List<FinanceEventLot>();
         foreach (var group in lines.GroupBy(item => (item.MaterialId, item.ManufacturerId, item.Unit)))
         {
@@ -76,7 +82,7 @@ internal sealed partial class FinanceDailyMapping
                 .Select(item => (Batch: item, Quantity: UomConverter.Convert(item.TotalQuantity, item.Unit, group.Key.Unit) ?? throw new FinanceDailyWait($"Batch {item.BatchNumber} is counted in {item.Unit} but priced per {group.Key.Unit}."))).ToList();
             var whole = own.Sum(item => item.Quantity);
             var value = group.Sum(item => item.AmountUsd);
-            lots.AddRange(own.Select(item => new FinanceEventLot { Key = FinanceDailyKeys.MaterialBatch(item.Batch.Id), Number = Named(item.Batch.BatchNumber, item.Batch.Id), Amount = Math.Round(FinanceStockCosting.Share(value, item.Quantity, whole), 8) }));
+            lots.AddRange(own.Select(item => new FinanceEventLot { Key = bought.GetValueOrDefault(item.Batch.Id)?.Key ?? FinanceDailyKeys.MaterialBatch(item.Batch.Id), Number = bought.GetValueOrDefault(item.Batch.Id)?.Number ?? Named(item.Batch.BatchNumber, item.Batch.Id), Amount = Math.Round(FinanceStockCosting.Share(value, item.Quantity, whole), 8) }));
         }
         // One batch can belong to two lines of the same material.
         return lots.GroupBy(item => item.Key).Select(group => new FinanceEventLot { Key = group.Key, Number = group.First().Number, Amount = group.Sum(item => item.Amount) }).ToList();
@@ -87,9 +93,10 @@ internal sealed partial class FinanceDailyMapping
         charges = charges.Where(item => Money(item.Amount) > 0).ToList();
         if (charges.Count == 0) return Nothing("The goods were costed at their price alone, without other charges.");
         var lots = await CostedLots(landedCost, invoice);
+        var again = await Again([.. await Of(await db.LandedCosts.IgnoreQueryFilters().Where(item => item.Id == landedCost).Select(item => item.ShipmentInvoiceId).SingleAsync())]);
         return Send([.. charges.Select(charge =>
         {
-            var made = Fact(type, FinanceDailyKeys.Charge(landedCost, charge.Id), invoice, $"{charge.What} for invoice {invoice}");
+            var made = Fact(type, FinanceDailyKeys.Charge(landedCost, charge.Id) + again, invoice, $"{charge.What} for invoice {invoice}");
             (made.Amounts, made.PartyKey, made.PartyName, made.Stock) = (Value(Money(charge.Amount), charge.Currency), FinanceDailyKeys.Clearing, "Clearing and freight", new() { Lots = lots });
             return made;
         })]);

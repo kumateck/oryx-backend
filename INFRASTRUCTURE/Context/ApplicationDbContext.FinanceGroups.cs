@@ -108,6 +108,19 @@ public partial class ApplicationDbContext
             posting.HasOne(item => item.Dealing).WithMany().HasForeignKey(item => item.DealingId).OnDelete(DeleteBehavior.Restrict);
             posting.HasOne(item => item.Entry).WithMany().HasForeignKey(item => item.EntryId).OnDelete(DeleteBehavior.Restrict);
         });
+        builder.Entity<FinanceGroupGoodsLink>(link =>
+        {
+            link.Property(item => item.Quantity).HasPrecision(29, 10);
+            link.ToTable(table => table.HasCheckConstraint("CK_FinanceGroupGoodsLinks_Quantity", "\"Quantity\" > 0"));
+            // One received batch is one batch in the books.
+            link.HasIndex(item => item.MaterialBatchId).IsUnique().HasFilter("\"UndoneAt\" IS NULL").HasDatabaseName("IX_FinanceGroupGoodsLinks_OneLive");
+            link.HasIndex(item => new { item.CompanyId, item.MaterialBatchId });
+            link.HasOne(item => item.Company).WithMany().HasForeignKey(item => item.CompanyId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.Lot).WithMany().HasForeignKey(item => item.LotId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.MaterialBatch).WithMany().HasForeignKey(item => item.MaterialBatchId).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedById).OnDelete(DeleteBehavior.Restrict);
+            link.HasOne(item => item.UndoneBy).WithMany().HasForeignKey(item => item.UndoneById).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<FinanceGroupEntry>(entry =>
         {
             KeepAsJson(entry, item => item.Lines);

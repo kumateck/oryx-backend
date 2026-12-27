@@ -49,6 +49,7 @@ internal sealed class FinanceDailyFactory(DbContextOptions<ApplicationDbContext>
     public readonly Guid Invoice = Guid.NewGuid(), Good900 = Guid.NewGuid(), Bad100 = Guid.NewGuid(), Run = Guid.NewGuid(), Note = Guid.NewGuid(), List = Guid.NewGuid(), Sheet = Guid.NewGuid(), Sale = Guid.NewGuid(), Customer = Guid.NewGuid();
     private readonly Guid charge = Guid.NewGuid(), kg = Guid.NewGuid(), tablet = Guid.NewGuid(), purchase = Guid.NewGuid(), material = Guid.NewGuid(), supplier = Guid.NewGuid(), maker = Guid.NewGuid();
     public Guid Operator, LandedCost;
+    public Guid Material => material;
     /// <summary>What each step answered.</summary>
     public readonly List<string> Answers = [];
 

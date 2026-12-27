@@ -7,7 +7,9 @@ public enum PartMonthRule
 {
     CalendarDays,
     WorkingDays,
-    FullMonth
+    FullMonth,
+    /// <summary>A day is worth the monthly pay divided by <see cref="PayrollRules.PartMonthDays"/>, whatever the month.</summary>
+    FixedDays
 }
 
 /// <summary>
@@ -28,6 +30,8 @@ public enum PayTaxStatus
 public class PayrollRules : BaseEntity
 {
     public PartMonthRule PartMonth { get; set; } = PartMonthRule.CalendarDays;
+    /// <summary>The days a month's pay is divided by under <see cref="PartMonthRule.FixedDays"/>.</summary>
+    public int PartMonthDays { get; set; } = 22;
 
     /// <summary>Tax on bonus up to <see cref="BonusLimitPercent"/> of a year's basic salary. The rest is ordinary income.</summary>
     public decimal BonusTaxRate { get; set; } = 5;
@@ -48,6 +52,8 @@ public class PayrollRules : BaseEntity
 public class PayrollRulesDto
 {
     public PartMonthRule PartMonth { get; set; }
+    /// <summary>Left out by clients that do not know the setting, which keeps the saved number.</summary>
+    public int? PartMonthDays { get; set; }
     public decimal BonusTaxRate { get; set; }
     public decimal BonusLimitPercent { get; set; }
     public decimal OvertimeTaxRate { get; set; }

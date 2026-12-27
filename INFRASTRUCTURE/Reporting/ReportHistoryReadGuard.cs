@@ -18,12 +18,21 @@ public sealed partial class ReportHistoryReadGuard : DbCommandInterceptor
         if (context is not Context.ApplicationDbContext { ReportAsOfUtc: not null } reporting) return;
         if (Writes().IsMatch(command.CommandText)) throw new ReportHistoryUnavailableException("Historical reporting cannot change business data.");
         var mapped = reporting.Model.GetEntityTypes().Select(type => type.GetTableName()).Where(name => name is not null).ToHashSet(StringComparer.Ordinal);
+        DateTime? startsLater = null;
         foreach (Match match in Tables().Matches(command.CommandText))
         {
             var table = match.Groups["table"].Value;
-            if (mapped.Contains(table) && (reporting.ReportHistoryTables?.Contains(table) != true || match.Groups["schema"].Success))
-                throw new ReportHistoryUnavailableException("A dependency required by this report has no verified historical snapshot.");
+            if (!mapped.Contains(table)) continue;
+            if (!match.Groups["schema"].Success)
+            {
+                if (reporting.ReportHistoryTables?.Contains(table) == true) continue;
+                if (reporting.ReportHistoryStarts?.TryGetValue(table, out var start) == true)
+                { startsLater = startsLater > start ? startsLater : start; continue; }
+            }
+            throw new ReportHistoryUnavailableException("A dependency required by this report has no verified historical snapshot.");
         }
+        if (startsLater.HasValue)
+            throw new ReportHistoryUnavailableException("The selected date is before recorded history begins for this report.", startsLater);
     }
     public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
     { Validate(command, eventData.Context); return result; }

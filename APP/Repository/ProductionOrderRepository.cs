@@ -1239,6 +1239,7 @@ public partial class ProductionOrderRepository(
                     );
                 var eligibility = FinishedGoodsStock.Eligible(note);
                 if (eligibility is not null) return eligibility;
+                if (FinishedGoodsStock.HeldForAnother(note, productionOrder.CustomerId) is { } held) return held;
                 if (note.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId != requested.ProductId)
                     return Error.Validation(
                         "FinishedGoodsTransferNote.WrongProduct",
@@ -1272,6 +1273,8 @@ public partial class ProductionOrderRepository(
                         && n.BatchManufacturingRecord.ProductionScheduleProduct.ProductId == productId
                         && (n.BatchManufacturingRecord.Status == DOMAIN.Entities.Products.Production.BatchManufacturingStatus.Approved
                             || n.BatchManufacturingRecord.Status == DOMAIN.Entities.Products.Production.BatchManufacturingStatus.Available)
+                        // Goods held for another customer are not this order's to use, so they cannot be "earlier stock".
+                        && (n.CustomerId == null || n.CustomerHoldReleasedAt != null || n.CustomerId == productionOrder.CustomerId)
                         && n.BatchManufacturingRecord.ExpiryDate > DateTime.UtcNow.Date
                         && n.BatchManufacturingRecord.ExpiryDate < latestChosenExpiry).ToListAsync();
                 if (earlier.Any(n => n.RemainingQuantity - lines.Where(l => l.NoteId == n.Id).Sum(l => l.Yield) > 0))

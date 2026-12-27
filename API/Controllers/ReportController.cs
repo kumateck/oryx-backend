@@ -1865,8 +1865,14 @@ public class ReportController(IReportRepository repository) : ControllerBase
             Status = status,
         };
         var result = await repository.GetEmployeeMasterList(filter);
-        if (result.IsSuccess && !(await authorization.AuthorizeAsync(User, PermissionKeys.CanViewEmployeePrivateDetails)).Succeeded)
-            result.Value.ForEach(APP.Services.Employees.EmployeePrivacy.Hide);
+        if (result.IsSuccess)
+        {
+            var held = new HashSet<string>();
+            foreach (var key in new[] { PermissionKeys.CanViewEmployeePrivateDetails, PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanViewEmployeeIdentityNumbers })
+                if ((await authorization.AuthorizeAsync(User, key)).Succeeded) held.Add(key);
+            var shown = APP.Services.Employees.EmployeePrivacy.Visible(held);
+            result.Value.ForEach(row => APP.Services.Employees.EmployeePrivacy.Hide(row, shown));
+        }
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

@@ -312,6 +312,24 @@ public class ProductionOrderController(IProductionOrderRepository repository) : 
     }
 
     /// <summary>
+    /// Builds packing lists from a received transfer note for the customer it was made for, filling that
+    /// customer's open orders for the product, earliest first. Returns the packing lists made.
+    /// </summary>
+    [HttpPost("allocate/from-transfer-note/{transferNoteId:guid}")]
+    [Authorize(PermissionKeys.CanGeneratePackingList)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<Guid>))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GeneratePackingListsFromTransferNote(
+        [FromRoute] Guid transferNoteId,
+        [FromBody] GeneratePackingListFromTransferNoteRequest request
+    )
+    {
+        var result = await repository.GeneratePackingListsFromTransferNote(transferNoteId, request ?? new());
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Changes a packing list until it is in a commercial transaction; changing a submitted list starts its approval again
     /// </summary>
     [HttpPut("allocate/{allocateProductionOrderId:guid}")]

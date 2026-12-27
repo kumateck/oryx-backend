@@ -1,9 +1,14 @@
 using APP.Repository;
+using APP.Services.SpecificationLimits;
+using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Forms.Request;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SHARED;
@@ -190,6 +195,40 @@ public sealed class FormTemplateEditPreservationTests
             }
             await using (var db = Open())
                 Assert.True(await db.FormFields.AnyAsync(f => f.Id == invalid.Field.Id));
+
+            // 6. A test's acceptance limits and their history survive: the template can only change test by test.
+            Seed limited;
+            await using (var db = Open())
+            {
+                limited = await SeedForm(db, actor);
+                var role = new Role { Id = Guid.NewGuid(), Name = "limits", NormalizedName = "LIMITS", DisplayName = "limits" };
+                var claim = new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = PermissionKeys.CanEditTemplateLimits };
+                db.AddRange(role, claim, new IdentityUserRole<Guid> { UserId = actor.UserId!.Value, RoleId = role.Id });
+                await db.SaveChangesAsync();
+                db.Add(new PermissionType { Id = Guid.NewGuid(), Key = claim.ClaimValue, RoleClaimId = claim.Id, Type = "Access" });
+                await db.SaveChangesAsync();
+            }
+            SaveFormLimitsRequest Limit(int revision, decimal minimum) => new()
+            {
+                Reason = "Set from the BP 2026 monograph",
+                Sections = [new() { FormSectionId = limited.Section.Id, Revision = revision, Limits = [new() { FormFieldId = limited.Field.Id, Rule = new() { Kind = AcceptanceRuleKind.Minimum, Minimum = minimum, Unit = "%" } }] }],
+            };
+            foreach (var (revision, minimum) in new[] { (0, 95m), (1, 98.5m) })
+                await using (var db = Open())
+                {
+                    var result = await new FormSectionLimitService(db).Save(limited.Form.Id, Limit(revision, minimum), actor.UserId!.Value);
+                    Assert.True(result.IsSuccess, result.IsFailure ? result.Errors[0].Description : null);
+                }
+            await using (var db = Open())
+            {
+                var result = await Repository(db).UpdateForm(Edit(limited), limited.Form.Id, actor.UserId!.Value);
+                Assert.Equal(ErrorType.Conflict, result.Error.Type);
+            }
+            await using (var db = Open())
+            {
+                Assert.Equal(2, await db.FormSectionLimitRevisions.CountAsync(item => item.FormSectionId == limited.Section.Id));
+                Assert.Equal(98.5m, Assert.Single(Assert.Single((await new FormSectionLimitService(db).Get(limited.Form.Id)).Value.Sections).Limits).Limit.Rule.Minimum);
+            }
         }
         finally
         {

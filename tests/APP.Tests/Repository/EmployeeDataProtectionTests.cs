@@ -77,7 +77,8 @@ public sealed class EmployeeDataProtectionTests
         await using var db = Database();
         var (employee, owner) = await Person(db);
         var viewer = await Actor(db, PermissionKeys.CanViewEmployeeDetails);
-        var hr = await Actor(db, PermissionKeys.CanViewEmployeeDetails, PermissionKeys.CanViewEmployeePrivateDetails);
+        var hr = await Actor(db, PermissionKeys.CanViewEmployeeDetails, PermissionKeys.CanViewEmployeePrivateDetails,
+            PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanViewEmployeeIdentityNumbers);
         var employees = Employees(db);
 
         var hidden = (await employees.GetEmployee(employee.Id, viewer)).Value;
@@ -101,10 +102,51 @@ public sealed class EmployeeDataProtectionTests
         Assert.Empty((await employees.GetEmployees(1, 10, null, employee.GhanaCardNumber)).Value.Data);
 
         var row = new EmployeeMasterListReportDto { FirstName = "Ama", BankAccountNumber = "1", SsnitNumber = "2", GhanaCardNumber = "3", DateOfBirth = DateTime.UtcNow, Religion = "Islam", MaritalStatus = "Single" };
-        EmployeePrivacy.Hide(row);
+        EmployeePrivacy.Hide(row, PrivateDetails.None);
         Assert.Equal("Ama", row.FirstName);
         Assert.Null(row.BankAccountNumber ?? row.SsnitNumber ?? row.GhanaCardNumber ?? row.Religion ?? row.MaritalStatus);
         Assert.Null(row.DateOfBirth);
+    }
+
+    [Fact]
+    public async Task Each_group_of_private_details_is_seen_with_its_own_key()
+    {
+        await using var db = Database();
+        var (employee, _) = await Person(db);
+        async Task<(bool Personal, bool Bank, bool Identity)> Seen(string key)
+        {
+            var dto = (await Employees(db).GetEmployee(employee.Id, await Actor(db, key))).Value;
+            return (dto.Religion is not null, dto.BankAccountNumber is not null, dto.GhanaCardNumber is not null);
+        }
+        Assert.Equal((true, false, false), await Seen(PermissionKeys.CanViewEmployeePrivateDetails));
+        Assert.Equal((false, true, false), await Seen(PermissionKeys.CanViewEmployeeBankDetails));
+        Assert.Equal((false, false, true), await Seen(PermissionKeys.CanViewEmployeeIdentityNumbers));
+    }
+
+    [Fact]
+    public async Task Bank_and_identity_numbers_change_only_with_their_own_key()
+    {
+        await using var db = Database();
+        var (employee, _) = await Person(db);
+        var finance = await Actor(db, PermissionKeys.CanEditEmployeeBankDetails);
+        var records = await Actor(db, PermissionKeys.CanEditEmployeeIdentityNumbers);
+        var (bank, identity) = (new UpdateEmployeeBankDetailsRequest { BankAccountNumber = " 777 " },
+            new UpdateEmployeeIdentityNumbersRequest { SsnitNumber = "C1", GhanaCardNumber = "GHA-9" });
+
+        Assert.Equal("Employee.Permission", (await Employees(db).UpdateEmployeeBankDetails(employee.Id, bank, records)).Error.Code);
+        Assert.Equal("Employee.Permission", (await Employees(db).UpdateEmployeeIdentityNumbers(employee.Id, identity, finance)).Error.Code);
+        Assert.True((await Employees(db).UpdateEmployeeBankDetails(employee.Id, bank, finance)).IsSuccess);
+        Assert.True((await Employees(db).UpdateEmployeeIdentityNumbers(employee.Id, identity, records)).IsSuccess);
+        db.ChangeTracker.Clear();
+        var saved = await db.Employees.SingleAsync(row => row.Id == employee.Id);
+        Assert.Equal(("777", "C1", "GHA-9", "Ama"), (saved.BankAccountNumber, saved.SsnitNumber, saved.GhanaCardNumber, saved.FirstName));
+
+        // The employee form cannot change a group its user may see but not edit.
+        var viewer = await Actor(db, PermissionKeys.CanUpdateEmployeeInfo, PermissionKeys.CanViewEmployeeBankDetails);
+        var form = new UpdateEmployeeRequest { FirstName = "Ama", LastName = "Mensah", Email = employee.Email, BankAccountNumber = "1" };
+        Assert.True((await Employees(db).UpdateEmployee(employee.Id, form, viewer)).IsSuccess);
+        db.ChangeTracker.Clear();
+        Assert.Equal("777", (await db.Employees.SingleAsync(row => row.Id == employee.Id)).BankAccountNumber);
     }
 
     [Fact]
@@ -113,7 +155,8 @@ public sealed class EmployeeDataProtectionTests
         await using var db = Database();
         var (employee, _) = await Person(db);
         var editor = await Actor(db, PermissionKeys.CanUpdateEmployeeInfo);
-        var hr = await Actor(db, PermissionKeys.CanUpdateEmployeeInfo, PermissionKeys.CanViewEmployeePrivateDetails);
+        var hr = await Actor(db, PermissionKeys.CanUpdateEmployeeInfo, PermissionKeys.CanViewEmployeePrivateDetails,
+            PermissionKeys.CanViewEmployeeBankDetails, PermissionKeys.CanEditEmployeeBankDetails);
 
         var blind = new UpdateEmployeeRequest { FirstName = "Akua", LastName = "Mensah", Email = employee.Email, BankAccountNumber = "999" };
         Assert.True((await Employees(db).UpdateEmployee(employee.Id, blind, editor)).IsSuccess);

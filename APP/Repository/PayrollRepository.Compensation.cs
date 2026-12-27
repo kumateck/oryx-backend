@@ -119,6 +119,8 @@ public partial class PayrollRepository
         }
 
         if (PayrollControls.OwnPay(deduction.Employee, userId) is { } own) return own;
+        if (deduction.StaffLoanId is not null)
+            return Error.Conflict("PayrollDeduction.StaffLoan", "This repays a staff loan. Change the plan on the loan instead.");
 
         deduction.DeletedAt = DateTime.UtcNow;
         deduction.LastDeletedById = userId;

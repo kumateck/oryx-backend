@@ -74,6 +74,7 @@ public sealed partial class ShippingService
             if (note?.BatchManufacturingRecord?.ProductionScheduleProduct?.ProductId != product.ProductId || note.ProductPackingId != product.ProductPackingId)
                 return Error.Validation("Loading.Replacement", "The replacement batch must be the same product and packing style.");
             if (FinishedGoodsStock.Eligible(note) is { } problem) return problem;
+            if (FinishedGoodsStock.HeldForAnother(note, transaction.CustomerId) is { } kept) return kept;
             if (FinishedGoodsUnits.UnitsPerPack(note) is not (> 0 and var units)) return Error.Validation("Loading.Packing", PackConversion.CannotConvert(note.ProductPacking));
             var yield = wanted.Packs * units;
             if (note.AvailableQuantity < yield) return Error.Validation("Loading.Replacement", $"Batch {note.BatchManufacturingRecord?.BatchNumber} does not have the packs free.");
@@ -131,10 +132,10 @@ public sealed partial class ShippingService
         }).Where(item => item is not null).OrderBy(item => item.PackingListCode).ThenBy(item => item.ProductName).ToList();
     }
 
-    /// <summary>Free packs of these packing styles, earliest expiry first.</summary>
-    private async Task<List<ReplacementStockDto>> FreeStock(IReadOnlyCollection<Guid?> packings) =>
+    /// <summary>Free packs of these packing styles that the customer may have, earliest expiry first.</summary>
+    private async Task<List<ReplacementStockDto>> FreeStock(IReadOnlyCollection<Guid?> packings, Guid customerId) =>
         (await Notes.AsNoTracking().Where(note => packings.Contains(note.ProductPackingId) && note.Approved && !note.IsOnHold && !note.RequiresStockReconciliation).ToListAsync())
-        .Where(note => FinishedGoodsStock.Eligible(note) is null)
+        .Where(note => FinishedGoodsStock.Eligible(note) is null && FinishedGoodsStock.HeldForAnother(note, customerId) is null)
         .Select(note => new ReplacementStockDto
         {
             FinishedGoodsTransferNoteId = note.Id, ProductPackingId = note.ProductPackingId, BatchNumber = note.BatchManufacturingRecord?.BatchNumber,

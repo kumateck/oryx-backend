@@ -28,6 +28,8 @@ public interface IProductRepository
     Task<Result<ProductBillOfMaterialDto>> GetBillOfMaterialByProductId(Guid productId);
     Task<Result> CreateRoute(List<CreateRouteRequest> request, Guid productId, Guid userId, string permissionContext = null);
     Task<Result<List<ProcedureAtrMatchDto>>> GetProcedureAtrMatches(Guid productId, List<Guid> sourceArdIds);
+    Task<Result<ProductReleaseTestsDto>> GetProductReleaseTests(Guid productId);
+    Task<Result> UpdateProductReleaseTests(Guid productId, UpdateProductReleaseTestsRequest request, Guid userId);
     Task<Result> RequestProcedureAtr(RequestProcedureAtrRequest request, Guid productId, Guid userId, string permissionContext = null);
     Task<Result<RouteDto>> GetRoute(Guid routeId);
     Task<Result<IEnumerable<RouteDto>>> GetRoutes(Guid productId);

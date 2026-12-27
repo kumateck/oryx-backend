@@ -74,4 +74,6 @@ public enum OperationAction
     TransferFinishedProducts = 5,
     Dispatch = 6,
     Atr = 7,
+    /// <summary>The BMR's reconciliation of the raw materials a stage receives. Two people sign it before the step can be completed.</summary>
+    RawMaterialReconciliation = 8,
 }

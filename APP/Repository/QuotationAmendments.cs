@@ -1,3 +1,4 @@
+using APP.Services.Production;
 using APP.Utils;
 using DOMAIN.Entities.Customers;
 using DOMAIN.Entities.ProductionOrders;
@@ -65,7 +66,7 @@ public static class QuotationAmendments
             if (line.Quantity <= (existing?.TotalOrderQuantity ?? 0)) continue;
             var needed = line.Quantity - (existing?.FulfilledQuantities.Sum(packed => packed.Quantity) ?? 0);
             if (needed <= 0) continue;
-            var free = await FreePacks(context, line.ProductId, line.PackingId);
+            var free = await FreePacks(context, line.ProductId, line.PackingId, order.CustomerId);
             if (needed > free)
             {
                 var name = await context.Products.IgnoreQueryFilters().Where(product => product.Id == line.ProductId).Select(product => product.Name).FirstOrDefaultAsync();
@@ -168,8 +169,8 @@ public static class QuotationAmendments
             .Where(item => item.Increase > 0).ToList();
     }
 
-    /// <summary>Whole packs of the product in its packing style that are released, in date and not yet on a packing list.</summary>
-    public static async Task<decimal> FreePacks(ApplicationDbContext context, Guid productId, Guid packingId)
+    /// <summary>Whole packs of the product in its packing style that are released, in date, not yet on a packing list and not held for another customer.</summary>
+    public static async Task<decimal> FreePacks(ApplicationDbContext context, Guid productId, Guid packingId, Guid customerId)
     {
         var notes = await context.FinishedGoodsTransferNotes.AsSplitQuery()
             .Include(note => note.BatchManufacturingRecord)
@@ -177,7 +178,7 @@ public static class QuotationAmendments
             .Where(note => note.IsApproved && note.Approved && !note.IsOnHold && !note.RequiresStockReconciliation && note.ProductPackingId == packingId
                 && note.BatchManufacturingRecord.ProductionScheduleProduct.ProductId == productId)
             .ToListAsync();
-        return notes.Sum(note => FinishedGoodsUnits.UnitsPerPack(note) is decimal perPack && perPack > 0 ? decimal.Floor(note.AvailableQuantity / perPack) : 0);
+        return notes.Where(note => FinishedGoodsStock.HeldForAnother(note, customerId) is null).Sum(note => FinishedGoodsUnits.UnitsPerPack(note) is decimal perPack && perPack > 0 ? decimal.Floor(note.AvailableQuantity / perPack) : 0);
     }
 
     /// <summary>Packs that have left the premises, per product and packing style.</summary>

@@ -221,6 +221,37 @@ public class ProductController(IProductRepository repository) : ControllerBase
     }
 
     /// <summary>
+    /// The tests a product must pass before QA may release a batch, what its setup is missing for them, and the changes made.
+    /// </summary>
+    [HttpGet("{productId:guid}/release-tests", Name = "GetProductReleaseTests")]
+    [Authorize(PermissionKeys.CanViewProductReleaseTests)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(ProductReleaseTestsDto))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetProductReleaseTests(Guid productId)
+    {
+        var result = await repository.GetProductReleaseTests(productId);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>
+    /// Changes the tests a product must pass before QA may release a batch. Every change is kept with its reason.
+    /// </summary>
+    [HttpPut("{productId:guid}/release-tests", Name = "UpdateProductReleaseTests")]
+    [Authorize(PermissionKeys.CanEditProductReleaseTests)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> UpdateProductReleaseTests(Guid productId, [FromBody] UpdateProductReleaseTestsRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.UpdateProductReleaseTests(productId, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>
     /// Retrieves a specific route by its ID.
     /// </summary>
     [HttpGet("routes/{routeId}")]

@@ -173,6 +173,65 @@ public sealed class PayrollCalculationTests
         Assert.Equal(3_100, slip.MonthlySalary);
     }
 
+    [Theory]
+    // October 2026 has 22 working days, November 21 and December 23. Pay is 2,200, so a day is worth 100.
+    [InlineData(0, 0, 0, 22, 2_200)]
+    [InlineData(1, 0, 0, 22, 2_200)]
+    [InlineData(2, 0, 0, 22, 2_200)]
+    [InlineData(2, 0, 1, 21, 2_100)]
+    [InlineData(1, 0, 3, 19, 1_900)]
+    [InlineData(0, 15, 0, 11, 1_100)]
+    [InlineData(2, 1, 0, 22, 2_200)]
+    public async Task A_fixed_number_of_days_makes_every_day_worth_the_same(int month, int joinedAfter, int unpaid, int paid, int basic)
+    {
+        await using var w = new HrTestWorld();
+        await Setup(w);
+        w.Db.Add(new PayrollRules { Id = Guid.NewGuid(), PartMonth = PartMonthRule.FixedDays });
+        var start = October.AddMonths(month);
+        var ama = joinedAfter == 0 ? w.Person("Ama") : w.Person("Ama", start.AddDays(joinedAfter));
+        Salary(w, ama, 2_200, joinedAfter == 0 ? null : start.AddDays(joinedAfter));
+        if (unpaid > 0)
+        {
+            // The first Monday of the month and the days after it.
+            var monday = Enumerable.Range(0, 7).Select(day => start.AddDays(day)).Single(day => day.DayOfWeek == DayOfWeek.Monday);
+            w.Db.Add(new DOMAIN.Entities.LeaveRequests.LeaveRequest
+            {
+                Id = Guid.NewGuid(), EmployeeId = ama.Id, StartDate = monday, EndDate = monday.AddDays(unpaid - 1), UnpaidDays = unpaid, Approved = true,
+                LeaveStatus = DOMAIN.Entities.LeaveRequests.LeaveStatus.Approved, RequestCategory = DOMAIN.Entities.LeaveRequests.RequestCategory.LeaveRequest,
+            });
+        }
+        var slip = await Slip(w, ama, start);
+        Assert.Equal((paid, 22, unpaid, (decimal)basic), (slip.PaidDays, slip.PeriodDays, slip.UnpaidLeaveDays, slip.BasicSalary));
+    }
+
+    [Fact]
+    public async Task A_raise_with_a_fixed_number_of_days_still_pays_a_whole_month()
+    {
+        await using var w = new HrTestWorld();
+        await Setup(w);
+        w.Db.Add(new PayrollRules { Id = Guid.NewGuid(), PartMonth = PartMonthRule.FixedDays, PartMonthDays = 20 });
+        var ama = w.Person("Ama");
+        Salary(w, ama, 2_200).EffectiveTo = October.AddDays(15);
+        Salary(w, ama, 4_400, October.AddDays(15));
+        // Half of the 22 working days are before the raise.
+        Assert.Equal(3_300m, (await Slip(w, ama)).BasicSalary);
+    }
+
+    [Fact]
+    public async Task The_fixed_number_of_days_is_checked_and_kept_when_left_out()
+    {
+        await using var w = new HrTestWorld();
+        var rules = (await Payroll(w).GetPayrollRules()).Value;
+        Assert.Equal(22, rules.PartMonthDays);
+        rules.PartMonthDays = 0;
+        Assert.Equal("PayrollRules.PartMonthDays", (await Payroll(w).UpdatePayrollRules(rules)).Error.Code);
+        rules.PartMonthDays = 26;
+        Assert.True((await Payroll(w).UpdatePayrollRules(rules)).IsSuccess);
+        rules.PartMonthDays = null;
+        Assert.True((await Payroll(w).UpdatePayrollRules(rules)).IsSuccess);
+        Assert.Equal(26, (await Payroll(w).GetPayrollRules()).Value.PartMonthDays);
+    }
+
     [Fact]
     public async Task A_raise_part_way_pays_each_salary_for_its_own_days()
     {

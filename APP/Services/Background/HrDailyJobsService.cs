@@ -23,6 +23,7 @@ public class HrDailyJobsService(IServiceScopeFactory scopeFactory, ILogger<HrDai
             await Run("remind ending training", (jobs, now) => jobs.RemindEndingTraining(now, stoppingToken), stoppingToken);
             await Run("remind contracts", (jobs, now) => jobs.RemindContracts(now, stoppingToken), stoppingToken);
             await Run("remind leavers", (jobs, now) => jobs.RemindLeavers(now, stoppingToken), stoppingToken);
+            await Run("remind medical checks", (jobs, now) => jobs.RemindMedicalChecks(now, stoppingToken), stoppingToken);
             await Run("expire leave requests", (jobs, now) => jobs.ExpireLeaveRequests(now, stoppingToken), stoppingToken);
             await Run("recount leave days", (jobs, now) => jobs.RecountLeave(now, stoppingToken), stoppingToken);
             await Run("give leave days", (jobs, now) => jobs.GiveLeave(now, stoppingToken), stoppingToken);

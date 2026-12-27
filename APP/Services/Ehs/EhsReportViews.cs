@@ -1,3 +1,4 @@
+using APP.Services.Approvals;
 using APP.Utils;
 using DOMAIN.Entities.Ehs;
 using DOMAIN.Entities.Employees;
@@ -15,13 +16,8 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     public async Task<Result<Paginateable<IEnumerable<EhsReportLineDto>>>> List(EhsReportKind kind, EhsReportQuery query, Guid actor)
     {
         var access = await EhsAccess.For(db, actor);
-        var reports = db.EhsReports.AsNoTracking().Where(item => item.Kind == kind);
-        if (!access.SeesEvery(kind))
-        {
-            if (!access.SeesTeam(kind)) return EhsWork.Refused(EhsAccess.AllKey(kind));
-            var team = await EhsAccess.Below(db, actor);
-            reports = reports.Where(item => team.Contains(item.ReportedById));
-        }
+        if (!access.SeesEvery(kind) && !access.SeesTeam(kind)) return EhsWork.Refused(EhsAccess.AllKey(kind));
+        var reports = (await access.Visible()).Where(item => item.Kind == kind);
         if (query.Status is { } status) reports = reports.Where(item => item.Status == status);
         if (query.TypeId is { } type) reports = reports.Where(item => item.Types.Any(link => link.TypeId == type));
         if (query.SeverityId is { } severity) reports = reports.Where(item => item.SeverityId == severity);
@@ -70,11 +66,12 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         return PaginationHelper.Page(rows, page, pageSize, total);
     }
 
-    public async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, Guid actor)
+    public async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, Guid actor) => await Get(kind, id, await EhsAccess.For(db, actor));
+
+    internal async Task<Result<EhsReportDto>> Get(EhsReportKind kind, Guid id, EhsAccess access)
     {
-        var access = await EhsAccess.For(db, actor);
         var report = await db.EhsReports.AsNoTracking().Include(item => item.Site).Include(item => item.Department).Include(item => item.ReportedBy).Include(item => item.ReportedFor)
-            .Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
+            .Include(item => item.ClosureRequestedBy).Include(item => item.ClosedBy).Include(item => item.Severity).Include(item => item.Types).ThenInclude(item => item.Type).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
         if (report is null || !await access.SeesAllOf(report)) return EhsReports.NoReport;
 
         var hidden = kind == EhsReportKind.Incident && !access.SeesInjuries;
@@ -92,9 +89,13 @@ public sealed class EhsReportViews(ApplicationDbContext db)
             People = people.Select(item => new EhsPersonDto
             {
                 Id = item.Id, Role = item.Role, EmployeeId = item.EmployeeId, Name = item.EmployeeId is null ? item.Name : NameOf(item.Employee?.FirstName, item.Employee?.LastName), Company = item.Company,
-                Fatal = item.Fatal, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
+                Fatal = item.Fatal, Contractor = item.Contractor, Outcome = item.Outcome, DaysAway = item.DaysAway, DaysRestricted = item.DaysRestricted, Injuries = item.Injuries.Where(link => link.InjuryType is not null).OrderBy(link => link.InjuryType.Order).Select(link => Choice(link.InjuryTypeId, link.InjuryType.Name)).ToList(),
             }).ToList(),
             Files = access.Holds(PermissionKeys.CanViewEhsFile) ? await Files(db.EhsFiles.Where(item => item.ReportId == id && (access.SeesInjuries || !item.ShowsInjury))) : [],
+            MissingToClose = report.Status is EhsReportStatus.InProgress or EhsReportStatus.AwaitingClosure ? await EhsReports.Missing(db, report) : [],
+            ClosureRequestedAt = report.ClosureRequestedAt, ClosureRequestedBy = NameOf(report.ClosureRequestedBy), ClosedAt = report.ClosedAt, ClosedBy = NameOf(report.ClosedBy),
+            MayDecideClosure = report.Status == EhsReportStatus.AwaitingClosure && access.Holds(EhsReports.CloseKey(kind)) && await DirectApprovals.MayDecide(db, DirectApprovalTypes.EhsClosureType(kind), id, access.Actor),
+            StatusReason = await EhsReports.StatusReason(db, report),
         };
     }
 
@@ -106,7 +107,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         return await Lines(db, db.EhsHistory.Where(item => item.ReportId == id && (access.SeesInjuries || !item.Private)));
     }
 
-    /// <summary>History lines, the newest first, each with the finding or action it is about. A person's name is never looked up here.</summary>
+    /// <summary>History lines, the newest first, each with the finding, action or question it is about. A person's name is never looked up here.</summary>
     internal static async Task<List<EhsHistoryDto>> Lines(ApplicationDbContext db, IQueryable<EhsHistory> history)
     {
         var lines = await history.AsNoTracking().OrderByDescending(item => item.CreatedAt).ThenBy(item => item.Change)
@@ -114,6 +115,8 @@ public sealed class EhsReportViews(ApplicationDbContext db)
         var parts = lines.Select(item => item.PartId).OfType<Guid>().Distinct().ToList();
         var names = await db.EhsActions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Number }).ToDictionaryAsync(item => item.Id, item => item.Number);
         foreach (var finding in await db.EhsFindings.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Title }).ToListAsync()) names[finding.Id] = finding.Title;
+        foreach (var question in await db.EhsInspectionQuestions.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.Text }).ToListAsync()) names[question.Id] = question.Text;
+        foreach (var term in await db.EhsLicenceTerms.IgnoreQueryFilters().Where(item => parts.Contains(item.Id)).Select(item => new { item.Id, item.DocumentNumber }).ToListAsync()) names[term.Id] = term.DocumentNumber;
         foreach (var item in lines) if (item.PartId is { } part) item.Line.Part = names.GetValueOrDefault(part);
         return lines.Select(item => item.Line).ToList();
     }
@@ -161,6 +164,7 @@ public sealed class EhsReportViews(ApplicationDbContext db)
     }).ToListAsync();
 
     private static EhsChoiceDto Choice(Guid? id, string name) => id is { } value ? new EhsChoiceDto { Id = value, Name = name } : null;
+    private static string NameOf(DOMAIN.Entities.Users.User user) => user is null ? null : NameOf(user.FirstName, user.LastName);
     private static string NameOf(string first, string last) => $"{first} {last}".Trim();
     private static string ReportedFor(EhsReport report) => report.ReportedFor is { } person ? NameOf(person.FirstName, person.LastName) : report.ReportedForName;
 }

@@ -43,7 +43,7 @@ public static class CoaReportingRuntime
     }
 
     /// <summary>The product or material specification that uses the response's template.</summary>
-    private static async Task<(Guid? Product, Guid? Material)> Specification(ApplicationDbContext db, Response response)
+    internal static async Task<(Guid? Product, Guid? Material)> Specification(ApplicationDbContext db, Response response)
     {
         if (response.MaterialBatchId.HasValue || response.MaterialSamplingId.HasValue) return (null, await MaterialSpecification(db, response));
         if (!response.BatchManufacturingRecordId.HasValue) return (null, null);

@@ -1,4 +1,5 @@
 using APP.Extensions;
+using DOMAIN.Entities.Payroll;
 using APP.Utils;
 using DOMAIN.Entities.AttendanceRecords;
 using Microsoft.AspNetCore.Authorization;
@@ -35,6 +36,28 @@ public partial class PayrollController
     {
         if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actorId)) return TypedResults.Unauthorized();
         var result = await repository.GetEmployeePayslips(employeeId, actorId, page, pageSize);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>The signed-in person's own payslips, newest first, from payrolls that are processed.</summary>
+    [HttpGet("my-payslips")]
+    [Authorize(PermissionKeys.CanViewOwnPayslip)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<PayslipDto>>))]
+    public async Task<IResult> GetMyPayslips([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    {
+        if (!TryGetUserId(out var actorId)) return TypedResults.Unauthorized();
+        var result = await repository.GetOwnPayslips(actorId, page, pageSize);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>One of the signed-in person's own payslips. Anyone else's is not found.</summary>
+    [HttpGet("my-payslips/{id:guid}")]
+    [Authorize(PermissionKeys.CanViewOwnPayslip)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PayslipDto))]
+    public async Task<IResult> GetMyPayslip([FromRoute] Guid id)
+    {
+        if (!TryGetUserId(out var actorId)) return TypedResults.Unauthorized();
+        var result = await repository.GetOwnPayslip(id, actorId);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

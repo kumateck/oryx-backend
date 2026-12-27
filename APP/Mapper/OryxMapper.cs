@@ -1070,7 +1070,7 @@ public class OryxMapper : Profile
             .ForMember(dest => dest.Avatar, opt => opt.MapFrom<EmployeeAvatarResolver>())
             .AfterMap((_, dest, context) =>
             {
-                if (!context.IncludesPrivateDetails()) EmployeePrivacy.Hide(dest);
+                EmployeePrivacy.Hide(dest, context.ShownPrivateDetails());
             });
 
         CreateMap<EmployeeUserDto, Employee>();

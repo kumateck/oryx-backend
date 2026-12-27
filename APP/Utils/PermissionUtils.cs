@@ -163,6 +163,15 @@ public static class PermissionSubmodules
     public const string LeaveBalances = "Leave Balances";
     public const string MyLeave = "My Leave";
     public const string AttendanceReportUpload = "Attendance Report Upload";
+    public const string AttendanceCorrections = "Attendance Corrections";
+    public const string MyDetails = "My Details";
+    public const string EmployeeDetailChanges = "Employee Detail Changes";
+    public const string MyLoans = "My Loans";
+    public const string StaffLoans = "Staff Loans";
+    public const string StaffLoanRules = "Staff Loan Rules";
+    public const string MedicalChecks = "Medical Checks";
+    public const string MedicalCheckTypes = "Medical Check Types";
+    public const string AttendanceSettings = "Attendance Settings";
     public const string ShiftScheduleReportUpload = "Shift Schedule Report Upload";
     public const string OvertimeManagement = "Overtime Management";
     public const string EmployeeCompensation = "Employee Compensation";
@@ -241,6 +250,7 @@ public static class PermissionSubmodules
     public const string ProductReports = "Product and Finished Goods Reports";
     public const string GeneralStoreReports = "General Store Reports";
     public const string PeopleReports = "People Reports";
+    public const string KpiReports = "KPI Reports";
 }
 
 /// <summary>Lists of report keys that several endpoints check together.</summary>
@@ -327,6 +337,8 @@ public static class PermissionKeys
     public const string CanCloseIncident = "CanCloseIncident";
     /// <summary>Open a closed incident again.</summary>
     public const string CanReopenIncident = "CanReopenIncident";
+    /// <summary>Print an incident they may see. Injury details also need their own permission.</summary>
+    public const string CanPrintIncident = "CanPrintIncident";
     /// <summary>See who was hurt, the injuries and the photos of them.</summary>
     public const string CanViewInjuryDetails = "CanViewInjuryDetails";
     /// <summary>Record who was hurt and the injuries.</summary>
@@ -345,6 +357,8 @@ public static class PermissionKeys
     public const string CanCloseObservation = "CanCloseObservation";
     /// <summary>Open a closed observation again.</summary>
     public const string CanReopenObservation = "CanReopenObservation";
+    /// <summary>Print an observation they may see. Injury details also need their own permission.</summary>
+    public const string CanPrintObservation = "CanPrintObservation";
     /// <summary>See every EHS inspection.</summary>
     public const string CanViewAllEhsInspections = "CanViewAllEhsInspections";
     /// <summary>See the EHS inspections given to people below them.</summary>
@@ -363,6 +377,56 @@ public static class PermissionKeys
     public const string CanCloseEhsInspection = "CanCloseEhsInspection";
     /// <summary>Open a closed EHS inspection again.</summary>
     public const string CanReopenEhsInspection = "CanReopenEhsInspection";
+    /// <summary>Print an EHS inspection they may see. Injury details also need their own permission.</summary>
+    public const string CanPrintEhsInspection = "CanPrintEhsInspection";
+    /// <summary>See every EHS audit.</summary>
+    public const string CanViewAllEhsAudits = "CanViewAllEhsAudits";
+    /// <summary>See the EHS audits led by people below them.</summary>
+    public const string CanViewTeamEhsAudits = "CanViewTeamEhsAudits";
+    /// <summary>Plan an EHS audit.</summary>
+    public const string CanCreateEhsAudit = "CanCreateEhsAudit";
+    /// <summary>Change an EHS audit that is not submitted.</summary>
+    public const string CanEditEhsAudit = "CanEditEhsAudit";
+    /// <summary>Cancel an EHS audit with a reason.</summary>
+    public const string CanCancelEhsAudit = "CanCancelEhsAudit";
+    /// <summary>Return a submitted EHS audit to its auditors.</summary>
+    public const string CanReturnEhsAudit = "CanReturnEhsAudit";
+    /// <summary>Ask for an EHS audit to be closed.</summary>
+    public const string CanRequestEhsAuditClosure = "CanRequestEhsAuditClosure";
+    /// <summary>Close an EHS audit or return it.</summary>
+    public const string CanCloseEhsAudit = "CanCloseEhsAudit";
+    /// <summary>Open a closed EHS audit again.</summary>
+    public const string CanReopenEhsAudit = "CanReopenEhsAudit";
+    /// <summary>Print an EHS audit they may see. Injury details also need their own permission.</summary>
+    public const string CanPrintEhsAudit = "CanPrintEhsAudit";
+    /// <summary>See the regulations with their checks, files and history.</summary>
+    public const string CanViewEhsRegulations = "CanViewEhsRegulations";
+    /// <summary>Add a regulation.</summary>
+    public const string CanCreateEhsRegulation = "CanCreateEhsRegulation";
+    /// <summary>Change a regulation, end it or put it back in force.</summary>
+    public const string CanEditEhsRegulation = "CanEditEhsRegulation";
+    /// <summary>Delete a regulation nothing belongs to.</summary>
+    public const string CanDeleteEhsRegulation = "CanDeleteEhsRegulation";
+    /// <summary>Record whether a regulation is met.</summary>
+    public const string CanAssessEhsRegulation = "CanAssessEhsRegulation";
+    /// <summary>See the company's licences and permits with their terms, files and history.</summary>
+    public const string CanViewEhsLicences = "CanViewEhsLicences";
+    /// <summary>Add a licence or permit.</summary>
+    public const string CanCreateEhsLicence = "CanCreateEhsLicence";
+    /// <summary>Change a licence, end it or mark it as needed again.</summary>
+    public const string CanEditEhsLicence = "CanEditEhsLicence";
+    /// <summary>Delete a licence nothing belongs to.</summary>
+    public const string CanDeleteEhsLicence = "CanDeleteEhsLicence";
+    /// <summary>Record a term of a licence, or that its renewal was applied for.</summary>
+    public const string CanRenewEhsLicence = "CanRenewEhsLicence";
+    /// <summary>Withdraw a wrong term of a licence.</summary>
+    public const string CanWithdrawEhsLicenceTerm = "CanWithdrawEhsLicenceTerm";
+    /// <summary>See the safety certificates of all employees.</summary>
+    public const string CanViewSafetyCertificates = "CanViewSafetyCertificates";
+    /// <summary>Record a safety certificate for employees and add its document.</summary>
+    public const string CanRecordSafetyCertificate = "CanRecordSafetyCertificate";
+    /// <summary>Withdraw a safety certificate with a reason.</summary>
+    public const string CanWithdrawSafetyCertificate = "CanWithdrawSafetyCertificate";
     /// <summary>Add a finding to a report or inspection.</summary>
     public const string CanCreateEhsFinding = "CanCreateEhsFinding";
     /// <summary>Change a finding.</summary>
@@ -401,6 +465,10 @@ public static class PermissionKeys
     public const string CanViewEhsRules = "CanViewEhsRules";
     /// <summary>Change the EHS rules.</summary>
     public const string CanEditEhsRules = "CanEditEhsRules";
+    /// <summary>See the hours worked that injury rates divide by.</summary>
+    public const string CanViewEhsHours = "CanViewEhsHours";
+    /// <summary>Record or correct the hours worked at a site in a month.</summary>
+    public const string CanRecordEhsHours = "CanRecordEhsHours";
     /// <summary>Correct the manufacture date, expiry date, and GRN reference of migrated stock.</summary>
     public const string CanUpdateMigrationBatchDetails = "CanUpdateMigrationBatchDetails";
     public const string CanUpdateMigrationRetestDate = "CanUpdateMigrationRetestDate";
@@ -705,6 +773,10 @@ public static class PermissionKeys
     public const string CanEditQaProductPackingStyles = "CanEditQaProductPackingStyles";
     /// <summary>View packing style revisions on the QA product page.</summary>
     public const string CanViewQaProductPackingStyleHistory = "CanViewQaProductPackingStyleHistory";
+    /// <summary>View the tests a product must pass before QA may release a batch, and the history of that list.</summary>
+    public const string CanViewProductReleaseTests = "CanViewProductReleaseTests";
+    /// <summary>Change the tests a product must pass before QA may release a batch.</summary>
+    public const string CanEditProductReleaseTests = "CanEditProductReleaseTests";
     /// <summary>Remove packing styles in QA.</summary>
     public const string CanDeleteQaProductPackingStyles = "CanDeleteQaProductPackingStyles";
     /// <summary>View the packing order in QA.</summary>
@@ -1114,6 +1186,18 @@ public static class PermissionKeys
     public const string CanViewPackagingMaterialCoaReportedTests = "CanViewPackagingMaterialCoaReportedTests";
     /// <summary>Choose which packaging material specification tests print on the certificate of analysis, overriding the template.</summary>
     public const string CanEditPackagingMaterialCoaReportedTests = "CanEditPackagingMaterialCoaReportedTests";
+    /// <summary>View the acceptance limits a product specification uses for its tests.</summary>
+    public const string CanViewProductAcceptanceLimits = "CanViewProductAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a product specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditProductAcceptanceLimits = "CanEditProductAcceptanceLimits";
+    /// <summary>View the acceptance limits a raw material specification uses for its tests.</summary>
+    public const string CanViewRawMaterialAcceptanceLimits = "CanViewRawMaterialAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a raw material specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditRawMaterialAcceptanceLimits = "CanEditRawMaterialAcceptanceLimits";
+    /// <summary>View the acceptance limits a packaging material specification uses for its tests.</summary>
+    public const string CanViewPackagingMaterialAcceptanceLimits = "CanViewPackagingMaterialAcceptanceLimits";
+    /// <summary>Set, with a recorded reason, a packaging material specification's own acceptance limits instead of its template's.</summary>
+    public const string CanEditPackagingMaterialAcceptanceLimits = "CanEditPackagingMaterialAcceptanceLimits";
     /// <summary>View the per-product assay outputs and their COA reporting configuration.</summary>
     public const string CanViewProductAssayReporting = "CanViewProductAssayReporting";
     /// <summary>Change per-product assay COA reporting rules with a recorded reason.</summary>
@@ -1156,6 +1240,12 @@ public static class PermissionKeys
     public const string CanReturnProductionMaterials = "CanReturnProductionMaterials";
     /// <summary>Record, change or remove a batch's final packing.</summary>
     public const string CanRecordFinalPacking = "CanRecordFinalPacking";
+    /// <summary>Record the check of raw materials received at a production stage.</summary>
+    public const string CanRecordRawMaterialReconciliation = "CanRecordRawMaterialReconciliation";
+    /// <summary>Confirm, as supervisor, raw materials another person received.</summary>
+    public const string CanConfirmRawMaterialReconciliation = "CanConfirmRawMaterialReconciliation";
+    /// <summary>Send a raw material reconciliation back to be corrected.</summary>
+    public const string CanSendBackRawMaterialReconciliation = "CanSendBackRawMaterialReconciliation";
     /// <summary>Read the latest deviation for a production batch.</summary>
     public const string CanViewPackingDeviationStatus = "CanViewPackingDeviationStatus";
     /// <summary>Review reported packing yields in the QA queue.</summary>
@@ -2298,6 +2388,12 @@ public static class PermissionKeys
     public const string CanAcceptFinanceGroupDealingCancellation = "CanAcceptFinanceGroupDealingCancellation";
     /// <summary>See what the companies of a group owe each other and that both sides agree.</summary>
     public const string CanViewFinanceGroupBalances = "CanViewFinanceGroupBalances";
+    /// <summary>See the goods a company bought from its group and the received batches linked to them.</summary>
+    public const string CanViewFinanceGroupGoods = "CanViewFinanceGroupGoods";
+    /// <summary>Link a received batch to goods bought from the group.</summary>
+    public const string CanLinkFinanceGroupGoods = "CanLinkFinanceGroupGoods";
+    /// <summary>Undo a wrong link between a received batch and goods bought from the group.</summary>
+    public const string CanUndoFinanceGroupGoodsLink = "CanUndoFinanceGroupGoodsLink";
     /// <summary>See the entries in the own book of a group.</summary>
     public const string CanViewFinanceGroupEntries = "CanViewFinanceGroupEntries";
     /// <summary>Prepare an entry in the own book of a group.</summary>
@@ -2675,8 +2771,16 @@ public static class PermissionKeys
     public const string CanUpdateEmployeeInfo = "CanUpdateEmployeeInfo";
     public const string CanUpdateEmployeeEmail = "CanUpdateEmployeeEmail";
     public const string CanViewEmployeeDetails = "CanViewEmployeeDetails";
-    /// <summary>See an employee's bank, SSNIT and Ghana Card numbers, birth date, address, marital status, religion and family.</summary>
+    /// <summary>See an employee's birth date, address, marital status, religion and family.</summary>
     public const string CanViewEmployeePrivateDetails = "CanViewEmployeePrivateDetails";
+    /// <summary>See an employee's bank account number.</summary>
+    public const string CanViewEmployeeBankDetails = "CanViewEmployeeBankDetails";
+    /// <summary>Change an employee's bank account number.</summary>
+    public const string CanEditEmployeeBankDetails = "CanEditEmployeeBankDetails";
+    /// <summary>See an employee's SSNIT and Ghana Card numbers.</summary>
+    public const string CanViewEmployeeIdentityNumbers = "CanViewEmployeeIdentityNumbers";
+    /// <summary>Change an employee's SSNIT and Ghana Card numbers.</summary>
+    public const string CanEditEmployeeIdentityNumbers = "CanEditEmployeeIdentityNumbers";
     public const string CanViewDepartmentEmployee = "CanViewDepartmentEmployee";
     public const string CanExportDepartmentEmployee = "CanExportDepartmentEmployee";
     public const string CanViewDesignation = "CanViewDesignation";
@@ -2706,6 +2810,60 @@ public static class PermissionKeys
     public const string CanManageLeaveRules = "CanManageLeaveRules";
     public const string CanViewOwnLeave = "CanViewOwnLeave";
     public const string CanRequestOwnLeave = "CanRequestOwnLeave";
+    /// <summary>See your own details on record and what you asked HR to change.</summary>
+    public const string CanViewOwnDetails = "CanViewOwnDetails";
+    /// <summary>Ask HR to change your own details, and take the request back.</summary>
+    public const string CanRequestOwnDetailChange = "CanRequestOwnDetailChange";
+    /// <summary>See what employees asked to change, for the groups of details you may see.</summary>
+    public const string CanViewEmployeeDetailChanges = "CanViewEmployeeDetailChanges";
+    /// <summary>Approve what an employee asked to change, which updates their record. It also takes the keys to see and change those details.</summary>
+    public const string CanApproveEmployeeDetailChange = "CanApproveEmployeeDetailChange";
+    /// <summary>Reject what an employee asked to change.</summary>
+    public const string CanRejectEmployeeDetailChange = "CanRejectEmployeeDetailChange";
+    /// <summary>See your own loans and what is still owed.</summary>
+    public const string CanViewOwnLoans = "CanViewOwnLoans";
+    /// <summary>Ask for a loan or an advance for yourself, and take the request back.</summary>
+    public const string CanRequestOwnLoan = "CanRequestOwnLoan";
+    /// <summary>See staff loans and advances, with the amounts.</summary>
+    public const string CanViewStaffLoans = "CanViewStaffLoans";
+    /// <summary>Enter a loan request for another employee.</summary>
+    public const string CanCreateStaffLoan = "CanCreateStaffLoan";
+    /// <summary>Approve a loan request.</summary>
+    public const string CanApproveStaffLoan = "CanApproveStaffLoan";
+    /// <summary>Reject a loan request.</summary>
+    public const string CanRejectStaffLoan = "CanRejectStaffLoan";
+    /// <summary>Cancel a loan that is not paid out yet.</summary>
+    public const string CanCancelStaffLoan = "CanCancelStaffLoan";
+    /// <summary>Record that a loan was paid out, which starts the deductions from pay.</summary>
+    public const string CanPayOutStaffLoan = "CanPayOutStaffLoan";
+    /// <summary>Move what is still owed to other months.</summary>
+    public const string CanChangeStaffLoanPlan = "CanChangeStaffLoanPlan";
+    /// <summary>Record money paid back outside payroll.</summary>
+    public const string CanRecordStaffLoanRepayment = "CanRecordStaffLoanRepayment";
+    /// <summary>Remove a repayment entered by mistake.</summary>
+    public const string CanDeleteStaffLoanRepayment = "CanDeleteStaffLoanRepayment";
+    /// <summary>Close a loan the company will not get back.</summary>
+    public const string CanWriteOffStaffLoan = "CanWriteOffStaffLoan";
+    /// <summary>See the limits for loans and advances.</summary>
+    public const string CanViewStaffLoanRules = "CanViewStaffLoanRules";
+    /// <summary>Change the limits for loans and advances.</summary>
+    public const string CanManageStaffLoanRules = "CanManageStaffLoanRules";
+    /// <summary>See who needs a medical check, and the results.</summary>
+    public const string CanViewMedicalChecks = "CanViewMedicalChecks";
+    /// <summary>Record the result of a medical check.</summary>
+    public const string CanRecordMedicalCheck = "CanRecordMedicalCheck";
+    /// <summary>Correct a recorded medical check.</summary>
+    public const string CanEditMedicalCheck = "CanEditMedicalCheck";
+    /// <summary>Delete a medical check recorded by mistake.</summary>
+    public const string CanDeleteMedicalCheck = "CanDeleteMedicalCheck";
+    /// <summary>See the kinds of medical check and who needs them.</summary>
+    public const string CanViewMedicalCheckTypes = "CanViewMedicalCheckTypes";
+    /// <summary>Add a kind of medical check.</summary>
+    public const string CanCreateMedicalCheckType = "CanCreateMedicalCheckType";
+    /// <summary>Change a kind of medical check.</summary>
+    public const string CanEditMedicalCheckType = "CanEditMedicalCheckType";
+    /// <summary>Delete a kind of medical check that was never used.</summary>
+    public const string CanDeleteMedicalCheckType = "CanDeleteMedicalCheckType";
     /// <summary>Delete a leave request record (not cancel or recall).</summary>
     public const string CanDeleteLeaveRequest = "CanDeleteLeaveRequest";
     /// <summary>Delete an employee record.</summary>
@@ -2713,6 +2871,16 @@ public static class PermissionKeys
     public const string CanViewAttendanceReportUpload = "CanViewAttendanceReportUpload";
     public const string CanSubmitAttendanceReportUpload = "CanSubmitAttendanceReportUpload";
     public const string CanCancelAttendanceReportUpload = "CanCancelAttendanceReportUpload";
+    /// <summary>See the clock-ins and clock-outs HR entered, and those withdrawn.</summary>
+    public const string CanViewAttendanceCorrections = "CanViewAttendanceCorrections";
+    /// <summary>Enter a clock-in or clock-out the attendance system missed.</summary>
+    public const string CanCreateAttendanceCorrection = "CanCreateAttendanceCorrection";
+    /// <summary>Withdraw a clock-in or clock-out HR entered.</summary>
+    public const string CanWithdrawAttendanceCorrection = "CanWithdrawAttendanceCorrection";
+    /// <summary>See when staff count as late or as leaving early.</summary>
+    public const string CanViewAttendanceSettings = "CanViewAttendanceSettings";
+    /// <summary>Change when staff count as late or as leaving early.</summary>
+    public const string CanManageAttendanceSettings = "CanManageAttendanceSettings";
     public const string CanViewShiftScheduleReportUpload = "CanViewShiftScheduleReportUpload";
     public const string CanSubmitShiftScheduleReportUpload = "CanSubmitShiftScheduleReportUpload";
     public const string CanViewOvertimeManagement = "CanViewOvertimeManagement";
@@ -2885,6 +3053,10 @@ public static class PermissionKeys
     public const string CanCreateTemplate = "CanCreateTemplate";
     public const string CanEditTemplate = "CanEditTemplate";
     public const string CanDeleteTemplate = "CanDeleteTemplate";
+    /// <summary>View the acceptance limits of a template's tests.</summary>
+    public const string CanViewTemplateLimits = "CanViewTemplateLimits";
+    /// <summary>Set or change the acceptance limits of a template's tests. Specifications that use the template need approval again.</summary>
+    public const string CanEditTemplateLimits = "CanEditTemplateLimits";
     public const string CanViewAlerts = "CanViewAlerts";
     public const string CanCreateNewAlerts = "CanCreateNewAlerts";
     public const string CanEditAlerts = "CanEditAlerts";
@@ -3139,6 +3311,8 @@ public static class PermissionKeys
     public const string CanViewStockCountSheetReport = "CanViewStockCountSheetReport";
     /// <summary>Run and print the expired stock report.</summary>
     public const string CanViewExpiredStockReport = "CanViewExpiredStockReport";
+    /// <summary>Run, print and export the expiry risk report: stock that expires, what will probably be left of it, and its cost.</summary>
+    public const string CanViewExpiryRiskReport = "CanViewExpiryRiskReport";
     /// <summary>Run and print the inventory valuation report.</summary>
     public const string CanViewInventoryValuationReport = "CanViewInventoryValuationReport";
     /// <summary>Run and print the monthly production schedule report.</summary>
@@ -3159,6 +3333,14 @@ public static class PermissionKeys
     public const string CanViewProductionScheduleSummaryReport = "CanViewProductionScheduleSummaryReport";
     /// <summary>Run and print the batch value report: packing style, unit price, expected and actual quantity.</summary>
     public const string CanViewProductionBatchValueReport = "CanViewProductionBatchValueReport";
+    /// <summary>Run, print and export the batch yield report: what packed batches gave against their expected yield, and where the difference arose.</summary>
+    public const string CanViewBatchYieldReport = "CanViewBatchYieldReport";
+    /// <summary>Run, print and export the planned output report: batches planned to end in a period, what was packed, and what is late or missing.</summary>
+    public const string CanViewPlannedOutputReport = "CanViewPlannedOutputReport";
+    /// <summary>Run, print and export the packaging use report: packaging material received for packed batches and what became of it.</summary>
+    public const string CanViewPackagingUseReport = "CanViewPackagingUseReport";
+    /// <summary>Run, print and export the batch time report: how long batches took, step by step, and where they wait.</summary>
+    public const string CanViewBatchTimeReport = "CanViewBatchTimeReport";
     /// <summary>Run and print the product list report.</summary>
     public const string CanViewProductListReport = "CanViewProductListReport";
     /// <summary>Run and print the department product list report.</summary>
@@ -3209,6 +3391,14 @@ public static class PermissionKeys
     public const string CanViewAttendanceHoursReport = "CanViewAttendanceHoursReport";
     /// <summary>Run and print the report on attendance trend by department.</summary>
     public const string CanViewAttendanceTrendReport = "CanViewAttendanceTrendReport";
+    /// <summary>See the financial KPI report of a company one is a member of.</summary>
+    public const string CanViewFinancialKpiReport = "CanViewFinancialKpiReport";
+    /// <summary>See the EHS KPI report: injury rates, prevention and compliance as totals, never names.</summary>
+    public const string CanViewEhsKpiReport = "CanViewEhsKpiReport";
+    /// <summary>See the global KPI report: quality, production, supply and people. Its finance and EHS parts also need their own keys.</summary>
+    public const string CanViewGlobalKpiReport = "CanViewGlobalKpiReport";
+    /// <summary>See what each product of a finance company earned, with its prices, costs and customers. Membership of the company is needed too.</summary>
+    public const string CanViewProductProfitabilityReport = "CanViewProductProfitabilityReport";
 
     // IT Support Tickets
     public const string CanCreateTicket = "CanCreateTicket";
@@ -3378,6 +3568,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingStyles);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingStyleHistory);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanDeleteQaProductPackingStyles);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewProductReleaseTests);
+        addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditProductReleaseTests);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanEditQaProductPackingOrder);
         addPermission(PermissionModules.QualityAssurance, "Products", PermissionKeys.CanViewQaProductProcedure);
@@ -4307,6 +4499,9 @@ public static class PermissionUtils
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanRequestFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanAcceptFinanceGroupDealingCancellation);
         addPermission(PermissionModules.Finance, "Ledger Group Dealings", PermissionKeys.CanViewFinanceGroupBalances);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanViewFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanLinkFinanceGroupGoods);
+        addPermission(PermissionModules.Finance, "Ledger Group Goods", PermissionKeys.CanUndoFinanceGroupGoodsLink);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanViewFinanceGroupEntries);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanCreateFinanceGroupEntry);
         addPermission(PermissionModules.Finance, "Ledger Group Entries", PermissionKeys.CanApproveFinanceGroupEntry);
@@ -4797,6 +4992,9 @@ public static class PermissionUtils
             PermissionSubmodules.Products,
             PermissionKeys.CanRecordFinalPacking
         );
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanRecordRawMaterialReconciliation);
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanConfirmRawMaterialReconciliation);
+        addPermission(PermissionModules.Production, PermissionSubmodules.Products, PermissionKeys.CanSendBackRawMaterialReconciliation);
         addPermission(PermissionModules.Production, "Packing deviations", PermissionKeys.CanViewPackingDeviationStatus);
         addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanViewQaPackingDeviations);
         addPermission(PermissionModules.QualityAssurance, "Packing deviations", PermissionKeys.CanApproveQaPackingDeviation);
@@ -5201,6 +5399,12 @@ public static class PermissionUtils
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialCoaReportedTests);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialCoaReportedTests);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditPackagingMaterialCoaReportedTests);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.ProductSpecification, PermissionKeys.CanViewProductAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.ProductSpecification, PermissionKeys.CanEditProductAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewRawMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialAcceptanceLimits);
+        addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditPackagingMaterialAcceptanceLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewRawMaterialMicrobialLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanEditRawMaterialMicrobialLimits);
         addPermission(PermissionModules.QualityControl, PermissionSubmodules.MaterialSpecification, PermissionKeys.CanViewPackagingMaterialMicrobialLimits);
@@ -6372,6 +6576,10 @@ public static class PermissionUtils
             PermissionSubmodules.EmployeeManagement,
             PermissionKeys.CanViewEmployeePrivateDetails
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanViewEmployeeBankDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanEditEmployeeBankDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanViewEmployeeIdentityNumbers);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeManagement, PermissionKeys.CanEditEmployeeIdentityNumbers);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.DepartmentEmployeeExport,
@@ -6509,6 +6717,38 @@ public static class PermissionUtils
             PermissionSubmodules.AttendanceReportUpload,
             PermissionKeys.CanCancelAttendanceReportUpload
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyDetails, PermissionKeys.CanViewOwnDetails);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyDetails, PermissionKeys.CanRequestOwnDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanViewEmployeeDetailChanges);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanApproveEmployeeDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeDetailChanges, PermissionKeys.CanRejectEmployeeDetailChange);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLoans, PermissionKeys.CanViewOwnLoans);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MyLoans, PermissionKeys.CanRequestOwnLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanViewStaffLoans);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanCreateStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanApproveStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanRejectStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanCancelStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanPayOutStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanChangeStaffLoanPlan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanRecordStaffLoanRepayment);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanDeleteStaffLoanRepayment);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoans, PermissionKeys.CanWriteOffStaffLoan);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoanRules, PermissionKeys.CanViewStaffLoanRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.StaffLoanRules, PermissionKeys.CanManageStaffLoanRules);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanViewMedicalChecks);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanRecordMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanEditMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalChecks, PermissionKeys.CanDeleteMedicalCheck);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanViewMedicalCheckTypes);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanCreateMedicalCheckType);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanEditMedicalCheckType);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.MedicalCheckTypes, PermissionKeys.CanDeleteMedicalCheckType);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanViewAttendanceCorrections);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanCreateAttendanceCorrection);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceCorrections, PermissionKeys.CanWithdrawAttendanceCorrection);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceSettings, PermissionKeys.CanViewAttendanceSettings);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.AttendanceSettings, PermissionKeys.CanManageAttendanceSettings);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.ShiftScheduleReportUpload,
@@ -7267,6 +7507,8 @@ public static class PermissionUtils
             PermissionSubmodules.WorkflowBuilder,
             PermissionKeys.CanDeleteTemplate
         );
+        addPermission(PermissionModules.Settings, PermissionSubmodules.WorkflowBuilder, PermissionKeys.CanViewTemplateLimits);
+        addPermission(PermissionModules.Settings, PermissionSubmodules.WorkflowBuilder, PermissionKeys.CanEditTemplateLimits);
         addPermission(
             PermissionModules.Settings,
             PermissionSubmodules.AlertsNotifications,
@@ -7820,6 +8062,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewMaterialStockDetailReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewStockCountSheetReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewExpiredStockReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewExpiryRiskReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.MaterialReports, PermissionKeys.CanViewInventoryValuationReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewMonthlyProductionScheduleReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewDailyProductionScheduleReport);
@@ -7830,6 +8073,10 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionMonthlyReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionScheduleSummaryReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewProductionBatchValueReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewBatchYieldReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewPlannedOutputReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewPackagingUseReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.ProductionReports, PermissionKeys.CanViewBatchTimeReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewProductListReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewDepartmentProductListReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.ProductReports, PermissionKeys.CanViewProductStockSummaryReport);
@@ -7855,6 +8102,10 @@ public static class PermissionUtils
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceExceptionsReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceHoursReport);
         addPermission(PermissionModules.Reports, PermissionSubmodules.PeopleReports, PermissionKeys.CanViewAttendanceTrendReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.KpiReports, PermissionKeys.CanViewFinancialKpiReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.KpiReports, PermissionKeys.CanViewEhsKpiReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.KpiReports, PermissionKeys.CanViewGlobalKpiReport);
+        addPermission(PermissionModules.Reports, PermissionSubmodules.KpiReports, PermissionKeys.CanViewProductProfitabilityReport);
 
         // Audit
         addPermission(
@@ -8236,6 +8487,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanRequestIncidentClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanCloseIncident);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanReopenIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanPrintIncident);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewInjuryDetails);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanEditInjuryDetails);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanViewAllObservations);
@@ -8245,6 +8497,7 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanRequestObservationClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanCloseObservation);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanReopenObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanPrintObservation);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanViewAllEhsInspections);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanViewTeamEhsInspections);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCreateEhsInspection);
@@ -8254,6 +8507,31 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanRequestEhsInspectionClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanCloseEhsInspection);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanReopenEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Inspections", PermissionKeys.CanPrintEhsInspection);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanViewAllEhsAudits);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanViewTeamEhsAudits);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCreateEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanEditEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCancelEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReturnEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanRequestEhsAuditClosure);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanCloseEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanReopenEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Audits", PermissionKeys.CanPrintEhsAudit);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsRegulations);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanAssessEhsRegulation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanViewEhsLicences);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanCreateEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanEditEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanDeleteEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanRenewEhsLicence);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Compliance", PermissionKeys.CanWithdrawEhsLicenceTerm);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanViewSafetyCertificates);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanRecordSafetyCertificate);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Safety Certificates", PermissionKeys.CanWithdrawSafetyCertificate);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanCreateEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanEditEhsFinding);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Findings", PermissionKeys.CanDeleteEhsFinding);
@@ -8273,6 +8551,8 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanDeleteEhsListItem);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanViewEhsRules);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Setup", PermissionKeys.CanEditEhsRules);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Hours Worked", PermissionKeys.CanViewEhsHours);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "EHS Hours Worked", PermissionKeys.CanRecordEhsHours);
 
         permissions.AddRange(FullProcedurePermissionCatalog.Generate());
         permissions.AddRange(QcWorksheetPermissionCatalog.Generate());

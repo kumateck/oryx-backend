@@ -2,6 +2,8 @@ using APP.Repository;
 using APP.Services.Ehs;
 using DOMAIN.Entities.EmploymentContracts;
 using DOMAIN.Entities.LeaveRequests;
+using DOMAIN.Entities.EmployeeDetailChanges;
+using DOMAIN.Entities.StaffLoans;
 using DOMAIN.Entities.Leavers;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.OvertimeRequests;
@@ -81,6 +83,10 @@ public class AlertDepartments(ApplicationDbContext context)
         nameof(TrainingRecord) => context.Set<TrainingRecord>().IgnoreQueryFilters().Where(item => item.Id == key)
             .Select(item => item.Employee.DepartmentId),
         nameof(LeaverCase) => context.Set<LeaverCase>().IgnoreQueryFilters().Where(item => item.Id == key)
+            .Select(item => item.Employee.DepartmentId),
+        nameof(EmployeeDetailChange) => context.EmployeeDetailChanges.IgnoreQueryFilters().Where(item => item.Id == key)
+            .Select(item => item.Employee.DepartmentId),
+        nameof(StaffLoan) => context.StaffLoans.IgnoreQueryFilters().Where(item => item.Id == key)
             .Select(item => item.Employee.DepartmentId),
         // Contract alerts carry the employee's id, because the contract itself may be missing.
         nameof(EmploymentContract) => context.Employees.IgnoreQueryFilters().Where(item => item.Id == key)

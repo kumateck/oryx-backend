@@ -108,6 +108,12 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.StpRevisions.StpTestLinkService>();
         services.AddScoped<APP.Services.Costing.CostingPriceListService>();
         services.AddScoped<APP.Services.Costing.LandedCostService>();
+        services.AddScoped<APP.Services.Inventory.ExpiryRisk>();
+        services.AddScoped<APP.Services.Production.Reports.ProductionReportSource>();
+        services.AddScoped<APP.Services.Production.Reports.BatchYieldReport>();
+        services.AddScoped<APP.Services.Production.Reports.PlannedOutputReport>();
+        services.AddScoped<APP.Services.Production.Reports.PackagingUseReport>();
+        services.AddScoped<APP.Services.Production.Reports.BatchTimeReport>();
         services.AddScoped<APP.Services.Costing.CreditNoteService>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceLedgerSetupService>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceCompanySetupService>();
@@ -177,6 +183,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroups>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroupAccounts>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceDealings>();
+        services.AddScoped<APP.Services.FinanceLedger.FinanceGroupGoods>();
         services.AddScoped<APP.Services.FinanceLedger.FinanceGroupReports>();
         APP.Services.FinanceLedger.FinanceFundingChecks.Add(services);
         services.AddScoped<APP.Services.FinanceLedger.FinanceRebates>().AddScoped<APP.Services.FinanceLedger.IFinanceCloseCheck, APP.Services.FinanceLedger.RebatesRecorded>()
@@ -212,6 +219,8 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Forms.PendingCertificateService>();
         services.AddScoped<APP.Services.Forms.ProductAssayReportingService>();
         services.AddScoped<APP.Services.Forms.Microbial.SpecificationMicrobialLimitService>();
+        services.AddScoped<APP.Services.SpecificationLimits.FormSectionLimitService>();
+        services.AddScoped<APP.Services.SpecificationLimits.SpecificationLimitService>();
         services.AddScoped<APP.Services.Forms.CoaReporting.SpecificationCoaReportingService>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IDesignationRepository, DesignationRepository>();
@@ -238,9 +247,23 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Ehs.EhsFiles>();
         services.AddScoped<APP.Services.Ehs.EhsReports>();
         services.AddScoped<APP.Services.Ehs.EhsReportViews>();
+        services.AddScoped<APP.Services.Ehs.EhsOverview>();
+        services.AddScoped<APP.Services.Ehs.EhsPrints>();
+        services.AddScoped<APP.Services.Ehs.EhsHoursBook>();
+        services.AddScoped<APP.Services.Kpis.FinancialKpis>();
+        services.AddScoped<APP.Services.Kpis.EhsKpis>();
+        services.AddScoped<APP.Services.Kpis.GlobalKpis>();
+        services.AddScoped<APP.Services.Kpis.ProductProfitability>();
         services.AddScoped<APP.Services.Ehs.EhsFindings>();
         services.AddScoped<APP.Services.Ehs.EhsActions>();
         services.AddScoped<APP.Services.Ehs.EhsActionViews>();
+        services.AddScoped<APP.Services.Ehs.EhsChecklists>();
+        services.AddScoped<APP.Services.Ehs.EhsRegulations>();
+        services.AddScoped<APP.Services.Ehs.EhsLicences>();
+        services.AddScoped<APP.Services.Ehs.EhsComplianceViews>();
+        services.AddScoped<APP.Services.Ehs.EhsInspections>();
+        services.AddScoped<APP.Services.Ehs.EhsInspectionViews>();
+        services.AddScoped<APP.Services.Ehs.EhsCertificates>();
         services.AddScoped<IShiftRosterRulesRepository, ShiftRosterRulesRepository>();
         services.AddScoped<ICompanyWorkingDaysRepository, CompanyWorkingDaysRepository>();
         services.AddScoped<IHolidayRepository, HolidayRepository>();
@@ -271,6 +294,9 @@ public static class DependencyInjection
         services.AddScoped<IPayrollRepository, PayrollRepository>();
         services.AddScoped<IPerformanceRepository, PerformanceRepository>();
         services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+        services.AddScoped<IEmployeeDetailChangeRepository, EmployeeDetailChangeRepository>();
+        services.AddScoped<IStaffLoanRepository, StaffLoanRepository>();
+        services.AddScoped<IMedicalCheckRepository, MedicalCheckRepository>();
         services.AddScoped<IPermissionRepository, PermissionRepository>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();

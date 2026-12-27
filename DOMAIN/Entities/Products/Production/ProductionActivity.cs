@@ -35,7 +35,13 @@ public class ProductionActivityStep : BaseEntity
     public List<ProductionActivityStepUser> ResponsibleUsers { get; set; } = [];
     public ProductionStatus Status { get; set; }
     public DateTime? StartedAt { get; set; }
+    /// <summary>Who started the step. Filled in when the step is saved; empty for steps started before this was recorded.</summary>
+    public Guid? StartedById { get; set; }
+    public User StartedBy { get; set; }
     public DateTime? CompletedAt { get; set; }
+    /// <summary>Who completed the step, whichever task completed it. Empty for steps completed before this was recorded.</summary>
+    public Guid? CompletedById { get; set; }
+    public User CompletedBy { get; set; }
     public bool IsCritical { get; set; }
 }
 

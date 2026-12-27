@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Ehs;
 using DOMAIN.Entities.Employees;
 
 namespace DOMAIN.Entities.StaffTraining;
@@ -15,6 +16,12 @@ public class Skill : BaseEntity
 
     /// <summary>People trained in it count as supervisors when a shift is checked.</summary>
     public bool IsSupervisory { get; set; }
+
+    /// <summary>Records of it are safety certificates, so the EHS team sees them too. Records of any other skill stay with HR.</summary>
+    public bool IsSafetyCertificate { get; set; }
+
+    /// <summary>Who usually issues the certificate. Only a suggestion when training is recorded.</summary>
+    [StringLength(200)] public string UsuallyIssuedBy { get; set; }
 
     /// <summary>The production steps that need it.</summary>
     public List<SkillOperation> Operations { get; set; } = [];
@@ -41,6 +48,10 @@ public class TrainingRecord : BaseEntity
     public DateTime? ExpiresOn { get; set; }
     [StringLength(200)] public string Trainer { get; set; }
     [StringLength(1000)] public string Note { get; set; }
+
+    /// <summary>The number on the certificate.</summary>
+    [StringLength(100)] public string DocumentNumber { get; set; }
+    [StringLength(200)] public string IssuedBy { get; set; }
     public DateTime? WithdrawnAt { get; set; }
     public Guid? WithdrawnById { get; set; }
     [StringLength(1000)] public string WithdrawnReason { get; set; }
@@ -52,6 +63,12 @@ public class SaveSkillRequest
     public string Description { get; set; }
     public int? ValidMonths { get; set; }
     public bool IsSupervisory { get; set; }
+
+    /// <summary>Left out, it stays as it is.</summary>
+    public bool? IsSafetyCertificate { get; set; }
+
+    /// <summary>Left out, it stays as it is. An empty text takes it away.</summary>
+    public string UsuallyIssuedBy { get; set; }
     public List<Guid> OperationIds { get; set; } = [];
 }
 
@@ -62,6 +79,8 @@ public class SkillDto
     public string Description { get; set; }
     public int? ValidMonths { get; set; }
     public bool IsSupervisory { get; set; }
+    public bool IsSafetyCertificate { get; set; }
+    public string UsuallyIssuedBy { get; set; }
     public List<NamedItemDto> Operations { get; set; } = [];
 
     /// <summary>How many people hold it today.</summary>
@@ -78,6 +97,8 @@ public class SkillOptionDto : NamedItemDto
 {
     public int? ValidMonths { get; set; }
     public bool IsSupervisory { get; set; }
+    public bool IsSafetyCertificate { get; set; }
+    public string UsuallyIssuedBy { get; set; }
 }
 
 public class TraineeDto : NamedItemDto
@@ -95,6 +116,10 @@ public class CreateTrainingRecordsRequest
     public DateTime? ExpiresOn { get; set; }
     public string Trainer { get; set; }
     public string Note { get; set; }
+
+    /// <summary>The number on the certificate, the same for everybody in this request.</summary>
+    public string DocumentNumber { get; set; }
+    public string IssuedBy { get; set; }
 }
 
 public class WithdrawTrainingRecordRequest
@@ -129,4 +154,11 @@ public class TrainingRecordDto
     public TrainingState State { get; set; }
     public string RecordedBy { get; set; }
     public string WithdrawnReason { get; set; }
+    public string DocumentNumber { get; set; }
+    public string IssuedBy { get; set; }
+    /// <summary>The EHS team sees this record as well.</summary>
+    public bool IsSafetyCertificate { get; set; }
+    /// <summary>The person no longer works here.</summary>
+    public bool Left { get; set; }
+    public List<EhsFileDto> Files { get; set; } = [];
 }

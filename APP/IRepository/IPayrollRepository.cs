@@ -59,6 +59,8 @@ public interface IPayrollRepository
     Task<Result<Paginateable<IEnumerable<PayslipDto>>>> GetPayslipsForRun(Guid payrollRunId, int page, int pageSize);
     Task<Result<PayslipDto>> GetPayslip(Guid id);
     Task<Result<Paginateable<IEnumerable<PayslipDto>>>> GetEmployeePayslips(Guid employeeId, Guid actorId, int page, int pageSize);
+    Task<Result<Paginateable<IEnumerable<PayslipDto>>>> GetOwnPayslips(Guid actorId, int page, int pageSize);
+    Task<Result<PayslipDto>> GetOwnPayslip(Guid id, Guid actorId);
 
     // Reports / Exports
     Task<Result<FileExportResult>> ExportBankAdvice(Guid payrollRunId, FileFormat format);

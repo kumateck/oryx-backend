@@ -356,7 +356,31 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         OperationAction.TransferFinishedProducts,
         OperationAction.Dispatch,
         OperationAction.Atr,
+        OperationAction.RawMaterialReconciliation,
     ];
+
+    /// <summary>Actions whose own record finishes the step, so nobody would be asked for the reconciliation first.</summary>
+    private static readonly OperationAction[] ActionsThatFinishTheStep =
+    [
+        OperationAction.BmrAndBprRequisitionOrIssue,
+        OperationAction.StockRequisitionOrIssue,
+        OperationAction.FinalPackingAndPartialReturn,
+        OperationAction.TransferFinishedProducts,
+        OperationAction.Atr,
+    ];
+
+    private static Result ValidateReconciliationSteps(List<CreateRouteRequest> request)
+    {
+        foreach (var step in request)
+        {
+            var actions = step.ResponsibleUsers.Select(user => user.Action).Concat(step.ResponsibleRoles.Select(role => role.Action)).ToList();
+            if (actions.Contains(OperationAction.RawMaterialReconciliation) && actions.Any(ActionsThatFinishTheStep.Contains))
+                return Error.Validation("Route.Validation",
+                    $"Step at order {step.Order} has raw material reconciliation together with an action that finishes the step by itself "
+                        + "(BMR, stock requisition, final packing, finished goods transfer or ATR). Put the reconciliation on its own step.");
+        }
+        return Result.Success();
+    }
 
     private static Result ValidateAutomatedStepsHaveNoMainAction(List<CreateRouteRequest> request)
     {
@@ -393,6 +417,8 @@ public partial class ProductRepository(ApplicationDbContext context, IMapper map
         if (deletedProduct is not null) return deletedProduct;
         var validation = ValidateAutomatedStepsHaveNoMainAction(request);
         if (validation.IsFailure) return validation;
+        var reconciliation = ValidateReconciliationSteps(request);
+        if (reconciliation.IsFailure) return reconciliation;
 
         await using var transaction = context.Database.IsRelational()
             ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable) : null;

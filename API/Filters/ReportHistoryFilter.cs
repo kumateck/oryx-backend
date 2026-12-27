@@ -42,6 +42,9 @@ public sealed class ReportHistoryFilter(ApplicationDbContext database, ICurrentU
         try
         {
             ActionExecutedContext executed;
+            var items = context.HttpContext.Items;
+            if (metadata.NeedsReader && items["Roles"] is List<Guid> { Count: > 0 } roles && Guid.TryParse(items["Department"] as string, out var department))
+                items[LiveReader.Key] = await LiveReader.Load(database, roles[0], department);
             await using (await ReportHistoryScope.Open(database, cutoff, context.HttpContext.RequestAborted))
             {
                 context.HttpContext.Response.Headers["X-Oryx-Report-As-Of"] = cutoff.ToString("O");

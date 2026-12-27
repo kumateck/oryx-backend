@@ -81,8 +81,8 @@ public partial class PayrollRepository
         if (context.Database.IsRelational())
         {
             // One submission at a time: two for this run would each add payslips, and two runs could pay the same overtime.
-            const string key = "payroll-submission";
-            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))");
+            // A change to what a loan takes from pay waits for the same lock.
+            await PayrollControls.LockSubmission(context);
         }
 
         var payrollRun = await context.PayrollRuns

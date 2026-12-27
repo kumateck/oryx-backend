@@ -56,6 +56,7 @@ public partial class ApplicationDbContext
     public DbSet<FinanceDealing> FinanceDealings => Set<FinanceDealing>();
     public DbSet<FinanceDealingPart> FinanceDealingParts => Set<FinanceDealingPart>();
     public DbSet<FinanceDealingPosting> FinanceDealingPostings => Set<FinanceDealingPosting>();
+    public DbSet<FinanceGroupGoodsLink> FinanceGroupGoodsLinks => Set<FinanceGroupGoodsLink>();
     public DbSet<FinanceGroupEntry> FinanceGroupEntries => Set<FinanceGroupEntry>();
     public DbSet<FinanceGroupReport> FinanceGroupReports => Set<FinanceGroupReport>();
     public DbSet<FinanceFacility> FinanceFacilities => Set<FinanceFacility>();

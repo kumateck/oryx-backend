@@ -93,7 +93,8 @@ internal static class StoreStock
             .ToListAsync(cancellationToken)).ToLookup(item => item.MaterialBatchId);
         var unlocatedLeft = new Dictionary<Guid, decimal?>();
 
-        var now = DateTime.UtcNow;
+        // For a past date, a lot counts as expired only if it had expired by then.
+        var now = context.ReportAsOfUtc ?? DateTime.UtcNow;
         var result = new List<ShelfStock>();
         foreach (var shelf in shelves)
         {

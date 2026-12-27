@@ -496,13 +496,26 @@ public sealed class FinishedGoodsWorkflowTests
         db.AddRange(shipper, box, operation, activity, step, new FinalPacking { Id = Guid.NewGuid(), ProductionScheduleProductId = bmr.ProductionScheduleProductId,
             ProductPackingId = f.Note.ProductPackingId, TotalQuantityPacked = 15000 });
         await db.SaveChangesAsync();
-        CreateFinishedGoodsTransferNoteRequest Request(decimal quantity) => new() { TransferNoteNumber = "FGTN-2", BatchManufacturingRecordId = bmr.Id,
-            ProductPackingId = f.Note.ProductPackingId, ProductionActivityStepId = step.Id, IsPartial = true, TotalQuantity = quantity };
+        var customerId = f.Allocation.ProductionOrder.CustomerId;
+        CreateFinishedGoodsTransferNoteRequest Request(decimal quantity, Guid? customer = null, bool general = false) => new() { TransferNoteNumber = "FGTN-2", BatchManufacturingRecordId = bmr.Id,
+            ProductPackingId = f.Note.ProductPackingId, ProductionActivityStepId = step.Id, IsPartial = true, TotalQuantity = quantity,
+            CustomerId = general ? null : customer ?? customerId, ForGeneralStock = general };
+        // A transfer names a customer or is general stock, never both.
+        var both = Request(100); both.ForGeneralStock = true;
+        Assert.Equal("TransferNote.Customer", (await Schedules.CreateFinishedGoodsTransferNote(both, actor.UserId!.Value)).Error.Code);
         Assert.True((await Schedules.CreateFinishedGoodsTransferNote(Request(6000), actor.UserId!.Value)).IsFailure);
-        var result = await Schedules.CreateFinishedGoodsTransferNote(Request(5000), actor.UserId!.Value);
+        Assert.Equal("TransferNote.Customer", (await Schedules.CreateFinishedGoodsTransferNote(Request(5000, Guid.NewGuid()), actor.UserId!.Value)).Error.Code);
+        // One batch goes in parts: here 1,000 as general stock first, then the customer's 4,000.
+        // Naming nobody means general stock.
+        var surplusRequest = Request(1000, general: true); surplusRequest.TransferNoteNumber = "FGTN-3"; surplusRequest.ForGeneralStock = false;
+        var surplus = await Schedules.CreateFinishedGoodsTransferNote(surplusRequest, actor.UserId!.Value);
+        Assert.True(surplus.IsSuccess, surplus.IsFailure ? surplus.Error.Description : null);
+        Assert.Null((await db.FinishedGoodsTransferNotes.SingleAsync(n => n.TransferNoteNumber == "FGTN-3")).CustomerId);
+        var result = await Schedules.CreateFinishedGoodsTransferNote(Request(4000), actor.UserId!.Value);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
         var created = await db.FinishedGoodsTransferNotes.SingleAsync(n => n.TransferNoteNumber == "FGTN-2");
         Assert.Equal(100, created.QuantityPerPack); Assert.Equal(80, created.PacksPerShipperSnapshot);
+        Assert.Equal(customerId, created.CustomerId);
         Assert.Equal(0, created.StockQuantity); Assert.Equal(0, created.PhysicalQuantity);
         Assert.Empty(db.ProductBinCardInformation); Assert.Empty(db.FinishedProductBatchMovements); Assert.Empty(db.DistributedFinishedProducts);
     }
@@ -669,6 +682,76 @@ public sealed class FinishedGoodsWorkflowTests
     }
 
     private static LoadFinishedGoodsRequest Loading() => new() { VehicleRegistration = "GR-1", DriverName = "Driver", DriverPhone = "123", LoadingLocation = "Bay 1", InspectionReference = "Inspection 1", ConditionsConfirmed = true };
+
+    [Fact]
+    public async Task A_received_note_for_a_customer_fills_that_customers_open_order()
+    {
+        var f = await Seed(PermissionKeys.CanGeneratePackingList);
+        var order = f.Allocation.ProductionOrder;
+        f.Note.CustomerId = order.CustomerId; await db.SaveChangesAsync();
+        var result = await Orders.GeneratePackingListsFromTransferNote(f.Note.Id, new());
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        var list = await db.AllocateProductionOrders.Include(item => item.Products).ThenInclude(line => line.FulfilledQuantities)
+            .SingleAsync(item => item.Id == Assert.Single(result.Value));
+        Assert.Equal(order.Id, list.ProductionOrderId);
+        // 3,800 tablets left make 38 whole packs; the order still needs 100.
+        Assert.Equal(38, list.Products.Single().FulfilledQuantities.Single().Quantity);
+        Assert.Equal(9800, f.Note.AllocatedQuantity);
+        // Short: the order keeps the 62 packs open for a later production; nothing was left over to release.
+        Assert.Equal(62, order.Products.Single().RemainingQuantity);
+        Assert.Null(f.Note.CustomerHoldReleasedAt);
+    }
+
+    [Fact]
+    public async Task Packs_the_customer_did_not_order_become_general_stock_and_short_orders_stay_open()
+    {
+        var f = await Seed(PermissionKeys.CanGeneratePackingList);
+        var order = f.Allocation.ProductionOrder;
+        order.Products.Single().TotalOrderQuantity = 10;
+        f.Note.CustomerId = order.CustomerId; await db.SaveChangesAsync();
+        var result = await Orders.GeneratePackingListsFromTransferNote(f.Note.Id, new());
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Description : null);
+        Assert.Equal(7000, f.Note.AllocatedQuantity);
+        Assert.Equal(2800, f.Note.AvailableQuantity);
+        // The 28 packs over are no longer held for the customer: any customer's order may use them.
+        Assert.NotNull(f.Note.CustomerHoldReleasedAt);
+        Assert.Null(f.Note.HeldForCustomerId);
+        Assert.Equal(order.CustomerId, f.Note.CustomerId);
+        Assert.Equal("FinishedGoodsTransferNote.NoCustomer", (await Orders.GeneratePackingListsFromTransferNote(f.Note.Id, new())).Error.Code);
+    }
+
+    [Fact]
+    public async Task Generating_needs_a_customer_on_the_note_and_the_packing_list_key()
+    {
+        var f = await Seed(PermissionKeys.CanGeneratePackingList);
+        Assert.Equal("FinishedGoodsTransferNote.NoCustomer", (await Orders.GeneratePackingListsFromTransferNote(f.Note.Id, new())).Error.Code);
+        f.Note.CustomerId = f.Allocation.ProductionOrder.CustomerId;
+        db.RoleClaims.RemoveRange(db.RoleClaims); await db.SaveChangesAsync();
+        Assert.Equal(ErrorType.Forbidden, (await Orders.GeneratePackingListsFromTransferNote(f.Note.Id, new())).Error.Type);
+        Assert.Equal(1, await db.AllocateProductionOrders.CountAsync());
+    }
+
+    [Fact]
+    public async Task Goods_held_for_one_customer_cannot_go_on_another_customers_packing_list()
+    {
+        var f = await Seed(PermissionKeys.CanGeneratePackingList);
+        var other = new Customer { Id = Guid.NewGuid(), Name = "Pharmacy", Email = "other@example.test" };
+        db.Add(other); f.Note.CustomerId = other.Id; await db.SaveChangesAsync();
+        var line = f.Allocation.ProductionOrder.Products.Single();
+        var result = await Orders.CreateProductOrderAllocation(new() { ProductionOrderId = f.Allocation.ProductionOrderId,
+            Products = [new() { ProductId = line.ProductId, ProductPackingId = line.ProductPackingId,
+                FulfilledQuantities = [new() { FinishedGoodsTransferNoteId = f.Note.Id, Quantity = 10 }] }] });
+        Assert.Equal("FinishedGoodsTransferNote.OtherCustomer", result.Error.Code);
+    }
+
+    [Fact]
+    public void Generating_from_a_note_requires_the_packing_list_key()
+    {
+        var action = typeof(ProductionOrderController).GetMethod(nameof(ProductionOrderController.GeneratePackingListsFromTransferNote))!;
+        Assert.Empty(action.GetCustomAttributes<AllowAnonymousAttribute>());
+        Assert.Equal(PermissionKeys.CanGeneratePackingList, Assert.Single(action.GetCustomAttributes<AuthorizeAttribute>()).Policy);
+        Assert.Single(PermissionUtils.GeneratePermissions(), permission => permission.Key == PermissionKeys.CanGeneratePackingList);
+    }
 
     [Fact]
     public async Task Batch_plan_suggests_full_batches_and_a_half_batch_and_explains_missing_figures()

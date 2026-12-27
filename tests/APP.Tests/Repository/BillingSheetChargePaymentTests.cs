@@ -151,6 +151,38 @@ public class BillingSheetChargePaymentTests
             Assert.Equal("BANK-DUPLICATE", payment.Reference, ignoreCase: true));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task MarkChargeAsPaid_AllowsChargesWithoutAReference(string reference)
+    {
+        await using var context = CreateContext();
+        var seeded = await SeedBillingSheet(context, 10m, 15m);
+
+        var result = await CreateRepository(context).MarkBillingSheetChargeAsPaid(
+            CreateRequest((seeded.ChargeIds[0], reference), (seeded.ChargeIds[1], reference)), Guid.NewGuid());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, context.Payments.Count());
+        Assert.All(context.Payments, payment =>
+        {
+            Assert.Equal(string.Empty, payment.Reference);
+            Assert.Equal("Payment without a reference", payment.Title());
+        });
+    }
+
+    [Fact]
+    public async Task RecordPayment_StillNeedsAReferenceForAnInvoice()
+    {
+        await using var context = CreateContext();
+
+        var result = await new PaymentRepository(context, null!).RecordPayment(
+            new RecordPaymentRequest { Amount = 1m, Reference = " ", PayableType = PayableType.ShipmentInvoice }, Guid.NewGuid());
+
+        Assert.Equal("Payment.Reference", result.Error.Code);
+    }
+
     private static MarkBillingSheetChargePaymentsRequest CreateRequest(
         params (Guid Id, string Reference)[] charges
     ) => new()

@@ -75,7 +75,7 @@ public sealed partial class FinishedGoodsWorkflow
                 if (line is null) continue;
                 var onThisList = allocation.Products.Where(p => p.ProductId == productId && p.ProductPackingId == packingId).SelectMany(p => p.FulfilledQuantities).Sum(q => q.Quantity);
                 var needed = line.TotalOrderQuantity - (line.FulfilledQuantities.Sum(q => q.Quantity) - onThisList);
-                var available = await APP.Repository.QuotationAmendments.FreePacks(db, productId, packingId) + onThisList;
+                var available = await APP.Repository.QuotationAmendments.FreePacks(db, productId, packingId, order.CustomerId) + onThisList;
                 if (needed > available)
                     return Error.Validation("FinishedGoods.ReviseStock", $"The customer's increase needs {needed:0.##} packs but only {available:0.##} are in stock now, so this packing list is kept. Revise it once there is stock.");
             }

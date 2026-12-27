@@ -4,6 +4,7 @@ using APP.IRepository;
 using APP.Services.Authorization;
 using APP.Services.Formulas;
 using APP.Services.Forms;
+using APP.Services.SpecificationLimits;
 using APP.Utils;
 using AutoMapper;
 using DOMAIN.Entities.AnalyticalTestRequests;
@@ -234,6 +235,8 @@ public class FormRepository(
             || await context.CommercialCoaItems.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.RoutineCoaItems.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
             || await context.SpecificationCoaReportings.IgnoreQueryFilters().AnyAsync(i => fieldIds.Contains(i.FormFieldId))
+            || await context.FormSectionLimitRevisions.AnyAsync(r => context.FormSections.IgnoreQueryFilters().Any(s => s.Id == r.FormSectionId && s.FormId == formId))
+            || await context.SpecificationLimitRevisions.AnyAsync(r => context.FormSections.IgnoreQueryFilters().Any(s => s.Id == r.FormSectionId && s.FormId == formId))
             || await context
                 .FormSections.IgnoreQueryFilters()
                 .AnyAsync(s =>
@@ -356,6 +359,8 @@ public class FormRepository(
 
         var previous = field.QuestionId;
         mapper.Map(request, field);
+        if (field.QuestionId != previous && await FormSectionLimitService.Checks(context, field.FormSectionId, field.Id))
+            return Error.Conflict("FormField.Limit", "An acceptance limit checks this question. Remove the question and add the new one, then set its limit.");
         if (field.QuestionId != previous && await ProductTestFormulaSelection.PlacementProblem(context, [field.QuestionId]) is { } unapproved) return unapproved;
         field.LastUpdatedById = userId;
         field.UpdatedAt = DateTime.UtcNow;
@@ -1396,6 +1401,12 @@ public class FormRepository(
 
     public async Task<Result> SubmitFormAssignee(CreateFormAssigneeRequest request, Guid userId)
     {
+        if (request.MaterialBatchId.HasValue && request.BatchManufacturingRecordId.HasValue ||
+            request.RoutineTrackId.HasValue && (request.MaterialBatchId.HasValue || request.BatchManufacturingRecordId.HasValue))
+            return Error.Validation("FormAssignee.Context", "Choose a single test for this assignment.");
+
+        await using var transaction = context.Database.IsRelational()
+            ? await context.Database.BeginTransactionAsync() : null;
         var sample = await MaterialSampleBinding.ResolveAsync(
             context, request.MaterialBatchId, request.MaterialSamplingId);
         if (sample.IsFailure) return sample.Errors;
@@ -1456,15 +1467,20 @@ public class FormRepository(
             );
         }
 
+        string analystKey = null;
+        string assignKey = null;
         if (request.MaterialBatchId.HasValue)
         {
-            var materialBatch = await context.MaterialBatches.FirstOrDefaultAsync(m =>
+            var materialBatch = await context.MaterialBatches.Include(m => m.Material).FirstOrDefaultAsync(m =>
                 m.Id == request.MaterialBatchId
             );
 
-            if (materialBatch == null)
+            if (materialBatch?.Material == null)
                 return MaterialErrors.NotFound(request.MaterialBatchId.Value);
 
+            (assignKey, analystKey) = materialBatch.Material.Kind == MaterialKind.Raw
+                ? (PermissionKeys.CanAssignRawMaterialTest, PermissionKeys.CanStartRawMaterialTest)
+                : (PermissionKeys.CanAssignPackagingMaterialTest, PermissionKeys.CanStartPackagingMaterialTest);
             if (!await APP.Services.Materials.MaterialRetestTesting.AdvanceAsync(context, materialBatch.Id, MaterialRetestStatus.Assigned, userId, "Analysts assigned."))
                 materialBatch.Status = BatchStatus.TestAssigned;
             materialBatch.IssueNumber = request.IssueNumber;
@@ -1485,6 +1501,8 @@ public class FormRepository(
             if (atr == null)
                 return Error.NotFound("Atr", "Atr not found for bmr");
 
+            assignKey = PermissionKeys.CanAssignProductTest;
+            analystKey = PermissionKeys.CanStartProductTest;
             atr.Status = AnalyticalTestStatus.Assigned;
             atr.AssignedAt = DateTime.UtcNow;
             atr.IssueNumber = request.IssueNumber;
@@ -1501,8 +1519,27 @@ public class FormRepository(
                 .ToList();
         }
 
+        if (analystKey != null)
+        {
+            // Resolve every proposed analyst against the same live grants used by the directory.
+            var ids = formAssignee.FieldAssignees.Select(field => field.AssigneeId.GetValueOrDefault()).Distinct().ToList();
+            if (ids.Count == 0 || ids.Contains(Guid.Empty) ||
+                await PermissionHolders.Query(context, [analystKey]).CountAsync(user => ids.Contains(user.Id)) != ids.Count)
+            {
+                context.ChangeTracker.Clear();
+                return Error.Validation("FormAssignee.Analyst", "Choose active analysts who can perform this kind of test. Reload the list and try again.");
+            }
+            var grants = await CurrentPermissionSet.Load(context, userId);
+            // The material batch page also permits the tester to assign work for that material kind.
+            if (!grants.Contains(assignKey) && !(request.MaterialBatchId.HasValue && grants.Contains(analystKey)))
+            {
+                context.ChangeTracker.Clear();
+                return Error.Forbidden("FormAssignee.Permission", "You do not have permission to assign this test.");
+            }
+        }
         await context.FormAssignees.AddAsync(formAssignee);
         await context.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         return Result.Success();
     }
 
@@ -1583,6 +1620,9 @@ public class FormRepository(
 
         var microbialLimits = await APP.Services.Forms.Microbial.MicrobialLimitRuntime.Apply(context, response);
         if (microbialLimits.IsFailure) return microbialLimits.Errors;
+        var acceptance = await CertificateAcceptance.Apply(context, response, userId,
+            (complies ?? []).GroupBy(item => item.FormSectionId).ToDictionary(group => group.Key, group => group.Last().Complies), calculationClient);
+        if (acceptance.IsFailure) return acceptance.Errors;
         if (!await CanCheck()) return Error.Forbidden("MaterialCertificate.Permission", "Your current permissions do not allow this certificate.");
         await approvalRepository.CreateInitialApprovalsAsync(nameof(Response), response.Id);
         if (!await CanCheck()) return Error.Forbidden("MaterialCertificate.Permission", "Your current permissions do not allow this certificate.");
@@ -1704,6 +1744,9 @@ public class FormRepository(
 
         var microbialLimits = await APP.Services.Forms.Microbial.MicrobialLimitRuntime.Apply(context, response);
         if (microbialLimits.IsFailure) return microbialLimits.Errors;
+        var acceptance = await CertificateAcceptance.Apply(context, response, userId,
+            (complies ?? []).GroupBy(item => item.FormSectionId).ToDictionary(group => group.Key, group => group.Last().Complies), calculationClient);
+        if (acceptance.IsFailure) return acceptance.Errors;
         dateValidation = await ProductCertificateGuard.Validate(context, batchManufacturingRecordId, productionActivityStepId, userId);
         if (dateValidation.IsFailure) return dateValidation.Errors;
         await approvalRepository.CreateInitialApprovalsAsync(nameof(Response), response.Id);
@@ -1763,6 +1806,8 @@ public class FormRepository(
         detail.HasPendingApproval = open
             && ResponseApprovalRoundManager.Current(formResponse.Approvals)
             .Any(item => item.Status == ApprovalStatus.Pending);
+        detail.Acceptance = formResponse.CheckedAt.HasValue ? CertificateAcceptance.Recorded(formResponse) : await CertificateAcceptance.Judge(context, formResponse, calculationClient);
+        if (formResponse.CheckedAt.HasValue && detail.HasPendingApproval) detail.AcceptanceNow = await CertificateAcceptance.Judge(context, formResponse, calculationClient);
         return detail;
     }
 

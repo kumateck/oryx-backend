@@ -1,4 +1,5 @@
 using APP.Repository;
+using APP.Utils;
 using DOMAIN.Entities.AttendanceRecords;
 using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Employees;
@@ -7,8 +8,12 @@ using DOMAIN.Entities.ShiftAssignments;
 using DOMAIN.Entities.ShiftRosters;
 using DOMAIN.Entities.ShiftSchedules;
 using DOMAIN.Entities.ShiftTypes;
+using DOMAIN.Entities.Permissions;
+using DOMAIN.Entities.Roles;
+using DOMAIN.Entities.Users;
 using INFRASTRUCTURE.Context;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OfficeOpenXml;
 using SHARED;
@@ -156,6 +161,147 @@ public sealed class AttendanceImportTests
         Assert.Equal(1, report.Value.SystemStatistics.Totals.NumberOfPermanentOfficialDuty + report.Value.SystemStatistics.Totals.NumberOfCasualOfficialDuty);
     }
 
+    [Theory]
+    [InlineData(15, false)]
+    [InlineData(16, true)]
+    public async Task Late_means_more_than_the_allowed_minutes(int minutes, bool late)
+    {
+        await using var w = await World.Create();
+        await w.Shift(w.Ama, Monday);
+        await w.Punch(("E1", Monday.AddHours(7).AddMinutes(minutes), WorkState.CheckIn), ("E1", Monday.AddHours(15), WorkState.CheckOut));
+        Assert.Equal(late ? 1 : 0, (await w.Repository.AttendanceExceptions(w.Week())).Value.LateOrEarly.Count);
+        var hours = (await w.Repository.AttendanceHours(w.Week())).Value;
+        // The minutes are reported either way.
+        Assert.Equal((late ? 1 : 0, minutes), (Assert.Single(hours.People).DaysLate, Assert.Single(hours.Days).LateMinutes));
+        Assert.Equal(late ? 1 : 0, Assert.Single((await w.Repository.AttendanceTrend(w.Week())).Value.Departments).Late);
+    }
+
+    [Theory]
+    [InlineData(LeaveStatus.Approved, 0)]
+    [InlineData(LeaveStatus.Pending, 1)]
+    public async Task An_approved_exit_pass_excuses_lateness_and_leaving_early(LeaveStatus status, int listed)
+    {
+        await using var w = await World.Create();
+        await w.Shift(w.Ama, Monday);
+        await w.Leave(w.Ama, Monday, RequestCategory.ExitPassRequest, status);
+        await w.Punch(("E1", Monday.AddHours(8), WorkState.CheckIn), ("E1", Monday.AddHours(13), WorkState.CheckOut));
+        Assert.Equal(listed, (await w.Repository.AttendanceExceptions(w.Week())).Value.LateOrEarly.Count);
+    }
+
+    [Fact]
+    public async Task The_company_sets_when_somebody_is_late()
+    {
+        await using var w = await World.Create();
+        await w.Shift(w.Ama, Monday);
+        await w.Punch(("E1", Monday.AddHours(7).AddMinutes(20), WorkState.CheckIn), ("E1", Monday.AddHours(15), WorkState.CheckOut));
+        var manager = await w.User(PermissionKeys.CanManageAttendanceSettings);
+        var settings = (await w.Repository.GetAttendanceSettings()).Value;
+        Assert.Equal((15, 0, 30), (settings.LateAfterMinutes, settings.EarlyBeforeMinutes, settings.OutsideShiftMinutes));
+        settings.LateAfterMinutes = 20;
+        Assert.Equal("AttendanceSettings.Permission", (await w.Repository.UpdateAttendanceSettings(settings, await w.User())).Error.Code);
+        Assert.True((await w.Repository.UpdateAttendanceSettings(settings, manager)).IsSuccess);
+        Assert.Empty((await w.Repository.AttendanceExceptions(w.Week())).Value.LateOrEarly);
+        settings.LateAfterMinutes = -1;
+        Assert.Equal("AttendanceSettings.Allowance", (await w.Repository.UpdateAttendanceSettings(settings, manager)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_correction_completes_the_day_and_withdrawing_it_brings_the_gap_back()
+    {
+        await using var w = await World.Create();
+        var hr = await w.User(PermissionKeys.CanCreateAttendanceCorrection, PermissionKeys.CanWithdrawAttendanceCorrection);
+        await w.Shift(w.Ama, Monday);
+        await w.Punch(("E1", Monday.AddHours(7), WorkState.CheckIn), ("E2", Monday.AddDays(1).AddHours(7), WorkState.CheckIn));
+        Assert.Contains((await w.Repository.AttendanceExceptions(w.Week())).Value.MissingPunches, day => day.StaffNumber == "E1");
+
+        var entered = await w.Repository.CreateAttendanceCorrection(w.Out(w.Ama, Monday.AddHours(15)), hr);
+        Assert.True(entered.IsSuccess);
+        Assert.DoesNotContain((await w.Repository.AttendanceExceptions(w.Week())).Value.MissingPunches, day => day.StaffNumber == "E1");
+        var line = (await w.Repository.AttendanceHours(w.Week())).Value.Days.Single(day => day.StaffNumber == "E1");
+        Assert.Equal((8d, true, w.Ama.Id), (line.WorkedHours, line.Corrected, line.EmployeeId));
+        Assert.Equal(2, await w.Db.AttendanceRecords.CountAsync());
+
+        Assert.True((await w.Repository.WithdrawAttendanceCorrection(entered.Value, new() { Reason = "Wrong person" }, hr)).IsSuccess);
+        Assert.Contains((await w.Repository.AttendanceExceptions(w.Week())).Value.MissingPunches, day => day.StaffNumber == "E1");
+        var kept = Assert.Single((await w.Repository.GetAttendanceCorrections(w.Week())).Value);
+        Assert.Equal(("Forgot to clock", "Wrong person"), (kept.Reason, kept.WithdrawnReason));
+        Assert.Equal("AttendanceCorrection.Withdrawn", (await w.Repository.WithdrawAttendanceCorrection(entered.Value, new() { Reason = "Again" }, hr)).Error.Code);
+        // Withdrawn lines do not block the right one.
+        Assert.True((await w.Repository.CreateAttendanceCorrection(w.Out(w.Ama, Monday.AddHours(15)), hr)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_correction_does_not_make_a_day_count_as_uploaded()
+    {
+        await using var w = await World.Create();
+        var hr = await w.User(PermissionKeys.CanCreateAttendanceCorrection);
+        await w.Shift(w.Ama, Monday); await w.Shift(w.Kofi, Monday);
+        Assert.True((await w.Repository.CreateAttendanceCorrection(w.Out(w.Ama, Monday.AddHours(15)), hr)).IsSuccess);
+        var report = (await w.Repository.AttendanceExceptions(w.Week())).Value;
+        Assert.Empty(report.Absent);
+        Assert.Contains(report.NotUploaded, day => day.Date == Monday);
+    }
+
+    [Fact]
+    public async Task Corrections_that_should_not_be_made_are_refused()
+    {
+        await using var w = await World.Create();
+        var hr = await w.User(PermissionKeys.CanCreateAttendanceCorrection);
+        await w.Punch(("E1", Monday.AddHours(15), WorkState.CheckOut));
+        async Task<string> Code(CreateAttendanceCorrectionRequest request, Guid actor) => (await w.Repository.CreateAttendanceCorrection(request, actor)).Error.Code;
+
+        Assert.Equal("AttendanceCorrection.Permission", await Code(w.Out(w.Kofi, Monday), await w.User(PermissionKeys.CanViewAttendanceCorrections)));
+        Assert.Equal("AttendanceCorrection.Exists", await Code(w.Out(w.Ama, Monday.AddHours(15).AddMinutes(4)), hr));
+        Assert.Equal("AttendanceCorrection.Time", await Code(w.Out(w.Ama, DateTime.UtcNow.AddHours(1)), hr));
+        Assert.Equal("AttendanceCorrection.Reason", await Code(new() { EmployeeId = w.Ama.Id, TimeStamp = Monday, Reason = " " }, hr));
+        Assert.Equal("Employee.NotFound", await Code(new() { EmployeeId = Guid.NewGuid(), TimeStamp = Monday, Reason = "Forgot" }, hr));
+        w.Kofi.UserId = hr;
+        await w.Db.SaveChangesAsync();
+        Assert.Equal("AttendanceCorrection.Own", await Code(w.Out(w.Kofi, Monday), hr));
+        Assert.Empty(await w.Db.AttendanceCorrections.ToListAsync());
+    }
+
+    [Fact]
+    public async Task The_summary_puts_everybody_in_one_column_and_only_no_shows_are_absent()
+    {
+        await using var w = await World.Create();
+        var (esi, yaw, adjoa) = (await w.Add("Esi", "E3"), await w.Add("Yaw", "E4"), await w.Add("Adjoa", "E5", EmployeeType.Casual));
+        await w.Shift(w.Ama, Monday); await w.Shift(w.Kofi, Monday); await w.Shift(esi, Monday); await w.Shift(adjoa, Monday, w.Night);
+        await w.Leave(esi, Monday, RequestCategory.AbsenceRequest);
+        await w.Punch(("E1", Monday.AddHours(7), WorkState.CheckIn), ("E1", Monday.AddHours(15), WorkState.CheckOut), ("E5", Monday.AddHours(19), WorkState.CheckIn));
+
+        var report = (await w.Repository.GeneralAttendanceReport(date: Monday)).Value;
+        Assert.Equal(Monday, report.Date);
+        var row = Assert.Single(report.DepartmentReports);
+        Assert.Equal((4, 1, 1, 1), (row.PermanentStaff, row.CasualStaff, row.PermanentPresent, row.CasualPresent));
+        Assert.Equal((1, 1), (row.PermanentMorning, row.CasualNight));
+        // Kofi did not come, Esi had permission, and Yaw had no shift.
+        Assert.Equal((1, 1, 1), (row.Absences, row.ApprovedAbsences, row.NotRecorded));
+        Assert.Equal((1, 0), (report.SystemStatistics.Totals.NumberOfPermanentAbsentEmployees, report.SystemStatistics.Totals.NumberOfCasualAbsentEmployees));
+        Assert.True((await w.Repository.GeneralAttendanceReport(date: DateTime.UtcNow.AddDays(2))).IsFailure);
+
+        var file = (await w.Repository.ExportAttendanceSummary(new FileFormat { FileType = "csv" }, Monday)).Value;
+        Assert.Equal("AttendanceSummary_20260302.csv", file.FileName);
+        Assert.Contains("\"Tablets\",4,1,1,1", System.Text.Encoding.UTF8.GetString(file.FileBytes));
+        Assert.NotNull(yaw);
+    }
+
+    [Fact]
+    public async Task The_dashboard_rate_leaves_out_people_who_were_not_expected()
+    {
+        await using var w = await World.Create();
+        var esi = await w.Add("Esi", "E3");
+        await w.Add("Yaw", "E4");
+        await w.Shift(w.Ama, Monday); await w.Shift(w.Kofi, Monday); await w.Shift(esi, Monday);
+        await w.Leave(esi, Monday, RequestCategory.LeaveRequest);
+        await w.Punch(("E1", Monday.AddHours(7), WorkState.CheckIn), ("E1", Monday.AddHours(15), WorkState.CheckOut));
+        var reports = new ReportRepository(w.Db, null!, null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<ReportRepository>.Instance);
+        var stats = (await reports.GetHumanResourceDashboardReport(new() { StartDate = Monday, EndDate = Monday }, null, null, null)).Value.AttendanceStats;
+        Assert.Equal((1, 1, 50), (stats.NumberOfPresentEmployees, stats.NumberOfAbsentEmployees, stats.AttendanceRate));
+        var rate = Assert.Single((await reports.GetDailyAttendanceRate(new() { StartDate = Monday }, null)).Value);
+        Assert.Equal((1, 1, 2, 50m), (rate.Present, rate.Absent, rate.ExpectedTotal, rate.AttendanceRatePercent));
+    }
+
     private static (int, int) Counts(Result<AttendanceUploadResultDto> result) => (result.Value.Saved, result.Value.AlreadySaved);
 
     private sealed class Actor : ICurrentUserService
@@ -188,7 +334,7 @@ public sealed class AttendanceImportTests
         private Employee Person(string name, string number) => new()
         {
             Id = Guid.NewGuid(), FirstName = name, LastName = "Mensah", StaffNumber = number, Email = $"{number}@example.com",
-            DepartmentId = _department.Id, Status = EmployeeStatus.Active,
+            DepartmentId = _department.Id, Status = EmployeeStatus.Active, Type = EmployeeType.Permanent,
         };
 
         public AttendanceReportFilter Week() => new() { StartDate = Monday, EndDate = Monday.AddDays(6) };
@@ -201,9 +347,35 @@ public sealed class AttendanceImportTests
             await db.SaveChangesAsync();
         }
 
-        public async Task Leave(Employee employee, DateTime date, RequestCategory category)
+        public async Task<Employee> Add(string name, string number, EmployeeType type = EmployeeType.Permanent)
         {
-            db.Add(new LeaveRequest { Id = Guid.NewGuid(), EmployeeId = employee.Id, StartDate = date, EndDate = date, RequestCategory = category, LeaveStatus = LeaveStatus.Approved, Approved = true });
+            var person = Person(name, number);
+            person.Type = type;
+            db.Add(person);
+            await db.SaveChangesAsync();
+            return person;
+        }
+
+        public CreateAttendanceCorrectionRequest Out(Employee employee, DateTime time) =>
+            new() { EmployeeId = employee.Id, TimeStamp = time, WorkState = WorkState.CheckOut, Reason = "Forgot to clock" };
+
+        public async Task<Guid> User(params string[] keys)
+        {
+            var (user, role) = (new User { Id = Guid.NewGuid(), FirstName = "Efua", LastName = "Boateng" }, new Role { Id = Guid.NewGuid(), Name = Guid.NewGuid().ToString() });
+            db.AddRange(user, role, new IdentityUserRole<Guid> { UserId = user.Id, RoleId = role.Id });
+            var claimId = (await db.RoleClaims.MaxAsync(claim => (int?)claim.Id) ?? 0) + 1;
+            foreach (var key in keys)
+            {
+                db.RoleClaims.Add(new IdentityRoleClaim<Guid> { Id = claimId, RoleId = role.Id, ClaimType = AppConstants.Permission, ClaimValue = key });
+                db.PermissionTypes.Add(new PermissionType { RoleClaimId = claimId++, Key = key, Type = "Access" });
+            }
+            await db.SaveChangesAsync();
+            return user.Id;
+        }
+
+        public async Task Leave(Employee employee, DateTime date, RequestCategory category, LeaveStatus status = LeaveStatus.Approved)
+        {
+            db.Add(new LeaveRequest { Id = Guid.NewGuid(), EmployeeId = employee.Id, StartDate = date, EndDate = date, RequestCategory = category, LeaveStatus = status, Approved = status == LeaveStatus.Approved });
             await db.SaveChangesAsync();
         }
 

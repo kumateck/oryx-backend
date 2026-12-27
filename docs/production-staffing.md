@@ -8,9 +8,17 @@ Nothing here changes an existing site until it is set up. With no signing rules 
 
 A skill names something a person must be trained in, how many months the training lasts, and the batch steps (operations) that need it. A skill can be marked as supervisory.
 
+A skill can also be a safety certificate, with the body that usually issues it. Its records then show on the EHS pages too, where the EHS team can record and withdraw them with its own keys: see [EHS](ehs.md#safety-certificates). HR keeps every record and key it had.
+
+`isSafetyCertificate` and `usuallyIssuedBy` may be left out when a skill is saved. They then stay as they are; an empty text clears the issuer.
+
 A training record says who completed which skill, when, and the last valid day. Records are never edited or deleted. Later training replaces the earlier one, and a wrong record is withdrawn with a reason. `APP/Services/Training/CurrentTraining` decides who is trained on a day; use it everywhere.
 
-A daily job tells holders of `CanCreateTrainingRecord`, and the person themselves, once about each record that runs out within 30 days.
+A record can have a document number, who issued it, and files such as a scan of the certificate. All are optional. Files are private: they are stored as [EHS files](ehs.md#files), open only for people who may see the record, and stay with it.
+
+`POST training/records` returns the ids of the new records, one for each person.
+
+A daily job tells holders of `CanCreateTrainingRecord`, and the person themselves, once about each record that runs out within 30 days. For a safety certificate it also tells holders of `CanRecordSafetyCertificate`. Nobody is told twice.
 
 ## Staffing needs
 
@@ -49,8 +57,8 @@ People work with the handovers of their own department and the ones under it, or
 | --- | --- |
 | `GET training/skills` | `CanViewSkills` |
 | `POST`, `PUT`, `DELETE training/skills` | `CanCreateSkill`, `CanEditSkill`, `CanDeleteSkill` |
-| `GET training/records` | `CanViewTrainingRecords` |
-| `POST training/records`, `GET training/trainees` | `CanCreateTrainingRecord` |
+| `GET training/records`, `GET training/files/{id}` | `CanViewTrainingRecords` |
+| `POST training/records`, `POST training/records/{id}/files`, `GET training/trainees` | `CanCreateTrainingRecord` |
 | `PUT training/records/{id}/withdraw` | `CanWithdrawTrainingRecord` |
 | `GET staffing-needs` | `CanViewStaffingNeeds` |
 | `POST`, `PUT`, `DELETE staffing-needs` | `CanCreateStaffingNeed`, `CanEditStaffingNeed`, `CanDeleteStaffingNeed` |

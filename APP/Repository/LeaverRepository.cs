@@ -3,6 +3,7 @@ using APP.Services.Authorization;
 using APP.Services.Background;
 using APP.Services.Employees;
 using APP.Services.Leave;
+using APP.Services.StaffLoans;
 using APP.Utils;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Leavers;
@@ -63,6 +64,7 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
             Details = !manages ? null : new LeaverDetailsDto
             {
                 Reason = item.Reason, NoticeDate = item.NoticeDate, Note = item.Note, LeaveLeft = item.LeaveLeft ?? await LeaveLeft(item.EmployeeId, item.LastDay),
+                LoanLeft = keys.Contains(PermissionKeys.CanViewStaffLoans) && (await StaffLoanBook.StillOwed(context, [item.EmployeeId])).TryGetValue(item.EmployeeId, out var owed) ? owed : null,
                 LeaveDaysToPay = item.LeaveDaysToPay, FinalPayNote = item.FinalPayNote, ClosedAt = item.ClosedAt, CancelReason = item.CancelReason,
                 ClosedBy = item.ClosedBy is null ? null : $"{item.ClosedBy.FirstName} {item.ClosedBy.LastName}".Trim(),
             },

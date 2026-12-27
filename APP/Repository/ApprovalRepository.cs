@@ -1132,7 +1132,7 @@ public class ApprovalRepository(
                 {
                     ModelType = nameof(Payment),
                     Id = payment.Id,
-                    Code = payment.Reference,
+                    Code = string.IsNullOrWhiteSpace(payment.Reference) ? payment.Title() : payment.Reference,
                     Department = mapper.Map<DepartmentDto>(payment.RecordedBy?.Department),
                     CreatedAt = payment.CreatedAt,
                     RequestedBy = mapper.Map<UserDto>(payment.RecordedBy),

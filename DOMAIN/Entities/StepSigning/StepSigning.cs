@@ -38,7 +38,8 @@ public enum StepSigningAction
     Complete = 1,
     FinalPacking = 2,
     TransferNote = 3,
-    Other = 4
+    Other = 4,
+    RawMaterialReconciliation = 5
 }
 
 public enum StepExceptionStatus

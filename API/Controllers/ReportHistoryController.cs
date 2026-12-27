@@ -27,7 +27,7 @@ public class ReportHistoryController(ApplicationDbContext context, ICurrentUserS
             PermissionKeys.CanViewQcAndQaReport, PermissionKeys.CanViewStoreAndInventoryReport, PermissionKeys.CanViewFgtnReport, PermissionKeys.CanViewProcurementReport, PermissionKeys.CanViewAttendanceReportUpload, .. ReportPermissions.Hub];
         if (!reportPermissions.Any(permissions.Contains)) return TypedResults.Forbid();
         var coverage = await ReportHistoryScope.Coverage(context, cancellationToken);
-        return TypedResults.Ok(new ReportHistoryCapabilitiesDto { ServerTime = DateTime.UtcNow, Available = coverage.Count > 0, AvailableFrom = coverage.Count > 0 ? coverage.Values.Max() : null });
+        return TypedResults.Ok(new ReportHistoryCapabilitiesDto { ServerTime = DateTime.UtcNow, Available = coverage.Count > 0, AvailableFrom = ReportHistoryScope.AvailableFrom(coverage) });
     }
     [HttpGet("vendors")]
     [AnyPermission("CanViewFgtnReport", "CanViewHumanResourcesReport", "CanViewProcurementReport", "CanViewQcAndQaReport", "CanViewStoreAndInventoryReport", "CanViewWarehouseReport", OrAnyHubReport = true)]

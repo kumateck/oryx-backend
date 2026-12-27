@@ -12,6 +12,9 @@ public sealed class ProductionStepRecordsDto
 {
     public Guid StepId { get; set; }
     public Guid ProductionScheduleProductId { get; set; }
+    /// <summary>Who started and completed the step; empty when that was not recorded.</summary>
+    public CollectionItemDto StartedBy { get; set; }
+    public CollectionItemDto CompletedBy { get; set; }
     public List<ProductionStepAnalysisDto> AnalyticalTests { get; set; } = [];
     public List<BatchManufacturingRecordDto> BatchRecords { get; set; } = [];
     public List<RequisitionDto> Requisitions { get; set; } = [];
@@ -19,6 +22,9 @@ public sealed class ProductionStepRecordsDto
     public List<FinalPackingDto> FinalPackings { get; set; } = [];
     public List<FinishedGoodsTransferNoteDto> Transfers { get; set; } = [];
     public List<MaterialReturnNoteDto> MaterialReturns { get; set; } = [];
+    public List<RawMaterialReconciliationDto> RawMaterialReconciliations { get; set; } = [];
+    /// <summary>Every raw material of the batch, when this step reconciles them.</summary>
+    public List<RawMaterialToReconcileDto> RawMaterialsToReconcile { get; set; } = [];
     // Some legacy records have only a batch FK. Never claim they were performed
     // on this step merely because its current instruction has the same action.
     public List<Guid> BatchScopedRecordIds { get; set; } = [];

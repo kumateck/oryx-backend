@@ -39,12 +39,14 @@ internal static class ProductionStepRecordsQuery
             .Select(item => new
             {
                 BatchId = item.ProductionActivity.ProductionScheduleProductId,
+                StartedBy = item.StartedBy == null ? null : new CollectionItemDto { Id = item.StartedBy.Id, Name = item.StartedBy.FirstName + " " + item.StartedBy.LastName },
+                CompletedBy = item.CompletedBy == null ? null : new CollectionItemDto { Id = item.CompletedBy.Id, Name = item.CompletedBy.FirstName + " " + item.CompletedBy.LastName },
                 Actions = item.ResponsibleUsers.Where(user => user.DeletedAt == null)
                     .Select(user => user.Action).ToList()
             }).SingleOrDefaultAsync(cancellationToken);
         if (step is null) return Error.NotFound("ProductionStep.NotFound", "The step was not found in this production run and department.");
 
-        var result = new ProductionStepRecordsDto { StepId = stepId, ProductionScheduleProductId = step.BatchId };
+        var result = new ProductionStepRecordsDto { StepId = stepId, ProductionScheduleProductId = step.BatchId, StartedBy = step.StartedBy, CompletedBy = step.CompletedBy };
         // Exact step-linked evidence is always read, even when its instruction was
         // changed later. Batch-only legacy evidence is selected by the action and
         // explicitly identified as batch context, including on cancelled runs.
@@ -57,6 +59,9 @@ internal static class ProductionStepRecordsQuery
             await ReadExtraMaterial(context, result, cancellationToken);
         if (step.Actions.Contains(OperationAction.FullReturn) || step.Actions.Contains(OperationAction.FinalPackingAndPartialReturn))
             await ReadReturns(context, mapper, result, step.Actions.Contains(OperationAction.FullReturn), cancellationToken);
+        await ReadReconciliations(context, result, cancellationToken);
+        if (step.Actions.Contains(OperationAction.RawMaterialReconciliation))
+            result.RawMaterialsToReconcile = await RawMaterialsToReconcile.Read(context, step.BatchId, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
@@ -200,6 +205,23 @@ internal static class ProductionStepRecordsQuery
         }
         result.MaterialReturns = mapper.Map<List<MaterialReturnNoteDto>>(rows);
         result.BatchScopedRecordIds.AddRange(rows.Select(item => item.Id));
+    }
+
+    private static async Task ReadReconciliations(ApplicationDbContext context, ProductionStepRecordsDto result, CancellationToken token)
+    {
+        var rows = await context.RawMaterialReconciliations.IgnoreAutoIncludes().AsNoTracking()
+            .Include(item => item.ReceivedBy).Include(item => item.Supervisor).Include(item => item.Material)
+            .Where(item => item.ProductionActivityStepId == result.StepId)
+            .OrderBy(item => item.ReceivedAt).ThenBy(item => item.Id).ToListAsync(token);
+        result.RawMaterialReconciliations = rows.Select(item => new RawMaterialReconciliationDto
+        {
+            Id = item.Id, Quantity = item.Quantity, Unit = item.Unit,
+            Material = new CollectionItemDto { Id = item.MaterialId, Name = item.Material?.Name, Code = item.Material?.Code },
+            NumberOfContainers = item.NumberOfContainers, WeightCheckOk = item.WeightCheckOk, LabelCheckOk = item.LabelCheckOk,
+            DocumentationCheckOk = item.DocumentationCheckOk, TransferredTo = item.TransferredTo, Remarks = item.Remarks, Status = item.Status,
+            ReceivedBy = Person(item.ReceivedBy), ReceivedAt = item.ReceivedAt, Supervisor = Person(item.Supervisor),
+            SupervisedAt = item.SupervisedAt, SentBackReason = item.SentBackReason,
+        }).ToList();
     }
 
     private static CollectionItemDto Person(User user) => user == null ? null

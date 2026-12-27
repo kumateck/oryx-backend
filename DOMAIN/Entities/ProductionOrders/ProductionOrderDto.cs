@@ -83,6 +83,13 @@ public class AllocateProductionOrderRequest
     public List<AllocateProductionOrderProductRequest> Products { get; set; } = [];
 }
 
+/// <summary>Builds packing lists from one received transfer note for the customer it was made for.</summary>
+public class GeneratePackingListFromTransferNoteRequest
+{
+    /// <summary>Why earlier-expiring stock is not used first. Needed only when such stock is still available.</summary>
+    public string FefoExceptionReason { get; set; }
+}
+
 public class AllocateProductionOrderProductRequest
 {
     public Guid ProductId { get; set; }

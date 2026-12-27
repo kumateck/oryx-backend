@@ -28,5 +28,7 @@ public interface IEmployeeRepository
     Task<Result> ChangeEmployeeType(Guid id, EmployeeType employeeType);
     Task<Result> DeleteEmployee(Guid id, Guid userId);
     Task<Result> UpdateEmployeeEmail(Guid id, string email, Guid actorId);
+    Task<Result> UpdateEmployeeBankDetails(Guid id, UpdateEmployeeBankDetailsRequest request, Guid actorId);
+    Task<Result> UpdateEmployeeIdentityNumbers(Guid id, UpdateEmployeeIdentityNumbersRequest request, Guid actorId);
     Task<Result> ImportEmployeesFromExcel(IFormFile file);
 }

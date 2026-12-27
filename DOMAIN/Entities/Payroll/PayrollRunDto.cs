@@ -47,7 +47,9 @@ public enum PayChangeKind
     Salary,
     Addition,
     Deduction,
-    TaxRelief
+    TaxRelief,
+    /// <summary>The account the salary is paid to, changed at the employee's own request. It has no amount.</summary>
+    BankAccount
 }
 
 public enum PayrollRunSortBy

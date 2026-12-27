@@ -155,7 +155,7 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
             var about = await About(row.Payment);
             list.Add(new()
             {
-                FactId = row.Id, Reference = row.Payment.Reference, PaidTo = about.Name, For = about.Document, Received = row.Payment.PayableType == PayableType.CustomerInvoice, Amount = row.Payment.Amount, CurrencyId = row.Payment.CurrencyId, Currency = row.Currency,
+                FactId = row.Id, Reference = FinanceBankAccounts.Text(row.Payment.Reference), PaidTo = about.Name, For = about.Document, Received = row.Payment.PayableType == PayableType.CustomerInvoice, Amount = row.Payment.Amount, CurrencyId = row.Payment.CurrencyId, Currency = row.Currency,
                 PaymentDate = DateOnly.FromDateTime(row.Payment.PaymentDate), RecordedBy = row.By, RecordedById = row.Payment.RecordedById,
             });
         }
@@ -209,7 +209,7 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
             var made = new FinanceEvent
             {
                 CompanyId = companyId, Type = about.Type, SourceKey = FinanceDailyKeys.Payment(payment.Id), EffectKey = FinanceDailyKeys.Payment(payment.Id), Date = request.PaidOn, CreatedById = actor,
-                Reference = payment.Reference.Length > 100 ? payment.Reference[..100] : payment.Reference, PartyKey = about.Key, PartyName = about.Name,
+                Reference = FinanceBankAccounts.Text(payment.Reference.Length > 100 ? payment.Reference[..100] : payment.Reference), PartyKey = about.Key, PartyName = about.Name,
                 Description = (about.Type == FinanceEventType.CustomerPaid ? "Received from " : "Paid to ") + $"{about.Name ?? "an unknown party"}{(about.Document is null ? "" : $" for {about.Document}")}",
                 Amounts = [new() { Name = FinanceEventTypes.Money(about.Type), Amount = moved.Value.Amount, CurrencyId = moved.Value.CurrencyId }], Settles = settles, BankAccountId = moved.Value.Bank,
             };
@@ -292,6 +292,8 @@ public sealed class FinanceDailyWork(ApplicationDbContext db, FinanceEvents even
                 .Select(item => new { item.LandedCostId, item.BillingSheetChargeId }).ToListAsync() is var found ? found.Select(item => FinanceDailyKeys.Charge(item.LandedCostId, item.BillingSheetChargeId!.Value)).ToList() : [];
         }
         else keys = payment.PayableType == PayableType.ShipmentInvoice ? [FinanceDailyKeys.SupplierInvoice(payment.PayableId, payment.CurrencyId)] : [];
+        // A document read again after its goods were linked to a dealing, or let go, has a mark behind its key.
+        foreach (var key in keys.ToList()) keys.AddRange(await db.FinanceEvents.Where(item => item.CompanyId == companyId && item.SourceKey.StartsWith(key + FinanceGroupGoods.AgainMark) && !item.SourceKey.EndsWith(":withdrawn")).Select(item => item.SourceKey).ToListAsync());
         var known = await db.FinanceEvents.Where(item => item.CompanyId == companyId && keys.Contains(item.SourceKey) && item.Status != FinanceEventStatus.Dismissed).OrderBy(item => item.CreatedAt).Select(item => item.SourceKey).ToListAsync();
         return known.Select(key => new FinanceEventSettles { SourceKey = key }).ToList();
     }

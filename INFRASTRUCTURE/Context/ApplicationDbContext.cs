@@ -22,6 +22,9 @@ using DOMAIN.Entities.Departments;
 using DOMAIN.Entities.Designations;
 using DOMAIN.Entities.EmployeeHistories;
 using DOMAIN.Entities.ErrorLogs;
+using DOMAIN.Entities.EmployeeDetailChanges;
+using DOMAIN.Entities.MedicalChecks;
+using DOMAIN.Entities.StaffLoans;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.Forms;
 using DOMAIN.Entities.Formulas;
@@ -226,6 +229,7 @@ public partial class ApplicationDbContext(
     public DbSet<ProductSpecification> ProductSpecifications { get; set; }
     public DbSet<ProductPacking> ProductPackings { get; set; }
     public DbSet<ProductPackingRevision> ProductPackingRevisions { get; set; }
+    public DbSet<ProductReleaseTestRevision> ProductReleaseTestRevisions { get; set; }
 
     #endregion
 
@@ -253,6 +257,7 @@ public partial class ApplicationDbContext(
     public DbSet<StockTransferSource> StockTransferSources { get; set; }
 
     public DbSet<PackingDeviation> PackingDeviations { get; set; }
+    public DbSet<RawMaterialReconciliation> RawMaterialReconciliations { get; set; }
     public DbSet<FinalPacking> FinalPackings { get; set; }
     public DbSet<FinalPackingMaterial> FinalPackingMaterials { get; set; }
     public DbSet<ProductionExtraPacking> ProductionExtraPackings { get; set; }
@@ -436,6 +441,8 @@ public partial class ApplicationDbContext(
 
     public DbSet<Form> Forms { get; set; }
     public DbSet<FormSection> FormSections { get; set; }
+    public DbSet<FormSectionLimitRevision> FormSectionLimitRevisions { get; set; }
+    public DbSet<SpecificationLimitRevision> SpecificationLimitRevisions { get; set; }
     public DbSet<FormField> FormFields { get; set; }
     public DbSet<Question> Questions { get; set; }
     public DbSet<QuestionOption> QuestionOptions { get; set; }
@@ -532,6 +539,12 @@ public partial class ApplicationDbContext(
     #region Employee
 
     public DbSet<Employee> Employees { get; set; }
+    public DbSet<EmployeeDetailChange> EmployeeDetailChanges { get; set; }
+    public DbSet<StaffLoan> StaffLoans { get; set; }
+    public DbSet<StaffLoanRepayment> StaffLoanRepayments { get; set; }
+    public DbSet<StaffLoanRules> StaffLoanRules { get; set; }
+    public DbSet<MedicalCheckType> MedicalCheckTypes { get; set; }
+    public DbSet<MedicalCheck> MedicalChecks { get; set; }
 
     #endregion
 
@@ -690,6 +703,8 @@ public partial class ApplicationDbContext(
 
     #region Attendance Records
     public DbSet<AttendanceRecords> AttendanceRecords { get; set; }
+    public DbSet<AttendanceCorrection> AttendanceCorrections { get; set; }
+    public DbSet<AttendanceSettings> AttendanceSettings { get; set; }
 
     #endregion
 
@@ -1091,6 +1106,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        RecordProductionStepPeople();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
         return SaveWithFinanceDailyFacts();
@@ -1111,6 +1127,7 @@ public partial class ApplicationDbContext(
         ValidateReservationRepairAudit();
         ValidateWhitePlaceboStock();
         SaveEntity();
+        RecordProductionStepPeople();
         NormaliseDatesToUtc();
         ValidatePriceUoM();
         return await SaveWithFinanceDailyFactsAsync(cancellationToken);
@@ -1337,6 +1354,7 @@ public partial class ApplicationDbContext(
         modelBuilder.Entity<ProductionActivity>().HasQueryFilter(item => item.DeletedAt == null);
         modelBuilder.Entity<ProductionActivityStep>().HasQueryFilter(item => item.DeletedAt == null && item.ProductionActivity.DeletedAt == null && item.Operation.DeletedAt == null);
         ConfigureProductionMaterials(modelBuilder);
+        ConfigureBatchRelease(modelBuilder);
         ConfigureRelationships(modelBuilder);
         ConfigureConstraints(modelBuilder);
     }
@@ -1817,6 +1835,17 @@ public partial class ApplicationDbContext(
             entity.HasOne(row => row.Batch).WithMany().HasForeignKey(row => row.BatchId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(row => row.Step).WithMany().HasForeignKey(row => row.StepId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<RawMaterialReconciliation>(entity =>
+        {
+            entity.Ignore(row => row.ChecksPassed);
+            // Sent-back records are kept, so only one that still stands is allowed for a material on a step.
+            entity.Property(row => row.Quantity).HasColumnType("numeric");
+            entity.HasOne(row => row.Material).WithMany().HasForeignKey(row => row.MaterialId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(row => new { row.ProductionActivityStepId, row.MaterialId }).IsUnique().HasFilter("\"Status\" <> 2");
+            entity.HasOne(row => row.ProductionActivityStep).WithMany().HasForeignKey(row => row.ProductionActivityStepId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.ReceivedBy).WithMany().HasForeignKey(row => row.ReceivedById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(row => row.Supervisor).WithMany().HasForeignKey(row => row.SupervisorId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         // modelBuilder.Entity<FinalPacking>()
         //     .HasQueryFilter(mps => mps.Product != null && !mps.ProductionSchedule.DeletedAt.HasValue);
@@ -2220,12 +2249,59 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<FinishedGoodsTransferNote>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().HasOne(note => note.Customer).WithMany()
+            .HasForeignKey(note => note.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FinishedGoodsTransferNote>().Navigation(note => note.Customer).AutoInclude();
 
         #endregion
 
         #region Employee
 
         modelBuilder.Entity<Employee>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<EmployeeDetailChange>(entity =>
+        {
+            entity.HasQueryFilter(change => !change.DeletedAt.HasValue && !change.Employee.DeletedAt.HasValue);
+            entity.HasIndex(change => new { change.Status, change.CreatedAt });
+            // One request of a kind waits at a time, so nobody decides between two versions of the same detail.
+            entity.HasIndex(change => new { change.EmployeeId, change.Kind }).IsUnique().HasFilter("\"Status\" = 0 AND \"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<EmployeeDetailChangeLine>(entity =>
+        {
+            entity.HasQueryFilter(line => !line.EmployeeDetailChange.DeletedAt.HasValue && !line.EmployeeDetailChange.Employee.DeletedAt.HasValue);
+            entity.HasIndex(line => new { line.EmployeeDetailChangeId, line.Field }).IsUnique();
+        });
+
+        #endregion
+
+        #region Staff loans and medical checks
+
+        modelBuilder.Entity<StaffLoan>(entity =>
+        {
+            entity.HasQueryFilter(loan => !loan.DeletedAt.HasValue && !loan.Employee.DeletedAt.HasValue);
+            entity.HasOne(loan => loan.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(loan => new { loan.Status, loan.CreatedAt });
+            entity.Property(loan => loan.Status).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<StaffLoanRepayment>().HasQueryFilter(item => !item.DeletedAt.HasValue && !item.StaffLoan.DeletedAt.HasValue && !item.StaffLoan.Employee.DeletedAt.HasValue);
+        modelBuilder.Entity<StaffLoanRules>().HasQueryFilter(item => !item.DeletedAt.HasValue);
+        modelBuilder.Entity<PayrollDeduction>().HasOne(item => item.StaffLoan).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<MedicalCheckType>(entity =>
+        {
+            entity.HasQueryFilter(type => !type.DeletedAt.HasValue);
+            entity.HasIndex(type => type.Name).IsUnique().HasFilter("\"DeletedAt\" IS NULL");
+        });
+        modelBuilder.Entity<MedicalCheckTypeDepartment>(entity =>
+        {
+            entity.HasKey(item => new { item.MedicalCheckTypeId, item.DepartmentId });
+            entity.HasQueryFilter(item => !item.MedicalCheckType.DeletedAt.HasValue && !item.Department.DeletedAt.HasValue);
+        });
+        modelBuilder.Entity<MedicalCheck>(entity =>
+        {
+            entity.HasQueryFilter(check => !check.DeletedAt.HasValue && !check.Employee.DeletedAt.HasValue);
+            entity.HasOne(check => check.Employee).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(check => check.MedicalCheckType).WithMany().OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(check => new { check.EmployeeId, check.MedicalCheckTypeId, check.CheckedOn });
+        });
 
         #endregion
 
@@ -2708,6 +2784,15 @@ public partial class ApplicationDbContext(
         modelBuilder
             .Entity<AttendanceRecords>()
             .HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceSettings>().HasQueryFilter(entity => !entity.DeletedAt.HasValue);
+        modelBuilder.Entity<AttendanceCorrection>(entity =>
+        {
+            entity.HasQueryFilter(correction => !correction.DeletedAt.HasValue && !correction.Employee.DeletedAt.HasValue);
+            entity.HasIndex(correction => correction.TimeStamp);
+            // One correction of a kind for a minute while it counts, whoever enters it.
+            entity.HasIndex(correction => new { correction.EmployeeId, correction.TimeStamp, correction.WorkState }).IsUnique()
+                .HasFilter("\"WithdrawnAt\" IS NULL AND \"DeletedAt\" IS NULL");
+        });
 
         #endregion
 
@@ -2741,6 +2826,24 @@ public partial class ApplicationDbContext(
             .WithMany().HasForeignKey(item => item.RequestedById).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<DOMAIN.Entities.RndProjects.RndProject>().HasOne(item => item.Product)
             .WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.Restrict);
+        // Restrict: a test's limit history outlives an edit of its template.
+        modelBuilder.Entity<FormSectionLimitRevision>().HasOne<FormSection>()
+            .WithMany().HasForeignKey(item => item.FormSectionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FormSectionLimitRevision>().HasOne<User>()
+            .WithMany().HasForeignKey(item => item.SavedById).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<FormSectionLimitRevision>().HasIndex(item => new { item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<FormSection>()
+            .WithMany().HasForeignKey(item => item.FormSectionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<DOMAIN.Entities.MaterialSpecifications.MaterialSpecification>()
+            .WithMany().HasForeignKey(item => item.MaterialSpecificationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<DOMAIN.Entities.ProductSpecifications.ProductSpecification>()
+            .WithMany().HasForeignKey(item => item.ProductSpecificationId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasOne<User>()
+            .WithMany().HasForeignKey(item => item.SavedById).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SpecificationLimitRevision>().HasIndex(item => new { item.MaterialSpecificationId, item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().HasIndex(item => new { item.ProductSpecificationId, item.FormSectionId, item.Number }).IsUnique();
+        modelBuilder.Entity<SpecificationLimitRevision>().ToTable(table => table.HasCheckConstraint("CK_SpecificationLimitRevisions_OneSpecification",
+            "(\"MaterialSpecificationId\" IS NULL) <> (\"ProductSpecificationId\" IS NULL)"));
         modelBuilder.Entity<SpecificationMicrobialLimit>().HasOne(item => item.FormField)
             .WithMany().HasForeignKey(item => item.FormFieldId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<SpecificationMicrobialLimit>().HasOne(item => item.MaterialSpecification)

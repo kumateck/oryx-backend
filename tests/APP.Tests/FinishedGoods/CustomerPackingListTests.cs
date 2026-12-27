@@ -217,6 +217,37 @@ public sealed class CustomerPackingListTests
         Assert.Equal([("B-1", 50m), ("B-2", 50m)], editing.Batches.Select(batch => (batch.BatchNumber, batch.AvailablePacks)));
     }
 
+    [Fact]
+    public async Task Goods_held_for_a_customer_are_proposed_and_counted_only_for_that_customer()
+    {
+        var world = await Seed(PermissionKeys.CanGeneratePackingList);
+        var other = new Customer { Id = Guid.NewGuid(), Name = "Pharmacy", Email = "other@example.test" };
+        db.Add(other);
+        var late = await db.FinishedGoodsTransferNotes.Include(note => note.BatchManufacturingRecord).SingleAsync(note => note.BatchManufacturingRecord.BatchNumber == "B-2");
+        late.CustomerId = other.Id;
+        await db.SaveChangesAsync();
+        var packing = late.ProductPackingId!.Value;
+
+        var product = Assert.Single(Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Tablets.Id)).Products);
+        Assert.Equal(["B-1"], product.Batches.Select(batch => batch.BatchNumber));
+        Assert.Equal((50m, 100m), (await QuotationAmendments.FreePacks(db, world.Tablet.Id, packing, world.Customer.Id),
+            await QuotationAmendments.FreePacks(db, world.Tablet.Id, packing, other.Id)));
+
+        late.CustomerId = world.Customer.Id;
+        await db.SaveChangesAsync();
+        product = Assert.Single(Assert.Single(await new PackingListRequests(db).For(world.Customer.Id, world.Tablets.Id)).Products);
+        Assert.Equal(["B-1", "B-2"], product.Batches.Select(batch => batch.BatchNumber));
+
+        // The note's goods go to the customer's request, on a list of the product's department that is with Costing.
+        var made = await Lists.GeneratePackingListsFromTransferNote(late.Id, new() { FefoExceptionReason = "Made for this customer" });
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Description : null);
+        var id = Assert.Single(made.Value);
+        var list = await db.AllocateProductionOrders.AsNoTracking().SingleAsync(item => item.Id == id);
+        Assert.Equal(world.Tablets.Id, list.DepartmentId);
+        Assert.NotNull(list.DepartmentProductionOrderId);
+        Assert.NotNull(list.SubmittedAt);
+    }
+
     /// <summary>The customer ordered 25 and agreed to 45, then to 50; the order keeps 25 and only the stock limits the list.</summary>
     [Fact]
     public async Task A_list_can_go_above_the_order_when_made_edited_or_topped_up_and_only_stock_limits_it()

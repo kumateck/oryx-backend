@@ -53,8 +53,7 @@ public partial class AttendanceRepository
 
         await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
         // Two people sending the same file at once must not save it twice.
-        if (transaction is not null)
-            await context.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(hashtextextended('attendance-upload', 0))");
+        await LockAttendance();
 
         var from = good.Min(record => record.TimeStamp);
         var to = good.Max(record => record.TimeStamp);

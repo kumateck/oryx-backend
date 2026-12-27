@@ -36,6 +36,48 @@ public class ProductionScheduleController(IProductionScheduleRepository reposito
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
+    /// <summary>Records the check of the raw materials received at a stage, signed by the person who received them.</summary>
+    [HttpPost("activity-step/{stepId:guid}/raw-material-reconciliation", Name = "RecordRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanRecordRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(List<Guid>))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecordRawMaterialReconciliation(Guid stepId, [FromBody] RecordRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.RecordRawMaterialReconciliation(stepId, request, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
+    /// <summary>The supervisor's signature. Never the person who received the materials.</summary>
+    [HttpPut("activity-step/{stepId:guid}/raw-material-reconciliation/confirm", Name = "ConfirmRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanConfirmRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> ConfirmRawMaterialReconciliation(Guid stepId, [FromBody] ConfirmRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.ConfirmRawMaterialReconciliation(stepId, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
+    /// <summary>Returns the reconciliation with a reason, so it is corrected and recorded again.</summary>
+    [HttpPut("raw-material-reconciliation/{id:guid}/send-back", Name = "SendBackRawMaterialReconciliation")]
+    [Authorize(PermissionKeys.CanSendBackRawMaterialReconciliation)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> SendBackRawMaterialReconciliation(Guid id, [FromBody] SendBackRawMaterialReconciliationRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.SendBackRawMaterialReconciliation(id, request.Reason, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     #region Production Schedule
 
     /// <summary>

@@ -22,8 +22,9 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         if (request.Amount <= 0)
             return Error.Validation("Payment.Amount", "Payment amount must be greater than zero.");
 
-        var reference = request.Reference?.Trim();
-        if (string.IsNullOrWhiteSpace(reference))
+        var reference = request.Reference?.Trim() ?? string.Empty;
+        // Port charges are often paid without a bank or receipt reference.
+        if (reference.Length == 0 && request.PayableType != PayableType.BillingSheet)
             return Error.Validation("Payment.Reference", "Payment reference is required.");
 
         if (!await context.Currencies.AnyAsync(currency => currency.Id == request.CurrencyId))
@@ -85,7 +86,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         };
 
         await context.Payments.AddAsync(payment);
-        await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}", [userId], payment.Approvals);
+        await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, payment.Title(), [userId], payment.Approvals);
 
         if (isAutoApproved)
         {
@@ -157,7 +158,7 @@ public partial class PaymentRepository(ApplicationDbContext context, IMapper map
         var now = DateTime.UtcNow;
         var completes = ApprovalSteps.Decide(payment.Approvals, current, request.Status, userId, request.Comments, now);
         if (!completes && request.Status == ApprovalStatus.Approved)
-            await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, $"Payment {payment.Reference}",
+            await ApprovalRoutingNotice.Stage(context, nameof(Payment), payment.Id, payment.Title(),
                 [payment.RecordedById], payment.Approvals, now);
 
         await context.ApprovalActionLogs.AddAsync(new ApprovalActionLog

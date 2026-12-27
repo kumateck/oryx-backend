@@ -2,6 +2,7 @@ using APP.Repository;
 using APP.Services.Authorization;
 using APP.Services.Employees;
 using APP.Services.Leave;
+using APP.Services.MedicalChecks;
 using APP.Services.NotificationService;
 using APP.Services.Shifts;
 using APP.Utils;
@@ -10,6 +11,7 @@ using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.EmploymentContracts;
 using DOMAIN.Entities.Leavers;
 using DOMAIN.Entities.LeaveRequests;
+using DOMAIN.Entities.MedicalChecks;
 using DOMAIN.Entities.Notifications;
 using DOMAIN.Entities.OvertimeRequests;
 using DOMAIN.Entities.Payroll;
@@ -112,8 +114,8 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
     private const int DaysBeforeNotice = 3;
 
     /// <summary>
-    /// Tells the people who record training what runs out within 30 days, and each person about their own. Once per record,
-    /// and never when they were already trained again.
+    /// Tells the people who record training what runs out within 30 days, and each person about their own. A safety certificate is also
+    /// told to the EHS people who record those. Once per record, nobody twice, and never when they were already trained again.
     /// </summary>
     public async Task<int> RemindEndingTraining(DateTime now, CancellationToken token = default)
     {
@@ -123,11 +125,12 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             .Where(r => r.WithdrawnAt == null && r.ExpiresOn >= today && r.ExpiresOn <= soon && r.Employee.Status == EmployeeStatus.Active
                 && !context.TrainingRecords.Any(later => later.EmployeeId == r.EmployeeId && later.SkillId == r.SkillId && later.WithdrawnAt == null
                     && later.CompletedOn > r.CompletedOn))
-            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId, r.Employee.DepartmentId })
+            .Select(r => new { r.Id, r.ExpiresOn, Skill = r.Skill.Name, r.Skill.IsSafetyCertificate, Person = r.Employee.FirstName + " " + r.Employee.LastName, r.Employee.UserId, r.Employee.DepartmentId })
             .ToListAsync(token);
         if (ending.Count == 0) return 0;
 
         var keepers = await PermissionHolders.Query(context, [PermissionKeys.CanCreateTrainingRecord]).ToListAsync(token);
+        var safety = await PermissionHolders.Query(context, [PermissionKeys.CanRecordSafetyCertificate]).ToListAsync(token);
         var mayTell = await new AlertDepartments(context).MayTell(token);
         var sent = 0;
         foreach (var record in ending)
@@ -135,11 +138,11 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
             var key = $"training-ending:{record.Id}";
             if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
             var own = await context.Users.Where(u => u.Id == record.UserId && !u.IsDisabled).ToListAsync(token);
-            var people = keepers.Where(user => mayTell(user, record.DepartmentId)).Concat(own).DistinctBy(u => u.Id).ToList();
+            var people = keepers.Concat(record.IsSafetyCertificate ? safety : []).Where(user => mayTell(user, record.DepartmentId)).Concat(own).DistinctBy(u => u.Id).ToList();
             if (people.Count == 0) continue;
             alerts.Stage($"{record.Person}'s training in {record.Skill} runs out on {ShiftRules.Day(record.ExpiresOn!.Value)}.", NotificationType.StaffTraining,
                 users: people, sourceKey: key, relatedEntityType: nameof(TrainingRecord), relatedEntityId: record.Id, relatedEntityName: record.Skill,
-                relatedEntityStatus: "Ending");
+                relatedEntityStatus: record.IsSafetyCertificate ? "EndingCertificate" : "Ending");
             sent++;
         }
         return sent;
@@ -209,6 +212,41 @@ public class HrDailyJobs(ApplicationDbContext context, AlertRequestStager alerts
                 _ => $"{name} reaches {rules.TemporaryLimitMonths} months of temporary work on {day}. After that they count as permanent staff by law.",
             }, NotificationType.EmploymentContract, users: to, sourceKey: key, relatedEntityType: nameof(EmploymentContract), relatedEntityId: person.Id,
                 relatedEntityName: name, relatedEntityStatus: attention.ToString());
+            sent++;
+        }
+        return sent;
+    }
+
+    /// <summary>
+    /// Tells HR once a week how many medical checks are due, and each person once about their own. A first setup leaves
+    /// everybody without a check, so HR gets one count instead of an alert for each person.
+    /// </summary>
+    public async Task<int> RemindMedicalChecks(DateTime now, CancellationToken token = default)
+    {
+        var due = await MedicalWatch.For(context, now, token);
+        if (due.Count == 0) return 0;
+        var sent = 0;
+        var weekKey = $"medical-due:{System.Globalization.ISOWeek.GetYear(now)}-{System.Globalization.ISOWeek.GetWeekOfYear(now)}";
+        if (!await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == weekKey, token))
+        {
+            var mayTell = await new AlertDepartments(context).MayTell(token);
+            var people = (await PermissionHolders.Query(context, [PermissionKeys.CanRecordMedicalCheck]).ToListAsync(token)).Where(user => mayTell(user, null)).ToList();
+            if (people.Count != 0)
+            {
+                int Count(MedicalDueState state) => due.Count(item => item.State == state);
+                alerts.Stage($"Medical checks: {Count(MedicalDueState.Overdue)} overdue, {Count(MedicalDueState.DueSoon)} due soon and {Count(MedicalDueState.NeverDone)} never done.",
+                    NotificationType.MedicalCheckDue, users: people, sourceKey: weekKey);
+                sent++;
+            }
+        }
+        foreach (var item in due.Where(item => item.Last is not null && item.Person.UserId is not null))
+        {
+            var key = $"medical-own:{item.Last.Id}:{item.Last.NextDueOn:yyyyMMdd}";
+            if (await context.Set<AlertDispatchRequest>().AnyAsync(a => a.SourceKey == key, token)) continue;
+            var own = await context.Users.Where(user => user.Id == item.Person.UserId && !user.IsDisabled).ToListAsync(token);
+            if (own.Count == 0) continue;
+            // The kind of check and the result stay with HR.
+            alerts.Stage($"You have a medical check due on {ShiftRules.Day(item.Last.NextDueOn!.Value)}. Ask HR where and when to go.", NotificationType.OwnMedicalCheckDue, users: own, sourceKey: key);
             sent++;
         }
         return sent;

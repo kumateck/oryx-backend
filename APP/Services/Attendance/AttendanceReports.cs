@@ -5,22 +5,16 @@ namespace APP.Services.Attendance;
 /// <summary>The attendance reports, worked out from the lines of an <see cref="AttendanceBook"/>.</summary>
 public static class AttendanceReports
 {
-    /// <summary>
-    /// Time before or after a shift that counts as working outside it. Nobody has set this limit yet: it only keeps
-    /// people who arrive a little early out of the list. The minutes themselves are always reported.
-    /// </summary>
-    public const int OutsideShiftMinutes = 30;
-
     public static AttendanceExceptionsReportDto Exceptions(AttendanceBook book, DateTime from, DateTime to) => new()
     {
         StartDate = from,
         EndDate = to,
         NotUploaded = [.. book.NotUploaded],
-        LateOrEarly = book.Days.Where(day => day.LateMinutes > 0 || day.LeftEarlyMinutes > 0).ToList(),
+        LateOrEarly = book.Days.Where(day => day.Late || day.LeftEarly).ToList(),
         Absent = book.Days.Where(day => day.Status == AttendanceDayStatus.Absent).ToList(),
         MissingPunches = book.Days.Where(day => day.Status == AttendanceDayStatus.MissingPunch).ToList(),
         OutsideShift = book.Days.Where(day => day.PlannedStart is null
-            || day.MinutesBeforeShift >= OutsideShiftMinutes || day.MinutesAfterShift >= OutsideShiftMinutes).ToList(),
+            || day.MinutesBeforeShift >= book.Settings.OutsideShiftMinutes || day.MinutesAfterShift >= book.Settings.OutsideShiftMinutes).ToList(),
     };
 
     public static AttendanceHoursReportDto Hours(AttendanceBook book, DateTime from, DateTime to) => new()
@@ -40,7 +34,7 @@ public static class AttendanceReports
                 ShiftsAttended = group.Count(day => Expected(day) && Attended(day)),
                 DaysAbsent = group.Count(day => day.Status == AttendanceDayStatus.Absent),
                 DaysWithMissingPunch = group.Count(day => day.Status == AttendanceDayStatus.MissingPunch),
-                DaysLate = group.Count(day => day.LateMinutes > 0),
+                DaysLate = group.Count(day => day.Late),
                 PlannedHours = Sum(group.Where(Expected), day => day.PlannedHours),
                 WorkedHours = Sum(group, day => day.WorkedHours),
                 ExtraHours = Sum(group, day => Math.Max(0, day.WorkedHours - day.PlannedHours)),
@@ -72,8 +66,8 @@ public static class AttendanceReports
             ShiftsExpected = expected.Count,
             ShiftsAttended = attended,
             Absent = expected.Count(day => day.Status == AttendanceDayStatus.Absent),
-            Late = expected.Count(day => day.LateMinutes > 0),
-            LeftEarly = expected.Count(day => day.LeftEarlyMinutes > 0),
+            Late = expected.Count(day => day.Late),
+            LeftEarly = expected.Count(day => day.LeftEarly),
             MissingPunches = expected.Count(day => day.Status == AttendanceDayStatus.MissingPunch),
             AttendancePercent = expected.Count == 0 ? null : Math.Round(attended * 100d / expected.Count, 1),
         };
