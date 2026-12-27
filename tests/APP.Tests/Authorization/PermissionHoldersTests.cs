@@ -1,5 +1,13 @@
 using APP.Services.Authorization;
+using APP.Repository;
 using APP.Utils;
+using DOMAIN.Entities.AnalyticalTestRequests;
+using DOMAIN.Entities.Base;
+using DOMAIN.Entities.Forms;
+using DOMAIN.Entities.Forms.Request;
+using DOMAIN.Entities.MaterialSampling;
+using DOMAIN.Entities.Materials;
+using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Roles;
 using DOMAIN.Entities.Users;
@@ -96,5 +104,75 @@ public sealed class PermissionHoldersTests
         var found = await PermissionHolders.Query(world.Db, [Key]).Where(user => user.FirstName.StartsWith("Ama")).Select(user => user.Id).ToListAsync();
         Assert.Equal([ama.Id], found);
         Assert.Empty(await PermissionHolders.Query(world.Db, []).ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(null, PermissionKeys.CanAssignProductTest, PermissionKeys.CanStartProductTest)]
+    [InlineData(MaterialKind.Raw, PermissionKeys.CanAssignRawMaterialTest, PermissionKeys.CanStartRawMaterialTest)]
+    [InlineData(MaterialKind.Package, PermissionKeys.CanAssignPackagingMaterialTest, PermissionKeys.CanStartPackagingMaterialTest)]
+    public async Task Worksheet_assignment_requires_current_analysts_for_the_specific_test(
+        MaterialKind? kind, string assignKey, string analystKey)
+    {
+        var world = new World();
+        await using var db = world.Db;
+        var supervisors = world.Role("supervisors");
+        world.Grant(supervisors, assignKey);
+        var supervisor = world.User("Supervisor", supervisors);
+        var analysts = world.Role("analysts");
+        world.Grant(analysts, analystKey);
+        var analyst = world.User("Analyst", analysts);
+        var disabled = world.User("Disabled", analysts, disabled: true);
+        var revoked = world.User("Revoked", analysts);
+        var other = world.Role("other");
+        world.Grant(other, kind == null ? PermissionKeys.CanStartRawMaterialTest : PermissionKeys.CanStartProductTest);
+        var wrongKind = world.User("Other", other);
+        var section = new FormSection { Id = Guid.NewGuid(), Name = "Appearance", FormId = Guid.NewGuid() };
+        var fields = new[] { "Colour", "State" }.Select(label => new FormField
+        {
+            Id = Guid.NewGuid(), FormSection = section, Question = new Question { Id = Guid.NewGuid(), Label = label }
+        }).ToArray();
+        db.FormFields.AddRange(fields);
+        var request = new CreateFormAssigneeRequest
+        {
+            FormId = section.FormId,
+            FormFieldAssignees = fields.Select(field => new CreateFormFieldAssigneeRequest
+                { FormFieldId = field.Id, AssigneeId = analyst.Id }).ToList()
+        };
+        if (kind.HasValue)
+        {
+            var batch = new MaterialBatch { Id = Guid.NewGuid(), Status = BatchStatus.Sampled,
+                UoM = new UnitOfMeasure { Id = Guid.NewGuid(), Name = "Gram", Symbol = "g" },
+                Material = new Material { Id = Guid.NewGuid(), Kind = kind.Value, Name = "Material" } };
+            db.MaterialSamplings.Add(new MaterialSampling { Id = Guid.NewGuid(), MaterialBatch = batch, ChemicalArdId = Guid.NewGuid() });
+            request.MaterialBatchId = batch.Id;
+        }
+        else
+        {
+            var atr = new AnalyticalTestRequest { Id = Guid.NewGuid(), BatchManufacturingRecordId = Guid.NewGuid(),
+                ProductionActivityStepId = Guid.NewGuid(), Stage = TestStage.Bulk, Status = AnalyticalTestStatus.Acknowledged };
+            db.AnalyticalTestRequests.Add(atr);
+            request.BatchManufacturingRecordId = atr.BatchManufacturingRecordId;
+            request.ProductionActivityStepId = atr.ProductionActivityStepId;
+            request.Stage = atr.Stage;
+        }
+        await db.SaveChangesAsync();
+        Assert.True(await PermissionHolders.Query(db, [analystKey]).AnyAsync(user => user.Id == revoked.Id));
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync(link => link.UserId == revoked.Id));
+        await db.SaveChangesAsync();
+        var repo = new FormRepository(db, null!, null!, null!, null!);
+        foreach (var invalid in new Guid?[] { wrongKind.Id, disabled.Id, revoked.Id, supervisor.Id, null })
+        {
+            request.FormFieldAssignees[1].AssigneeId = invalid;
+            var denied = await repo.SubmitFormAssignee(request, supervisor.Id);
+            Assert.True(denied.IsFailure);
+            Assert.Equal("FormAssignee.Analyst", denied.Errors.First().Code);
+            Assert.Empty(await db.FormAssignees.ToListAsync());
+            Assert.False(await db.AnalyticalTestRequests.AnyAsync(row => row.Status == AnalyticalTestStatus.Assigned));
+            Assert.False(await db.MaterialBatches.AnyAsync(row => row.Status == BatchStatus.TestAssigned));
+        }
+        request.FormFieldAssignees[1].AssigneeId = analyst.Id;
+        Assert.True((await repo.SubmitFormAssignee(request, wrongKind.Id)).IsFailure);
+        Assert.True((await repo.SubmitFormAssignee(request, supervisor.Id)).IsSuccess);
+        Assert.Equal(2, await db.FormFieldAssignees.CountAsync(field => field.AssigneeId == analyst.Id));
     }
 }
