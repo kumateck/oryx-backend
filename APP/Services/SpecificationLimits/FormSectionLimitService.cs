@@ -1,5 +1,4 @@
 using System.Data;
-using System.Text.Json;
 using APP.Services.Authorization;
 using APP.Utils;
 using DOMAIN.Entities.Forms;
@@ -17,10 +16,6 @@ namespace APP.Services.SpecificationLimits;
 public sealed class FormSectionLimitService(ApplicationDbContext db)
 {
     public const string EditKey = PermissionKeys.CanEditTemplateLimits;
-    private const int MostLimits = 20;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
-    private sealed record Field(Guid Id, Guid SectionId, QuestionType Type, List<string> Options);
 
     public async Task<Result<FormLimitsDto>> Get(Guid formId)
     {
@@ -37,7 +32,7 @@ public sealed class FormSectionLimitService(ApplicationDbContext db)
             {
                 FormSectionId = item.FormSectionId, Revision = item.Number, Reason = item.Reason, SavedAt = item.SavedAt,
                 SavedBy = names.GetValueOrDefault(item.SavedById),
-                Limits = Read(item).Select(limit => new FormSectionLimitDto { Limit = limit, Text = AcceptanceRuleText.Describe(limit.Rule) }).ToList(),
+                Limits = LimitRules.Print(LimitRules.Read(item.LimitsJson)),
             }).ToList(),
         };
     }
@@ -57,10 +52,7 @@ public sealed class FormSectionLimitService(ApplicationDbContext db)
 
         var sections = await db.FormSections.AsNoTracking().Where(section => section.FormId == formId)
             .Select(section => new { section.Id, section.Name }).ToDictionaryAsync(section => section.Id, section => FormErrors.PlainName(section.Name));
-        var fields = (await db.FormFields.AsNoTracking().Where(field => field.FormSection.FormId == formId)
-                .Select(field => new { field.Id, field.FormSectionId, field.Question.Type, Options = field.Question.Options.Where(option => option.DeletedAt == null).Select(option => option.Name).ToList() })
-                .ToListAsync())
-            .ToDictionary(field => field.Id, field => new Field(field.Id, field.FormSectionId, field.Type, field.Options));
+        var fields = await LimitRules.Questions(db, [formId]);
         var latest = await Latest(formId);
 
         var added = new List<FormSectionLimitRevision>();
@@ -72,8 +64,8 @@ public sealed class FormSectionLimitService(ApplicationDbContext db)
             if ((current?.Number ?? 0) != section.Revision)
                 return Error.Conflict("TemplateLimit.Changed", $"Someone else changed the limits of {name}. Reload the template and make your change again.");
             var limits = section.Limits ?? [];
-            if (Problem(limits, section.FormSectionId, fields) is { } problem) return Error.Validation("TemplateLimit.Invalid", $"{name}: {problem}");
-            var json = JsonSerializer.Serialize(limits, Json);
+            if (LimitRules.Problem(limits, section.FormSectionId, fields) is { } problem) return Error.Validation("TemplateLimit.Invalid", $"{name}: {problem}");
+            var json = LimitRules.Write(limits);
             if (json == (current?.LimitsJson ?? "[]")) continue;
             added.Add(new FormSectionLimitRevision
             {
@@ -99,19 +91,22 @@ public sealed class FormSectionLimitService(ApplicationDbContext db)
         return Result.Success();
     }
 
-    /// <summary>Whether a saved limit in force checks this question.</summary>
+    /// <summary>Whether a limit in force, the template's or a specification's own, checks this question.</summary>
     public static async Task<bool> Checks(ApplicationDbContext db, Guid formSectionId, Guid formFieldId)
     {
         var latest = await db.FormSectionLimitRevisions.AsNoTracking().Where(item => item.FormSectionId == formSectionId)
             .OrderByDescending(item => item.Number).FirstOrDefaultAsync();
-        return latest is not null && Read(latest).Any(limit => limit.FormFieldId == formFieldId);
+        var own = await db.SpecificationLimitRevisions.AsNoTracking().Where(item => item.FormSectionId == formSectionId).ToListAsync();
+        return own.GroupBy(item => (item.MaterialSpecificationId, item.ProductSpecificationId)).Select(group => group.MaxBy(item => item.Number)!.LimitsJson)
+            .Append(latest?.LimitsJson ?? "[]").Any(json => LimitRules.Read(json).Any(limit => limit.FormFieldId == formFieldId));
     }
 
-    private static List<FormSectionLimit> Read(FormSectionLimitRevision revision) => JsonSerializer.Deserialize<List<FormSectionLimit>>(revision.LimitsJson, Json) ?? [];
+    private Task<Dictionary<Guid, FormSectionLimitRevision>> Latest(Guid formId) => Latest(db, [formId]);
 
-    private async Task<Dictionary<Guid, FormSectionLimitRevision>> Latest(Guid formId)
+    /// <summary>The limits in force of the templates' tests, by test.</summary>
+    internal static async Task<Dictionary<Guid, FormSectionLimitRevision>> Latest(ApplicationDbContext db, IReadOnlyCollection<Guid> formIds)
     {
-        var sections = await db.FormSections.AsNoTracking().Where(section => section.FormId == formId).Select(section => section.Id).ToListAsync();
+        var sections = await db.FormSections.AsNoTracking().Where(section => formIds.Contains(section.FormId)).Select(section => section.Id).ToListAsync();
         var rows = await db.FormSectionLimitRevisions.AsNoTracking().Where(item => sections.Contains(item.FormSectionId)).ToListAsync();
         return rows.GroupBy(item => item.FormSectionId).ToDictionary(group => group.Key, group => group.MaxBy(item => item.Number)!);
     }
@@ -121,41 +116,4 @@ public sealed class FormSectionLimitService(ApplicationDbContext db)
 
     private IQueryable<DOMAIN.Entities.ProductSpecifications.ProductSpecification> ProductSpecifications(Guid formId) =>
         db.ProductSpecifications.Where(spec => spec.FormId == formId || spec.MicrobialFormId == formId);
-
-    private static string? Problem(List<FormSectionLimit> limits, Guid sectionId, Dictionary<Guid, Field> fields)
-    {
-        if (limits.Count > MostLimits) return $"A test can have at most {MostLimits} limits.";
-        foreach (var limit in limits)
-        {
-            if (limit is null || limit.Rule is null) return "A limit has no rule.";
-            if (!fields.TryGetValue(limit.FormFieldId, out var field) || field.SectionId != sectionId) return "Choose the question of this test that the limit checks.";
-            if (!Enum.IsDefined(limit.AppliesTo) || limit.Source is { } source && !Enum.IsDefined(source)) return "Choose the source and stage from the list.";
-            var valid = AcceptanceRuleValidation.Validate(limit.Rule);
-            if (valid.IsFailure) return valid.Errors[0].Description;
-            if (!Judges(limit.Rule.Kind, field.Type)) return "This kind of limit cannot check the answer to the chosen question.";
-            if (limit.Rule.Kind == AcceptanceRuleKind.ExpectedAnswer && Unlisted(limit.Rule, field) is { } answer)
-                return $"\"{answer}\" is not one of the answers of the chosen question.";
-        }
-        return limits.GroupBy(limit => (limit.FormFieldId, limit.AppliesTo, limit.Rule.Kind)).Any(group => group.Count() > 1)
-            ? "Two limits of the same kind check the same question. Keep one." : null;
-    }
-
-    /// <summary>Whether the answer to this type of question can be read by the rule.</summary>
-    private static bool Judges(AcceptanceRuleKind rule, QuestionType type) => type switch
-    {
-        QuestionType.ShortAnswer or QuestionType.LongAnswer or QuestionType.Paragraph => true,
-        QuestionType.Formula or QuestionType.Table => rule is not (AcceptanceRuleKind.Presence or AcceptanceRuleKind.ExpectedAnswer),
-        QuestionType.CfuCalculation => rule is AcceptanceRuleKind.Maximum or AcceptanceRuleKind.MicrobialCount or AcceptanceRuleKind.Descriptive,
-        QuestionType.SingleChoice or QuestionType.Dropdown or QuestionType.Checkbox or QuestionType.GrowthObservation =>
-            rule is AcceptanceRuleKind.Presence or AcceptanceRuleKind.ExpectedAnswer or AcceptanceRuleKind.Descriptive,
-        _ => false,
-    };
-
-    // An approved answer nobody can choose would leave every result to a person.
-    private static string? Unlisted(AcceptanceRule rule, Field field)
-    {
-        if (field.Type is not (QuestionType.SingleChoice or QuestionType.Dropdown or QuestionType.Checkbox) || field.Options.Count == 0) return null;
-        var options = field.Options.Select(AcceptanceChecker.Plain).ToHashSet();
-        return rule.ExpectedAnswers.Concat(rule.FailingAnswers).FirstOrDefault(answer => !options.Contains(AcceptanceChecker.Plain(answer)));
-    }
 }

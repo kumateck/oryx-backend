@@ -111,6 +111,8 @@ public sealed class PendingCertificateService(
             // As when the certificate is generated, a microbial limit decides the result whatever the preparer chose.
             var microbialLimits = await Microbial.MicrobialLimitRuntime.Apply(db, response);
             if (microbialLimits.IsFailure) return microbialLimits.Errors[0];
+            var acceptance = await SpecificationLimits.CertificateAcceptance.Apply(db, response, actor, overrides, calculationClient);
+            if (acceptance.IsFailure) return acceptance.Errors[0];
             response.CertificateNotes = string.IsNullOrWhiteSpace(notes) ? null : notes;
             response.CoaReturnKind = null;
             response.CoaReturnReason = null;

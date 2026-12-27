@@ -1,3 +1,4 @@
+using APP.Services.SpecificationLimits;
 using APP.Extensions;
 using APP.IRepository;
 using APP.Services.Forms;
@@ -140,9 +141,10 @@ public class ProductSpecificationRepository(ApplicationDbContext context, IMappe
             .Where(ps => !ps.DeletedAt.HasValue)
             .FirstOrDefaultAsync(ps => ps.Id == id);
 
-        return productSpec is null
-            ? Error.NotFound("ProductSpecification.NotFound", "Product specification not found")
-            : mapper.Map<ProductSpecificationDto>(productSpec);
+        if (productSpec is null) return Error.NotFound("ProductSpecification.NotFound", "Product specification not found");
+        var detail = mapper.Map<ProductSpecificationDto>(productSpec);
+        detail.OwnLimits = await SpecificationLimitService.Texts(context, SpecificationLimitService.Subject.Product, id, productSpec.TestStage);
+        return detail;
     }
 
     public async Task<
