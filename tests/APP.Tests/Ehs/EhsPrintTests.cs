@@ -102,10 +102,10 @@ public sealed class EhsPrintTests
     [Fact]
     public async Task An_open_form_can_still_be_saved_after_a_print_and_a_closed_record_can_be_printed()
     {
-        var person = await ehs.Person([.. Everything, PermissionKeys.CanEditIncident, PermissionKeys.CanCreateEhsFinding]); var id = await ehs.Report(person, status: EhsReportStatus.InProgress); var type = await ehs.Choice(EhsListKind.FindingType, "Unsafe");
+        var person = await ehs.Person([.. Everything, PermissionKeys.CanEditIncident, PermissionKeys.CanCreateEhsFinding]); var id = await ehs.Report(person, status: EhsReportStatus.InProgress);
         var read = (await ehs.Views(person).Get(EhsReportKind.Incident, id, person)).Value;
         await Print("incident", id, person); Assert.Equal(read.Version, (await ehs.Views(person).Get(EhsReportKind.Incident, id, person)).Value.Version);
-        Assert.Equal("", Code(await ehs.Findings(person).Add(new() { ReportId = id, Title = "A", Description = "B", TypeId = type, Version = read.Version }, person)));
+        Assert.Equal("", Code(await ehs.Findings(person).Add(await ehs.Finding(id, read.Version), person)));
         foreach (var status in Enum.GetValues<EhsReportStatus>()) { await ehs.SetStatus(id, status); Assert.Equal("", Code(await Print("incident", id, person))); }
         await using var db = ehs.Db(); Assert.Equal((EhsReportStatus.Cancelled, read.Version + 1), ((await db.EhsReports.SingleAsync(item => item.Id == id)).Status, (await db.EhsReports.SingleAsync(item => item.Id == id)).Version));
     }

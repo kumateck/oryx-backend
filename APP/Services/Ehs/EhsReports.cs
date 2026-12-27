@@ -19,6 +19,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
 
     internal static string ReportKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanReportIncident : PermissionKeys.CanReportObservation;
     internal static string EditKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanEditIncident : PermissionKeys.CanEditObservation;
+    internal static string RecordKey(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanRecordIncident : PermissionKeys.CanRecordObservation;
 
     public Task<Result<Guid>> Report(EhsReportKind kind, ReportEhsRequest request, Guid actor) => EhsWork.Write<Guid>(db, "numbers", ReportKey(kind), actor, async _ =>
     {
@@ -27,6 +28,25 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         Fill(report, request);
         db.EhsReports.Add(report);
         Note(report, "Reported", null, null);
+        await EhsAlerts.Reported(db, report, actor);
+        await db.SaveChangesAsync();
+        return report.Id;
+    });
+
+    /// <summary>The EHS team records an incident or observation itself. It starts in progress, because nobody has to take it on first.</summary>
+    public Task<Result<Guid>> Record(EhsReportKind kind, RecordEhsReportRequest request, Guid actor) => EhsWork.Write<Guid>(db, "lists", RecordKey(kind), actor, async grants =>
+    {
+        // A team key covers the people below somebody and never the person themself, who could then not go on with it.
+        if (!grants.Contains(EhsAccess.AllKey(kind))) return EhsWork.Refused(EhsAccess.AllKey(kind));
+        if (await ForWhom(request.ReportedForId, request.ReportedForName, null) is { } unknown) return unknown;
+        if (request.TypeIds is not { Count: > 0 }) return Error.Validation("Ehs.Type", "Choose at least one type.");
+        if (kind == EhsReportKind.Incident && request.SeverityId is null) return Error.Validation("Ehs.Severity", "Choose the severity.");
+        var report = new EhsReport { Id = Guid.NewGuid(), Kind = kind, ReportedById = actor, Status = EhsReportStatus.InProgress, ReportedForId = request.ReportedForId, ReportedForName = request.ReportedForId is null ? Clean(request.ReportedForName) : null };
+        if (await Complete(report, request, true) is { } problem) return problem;
+        await EhsWork.Lock(db, "numbers");
+        report.Number = await NextNumber(kind);
+        db.EhsReports.Add(report);
+        Note(report, RecordedChange, null, null);
         await EhsAlerts.Reported(db, report, actor);
         await db.SaveChangesAsync();
         return report.Id;
@@ -54,14 +74,24 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     {
         if (report.Status != EhsReportStatus.Reported) return Fails(Error.Conflict("Ehs.Started", "Somebody already started on this report."));
         report.Status = EhsReportStatus.InProgress;
-        Note(report, "Started", null, null);
+        Note(report, StartedChange, null, null);
         return Fine;
     });
 
     public Task<Result<Guid>> Save(EhsReportKind kind, Guid id, SaveEhsReportRequest request, Guid actor) => Change(kind, id, EditKey(kind), request.Version, actor, async (report, _) =>
     {
         if (Closed(report) is { } closed) return closed;
-        if (await Basics(kind, request.Title, request.Details, request.HappenedAt, request.SiteId, request.ExactPlace, request.SomebodyHurt, report) is { } problem) return problem;
+        var before = await Values(report);
+        if (await Complete(report, request, false) is { } problem) return problem;
+        await Compare(report, before);
+        return null;
+    });
+
+    /// <summary>Checks what the EHS team filled in and puts it into the report. Nothing is changed when something is wrong.</summary>
+    private async Task<Error> Complete(EhsReport report, SaveEhsReportRequest request, bool added)
+    {
+        var (kind, id) = (report.Kind, report.Id);
+        if (await Basics(kind, request.Title, request.Details, request.HappenedAt, request.SiteId, request.ExactPlace, request.SomebodyHurt, added ? null : report) is { } problem) return problem;
         if (TooLong(request.RootCause, 4000) || TooLong(request.Notes, 4000)) return Error.Validation("Ehs.TooLong", "Keep the root cause and the notes to 4000 characters each.");
         if (!Enum.IsDefined(request.WorkRelated)) return Error.Validation("Ehs.WorkRelated", "Choose whether it is work related.");
         if (kind == EhsReportKind.Observation && (request.SeverityId is not null || request.WorkRelated != EhsWorkRelated.NotYetKnown))
@@ -70,6 +100,10 @@ public sealed partial class EhsReports(ApplicationDbContext db)
             return Error.Validation("Ehs.Department", "Choose a department from the list.");
         if (!request.SomebodyHurt && await db.EhsPeople.AnyAsync(item => item.ReportId == id && (item.Fatal || item.Outcome != EhsInjuryOutcome.NotClassified || item.Injuries.Count > 0)))
             return Error.Validation("Ehs.Hurt", "Injuries are recorded for this incident, so somebody was hurt.");
+        // The main site is never also another site, not even after the two were exchanged.
+        var sites = (request.OtherSiteIds ?? report.OtherSites.Select(item => item.SiteId)).Distinct().Where(site => site != request.SiteId).ToList();
+        var newSites = sites.Where(site => report.OtherSites.All(item => item.SiteId != site)).ToList();
+        if (await db.Sites.CountAsync(item => newSites.Contains(item.Id)) != newSites.Count) return Error.Validation("Ehs.Site", "Choose the other sites from the list.");
 
         // A choice must not be deleted while it is given to this report.
         await EhsWork.Lock(db, "lists");
@@ -78,7 +112,6 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         if (!await Chosen(typeKind, types, report.Types.Select(item => item.TypeId))) return Error.Validation("Ehs.Type", "Choose the types from the list.");
         if (request.SeverityId is { } severity && !await Chosen(EhsListKind.Severity, [severity], report.SeverityId is { } old ? [old] : [])) return Error.Validation("Ehs.Severity", "Choose a severity from the list.");
 
-        var before = await Values(report);
         Fill(report, request.Title, request.Details, request.HappenedAt, request.SiteId, request.ExactPlace, request.SomebodyHurt, request.StillDangerous);
         report.DepartmentId = request.DepartmentId;
         report.SeverityId = request.SeverityId;
@@ -89,9 +122,12 @@ public sealed partial class EhsReports(ApplicationDbContext db)
         db.EhsReportTypes.RemoveRange(removed);
         report.Types.RemoveAll(removed.Contains);
         db.EhsReportTypes.AddRange(types.Where(type => report.Types.All(item => item.TypeId != type)).ToList().Select(type => new EhsReportType { Id = Guid.NewGuid(), ReportId = id, TypeId = type }));
-        await Compare(report, before, types);
+        var gone = report.OtherSites.Where(item => !sites.Contains(item.SiteId)).ToList();
+        db.EhsReportSites.RemoveRange(gone);
+        report.OtherSites.RemoveAll(gone.Contains);
+        db.EhsReportSites.AddRange(newSites.Select(site => new EhsReportSite { Id = Guid.NewGuid(), ReportId = id, SiteId = site }));
         return null;
-    });
+    }
 
     /// <summary>An observation in which somebody was hurt is an incident. It gets an incident number; the old one stays in its history.</summary>
     public Task<Result<Guid>> MakeIncident(Guid id, int version, Guid actor) => Change(EhsReportKind.Observation, id, PermissionKeys.CanEditObservation, version, actor, async (report, access) =>
@@ -117,6 +153,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     });
 
     private const string NumberChange = "Number";
+    internal const string StartedChange = "Started", RecordedChange = "Recorded";
     private static readonly Task<Error> Fine = Task.FromResult<Error>(null);
     private static Task<Error> Fails(Error error) => Task.FromResult(error);
 
@@ -124,7 +161,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     private Task<Result<Guid>> Change(EhsReportKind kind, Guid id, string key, int version, Guid actor, Func<EhsReport, EhsAccess, Task<Error>> change) => EhsWork.Write<Guid>(db, id.ToString(), key, actor, async grants =>
     {
         var access = new EhsAccess(db, actor, grants);
-        var report = await db.EhsReports.Include(item => item.Types).FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
+        var report = await db.EhsReports.Include(item => item.Types).Include(item => item.OtherSites).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id && item.Kind == kind);
         if (report is null || !await access.SeesAllOf(report)) return NoReport;
         if (report.Version != version) return EhsWork.Changed;
         return await change(report, access) is { } problem ? problem : await Saved(report);
@@ -151,8 +188,13 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     private async Task<Error> Problem(EhsReportKind kind, ReportEhsRequest request, EhsReport report)
     {
         if (await Basics(kind, request.Title, request.Details, request.HappenedAt, request.SiteId, request.ExactPlace, request.SomebodyHurt, report) is { } problem) return problem;
-        if (TooLong(request.ReportedForName, 200)) return Error.Validation("Ehs.ReportedFor", "Keep the name to 200 characters or fewer.");
-        return request.ReportedForId is { } person && person != report?.ReportedForId && !await WorksHere(person) ? Error.Validation("Ehs.ReportedFor", "Choose a colleague from the list, or type the name.") : null;
+        return await ForWhom(request.ReportedForId, request.ReportedForName, report);
+    }
+
+    private async Task<Error> ForWhom(Guid? employee, string name, EhsReport report)
+    {
+        if (TooLong(name, 200)) return Error.Validation("Ehs.ReportedFor", "Keep the name to 200 characters or fewer.");
+        return employee is { } person && person != report?.ReportedForId && !await WorksHere(person) ? Error.Validation("Ehs.ReportedFor", "Choose a colleague from the list, or type the name.") : null;
     }
 
     private async Task<Error> Basics(EhsReportKind kind, string title, string details, DateTime happenedAt, Guid siteId, string exactPlace, bool hurt, EhsReport report)
@@ -199,7 +241,7 @@ public sealed partial class EhsReports(ApplicationDbContext db)
     private async Task<List<(string Field, string Value)>> Values(EhsReport report, List<Guid> types = null) =>
     [
         ("Title", report.Title), ("Details", report.Details), (HappenedField, report.HappenedAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)),
-        ("Site", await db.Sites.IgnoreQueryFilters().Where(item => item.Id == report.SiteId).Select(item => item.Name).FirstOrDefaultAsync()), ("Exact place", report.ExactPlace),
+        ("Site", await db.Sites.IgnoreQueryFilters().Where(item => item.Id == report.SiteId).Select(item => item.Name).FirstOrDefaultAsync()), ("Other sites", await SiteNames(report.OtherSites.Select(item => item.SiteId).ToList())), ("Exact place", report.ExactPlace),
         ("Department", report.DepartmentId is null ? null : await db.Departments.IgnoreQueryFilters().Where(item => item.Id == report.DepartmentId).Select(item => item.Name).FirstOrDefaultAsync()),
         ("Reported for", report.ReportedForId is null ? report.ReportedForName : await NameOf(report.ReportedForId.Value)),
         ("Somebody hurt", YesNo(report.SomebodyHurt)), ("Still dangerous", YesNo(report.StillDangerous)),
@@ -218,6 +260,9 @@ public sealed partial class EhsReports(ApplicationDbContext db)
 
     private void Note(EhsReport report, string change, string was, string now, Guid? part = null, bool hidden = false, string reason = null) =>
         db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = report.Id, PartId = part, Change = change, OldValue = was, NewValue = now, Private = hidden, Reason = reason });
+
+    private async Task<string> SiteNames(List<Guid> ids) => ids.Count == 0 ? null
+        : string.Join(", ", await db.Sites.IgnoreQueryFilters().Where(item => ids.Contains(item.Id)).OrderBy(item => item.Name).Select(item => item.Name).ToListAsync());
 
     private Task<string> Names(List<Guid> ids) => Names(db, ids);
 

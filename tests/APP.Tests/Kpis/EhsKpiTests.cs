@@ -88,6 +88,23 @@ public abstract class EhsKpiRules
         Assert.Equal(12.5m, ByCode(await Ask(site, 3))["RecordableRate"].Value);
     }
 
+    protected async Task An_incident_at_several_sites_counts_once_at_its_main_site()
+    {
+        var person = await Ehs.Person(PermissionKeys.CanRecordEhsHours); var site = await Ehs.Site(); var other = await Ehs.Site();
+        await Hours(person, site, 5, EhsWorkers.Employees, 100_000); await Hours(person, other, 5, EhsWorkers.Employees, 100_000);
+        var before = ByCode(await Ask(null));
+        await Hurt(person, site, item => item.Outcome = EhsInjuryOutcome.MedicalTreatment);
+        await using (var db = Ehs.Db())
+        {
+            db.EhsReportSites.Add(new() { Id = Guid.NewGuid(), SiteId = other, ReportId = (await db.EhsReports.SingleAsync(item => item.SiteId == site)).Id });
+            await db.SaveChangesAsync();
+        }
+        var (main, second, all) = (ByCode(await Ask(site)), ByCode(await Ask(other)), ByCode(await Ask(null)));
+        Assert.Equal((1m, 10m, 1m), (main["RecordableInjuries"].Value, main["RecordableRate"].Value, main["Incidents"].Value));
+        Assert.Equal((0m, 0m, 0m), (second["RecordableInjuries"].Value, second["RecordableRate"].Value, second["Incidents"].Value));
+        Assert.Equal((before["RecordableInjuries"].Value + 1, before["Incidents"].Value + 1), (all["RecordableInjuries"].Value, all["Incidents"].Value));
+    }
+
     protected async Task The_rate_base_is_a_rule_of_the_company()
     {
         var person = await Ehs.Person(PermissionKeys.CanEditEhsRules, PermissionKeys.CanRecordEhsHours); var site = await Ehs.Site();
@@ -221,6 +238,7 @@ public class EhsKpiTests : EhsKpiRules
 
     [Fact] public Task Injuries() => Injury_rates_count_only_what_the_standards_count();
     [Fact] public Task Base() => The_rate_base_is_a_rule_of_the_company();
+    [Fact] public Task Sites() => An_incident_at_several_sites_counts_once_at_its_main_site();
     [Fact] public Task Missing_hours() => Hours_are_recorded_corrected_and_checked();
     [Fact] public Task Outcomes() => The_outcome_of_an_injury_is_kept_private_and_must_make_sense();
     [Fact] public Task Prevention() => Prevention_and_compliance_are_counted();
@@ -233,6 +251,7 @@ public class EhsKpiPostgresTests : EhsKpiRules, IClassFixture<EhsDatabase>
 
     [EhsPostgresFact] public Task Injuries() => Injury_rates_count_only_what_the_standards_count();
     [EhsPostgresFact] public Task Base() => The_rate_base_is_a_rule_of_the_company();
+    [EhsPostgresFact] public Task Sites() => An_incident_at_several_sites_counts_once_at_its_main_site();
     [EhsPostgresFact] public Task Missing_hours() => Hours_are_recorded_corrected_and_checked();
     [EhsPostgresFact] public Task Outcomes() => The_outcome_of_an_injury_is_kept_private_and_must_make_sense();
     [EhsPostgresFact] public Task Prevention() => Prevention_and_compliance_are_counted();

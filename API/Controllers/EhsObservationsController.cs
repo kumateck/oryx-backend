@@ -27,6 +27,15 @@ public class EhsObservationsController(EhsReports reports, EhsReportViews views)
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> ReportEhsObservation([FromBody] ReportEhsRequest request) => Answer(await reports.Report(EhsReportKind.Observation, request, Actor));
 
+    /// <summary>Records an observation in full. It starts in progress. Needs sight of every observation as well.</summary>
+    [HttpPost("record")]
+    [Authorize(PermissionKeys.CanRecordObservation)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecordEhsObservation([FromBody] RecordEhsReportRequest request) => Answer(await reports.Record(EhsReportKind.Observation, request, Actor));
+
     /// <summary>Corrects your own report, until the EHS team starts on it.</summary>
     [HttpPut("{id:guid}/own-report")]
     [Authorize(PermissionKeys.CanReportObservation)]

@@ -120,6 +120,7 @@ public sealed class EhsSetup(ApplicationDbContext db)
     [
         .. await db.EhsReportTypes.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),
         .. await db.EhsReports.IgnoreQueryFilters().Where(row => row.SeverityId != null && ids.Contains(row.SeverityId.Value)).Select(row => row.SeverityId.Value).Distinct().ToListAsync(),
+        .. await db.EhsIncidentCosts.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),
         .. await db.EhsPersonInjuries.IgnoreQueryFilters().Where(row => ids.Contains(row.InjuryTypeId)).Select(row => row.InjuryTypeId).Distinct().ToListAsync(),
         .. await db.EhsFindings.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),
         .. await db.EhsRegulationTypes.IgnoreQueryFilters().Where(row => ids.Contains(row.TypeId)).Select(row => row.TypeId).Distinct().ToListAsync(),

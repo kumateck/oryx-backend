@@ -27,6 +27,15 @@ public class EhsIncidentsController(EhsReports reports, EhsReportViews views) : 
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IResult> ReportEhsIncident([FromBody] ReportEhsRequest request) => Answer(await reports.Report(EhsReportKind.Incident, request, Actor));
 
+    /// <summary>Records an incident in full: what happened, when and where. It starts in progress. People, findings, costs and files are added to it afterwards.</summary>
+    [HttpPost("record")]
+    [Authorize(PermissionKeys.CanRecordIncident)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Guid))]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RecordEhsIncident([FromBody] RecordEhsReportRequest request) => Answer(await reports.Record(EhsReportKind.Incident, request, Actor));
+
     /// <summary>Corrects your own report, until the EHS team starts on it.</summary>
     [HttpPut("{id:guid}/own-report")]
     [Authorize(PermissionKeys.CanReportIncident)]
@@ -101,6 +110,43 @@ public class EhsIncidentsController(EhsReports reports, EhsReportViews views) : 
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IResult> RemoveEhsInvolvedPerson(Guid id, Guid personId, [FromQuery] int version) => Done(await reports.RemoveInvolved(id, personId, version, Actor));
+
+    /// <summary>What an incident cost, with a total for each currency.</summary>
+    [HttpGet("{id:guid}/costs")]
+    [Authorize(PermissionKeys.CanViewIncidentCosts)]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(EhsIncidentCostsDto))]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IResult> GetEhsIncidentCosts(Guid id) => Answer(await views.Costs(id, Actor));
+
+    /// <summary>Adds a cost. The server works out the total.</summary>
+    [HttpPost("{id:guid}/costs")]
+    [Authorize(PermissionKeys.CanCreateIncidentCost)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> AddEhsIncidentCost(Guid id, [FromBody] SaveEhsIncidentCostRequest request) => Done(await reports.AddCost(id, request, Actor));
+
+    /// <summary>Changes a cost.</summary>
+    [HttpPut("{id:guid}/costs/{costId:guid}")]
+    [Authorize(PermissionKeys.CanEditIncidentCost)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> UpdateEhsIncidentCost(Guid id, Guid costId, [FromBody] SaveEhsIncidentCostRequest request) => Done(await reports.SaveCost(id, costId, request, Actor));
+
+    /// <summary>Removes a cost. The history keeps it.</summary>
+    [HttpDelete("{id:guid}/costs/{costId:guid}")]
+    [Authorize(PermissionKeys.CanDeleteIncidentCost)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IResult> RemoveEhsIncidentCost(Guid id, Guid costId, [FromQuery] int version) => Done(await reports.RemoveCost(id, costId, version, Actor));
 
     /// <summary>Adds a witness.</summary>
     [HttpPost("{id:guid}/witnesses")]

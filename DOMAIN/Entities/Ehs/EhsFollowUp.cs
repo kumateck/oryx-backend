@@ -115,4 +115,6 @@ public class EhsHistory : BaseEntity
     [StringLength(1000)] public string Reason { get; set; }
     /// <summary>The line names somebody or an injury, so it needs the injury details permission.</summary>
     public bool Private { get; set; }
+    /// <summary>The line is about a cost, so it needs the permission to view incident costs.</summary>
+    public bool AboutCosts { get; set; }
 }
