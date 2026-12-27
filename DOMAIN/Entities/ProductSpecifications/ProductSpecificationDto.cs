@@ -32,5 +32,7 @@ public class ProductSpecificationDto : BaseDto
     public ProductDto Product { get; set; }
     public ResponseDto Response { get; set; }
     public List<FormSectionDto> FormSections { get; set; } = [];
+    /// <summary>The limits this specification sets for itself, printed for the tests they replace the template's wording of. Filled when one specification is read.</summary>
+    public List<OwnLimitTextDto> OwnLimits { get; set; } = [];
     public bool IsVerified { get; set; }
 }

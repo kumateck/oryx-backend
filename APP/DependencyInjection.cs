@@ -220,6 +220,7 @@ public static class DependencyInjection
         services.AddScoped<APP.Services.Forms.ProductAssayReportingService>();
         services.AddScoped<APP.Services.Forms.Microbial.SpecificationMicrobialLimitService>();
         services.AddScoped<APP.Services.SpecificationLimits.FormSectionLimitService>();
+        services.AddScoped<APP.Services.SpecificationLimits.SpecificationLimitService>();
         services.AddScoped<APP.Services.Forms.CoaReporting.SpecificationCoaReportingService>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IDesignationRepository, DesignationRepository>();

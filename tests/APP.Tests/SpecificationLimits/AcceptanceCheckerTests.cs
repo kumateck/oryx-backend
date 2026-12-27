@@ -1,7 +1,7 @@
 using APP.Services.SpecificationLimits;
 using DOMAIN.Entities.Forms;
 using Xunit;
-using static APP.Services.SpecificationLimits.AcceptanceVerdict;
+using static DOMAIN.Entities.Forms.AcceptanceVerdict;
 
 namespace APP.Tests.SpecificationLimits;
 

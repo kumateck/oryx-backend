@@ -1,3 +1,5 @@
+using DOMAIN.Entities.Forms;
+
 #nullable enable
 namespace APP.Services.SpecificationLimits;
 
@@ -8,18 +10,6 @@ namespace APP.Services.SpecificationLimits;
 public sealed record RecordedResult(IReadOnlyList<string?> Readings, bool? AnalystComplies = null, string? DecidedBy = null)
 {
     public static RecordedResult Of(params string?[] readings) => new(readings);
-}
-
-public enum AcceptanceVerdict
-{
-    Complies = 0,
-    DoesNotComply = 1,
-    /// <summary>The result cannot be judged safely, so a person decides. Never a pass.</summary>
-    NeedsReview = 2,
-    /// <summary>A result is still missing.</summary>
-    Pending = 3,
-    /// <summary>Reported for information; not judged.</summary>
-    Informational = 4,
 }
 
 /// <param name="LimitText">The limit as printed.</param>
