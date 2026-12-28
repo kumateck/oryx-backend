@@ -1,3 +1,5 @@
+using APP.Services.Authorization;
+using APP.Utils;
 using APP.IRepository;
 using AutoMapper;
 using DOMAIN.Entities.Checklists;
@@ -25,7 +27,7 @@ public class MaterialSamplingRepository(ApplicationDbContext context, IMapper ma
             return Error.Validation("GRN.Invalid", "Invalid GRN");
         }
 
-        var batch = await context.MaterialBatches.FirstOrDefaultAsync(b =>
+        var batch = await context.MaterialBatches.Include(b => b.Material).Include(b => b.UoM).FirstOrDefaultAsync(b =>
             b.Id == materialSamplingRequest.MaterialBatchId
         );
         if (batch is null)
@@ -38,11 +40,26 @@ public class MaterialSamplingRepository(ApplicationDbContext context, IMapper ma
         request.MicrobialArdId = selection.Value.MicrobialArdId;
         request.MicrobialRequired = selection.Value.MicrobialRequired;
 
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        if (materialSamplingRequest.SampleMeasurement != null)
+        {
+            var sample = SampleMeasurements.Normalize(materialSamplingRequest.SampleMeasurement, batch.UoM?.Symbol);
+            if (sample.IsFailure) return sample.Errors;
+            if (sample.Value.Quantity > batch.TotalQuantity)
+                return Error.Validation("SampleQuantity", "The sample exceeds the quantity received.");
+            request.SampleQuantity = sample.Value.Quantity;
+            request.SampleAsTaken = sample.Value.AsTaken;
+        }
+        var permission = batch.Material.Kind == DOMAIN.Entities.Materials.MaterialKind.Raw
+            ? PermissionKeys.CanTakeRawMaterialSample : PermissionKeys.CanTakePackagingMaterialSample;
+        if (!(await CurrentPermissionSet.Load(context, context.CurrentActorId ?? Guid.Empty)).Contains(permission))
+            return Error.Forbidden("MaterialSample.Permission", "Your current permissions do not allow taking this sample.");
         await context.MaterialSamplings.AddAsync(request);
         batch.Status = BatchStatus.Sampled;
-        batch.SampledQuantity += materialSamplingRequest.SampleQuantity;
+        batch.SampledQuantity += request.SampleQuantity;
         context.MaterialBatches.Update(batch);
         await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
 
         return request.Id;
     }
@@ -115,7 +132,7 @@ public class MaterialSamplingRepository(ApplicationDbContext context, IMapper ma
         if (grn is null)
             return Error.Validation("GRN.Invalid", "Invalid GRN");
 
-        var batch = await context.MaterialBatches.FirstOrDefaultAsync(b =>
+        var batch = await context.MaterialBatches.Include(b => b.Material).Include(b => b.UoM).FirstOrDefaultAsync(b =>
             b.Id == request.MaterialBatchId
         );
         if (batch is null)

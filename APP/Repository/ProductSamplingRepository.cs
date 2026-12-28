@@ -1,3 +1,5 @@
+using APP.Services.Authorization;
+using APP.Utils;
 using APP.IRepository;
 using AutoMapper;
 using DOMAIN.Entities.ProductsSampling;
@@ -30,12 +32,24 @@ public class ProductSamplingRepository(ApplicationDbContext context, IMapper map
         var bmr = await context.BatchManufacturingRecords.FirstOrDefaultAsync(b => b.Id == analyticalTestRequest.BatchManufacturingRecordId);
         if (bmr == null) return Error.Validation("BatchManufacturingRecord", "BatchManufacturingRecord not found");
 
-        bmr.SampledQuantity += productSampling.SampleQuantity;
-        context.BatchManufacturingRecords.Update(bmr);
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
         var request = mapper.Map<ProductSampling>(productSampling);
+        if (productSampling.SampleMeasurement != null)
+        {
+            var sample = await SampleMeasurements.ForProduct(context, analyticalTestRequest.ProductionScheduleProductId,
+                productSampling.SampleMeasurement);
+            if (sample.IsFailure) return sample.Errors;
+            request.SampleQuantity = sample.Value.Quantity;
+            request.SampleAsTaken = sample.Value.AsTaken;
+        }
+        if (!(await CurrentPermissionSet.Load(context, context.CurrentActorId ?? Guid.Empty)).Contains(PermissionKeys.CanTakeSamples))
+            return Error.Forbidden("ProductSample.Permission", "Your current permissions do not allow taking samples.");
+        bmr.SampledQuantity += request.SampleQuantity;
+        context.BatchManufacturingRecords.Update(bmr);
 
         await context.ProductSamplings.AddAsync(request);
         await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
 
         return request.Id;
     }

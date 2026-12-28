@@ -3705,8 +3705,10 @@ public partial class ProductionScheduleRepository(
         var unit = batch?.Product?.BaseUoM?.Symbol?.Trim().ToLowerInvariant();
         if (category is null && unit is "ml" or "l") category = "syrup";
         if (category is null) return Error.Validation("FinalPacking.Category", "Configure a supported packing category to verify the yield.");
+        var measured = request.ReceivedWeight != null || request.AverageFillWeight != null;
         if (category == "syrup")
         {
+            if (measured) return Error.Validation("FinalPacking.SyrupWeight", "Syrup uses the configured volume and yield.");
             var product = batch.Product;
             var expected = batch.ProductPacking?.ExpectedYield ?? 0;
             if (unit is not ("ml" or "l") || product.FullBatchSize <= 0 || product.BaseQuantity <= 0 || expected <= 0)
@@ -3716,14 +3718,30 @@ public partial class ProductionScheduleRepository(
             request.BatchSize = product.FullBatchSize / 1_000m;
             return new FinalPackingYield(expected, request.BatchSize, product.BaseQuantity);
         }
-        if (request.AverageVolumeFilledPerBottle <= 0)
+        if (measured && (request.ReceivedWeight == null || request.AverageFillWeight == null))
+            return Error.Validation("FinalPacking.Measurements", "Provide both weights with their units.");
+        var received = request.ReceivedWeight ?? new MeasuredQuantity(request.TotalWeightReceived, "kg");
+        var average = request.AverageFillWeight ?? new MeasuredQuantity(request.AverageVolumeFilledPerBottle, "mg");
+        if (average.Value <= 0)
             return Error.Validation("FinalPacking.AverageFill", "The average fill must be greater than zero.");
-        if (request.TotalWeightReceived <= 0)
+        if (received.Value <= 0)
             return Error.Validation("FinalPacking.ReceivedWeight", "The received weight must be greater than zero.");
         try
         {
-            var bulk = UomConverter.Convert(request.TotalWeightReceived, "kg", "mg").GetValueOrDefault();
-            var expected = decimal.Truncate(bulk / request.AverageVolumeFilledPerBottle);
+            // Legacy requests may predate the product's base unit. Explicit entries require a configured mass unit.
+            var baseUnit = measured ? unit : "mg";
+            if (baseUnit is not ("mg" or "g" or "kg"))
+                return Error.Validation("FinalPacking.BaseUnit", "Configure a mass unit on the product before recording weights.");
+            var bulk = UomConverter.Convert(received.Value, received.Unit, baseUnit);
+            var fill = UomConverter.Convert(average.Value, average.Unit, baseUnit);
+            if (bulk is not > 0 || fill is not > 0)
+                return Error.Validation("FinalPacking.WeightUnit", "Choose mg, g or kg for both weights.");
+            var expected = decimal.Truncate(bulk.Value / fill.Value);
+            // Records, reports and previous deviation comparisons always use kg received and mg per unit.
+            request.TotalWeightReceived = UomConverter.Convert(bulk.Value, baseUnit, "kg").Value;
+            request.AverageVolumeFilledPerBottle = UomConverter.Convert(fill.Value, baseUnit, "mg").Value;
+            if (request.TotalWeightReceived <= 0 || request.AverageVolumeFilledPerBottle <= 0)
+                return Error.Validation("FinalPacking.Precision", "The weights are too small to record.");
             return expected > 0 ? new FinalPackingYield(expected) : Error.Validation("FinalPacking.ExpectedYield", "The measurements must produce a positive expected yield.");
         }
         catch (OverflowException)

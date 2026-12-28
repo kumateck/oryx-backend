@@ -1,3 +1,4 @@
+using DOMAIN.Entities.AnalyticalTestRequests;
 using APP.Utils;
 using APP.Services.Approvals;
 using DOMAIN.Entities.Approvals;
@@ -101,6 +102,63 @@ public class ProductionActivityBoardTests
         });
         Assert.True(result.IsSuccess);
         Assert.Equal(240_000m, Assert.Single(await fixture.Context.FinalPackings.ToListAsync()).ExpectedYield);
+    }
+
+    [Theory]
+    [InlineData("mg", 210, "kg", 30, "g")]
+    [InlineData("g", 210000000, "mg", 30000, "mg")]
+    [InlineData("kg", 210000, "g", 30, "g")]
+    public async Task Selected_weights_use_product_units_and_preserve_report_units_on_create_and_update(
+        string productUnit, int received, string receivedUnit, int average, string averageUnit)
+    {
+        await using var fixture = await Fixture.Create();
+        var request = fixture.TubeWeights(productUnit);
+        request.ReceivedWeight = new(received, receivedUnit);
+        request.AverageFillWeight = new(average, averageUnit);
+        request.TotalWeightReceived = 1;
+        request.AverageVolumeFilledPerBottle = 1;
+        var denied = fixture.Grant(fixture.Tablet.DepartmentId.Value, PermissionKeys.CanViewPackingDeviationStatus);
+        await fixture.Context.SaveChangesAsync();
+
+        var refused = await fixture.Repository.CreateFinalPacking(request, denied);
+        Assert.Equal("PackingDeviation.Access", refused.Error.Code);
+        Assert.Empty(fixture.Context.FinalPackings);
+        var created = await fixture.Repository.CreateFinalPacking(request);
+        Assert.True(created.IsSuccess);
+        var stored = Assert.Single(fixture.Context.FinalPackings);
+        Assert.Equal(7000m, stored.ExpectedYield);
+        Assert.Equal(210m, stored.TotalWeightReceived);
+        Assert.Equal(30000m, stored.AverageVolumeFilledPerBottle);
+        Assert.Equal(0m, stored.TotalGainOrLoss);
+
+        request.AverageFillWeight = new(30.5m, "g");
+        request.YieldTotalQuantityPacked = 6885;
+        Assert.True((await fixture.Repository.UpdateFinalPacking(request, created.Value)).IsSuccess);
+        Assert.Equal(6885m, stored.ExpectedYield);
+        Assert.Equal(30500m, stored.AverageVolumeFilledPerBottle);
+        request.AverageFillWeight = new(30m, "ml");
+        Assert.True((await fixture.Repository.UpdateFinalPacking(request, created.Value)).IsFailure);
+        Assert.Equal(30500m, stored.AverageVolumeFilledPerBottle);
+    }
+
+    [Theory]
+    [InlineData("mg", "L", "g")]
+    [InlineData("mg", "kg", "piece")]
+    [InlineData("mg", "kg", "")]
+    [InlineData("mg", "kg", null)]
+    [InlineData("ml", "kg", "g")]
+    public async Task Invalid_selected_weights_cannot_fall_back_to_legacy_values(string productUnit, string receivedUnit, string averageUnit)
+    {
+        await using var fixture = await Fixture.Create();
+        var request = fixture.TubeWeights(productUnit);
+        request.ReceivedWeight = new(210, receivedUnit);
+        request.AverageFillWeight = averageUnit == null ? null : new(30, averageUnit);
+        request.TotalWeightReceived = 210;
+        request.AverageVolumeFilledPerBottle = 30000;
+        await fixture.Context.SaveChangesAsync();
+        var refused = await fixture.Repository.CreateFinalPacking(request);
+        Assert.True(refused.IsFailure);
+        Assert.Empty(fixture.Context.FinalPackings);
     }
 
     [Fact]
@@ -595,6 +653,37 @@ public class ProductionActivityBoardTests
         Assert.DoesNotContain("ProductionActivityLogs", sql);
     }
 
+    [Theory]
+    [InlineData(TestStage.Finished, 10, "tubes", true)]
+    [InlineData(TestStage.Finished, 30, "g", true)]
+    [InlineData(TestStage.Bulk, 30, "g", true)]
+    [InlineData(TestStage.Bulk, 10, "tubes", false)]
+    [InlineData(TestStage.Finished, 30, "ml", false)]
+    [InlineData(TestStage.Finished, 30, "bottles", false)]
+    public async Task Sample_uses_product_units_and_requires_the_sampling_grant(TestStage stage, int amount, string unit, bool valid)
+    {
+        await using var fixture = await Fixture.Create();
+        var batch = fixture.TubeWeights("mg");
+        var actor = fixture.Grant(fixture.Tablet.DepartmentId.Value, PermissionKeys.CanTakeSamples);
+        var atr = new AnalyticalTestRequest { Id = Guid.NewGuid(), ProductionScheduleProductId = batch.ProductionScheduleProductId,
+            Stage = stage, Status = AnalyticalTestStatus.New };
+        fixture.Context.Add(atr);
+        await fixture.Context.SaveChangesAsync();
+        var repository = new AnalyticalTestRequestRepository(fixture.Context, null!, null!);
+        var input = new UpdateAnalyticalTestRequest { Status = AnalyticalTestStatus.Sampled, NumberOfContainers = 2,
+            SampleMeasurement = new(amount, unit), SampledQuantity = "ignore this text" };
+        var denied = await repository.UpdateAnalyticalTestRequest(atr.Id, input, fixture.Operator);
+        Assert.True(denied.IsFailure);
+        if (valid) Assert.Equal("ATR.SamplePermission", denied.Errors.Single().Code);
+        Assert.Equal(AnalyticalTestStatus.New, atr.Status);
+        var result = await repository.UpdateAnalyticalTestRequest(atr.Id, input, actor);
+        Assert.Equal(valid, result.IsSuccess);
+        if (!valid) return;
+        Assert.Equal($"{amount} {unit}", atr.SampledQuantity);
+        Assert.Equal(2, atr.NumberOfContainers);
+        Assert.True((await repository.UpdateAnalyticalTestRequest(atr.Id, input, actor)).IsFailure);
+    }
+
     private sealed record BoardUser(Guid Department, string DepartmentType, Guid? UserId = null) : ICurrentUserService
     {
         public Guid? DepartmentId => Department;
@@ -720,6 +809,21 @@ public class ProductionActivityBoardTests
                 Context.Add(new PermissionType { Id = Guid.NewGuid(), RoleClaimId = claim.Id, Key = key, Type = "Access" });
             }
             return user;
+        }
+
+        public CreateFinalPacking TubeWeights(string symbol)
+        {
+            var unit = new UnitOfMeasure { Id = Guid.NewGuid(), Name = symbol, Symbol = symbol };
+            Context.Add(unit);
+            Tablet.BaseUoM = unit;
+            Tablet.BaseUomId = unit.Id;
+            var run = Run("tube-yield", Tablet, Secondary);
+            Packing(run, "tube");
+            return new CreateFinalPacking
+            {
+                ProductionScheduleProductId = run.ProductionScheduleProductId, ProductPackingId = run.ProductionScheduleProduct.ProductPackingId,
+                ProductionActivityStepId = run.Steps[0].Id, YieldTotalQuantityPacked = 7000
+            };
         }
 
         public void Packing(ProductionActivity run, string category)

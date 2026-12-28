@@ -45,12 +45,16 @@ public class AnalyticalTestRequestRepository(
         var selection = await QualityAnalysisSnapshot.ForProductAsync(
             context, productId, request.Stage);
         if (selection.IsFailure) return selection.Errors;
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        var validation = await ValidateMeasurements(request, PermissionKeys.CanUpdateProductionStep);
+        if (validation.IsFailure) return validation.Errors;
         var test = mapper.Map<AnalyticalTestRequest>(request);
         test.ChemicalArdId = selection.Value.ChemicalArdId;
         test.MicrobialArdId = selection.Value.MicrobialArdId;
         test.MicrobialRequired = selection.Value.MicrobialRequired;
         await context.AddAsync(test);
         await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
         return test.Id;
     }
 
@@ -68,7 +72,9 @@ public class AnalyticalTestRequestRepository(
             .AnalyticalTestRequests.AsSplitQuery()
             .IgnoreQueryFilters()
             .Include(p => p.ProductionScheduleProduct)
-                .ThenInclude(s => s.Product)
+                .ThenInclude(s => s.Product).ThenInclude(p => p.BaseUoM)
+            .Include(p => p.ProductionScheduleProduct)
+                .ThenInclude(s => s.ProductPacking).ThenInclude(p => p.BasePackingUoM)
             .Include(p => p.ProductionScheduleProduct)
                 .ThenInclude(s => s.ProductionSchedule)
             .Include(s => s.ProductionActivityStep)
@@ -174,12 +180,11 @@ public class AnalyticalTestRequestRepository(
             .AnalyticalTestRequests.AsSplitQuery()
             .IgnoreQueryFilters()
             .Include(p => p.ProductionScheduleProduct)
-                .ThenInclude(s => s.Product)
+                .ThenInclude(s => s.Product).ThenInclude(p => p.BaseUoM)
+            .Include(p => p.ProductionScheduleProduct)
+                .ThenInclude(s => s.ProductPacking).ThenInclude(p => p.BasePackingUoM)
             .Include(p => p.ProductionScheduleProduct)
                 .ThenInclude(s => s.ProductionSchedule)
-            // The request form and certificate show the product's pack style.
-            .Include(p => p.ProductionScheduleProduct)
-                .ThenInclude(s => s.ProductPacking)
             .Include(s => s.ProductionActivityStep)
             .Include(s => s.BatchManufacturingRecord)
             .Include(s => s.CreatedBy)
@@ -212,9 +217,13 @@ public class AnalyticalTestRequestRepository(
             return Error.NotFound("ATR.NotFound", "Analytical test request not found");
         }
 
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        var validation = await ValidateMeasurements(request, PermissionKeys.CanEditAnalyticalTestRequest);
+        if (validation.IsFailure) return validation;
         mapper.Map(request, test);
         context.AnalyticalTestRequests.Update(test);
         await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
 
         return Result.Success();
     }
@@ -225,6 +234,8 @@ public class AnalyticalTestRequestRepository(
         Guid userId
     )
     {
+        if (request.Status == AnalyticalTestStatus.Sampled)
+            return await RecordSample(id, request, userId);
         if (request.Status == AnalyticalTestStatus.Testing)
             return await StartAnalyticalTestRequest(id, userId);
 
@@ -241,14 +252,6 @@ public class AnalyticalTestRequestRepository(
             test.Status = request.Status;
             test.AcknowledgedById = userId;
             test.ArNumber = request.ArNumber;
-        }
-        else if (request.Status == AnalyticalTestStatus.Sampled)
-        {
-            test.SampledAt = DateTime.UtcNow;
-            test.NumberOfContainers = request.NumberOfContainers;
-            test.Status = request.Status;
-            test.SampledById = userId;
-            test.SampledQuantity = request.SampledQuantity;
         }
         else if (request.Status == AnalyticalTestStatus.Released)
         {
@@ -282,6 +285,61 @@ public class AnalyticalTestRequestRepository(
             );
         }
 
+        return Result.Success();
+    }
+
+    private async Task<Result> ValidateMeasurements(CreateAnalyticalTestRequest request, string permission)
+    {
+        if (request.FilledMeasurement != null)
+        {
+            var fill = await SampleMeasurements.ForProduct(context, request.ProductionScheduleProductId, request.FilledMeasurement);
+            if (fill.IsFailure) return fill.Errors;
+            request.Filled = fill.Value.AsTaken;
+        }
+        if (request.SampleMeasurement != null)
+        {
+            var sample = await SampleMeasurements.ForProduct(context, request.ProductionScheduleProductId,
+                request.SampleMeasurement, request.Stage == TestStage.Finished);
+            if (sample.IsFailure) return sample.Errors;
+            request.SampledQuantity = sample.Value.AsTaken;
+        }
+        var grants = await CurrentPermissionSet.Load(context, context.CurrentActorId ?? Guid.Empty);
+        if (!grants.Contains(permission) || (request.SampleMeasurement != null && !grants.Contains(PermissionKeys.CanTakeSamples)))
+            return Error.Forbidden("ATR.Permission", "Your current permissions do not allow this measurement.");
+        return Result.Success();
+    }
+
+    private async Task<Result> RecordSample(Guid id, UpdateAnalyticalTestRequest request, Guid actor)
+    {
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        var query = transaction is null ? context.AnalyticalTestRequests.AsQueryable()
+            : context.AnalyticalTestRequests.FromSqlInterpolated($"""
+                SELECT * FROM "AnalyticalTestRequests" WHERE "Id" = {id} FOR UPDATE
+                """);
+        var test = await query.SingleOrDefaultAsync(item => item.Id == id);
+        if (test == null) return Error.NotFound("ATR.NotFound", "Analytical test request not found");
+        if (test.Status != AnalyticalTestStatus.New)
+            return Error.Conflict("ATR.Status", "Only a new request can be sampled.");
+        if (request.NumberOfContainers <= 0)
+            return Error.Validation("ATR.Containers", "Enter the number of containers sampled.");
+        var asTaken = request.SampledQuantity?.Trim();
+        if (request.SampleMeasurement != null)
+        {
+            var sample = await SampleMeasurements.ForProduct(context, test.ProductionScheduleProductId,
+                request.SampleMeasurement, test.Stage == TestStage.Finished);
+            if (sample.IsFailure) return sample.Errors;
+            asTaken = sample.Value.AsTaken;
+        }
+        if (string.IsNullOrEmpty(asTaken)) return Error.Validation("ATR.Sample", "Enter the sample quantity.");
+        if (!(await CurrentPermissionSet.Load(context, actor)).Contains(PermissionKeys.CanTakeSamples))
+            return Error.Forbidden("ATR.SamplePermission", "Your current permissions do not allow taking samples.");
+        test.SampledAt = DateTime.UtcNow;
+        test.SampledById = actor;
+        test.NumberOfContainers = request.NumberOfContainers;
+        test.Status = AnalyticalTestStatus.Sampled;
+        test.SampledQuantity = asTaken;
+        await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
         return Result.Success();
     }
 

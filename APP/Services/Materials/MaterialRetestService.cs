@@ -1,3 +1,5 @@
+using APP.Services.Authorization;
+using APP.Utils;
 using APP.Services.Documents;
 using System.Data;
 using APP.IRepository;
@@ -37,6 +39,8 @@ public sealed class MaterialRetestDetailDto
     public DateTime? ProposedExpiryDate { get; set; }
     public string Reason { get; set; }
     public DateTime? SampleTakenAt { get; set; }
+    public string BatchUnit { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal? SampleQuantity { get; set; }
     public int? SampledContainers { get; set; }
     public DateTime? AcknowledgedAt { get; set; }
@@ -116,6 +120,7 @@ public sealed class MaterialRetestService(
         // loops back to this batch and is invalid in a no-tracking read.
         var item = await context.MaterialRetestRequests.AsNoTracking().IgnoreAutoIncludes()
             .Include(request => request.MaterialBatch).ThenInclude(batch => batch.Material)
+            .Include(request => request.MaterialBatch).ThenInclude(batch => batch.UoM)
             .Include(request => request.Events)
             .SingleOrDefaultAsync(request => request.Id == id);
         if (item is null) return Error.NotFound("MaterialRetest.NotFound", "Retest request was not found.");
@@ -126,6 +131,7 @@ public sealed class MaterialRetestService(
     {
         var query = context.MaterialRetestRequests.AsNoTracking().IgnoreAutoIncludes()
             .Include(item => item.MaterialBatch).ThenInclude(batch => batch.Material)
+            .Include(item => item.MaterialBatch).ThenInclude(batch => batch.UoM)
             .Include(item => item.Events).AsQueryable();
         if (batchId.HasValue) query = query.Where(item => item.MaterialBatchId == batchId.Value);
         var rows = await query.OrderByDescending(item => item.CreatedAt).ToListAsync();
@@ -153,6 +159,7 @@ public sealed class MaterialRetestService(
     public async Task<Result> RecordSampleAsync(Guid id, RecordMaterialRetestSample sample, Guid actorId)
     {
         var request = await context.MaterialRetestRequests
+            .Include(item => item.MaterialBatch).ThenInclude(item => item.UoM)
             .Include(item => item.MaterialBatch).ThenInclude(item => item.ReservedQuantities)
             .SingleOrDefaultAsync(item => item.Id == id);
         if (request is null) return Error.NotFound("MaterialRetest.NotFound", "Retest request was not found.");
@@ -160,21 +167,34 @@ public sealed class MaterialRetestService(
             return Error.Conflict("MaterialRetest.NotAuthorized", "Approval is required before sampling.");
         if (string.IsNullOrWhiteSpace(sample?.ArNumber) || sample.ArNumber.Trim().Length > 200)
             return Error.Validation("MaterialRetest.ArNumber", "Give the sample's analytical report (AR) number.");
+        await using var transaction = context.Database.IsRelational() ? await context.Database.BeginTransactionAsync() : null;
+        string asTaken = null;
+        if (sample.SampleMeasurement != null)
+        {
+            var measured = SampleMeasurements.Normalize(sample.SampleMeasurement, request.MaterialBatch.UoM?.Symbol);
+            if (measured.IsFailure) return measured.Errors;
+            sample.SampleQuantity = measured.Value.Quantity;
+            asTaken = measured.Value.AsTaken;
+        }
         if (sample.SampleQuantity <= 0 || sample.SampledContainers <= 0
             || sample.SampleQuantity > request.MaterialBatch.RemainingQuantity)
             return Error.Validation("MaterialRetest.Sample", "Sample quantity and container count must be positive and within remaining stock.");
         if (sample.ProposedExpiryDate.Date <= DateTime.UtcNow.Date
             || (request.OriginalExpiryDate.HasValue && sample.ProposedExpiryDate.Date <= request.OriginalExpiryDate.Value.Date))
             return Error.Validation("MaterialRetest.ProposedExpiry", "Proposed expiry must be later than today and the original expiry.");
+        if (!(await CurrentPermissionSet.Load(context, actorId)).Contains(QcWorksheetPermissionKeys.CanRecordMaterialRetestSample))
+            return Error.Forbidden("MaterialRetest.Permission", "Your current permissions do not allow recording retest samples.");
         request.ArNumber = sample.ArNumber.Trim();
+        request.SampleAsTaken = asTaken;
         request.SampleQuantity = sample.SampleQuantity;
         request.SampledContainers = sample.SampledContainers;
         request.ProposedExpiryDate = sample.ProposedExpiryDate.Date;
         request.SampleTakenAt = DateTime.UtcNow;
         request.SampleTakenById = actorId;
         request.Status = MaterialRetestStatus.SampleTaken;
-        AddEvent(id, "SampleTaken", $"AR {request.ArNumber}; quantity {sample.SampleQuantity}; containers {sample.SampledContainers}; proposed expiry {DocumentText.MonthYear(sample.ProposedExpiryDate)}", actorId);
+        AddEvent(id, "SampleTaken", $"AR {request.ArNumber}; quantity {asTaken ?? sample.SampleQuantity.ToString()}; containers {sample.SampledContainers}; proposed expiry {DocumentText.MonthYear(sample.ProposedExpiryDate)}", actorId);
         await context.SaveChangesAsync();
+        if (transaction != null) await transaction.CommitAsync();
         return Result.Success();
     }
 
@@ -200,7 +220,7 @@ public sealed class MaterialRetestService(
         {
             // The retest's own sample, not a goods receipt sample: no note, and the batch stays held until release.
             Id = Guid.NewGuid(), GrnId = null, MaterialBatchId = batch.Id, MaterialRetestRequestId = request.Id,
-            ArNumber = request.ArNumber, SampleQuantity = request.SampleQuantity ?? 0, SampleDate = request.SampleTakenAt ?? now,
+            ArNumber = request.ArNumber, SampleQuantity = request.SampleQuantity ?? 0, SampleAsTaken = request.SampleAsTaken, SampleDate = request.SampleTakenAt ?? now,
             ChemicalArdId = analysis.Value.ChemicalArdId, MicrobialArdId = analysis.Value.MicrobialArdId,
             MicrobialRequired = analysis.Value.MicrobialRequired, CreatedAt = now, CreatedById = actorId,
         };
@@ -304,6 +324,7 @@ public sealed class MaterialRetestService(
         Origin = item.Origin, Status = item.Status, Approved = item.Approved,
         ScheduledFor = item.ScheduledFor, OriginalExpiryDate = item.OriginalExpiryDate,
         ProposedExpiryDate = item.ProposedExpiryDate, Reason = item.Reason,
+        BatchUnit = item.MaterialBatch?.UoM?.Symbol, SampleAsTaken = item.SampleAsTaken,
         SampleTakenAt = item.SampleTakenAt, SampleQuantity = item.SampleQuantity,
         SampledContainers = item.SampledContainers, AcknowledgedAt = item.AcknowledgedAt,
         TestRequestId = item.TestRequestId, CoaId = item.CoaId, CompletedAt = item.CompletedAt,
