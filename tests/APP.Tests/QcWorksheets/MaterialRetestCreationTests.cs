@@ -1,3 +1,5 @@
+using APP.Tests.Authorization;
+using APP.Utils;
 using APP.Services.Materials;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.QcWorksheets;
@@ -26,8 +28,10 @@ public class MaterialRetestCreationTests
             Subjects = [new CreateTestRequestSubjectRequest { MaterialBatchId = batch.Id, SubjectRef = batch.BatchNumber }] };
         Assert.False((await service.CreateTestingAsync(requested.Value, body, Guid.NewGuid())).IsSuccess);
         Assert.Empty(await harness.Db.QcTestRequests.ToListAsync());
+        var sampler = Guid.NewGuid();
+        await MeasurementGrant.Allow(harness.Db, sampler, QcWorksheetPermissionKeys.CanRecordMaterialRetestSample);
         Assert.True((await service.RecordSampleAsync(requested.Value, new RecordMaterialRetestSample
-            { ArNumber = "RETEST-AR-1", SampleQuantity = 1, SampledContainers = 1, ProposedExpiryDate = DateTime.UtcNow.AddDays(90) }, Guid.NewGuid())).IsSuccess);
+            { ArNumber = "RETEST-AR-1", SampleQuantity = 1, SampledContainers = 1, ProposedExpiryDate = DateTime.UtcNow.AddDays(90) }, sampler)).IsSuccess);
         Assert.True((await service.AcknowledgeAsync(requested.Value, Guid.NewGuid())).IsSuccess);
         // Acknowledging hands the batch to the material test, so no QC V2 test round can be created or linked.
         Assert.False((await service.CreateTestingAsync(requested.Value, body, Guid.NewGuid())).IsSuccess);

@@ -9,6 +9,7 @@ public class ProductSampling : BaseEntity
 {
     [StringLength(1000000)] public string ArNumber { get; set; }
     public Guid AnalyticalTestRequestId { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal SampleQuantity { get; set; }
     public int ContainersSampled { get; set; }
     public DateTime SampleDate { get; set; } = DateTime.UtcNow;

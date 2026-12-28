@@ -1,3 +1,5 @@
+using APP.Tests.Authorization;
+using APP.Utils;
 using APP.Services.Materials;
 using DOMAIN.Entities.Materials.Batch;
 using DOMAIN.Entities.QcWorksheets;
@@ -38,7 +40,12 @@ public class MaterialRetestAcceptanceTests
         // QA gives the sample its AR number, as on a goods receipt sample.
         Assert.Equal("MaterialRetest.ArNumber", (await service.RecordSampleAsync(requested.Value, sample, Guid.NewGuid())).Error.Code);
         sample.ArNumber = "QCD/RM/26/900";
-        Assert.True((await service.RecordSampleAsync(requested.Value, sample, Guid.NewGuid())).IsSuccess);
+        var sampler = Guid.NewGuid();
+        Assert.Equal("MaterialRetest.Permission", (await service.RecordSampleAsync(requested.Value, sample, sampler)).Error.Code);
+        await MeasurementGrant.Allow(harness.Db, sampler, QcWorksheetPermissionKeys.CanRecordMaterialRetestSample);
+        sample.SampleMeasurement = new(0.001m, "g");
+        sample.SampleQuantity = 999;
+        Assert.True((await service.RecordSampleAsync(requested.Value, sample, sampler)).IsSuccess);
         var qc = Guid.NewGuid();
         Assert.True((await service.AcknowledgeAsync(requested.Value, qc)).IsSuccess);
 
@@ -46,6 +53,7 @@ public class MaterialRetestAcceptanceTests
         // bind to a sample taken for this retest (no goods receipt note).
         var sampling = await harness.Db.MaterialSamplings.SingleAsync(item => item.MaterialBatchId == batch.Id);
         var retest = await harness.Db.MaterialRetestRequests.SingleAsync();
+        Assert.Equal("0.001 g", sampling.SampleAsTaken);
         Assert.Equal((retest.Id, "QCD/RM/26/900", 1m, (Guid?)null), (sampling.MaterialRetestRequestId!.Value, sampling.ArNumber, sampling.SampleQuantity, sampling.GrnId));
         Assert.Equal(BatchStatus.Frozen, batch.Status);
         Assert.Equal(MaterialRetestStatus.Acknowledged, retest.Status);
@@ -136,6 +144,7 @@ public class MaterialRetestAcceptanceTests
                 Comments = "Sampling authorized"
             }, true);
         Assert.True(approved.IsSuccess, approved.Error?.Description);
+        await MeasurementGrant.Allow(harness.Db, harness.Approver.Id, QcWorksheetPermissionKeys.CanRecordMaterialRetestSample);
         Assert.True((await service.RecordSampleAsync(created.Value, sample, harness.Approver.Id)).IsSuccess);
         Assert.True((await service.AcknowledgeAsync(created.Value, harness.Approver.Id)).IsSuccess);
         Assert.Equal(MaterialRetestStatus.Acknowledged,

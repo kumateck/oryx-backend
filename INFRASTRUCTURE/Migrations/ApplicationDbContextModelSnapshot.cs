@@ -24048,6 +24048,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<bool>("MicrobialRequired")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("SampleAsTaken")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("SampleDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -25176,6 +25179,9 @@ namespace INFRASTRUCTURE.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("SampleAsTaken")
+                        .HasColumnType("text");
 
                     b.Property<decimal?>("SampleQuantity")
                         .HasColumnType("numeric");
@@ -32932,6 +32938,9 @@ namespace INFRASTRUCTURE.Migrations
 
                     b.Property<Guid?>("LastUpdatedById")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SampleAsTaken")
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("SampleDate")
                         .HasColumnType("timestamp with time zone");
