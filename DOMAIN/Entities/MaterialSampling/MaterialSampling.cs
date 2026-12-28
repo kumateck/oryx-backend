@@ -24,6 +24,7 @@ public class MaterialSampling : BaseEntity
     public bool MicrobialRequired { get; set; }
     public Guid MaterialBatchId { get; set; }
     public MaterialBatch MaterialBatch { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal SampleQuantity { get; set; }
     public DateTime SampleDate { get; set; } = DateTime.UtcNow;
 }

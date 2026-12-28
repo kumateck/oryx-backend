@@ -1,3 +1,5 @@
+using APP.Tests.Authorization;
+using APP.Utils;
 using APP.Mapper;
 using APP.Repository;
 using AutoMapper;
@@ -20,6 +22,20 @@ namespace APP.Tests.Repository;
 /// <summary>A batch holds one analytical test request per production step, not one per stage.</summary>
 public sealed class AnalyticalTestRequestDuplicateTests
 {
+    [Fact]
+    public async Task A_weight_based_fill_accepts_grams_and_rejects_volume()
+    {
+        await using var db = NewContext();
+        var seed = await Seed(db, TestStage.Bulk, false);
+        var request = Request(seed, seed.BulkStep);
+        request.FilledMeasurement = new(30, "ml");
+        Assert.True((await Repository(db).CreateAnalyticalTestRequest(request)).IsFailure);
+        request.FilledMeasurement = new(30, "g");
+        var result = await Repository(db).CreateAnalyticalTestRequest(request);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("30 g", (await db.AnalyticalTestRequests.SingleAsync(item => item.Id == result.Value)).Filled);
+    }
+
     [Fact]
     public async Task A_step_can_request_a_stage_another_step_already_requested()
     {
@@ -61,7 +77,8 @@ public sealed class AnalyticalTestRequestDuplicateTests
     /// <summary>A released request raised at Bulk by the granules step, as when the procedure was set wrongly at batch start.</summary>
     private static async Task<Seeded> Seed(ApplicationDbContext db, TestStage existingStage, bool deleted)
     {
-        var product = new Product { Id = Guid.NewGuid(), Name = "Amoxicillin 500mg Capsule" };
+        await MeasurementGrant.Allow(db, db.CurrentActorId!.Value, PermissionKeys.CanUpdateProductionStep);
+        var product = new Product { Id = Guid.NewGuid(), Name = "Test product", BaseUoM = new DOMAIN.Entities.Base.UnitOfMeasure { Id = Guid.NewGuid(), Name = "Milligram", Symbol = "mg" } };
         var stp = new ProductStandardTestProcedure { Id = Guid.NewGuid(), StpNumber = "QCD/STP/FP/005", Product = product };
         var form = new Form { Id = Guid.NewGuid(), Name = "Bulk worksheet" };
         var scheduleProduct = new ProductionScheduleProduct
@@ -105,7 +122,7 @@ public sealed class AnalyticalTestRequestDuplicateTests
 
     private sealed class Reader : ICurrentUserService
     {
-        public Guid? UserId => null;
+        public Guid? UserId { get; } = Guid.NewGuid();
         public Guid? DepartmentId => null;
         public string DepartmentType => "";
     }

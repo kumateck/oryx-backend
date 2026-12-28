@@ -12,6 +12,7 @@ public class MaterialSamplingDto
     public CollectionItemDto MaterialBatch { get; set; }
     public string ArNumber { get; set; }
     public Guid GrnId { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal SampleQuantity { get; set; }
     public DateTime SampleDate { get; set; }
     public string IssueNumber { get; set; }

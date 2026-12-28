@@ -42,6 +42,7 @@ public class MaterialRetestRequest : BaseEntity, IRequireApproval
     [StringLength(2000)] public string Reason { get; set; }
     public DateTime? SampleTakenAt { get; set; }
     public Guid? SampleTakenById { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal? SampleQuantity { get; set; }
     [StringLength(200)] public string ArNumber { get; set; }
     public int? SampledContainers { get; set; }
@@ -78,6 +79,7 @@ public class RecordMaterialRetestSample
 {
     /// <summary>The analytical report number QA gives the sample, as on a goods receipt sample.</summary>
     [Required, MinLength(1), MaxLength(200)] public string ArNumber { get; set; }
+    public MeasuredQuantity SampleMeasurement { get; set; }
     [Range(0.000001, double.MaxValue)] public decimal SampleQuantity { get; set; }
     [Range(1, int.MaxValue)] public int SampledContainers { get; set; }
     [Required] public DateTime ProposedExpiryDate { get; set; }

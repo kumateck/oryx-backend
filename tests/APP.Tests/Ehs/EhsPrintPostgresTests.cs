@@ -15,10 +15,10 @@ public sealed class EhsPrintPostgresTests(EhsDatabase database) : IClassFixture<
     [EhsPostgresFact]
     public async Task Prints_at_the_same_time_each_leave_one_line_and_do_not_stop_a_change()
     {
-        var person = await ehs.Person(Keys); var id = await ehs.Report(person, status: EhsReportStatus.InProgress); var type = await ehs.Choice(EhsListKind.FindingType, "Unsafe");
+        var person = await ehs.Person(Keys); var id = await ehs.Report(person, status: EhsReportStatus.InProgress); var form = await ehs.Finding(id);
         await ehs.Action(id, person);
         var prints = Enumerable.Range(0, 6).Select(place => ehs.Prints(person).Report(EhsReportKind.Incident, id, new() { WithInjuryDetails = place % 2 == 0 }, person)).ToList();
-        var adding = ehs.Findings(person).Add(new() { ReportId = id, Title = "Wet floor", Description = "At the door", TypeId = type, Version = 0 }, person);
+        var adding = ehs.Findings(person).Add(form, person);
         Assert.All(await Task.WhenAll(prints), sheet => { Assert.True(sheet.IsSuccess, sheet.IsSuccess ? "" : sheet.Error.Description); Assert.Single(sheet.Value.Actions); });
         Assert.True((await adding).IsSuccess);
         await using var db = database.Open(); var lines = await db.EhsHistory.Where(item => item.ReportId == id && item.Change.StartsWith("Printed")).ToListAsync();

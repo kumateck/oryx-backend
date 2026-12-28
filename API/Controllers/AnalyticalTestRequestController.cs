@@ -86,6 +86,19 @@ public class AnalyticalTestRequestController(IAnalyticalTestRequestRepository re
         return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
     }
 
+    [HttpPost("sample/{id:guid}")]
+    [Authorize(PermissionKeys.CanTakeSamples)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IResult> RecordSample([FromRoute] Guid id, [FromBody] UpdateAnalyticalTestRequest request)
+    {
+        if (!Guid.TryParse(HttpContext.Items["Sub"] as string, out var actor)) return TypedResults.Unauthorized();
+        if (request.SampleMeasurement is null || request.Status != AnalyticalTestStatus.Sampled)
+            return TypedResults.BadRequest();
+        var result = await repository.UpdateAnalyticalTestRequest(id, request, actor);
+        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblemDetails();
+    }
+
     /// <summary>
     /// Updates the status of an analytical test request by its ID.
     /// </summary>

@@ -4,6 +4,8 @@ public class PrintEhsRequest
 {
     /// <summary>Who was hurt, the injuries and the pictures of them. Refused without the injury details permission; left out when it is not asked for.</summary>
     public bool WithInjuryDetails { get; set; }
+    /// <summary>For an incident only. Refused without the permission to view its costs; left out when it is not asked for.</summary>
+    public bool WithCosts { get; set; }
 }
 
 /// <summary>What every printed sheet has. The history of the record already says that it was printed when this is answered.</summary>
@@ -41,6 +43,8 @@ public class EhsPrintActionDto
 public class EhsReportPrintDto : EhsPrintDto
 {
     public EhsReportDto Report { get; set; }
+    /// <summary>Nothing when costs were not asked for.</summary>
+    public EhsIncidentCostsDto Costs { get; set; }
 }
 
 public class EhsInspectionPrintDto : EhsPrintDto

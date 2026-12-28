@@ -29,6 +29,10 @@ public class CreateFinalPacking
     public decimal TotalGainOrLoss { get; set; }
     public decimal TotalWeightReceived { get; set; }
 
+    /// <summary>Send both measurements with their selected unit symbols. Older clients send kg and mg in the numeric fields.</summary>
+    public MeasuredQuantity ReceivedWeight { get; set; }
+    public MeasuredQuantity AverageFillWeight { get; set; }
+
     [StringLength(10000000, ErrorMessage = "Description must be less than 10000000 characters.")]
     public string PercentageVarianceDescription { get; set; }
 }

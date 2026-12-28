@@ -14,7 +14,7 @@ public sealed class EhsFindings(ApplicationDbContext db)
     public Task<Result<Guid>> Add(CreateEhsFindingRequest request, Guid actor) => Change(request.ReportId, request.InspectionId, PermissionKeys.CanCreateEhsFinding, request.Version, actor, async record =>
     {
         var finding = new EhsFinding { Id = Guid.NewGuid(), ReportId = record.ReportId, InspectionId = record.InspectionId };
-        if (await Fill(finding, request) is { } problem) return problem;
+        if (await Fill(finding, request, record) is { } problem) return problem;
         db.EhsFindings.Add(finding);
         Note(finding, "Finding added", null, finding.Title);
         return finding.Id;
@@ -25,7 +25,7 @@ public sealed class EhsFindings(ApplicationDbContext db)
         var finding = await Load(id);
         if (finding is null) return NoFinding;
         var before = await Values(finding);
-        if (await Fill(finding, request) is { } problem) return problem;
+        if (await Fill(finding, request, record) is { } problem) return problem;
         foreach (var ((field, was), (_, now)) in before.Zip(await Values(finding)))
             if (was != now) Note(finding, field, was, now);
         return id;
@@ -102,7 +102,7 @@ public sealed class EhsFindings(ApplicationDbContext db)
 
     private Task<EhsFinding> Load(Guid id) => db.EhsFindings.Include(item => item.Sites).Include(item => item.Items).AsSplitQuery().FirstOrDefaultAsync(item => item.Id == id);
 
-    private async Task<Error> Fill(EhsFinding finding, SaveEhsFindingRequest request)
+    private async Task<Error> Fill(EhsFinding finding, SaveEhsFindingRequest request, EhsRecord record)
     {
         if (string.IsNullOrWhiteSpace(request.Title) || EhsReports.TooLong(request.Title, 200)) return Error.Validation("Ehs.Title", "Give the finding a title of 200 characters or fewer.");
         if (string.IsNullOrWhiteSpace(request.Description) || EhsReports.TooLong(request.Description, 4000)) return Error.Validation("Ehs.Details", "Describe the finding, in 4000 characters or fewer.");
@@ -117,6 +117,15 @@ public sealed class EhsFindings(ApplicationDbContext db)
         var sites = (request.SiteIds ?? []).Distinct().ToList();
         var added = sites.Where(site => finding.Sites.All(item => item.SiteId != site)).ToList();
         if (await db.Sites.CountAsync(item => added.Contains(item.Id)) != added.Count) return Error.Validation("Ehs.Site", "Choose the sites from the list.");
+
+        // Incidents and observations are recorded in full. Findings of inspections and audits may still be short.
+        if (record.Report is not null)
+        {
+            if (sites.Count == 0) return Error.Validation("Ehs.Site", "Choose at least one site.");
+            if (string.IsNullOrWhiteSpace(request.Criteria)) return Error.Validation("Ehs.Criteria", "Say what it was measured against.");
+            if (string.IsNullOrWhiteSpace(request.Cause) || causes.Count == 0) return Error.Validation("Ehs.Cause", "Describe the cause and choose at least one cause type.");
+            if (string.IsNullOrWhiteSpace(request.Effect) || effects.Count == 0) return Error.Validation("Ehs.Effect", "Describe the effect and choose at least one effect type.");
+        }
 
         if (request.QuestionId is { } question && question != finding.QuestionId && !await db.EhsInspectionQuestions.AnyAsync(item => item.Id == question && item.InspectionId == finding.InspectionId))
             return Error.Validation("Ehs.Question", "Choose a question of this inspection or audit.");

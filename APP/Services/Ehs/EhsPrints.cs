@@ -16,10 +16,21 @@ public sealed class EhsPrints(ApplicationDbContext db, EhsReportViews reports, E
     /// <summary>A second line, for people who may see injuries only.</summary>
     internal const string WithInjuriesChange = "Printed with injury details";
 
+    /// <summary>Another line, for people who may see costs only.</summary>
+    internal const string WithCostsChange = "Printed with costs";
+
     internal static string Key(EhsReportKind kind) => kind == EhsReportKind.Incident ? PermissionKeys.CanPrintIncident : PermissionKeys.CanPrintObservation;
 
-    public Task<Result<EhsReportPrintDto>> Report(EhsReportKind kind, Guid id, PrintEhsRequest request, Guid actor) =>
-        Print<EhsReportDto, EhsReportPrintDto>(id, null, Key(kind), request, actor, access => reports.Get(kind, id, access), (sheet, report) => sheet.Report = report);
+    public Task<Result<EhsReportPrintDto>> Report(EhsReportKind kind, Guid id, PrintEhsRequest request, Guid actor)
+    {
+        EhsIncidentCostsDto costs = null;
+        return Print<EhsReportDto, EhsReportPrintDto>(id, null, Key(kind), request, actor, async access =>
+        {
+            var report = await reports.Get(kind, id, access);
+            if (report.IsSuccess && request.WithCosts) costs = await reports.CostsOf(id);
+            return report;
+        }, (sheet, report) => (sheet.Report, sheet.Costs) = (report, costs));
+    }
 
     public Task<Result<EhsInspectionPrintDto>> Inspection(Guid id, PrintEhsRequest request, Guid actor) =>
         Print<EhsInspectionDto, EhsInspectionPrintDto>(null, id, EhsInspectionKeys.Of(EhsInspectionKind.Inspection).Print, request, actor, access => inspections.Get(id, access), (sheet, inspection) => sheet.Inspection = inspection);
@@ -33,6 +44,8 @@ public sealed class EhsPrints(ApplicationDbContext db, EhsReportViews reports, E
     {
         var access = new EhsAccess(db, actor, grants);
         if (request.WithInjuryDetails && !access.SeesInjuries) return EhsWork.Refused(PermissionKeys.CanViewInjuryDetails);
+        if (request.WithCosts && key != PermissionKeys.CanPrintIncident) return Error.Validation("Ehs.Costs", "Only an incident has costs.");
+        if (request.WithCosts && !access.Holds(PermissionKeys.CanViewIncidentCosts)) return EhsWork.Refused(PermissionKeys.CanViewIncidentCosts);
         if (!request.WithInjuryDetails) access = access.WithoutInjuries();
         var record = await read(access);
         if (record.IsFailure) return record.Error;
@@ -44,10 +57,11 @@ public sealed class EhsPrints(ApplicationDbContext db, EhsReportViews reports, E
         fill(sheet, record.Value);
         Note(PrintedChange, false);
         if (request.WithInjuryDetails) Note(WithInjuriesChange, true);
+        if (request.WithCosts) Note(WithCostsChange, false, true);
         await db.SaveChangesAsync();
         return sheet;
 
-        void Note(string change, bool hidden) => db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = reportId, InspectionId = inspectionId, Change = change, Private = hidden });
+        void Note(string change, bool hidden, bool costs = false) => db.EhsHistory.Add(new EhsHistory { Id = Guid.NewGuid(), ReportId = reportId, InspectionId = inspectionId, Change = change, Private = hidden, AboutCosts = costs });
     });
 
     private async Task<List<EhsPrintActionDto>> Actions(Guid? reportId, Guid? inspectionId, EhsAccess access)

@@ -27,8 +27,7 @@ public sealed class EhsActionTests
     private Task<Guid> Record(Guid? reporter = null, EhsReportKind kind = Incident) => ehs.Report(reporter ?? Guid.NewGuid(), kind, EhsReportStatus.InProgress);
     private async Task<Guid> Named(params string[] keys) => await ehs.Person(keys);
 
-    private async Task<CreateEhsFindingRequest> Finding(Guid report, int version = 0) =>
-        new() { ReportId = report, Title = " No handrail ", Description = "The stairs have no handrail.", TypeId = await ehs.Choice(EhsListKind.FindingType, "Unsafe"), Version = version };
+    private Task<CreateEhsFindingRequest> Finding(Guid report, int version = 0) => ehs.Finding(report, version);
 
     private static CreateEhsActionRequest Action(Guid report, Guid person, int days = 5) => new() { ReportId = report, Title = " Fit a handrail ", ResponsibleId = person, DueDate = Today.AddDays(days) };
 
@@ -65,14 +64,14 @@ public sealed class EhsActionTests
         var shown = Assert.Single((await ehs.Findings(officer).List(report, officer)).Value);
         Assert.Equal(("No handrail", site, cause, effect, "Never fitted", 0), (shown.Title, shown.Sites.Single().Id, shown.CauseTypes.Single().Id, shown.EffectTypes.Single().Id, shown.Cause, shown.ActionCount));
 
-        form.CauseTypeIds = [other]; form.SiteIds = []; form.Title = "No handrail at all";
+        form.CauseTypeIds = [other]; form.SiteIds = [await ehs.Site()]; form.Title = "No handrail at all";
         Assert.Equal("Ehs.Changed", Code(await ehs.Findings(officer).Save(id, form, officer)));
         form.Version = 1;
         Assert.Equal("", Code(await ehs.Findings(officer).Save(id, form, officer)));
         shown = Assert.Single((await ehs.Findings(officer).List(report, officer)).Value);
-        Assert.Equal((other, 0), (shown.CauseTypes.Single().Id, shown.Sites.Count));
+        Assert.Equal((other, form.SiteIds[0]), (shown.CauseTypes.Single().Id, shown.Sites.Single().Id));
         var history = (await ehs.Views(officer).History(Incident, report, officer)).Value;
-        Assert.Equal(new[] { "Finding added", "Finding cause types", "Finding sites", "Finding title" }, history.Select(item => item.Change).Order());
+        Assert.Equal(new[] { "Finding added", "Finding cause types", "Finding title" }, history.Select(item => item.Change).Order());
         Assert.All(history, item => Assert.Equal("No handrail at all", item.Part));
 
         Assert.Equal("", Code(await ehs.Findings(officer).Remove(id, 2, officer)));

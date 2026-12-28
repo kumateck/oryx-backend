@@ -15,7 +15,7 @@ checklists with the inspections and audits made from them, closing, regulations 
 | `GET /api/v1/ehs/rules` | `CanViewEhsRules` |
 | `PUT /api/v1/ehs/rules` | `CanEditEhsRules` |
 
-- There are nine lists: incident types, observation types, severities, injury types, finding types, cause types, effect types, regulation types and governing bodies.
+- There are ten lists: incident types, observation types, severities, injury types, finding types, cause types, effect types, regulation types, governing bodies and cost types.
   The migrations fill them with usual values, except governing bodies: these depend on the country, so that list starts empty and may be empty.
   A choice that records use cannot be deleted; switch it off instead. In every other list one choice always stays on.
 - The rules are one row. Saving sends the `version` that was read, and is refused with `Ehs.Changed` when somebody saved in between.
@@ -38,12 +38,18 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
 | Address | Key |
 | --- | --- |
 | `POST incidents`, `PUT incidents/{id}/own-report` | `CanReportIncident` |
+| `POST incidents/record` | `CanRecordIncident` and `CanViewAllIncidents` |
+| `POST observations/record` | `CanRecordObservation` and `CanViewAllObservations` |
 | `POST observations`, `PUT observations/{id}/own-report` | `CanReportObservation` |
 | `GET incidents`, `GET incidents/{id}`, `GET incidents/{id}/history` | all or team, incidents |
 | `GET observations`, `GET observations/{id}`, `GET observations/{id}/history` | all or team, observations |
 | `PUT incidents/{id}/start`, `PUT incidents/{id}` | `CanEditIncident` |
 | `POST incidents/{id}/witnesses`, `PUT` and `DELETE incidents/{id}/witnesses/{personId}` | `CanEditIncident` |
 | `POST incidents/{id}/involved`, `PUT` and `DELETE incidents/{id}/involved/{personId}` | `CanEditInjuryDetails` and `CanViewInjuryDetails` |
+| `GET incidents/{id}/costs` | `CanViewIncidentCosts` |
+| `POST incidents/{id}/costs` | `CanCreateIncidentCost` and `CanViewIncidentCosts` |
+| `PUT incidents/{id}/costs/{costId}` | `CanEditIncidentCost` and `CanViewIncidentCosts` |
+| `DELETE incidents/{id}/costs/{costId}?version=` | `CanDeleteIncidentCost` and `CanViewIncidentCosts` |
 | `PUT observations/{id}/start`, `PUT observations/{id}` | `CanEditObservation` |
 | `POST observations/{id}/people`, `PUT` and `DELETE observations/{id}/people/{personId}` | `CanEditObservation` |
 | `PUT observations/{id}/make-incident` | `CanEditObservation` and `CanEditIncident` |
@@ -60,6 +66,25 @@ All addresses are under `/api/v1/ehs`. "All or team" means one of the two view k
   Witnesses, and the people in an observation, are shown to everybody who may see the record.
 - The person who reported keeps seeing what they sent themselves, not what the EHS team wrote afterwards.
 - Every change is a line in the history with the old and the new value, who made it and when.
+
+### Recording in full
+
+There are two ways in, and both make the same record. `POST incidents` and `POST observations` are the short report everybody can send; it starts as "Reported". `POST incidents/record` and `POST observations/record` are for the EHS team:
+it takes the details at once, needs at least one type, and starts as "In progress". An incident also needs the severity, and says whether it is work related (which may be "not yet known"); an observation has neither, and has no costs.
+The one who records it needs the key to see every record of that kind, because a team never includes oneself, and they could not open what they had just recorded. They may add files to it while it is in progress, also without the key to edit.
+Only the id comes back, so people, findings and costs follow with their own addresses.
+
+### Several sites
+
+`siteId` is the main site. `otherSiteIds` are the further ones, for incidents and observations. Left out when saving, they stay as they are; an empty list takes them away.
+The lists find a record, and its actions, under any of its sites. The KPI reports count it once, at the main site.
+
+### Costs
+
+- A cost has a title, a type, a currency, a date (today or earlier), a rate and a quantity (above zero, at most four decimals), and may name an action of the same incident. The server works out the total, to two decimals.
+- Totals are added up for each currency and never across currencies. **Nothing is posted to finance.**
+- They change only while the incident is "In progress", with the `version` of the incident.
+- Without `CanViewIncidentCosts` the costs, their total and every line about them in the history are left out.
 
 ## Injuries and hours for the KPI reports
 
@@ -240,6 +265,8 @@ All addresses are under `/api/v1/ehs`. Every step also needs sight of the whole 
 - They belong to a report or to an inspection: a new one names either `reportId` or `inspectionId`; an audit goes in `inspectionId` too, and `inspectionKind` tells which of the two an action follows from.
   An action can also follow from a regulation (`regulationId`) or a licence (`licenceId`): exactly one of the four. `recordEnded` says that this one ended. A finding of an inspection may name the question whose answer led to it.
 - Findings and actions change only while the report is "In progress" or the inspection or audit is "Submitted", and actions of a regulation or licence until it ends. Afterwards they are locked with their comments and files.
+- A finding of an incident or observation needs its sites, criteria, cause and effect with at least one type of each; only the recommendation may be left out (`Ehs.Site`, `Ehs.Criteria`, `Ehs.Cause`, `Ehs.Effect`).
+  Findings from before this rule stay as they are until somebody changes them. A finding of an inspection or audit needs only a title, a description and a type.
 - A finding is a part of its record: saving one sends the `version` of the report or inspection. A finding with actions cannot be deleted.
 - An action has its own `version` and a number like `ACT-2026-0001`. It may belong to one finding of the same record.
 - The responsible person must be a user who can sign in and holds `CanViewOwnEhsWork`. They see the action, but of the record only its number, title, site and status.
@@ -291,6 +318,7 @@ All addresses are `PUT` and exist under `/api/v1/ehs/incidents/{id}` and `/api/v
 - The answer is everything for one sheet: the record as its page shows it, its findings, and all its actions. Comments on actions are not in it; files that were sent with them are named.
 - Injury details are left out unless `withInjuryDetails` is sent, and sending it is refused without `CanViewInjuryDetails`. Left out means that they are not in the answer: who was involved, the injuries,
   and every file that shows an injury, also its name. `withInjuryDetails` in the answer says which of the two it is; the sheet must say so, and mark every page "Confidential" when they are in.
+- The costs of an incident are left out unless `withCosts` is sent, and sending it is refused without `CanViewIncidentCosts`. The history line "Printed with costs" is seen only with that key.
 - Files are named with their type, never sent. The client reads the pictures at the usual address with `CanViewEhsFile`. Without that key no file is named and `filesLeftOut` is true.
 - It is a `POST` because it writes: the history of the record gets the line "Printed" with who and when. When injury details were included there is a second line that says so, which only people with `CanViewInjuryDetails` see.
   The version of the record does not change, so nobody's open form is out of date.
@@ -354,7 +382,7 @@ The activity log and the error log keep that something happened, but not the con
 ## Keys at the start
 
 The migration gives every active role `CanReportIncident`, `CanReportObservation`, `CanViewOwnEhsWork`, `CanAddEhsFile`, `CanViewEhsFile`
-and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, the eleven for regulations and licences, the three for safety certificates and the four for printing, go to nobody; an administrator gives them on the Roles page.
+and `CanRemoveEhsFile`. All other EHS keys, with the nine for audits, the eleven for regulations and licences, the three for safety certificates, the four for printing, and the six for recording incidents and observations in full and for costs, go to nobody; an administrator gives them on the Roles page.
 
 ## Tests
 

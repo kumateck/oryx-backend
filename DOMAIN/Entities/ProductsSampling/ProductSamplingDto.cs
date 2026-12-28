@@ -7,6 +7,7 @@ namespace DOMAIN.Entities.ProductsSampling;
 public class ProductSamplingDto : BaseDto
 {
     public string ArNumber { get; set; }
+    public string SampleAsTaken { get; set; }
     public decimal SampleQuantity { get; set; }
     public int ContainersSampled { get; set; }
     public DateTime SampleDate { get; set; }

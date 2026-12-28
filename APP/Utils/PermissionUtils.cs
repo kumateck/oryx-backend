@@ -343,6 +343,18 @@ public static class PermissionKeys
     public const string CanViewInjuryDetails = "CanViewInjuryDetails";
     /// <summary>Record who was hurt and the injuries.</summary>
     public const string CanEditInjuryDetails = "CanEditInjuryDetails";
+    /// <summary>Record an incident in full, in seven steps. Needs the permission to see every incident.</summary>
+    public const string CanRecordIncident = "CanRecordIncident";
+    /// <summary>See what an incident cost, with the totals and their history.</summary>
+    public const string CanViewIncidentCosts = "CanViewIncidentCosts";
+    /// <summary>Add a cost to an incident. Needs the permission to see its costs.</summary>
+    public const string CanCreateIncidentCost = "CanCreateIncidentCost";
+    /// <summary>Change a cost of an incident. Needs the permission to see its costs.</summary>
+    public const string CanEditIncidentCost = "CanEditIncidentCost";
+    /// <summary>Remove a cost from an incident. Needs the permission to see its costs.</summary>
+    public const string CanDeleteIncidentCost = "CanDeleteIncidentCost";
+    /// <summary>Record an observation in full, in six steps. Needs the permission to see every observation.</summary>
+    public const string CanRecordObservation = "CanRecordObservation";
     /// <summary>See every observation.</summary>
     public const string CanViewAllObservations = "CanViewAllObservations";
     /// <summary>See the observations reported by people below them.</summary>
@@ -8490,9 +8502,15 @@ public static class PermissionUtils
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanPrintIncident);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewInjuryDetails);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanEditInjuryDetails);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanRecordIncident);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanViewIncidentCosts);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanCreateIncidentCost);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanEditIncidentCost);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Incidents", PermissionKeys.CanDeleteIncidentCost);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanViewAllObservations);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanViewTeamObservations);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanEditObservation);
+        addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanRecordObservation);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanCancelObservation);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanRequestObservationClosure);
         addPermission(PermissionModules.EnvironmentHealthAndSafety, "Observations", PermissionKeys.CanCloseObservation);
