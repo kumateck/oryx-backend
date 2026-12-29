@@ -18,8 +18,9 @@ public partial class LeaveTypeRepository
             return Error.Validation("LeaveType.Exists", "A leave type already uses this name.");
         var designations = await context.Designations.Include(d => d.LeaveTypes).Where(d => request.DesignationList.Contains(d.Id)).ToListAsync();
         if (designations.Count != request.DesignationList.Count) return Error.Validation("LeaveType.InvalidDesignations", "One or more designations no longer exist.");
+        if (!request.DeductFromBalance) return designations;
         foreach (var designation in designations) {
-            var configured = designation.LeaveTypes.Where(l => l.Id != id).Sum(l => l.NumberOfDays);
+            var configured = designation.LeaveTypes.Where(l => l.Id != id && l.DeductFromBalance).Sum(l => l.NumberOfDays);
             if (configured + request.NumberOfDays > designation.MaximumLeaveDays)
                 return Error.Validation("LeaveType.CumulativeDaysExceeded", $"Configured leave days for '{designation.Name}' would exceed {designation.MaximumLeaveDays} days.");
         }

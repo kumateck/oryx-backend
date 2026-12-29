@@ -126,6 +126,18 @@ public sealed partial class ShiftRosterTests
     }
 
     [Fact]
+    public async Task The_first_crew_can_choose_active_people_before_any_memberships_exist()
+    {
+        await using var w = await World.Create();
+        w.Person("Inactive").Status = EmployeeStatus.Inactive;
+        w.Person("Other").DepartmentId = w.Other.Id;
+        await w.Db.SaveChangesAsync();
+        var result = await new ShiftCrewRepository(w.Db).GetCandidates(w.Department.Id);
+        Assert.Equal([w.Ama.Id, w.Kofi.Id], result.Value.Select(person => person.EmployeeId));
+        Assert.All(result.Value, person => Assert.Null(person.ShiftCrewId));
+    }
+
+    [Fact]
     public async Task A_person_is_in_one_crew_and_leaves_it_when_the_crew_is_deleted()
     {
         await using var w = await World.Create();
