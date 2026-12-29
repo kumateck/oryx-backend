@@ -18,7 +18,7 @@ public interface IEmployeeRepository
     Task<Result> UploadAvatar(UploadFileRequest request, Guid employeeId);
     Task<Result<Paginateable<IEnumerable<EmployeeDto>>>> GetEmployees(int page, int pageSize, EmployeeStatus? status,
         string searchQuery = null, string designation = null, string department = null, bool? isNotUser = null,
-        EmployeeSortBy? sortBy = 0, SortDirection sortDirection = SortDirection.None);
+        EmployeeSortBy? sortBy = 0, SortDirection sortDirection = SortDirection.None, EmployeeType? employeeType = null);
     Task<Result<IEnumerable<EmployeeDto>>> GetEmployeesByDepartment(Guid departmentId);
     Task<Result<IEnumerable<MinimalEmployeeInfoDto>>> GetAvailableEmployeesByDepartment(Guid shiftScheduleId, DateTime? date);
     Task<Result<EmployeeDto>> GetEmployee(Guid id, Guid actorId);
