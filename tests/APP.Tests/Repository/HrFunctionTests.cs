@@ -226,6 +226,30 @@ public sealed class HrFunctionTests
     };
 
     [Fact]
+    public async Task A_deceased_leaver_keeps_the_interview_visible_without_requiring_sign_off()
+    {
+        await using var w = new HrTestWorld();
+        var repo = Leavers(w, await User(w, null, Hr));
+        var ama = await Person(w, "Ama");
+        await repo.SaveChecklist(new SaveLeaverChecklistRequest { Items = [new() { Name = "Exit interview held" }, new() { Name = "Laptop" }] });
+        var id = (await repo.Start(Leaving(ama))).Value;
+        UpdateLeaverRequest Change(EmployeeInactiveStatus reason) => new() { Reason = reason, NoticeDate = Today.AddDays(-30), LastDay = Today, LeaveDaysToPay = 0 };
+        Assert.True((await repo.Update(id, Change(EmployeeInactiveStatus.Deceased))).IsSuccess);
+        var record = (await repo.GetLeaver(id)).Value;
+        Assert.True(record.Checklist[0].NotApplicable);
+        Assert.False(record.Checklist[0].IsMine);
+        Assert.Equal(1, Assert.Single((await repo.GetLeavers(1, 10, null, null)).Value.Data).Items);
+        var sign = new ClearLeaverItemRequest { Cleared = true };
+        Assert.Equal("Leaver.NotApplicable", (await repo.Clear(id, record.Checklist[0].Id, sign)).Error.Code);
+        Assert.Equal("Leaver.Waiting", (await repo.Complete(id)).Error.Code);
+        Assert.True((await repo.Clear(id, record.Checklist[1].Id, sign)).IsSuccess);
+        await repo.Update(id, Change(EmployeeInactiveStatus.Resignation));
+        Assert.Equal("Leaver.Waiting", (await repo.Complete(id)).Error.Code);
+        await repo.Update(id, Change(EmployeeInactiveStatus.Deceased));
+        Assert.True((await repo.Complete(id)).IsSuccess);
+    }
+
+    [Fact]
     public async Task A_leaver_is_completed_after_the_last_day_with_everything_signed_off_and_the_sign_in_closes()
     {
         await using var w = new HrTestWorld();

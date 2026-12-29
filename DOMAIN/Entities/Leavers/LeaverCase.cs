@@ -141,6 +141,7 @@ public class LeaverListDto
 
 public class LeaverItemDto
 {
+    public bool NotApplicable { get; set; }
     public Guid Id { get; set; }
     public string Name { get; set; }
     public string Department { get; set; }
