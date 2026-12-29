@@ -23,7 +23,7 @@ public partial class DesignationRepository
             return Error.Validation("Designation.DepartmentInUse", "A current employee uses this designation in a department being removed.");
         if (id.HasValue) {
             var existing = await context.Designations.Include(d => d.LeaveTypes).FirstAsync(d => d.Id == id);
-            if (existing.MaximumLeaveDays != request.MaximumLeaveDays && existing.LeaveTypes.Sum(l => l.NumberOfDays) > request.MaximumLeaveDays)
+            if (existing.MaximumLeaveDays != request.MaximumLeaveDays && existing.LeaveTypes.Where(l => l.DeductFromBalance).Sum(l => l.NumberOfDays) > request.MaximumLeaveDays)
                 return Error.Validation("Designation.LeaveLimit", "Existing configured leave days exceed the proposed maximum.");
         }
         return departments;

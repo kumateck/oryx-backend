@@ -79,11 +79,11 @@ public class EmployeeController(IEmployeeRepository repository, INFRASTRUCTURE.C
     public async Task<IResult> GetEmployees([FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] EmployeeStatus? status = null, 
         [FromQuery] string searchQuery = null, [FromQuery] string designation = null, [FromQuery] string department = null,
         [FromQuery] bool? isNotUser = null, [FromQuery] EmployeeSortBy? sortBy = EmployeeSortBy.CreatedAt,
-        [FromQuery] SortDirection sortDirection = SortDirection.None
+        [FromQuery] SortDirection sortDirection = SortDirection.None, [FromQuery] EmployeeType? employeeType = null
         )
     {
         var result = await repository.GetEmployees(page, pageSize, status,  searchQuery, designation, 
-            department, isNotUser, sortBy, sortDirection);
+            department, isNotUser, sortBy, sortDirection, employeeType);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 

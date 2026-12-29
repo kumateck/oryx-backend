@@ -13,6 +13,7 @@ using DOMAIN.Entities.Auth;
 using DOMAIN.Entities.Children;
 using DOMAIN.Entities.Employees;
 using DOMAIN.Entities.LeaveRequests;
+using DOMAIN.Entities.LeaveTypes;
 using DOMAIN.Entities.Payroll;
 using DOMAIN.Entities.Permissions;
 using DOMAIN.Entities.Persons;
@@ -86,6 +87,55 @@ public sealed class EmployeeDataProtectionTests
         AssertHidden(hidden);
         AssertShown((await employees.GetEmployee(employee.Id, hr)).Value);
         AssertShown((await employees.GetEmployee(employee.Id, owner.Id)).Value);
+    }
+
+    [Fact]
+    public async Task Only_deducting_leave_counts_toward_the_designation_limit()
+    {
+        await using var db = Database();
+        var role = new DOMAIN.Entities.Designations.Designation { Id = Guid.NewGuid(), Name = "Analyst", MaximumLeaveDays = 20 };
+        db.Designations.Add(role);
+        await db.SaveChangesAsync();
+        var types = new LeaveTypeRepository(db, Mapper);
+        CreateLeaveTypeRequest Request(string name, int days, bool deduct) => new()
+        {
+            Name = name, NumberOfDays = days, DeductFromBalance = deduct,
+            IsActive = true, IsPaid = true, DesignationList = [role.Id]
+        };
+        var maternity = await types.CreateLeaveType(Request("Maternity", 90, false));
+        Assert.True(maternity.IsSuccess);
+        Assert.True((await types.CreateLeaveType(Request("Annual", 20, true))).IsSuccess);
+        Assert.True((await types.UpdateLeaveType(maternity.Value, Request("Maternity", 91, false))).IsSuccess);
+        Assert.Equal("LeaveType.CumulativeDaysExceeded",
+            (await types.UpdateLeaveType(maternity.Value, Request("Maternity", 1, true))).Error.Code);
+    }
+
+    [Fact]
+    public async Task Department_lookup_includes_child_department_people_without_private_details()
+    {
+        await using var db = Database();
+        var (employee, _) = await Person(db);
+        var parent = Guid.NewGuid();
+        var child = new DOMAIN.Entities.Departments.Department { Id = Guid.NewGuid(), Name = "Packing", ParentDepartmentId = parent };
+        db.Departments.AddRange(new DOMAIN.Entities.Departments.Department { Id = parent, Name = "Production" }, child);
+        employee.DepartmentId = child.Id;
+        await db.SaveChangesAsync();
+        var result = await Employees(db).GetEmployeesByDepartment(parent);
+        var row = Assert.Single(result.Value);
+        Assert.Equal(employee.Id, row.Id);
+        AssertHidden(row);
+    }
+
+    [Fact]
+    public async Task Employee_type_filters_before_pagination()
+    {
+        await using var db = Database();
+        var (employee, _) = await Person(db);
+        employee.Type = EmployeeType.Casual;
+        await db.SaveChangesAsync();
+        var employees = Employees(db);
+        AssertHidden(Assert.Single((await employees.GetEmployees(1, 1, null, employeeType: EmployeeType.Casual)).Value.Data));
+        Assert.Empty((await employees.GetEmployees(1, 1, null, employeeType: EmployeeType.Permanent)).Value.Data);
     }
 
     [Fact]

@@ -45,6 +45,8 @@ public class ShiftCrewRepository(ApplicationDbContext context) : IShiftCrewRepos
                where employee.DepartmentId == departmentId && employee.Status == EmployeeStatus.Active
                join member in context.ShiftCrewMembers on employee.Id equals member.EmployeeId into memberships
                from membership in memberships.DefaultIfEmpty()
+               join team in context.ShiftCrews on (membership == null ? null : (Guid?)membership.ShiftCrewId) equals team.Id into teams
+               from crew in teams.DefaultIfEmpty()
                orderby employee.FirstName, employee.LastName
                select new ShiftCrewCandidateDto
                {
@@ -52,7 +54,7 @@ public class ShiftCrewRepository(ApplicationDbContext context) : IShiftCrewRepos
                    Name = employee.FirstName + " " + employee.LastName,
                    StaffNumber = employee.StaffNumber,
                    ShiftCrewId = membership == null ? null : membership.ShiftCrewId,
-                   ShiftCrewName = membership == null ? null : membership.ShiftCrew.Name,
+                   ShiftCrewName = crew == null ? null : crew.Name,
                }).ToListAsync();
 
     public async Task<Result> UpdateShiftCrew(Guid id, CreateShiftCrewRequest request)

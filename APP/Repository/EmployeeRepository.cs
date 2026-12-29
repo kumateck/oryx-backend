@@ -233,13 +233,15 @@ public partial class EmployeeRepository(ApplicationDbContext context,
     public async Task<Result<IEnumerable<EmployeeDto>>> GetEmployeesByDepartment(Guid departmentId)
     {
         var employees = await context.Employees
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(e => e.Department)
             .Include(e => e.Designation)
             .Where(e => e.DepartmentId == departmentId || e.Department.ParentDepartmentId == departmentId)
             .ToListAsync();
 
-        var employeeDtos = employees.Select(e => mapper.Map<EmployeeDto>(e,
-            opts => { opts.Items[AppConstants.ModelType] = nameof(Employee); }));
+        IEnumerable<EmployeeDto> employeeDtos = employees.Select(e => mapper.Map<EmployeeDto>(e,
+            opts => { opts.Items[AppConstants.ModelType] = nameof(Employee); })).ToList();
 
         return Result.Success(employeeDtos);
     }
@@ -274,7 +276,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
 
     public async Task<Result<EmployeeDto>> GetEmployee(Guid id, Guid actorId)
     {
-        var employee = await context.Employees
+        var employee = await context.Employees.AsSplitQuery()
             .Include(e => e.Department)
             .Include(e => e.Designation)
             .FirstOrDefaultAsync(e => e.Id == id);
@@ -295,7 +297,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         string department = null,
         bool? isNotUser = null,
         EmployeeSortBy? sortBy = EmployeeSortBy.CreatedAt,
-        SortDirection sortDirection = SortDirection.None)
+        SortDirection sortDirection = SortDirection.None, EmployeeType? employeeType = null)
     {
         var query = context.Employees
             .AsSplitQuery()
@@ -324,6 +326,8 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         {
             query = query.WhereSearch(department, q => q.Department.Name);
         }
+
+        if (employeeType.HasValue) query = query.Where(e => e.Type == employeeType.Value);
 
         if (activeStatus.HasValue)
         {
@@ -591,7 +595,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
                 ? await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable)
                 : null;
 
-            var employee = await context.Employees.FirstOrDefaultAsync(row => row.Id == id);
+            var employee = await context.Employees.AsSplitQuery().FirstOrDefaultAsync(row => row.Id == id);
             if (employee is null)
                 return Error.NotFound("Employee.NotFound", "Employee not found");
 
