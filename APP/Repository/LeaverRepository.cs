@@ -18,6 +18,10 @@ namespace APP.Repository;
 /// <summary>People leaving: notice, what each department signs off, and closing the record and sign-in after the last day.</summary>
 public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerService backgroundWorkerService, ICurrentUserService currentUser) : ILeaverRepository
 {
+    private static readonly string[] ExitInterviews = ["exit interview held", "exit interview"];
+    private static bool NotApplicable(LeaverCase leaver, LeaverItem item) =>
+        leaver.Reason == EmployeeInactiveStatus.Deceased && ExitInterviews.Contains(item.Name.Trim().ToLowerInvariant());
+
     private static readonly Error NotFound = Error.NotFound("Leaver.NotFound", "Leaver not found.");
     private static readonly Error Over = Error.Conflict("Leaver.Closed", "This is already completed or cancelled.");
     private static readonly Error Exists = Error.Conflict("Leaver.Exists", "This person already has an open leaver record.");
@@ -35,8 +39,9 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
             query.OrderBy(item => item.Status).ThenByDescending(item => item.LastDay).ThenBy(item => item.Id).Select(item => new LeaverListDto
             {
                 Id = item.Id, EmployeeName = item.Employee.FirstName + " " + item.Employee.LastName, StaffNumber = item.Employee.StaffNumber,
-                Department = item.Employee.Department.Name, LastDay = item.LastDay, Status = item.Status, Items = item.Items.Count,
-                Cleared = item.Items.Count(line => line.ClearedAt != null),
+                Department = item.Employee.Department.Name, LastDay = item.LastDay, Status = item.Status, Items = item.Items.Count(line => item.Reason != EmployeeInactiveStatus.Deceased || !ExitInterviews.Contains(line.Name.Trim().ToLower())),
+                Cleared = item.Items.Count(line => line.ClearedAt != null &&
+                    (item.Reason != EmployeeInactiveStatus.Deceased || !ExitInterviews.Contains(line.Name.Trim().ToLower()))),
             }), page, pageSize, item => item);
     }
 
@@ -55,11 +60,11 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
         {
             Id = item.Id, EmployeeId = item.EmployeeId, EmployeeName = $"{item.Employee.FirstName} {item.Employee.LastName}".Trim(), StaffNumber = item.Employee.StaffNumber,
             Department = item.Employee.Department?.Name, Designation = item.Employee.Designation?.Name, LastDay = item.LastDay, Status = item.Status,
-            Items = item.Items.Count, Cleared = item.Items.Count(line => line.ClearedAt is not null),
+            Items = item.Items.Count(line => !NotApplicable(item, line)), Cleared = item.Items.Count(line => line.ClearedAt is not null && !NotApplicable(item, line)),
             Checklist = item.Items.OrderBy(line => line.Order).Select(line => new LeaverItemDto
             {
                 Id = line.Id, Name = line.Name, Department = line.Department?.Name, ClearedAt = line.ClearedAt, Note = line.Note,
-                ClearedBy = line.ClearedBy is null ? null : $"{line.ClearedBy.FirstName} {line.ClearedBy.LastName}".Trim(), IsMine = SignsOff(line, keys, mine),
+                ClearedBy = line.ClearedBy is null ? null : $"{line.ClearedBy.FirstName} {line.ClearedBy.LastName}".Trim(), NotApplicable = NotApplicable(item, line), IsMine = !NotApplicable(item, line) && SignsOff(line, keys, mine),
             }).ToList(),
             Details = !manages ? null : new LeaverDetailsDto
             {
@@ -95,7 +100,7 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
         var saved = await Save();
         if (saved.IsFailure) return saved.Error;
 
-        var departments = leaver.Items.Where(item => item.DepartmentId is not null).Select(item => item.DepartmentId).Distinct().ToList();
+        var departments = leaver.Items.Where(item => item.DepartmentId is not null && !NotApplicable(leaver, item)).Select(item => item.DepartmentId).Distinct().ToList();
         var people = await PermissionHolders.Query(context, [PermissionKeys.CanClearLeaverItem]).Where(user => departments.Contains(user.DepartmentId)).ToListAsync();
         if (people.Count > 0)
             backgroundWorkerService.EnqueueNotification($"{person.FirstName} {person.LastName} leaves on {leaver.LastDay:dd MMM yyyy}. Sign off what your department must get back.",
@@ -128,6 +133,7 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
         if (request.Note?.Trim().Length > 1000) return Error.Validation("Leaver.Note", "Keep the note under 1000 characters.");
         if (!SignsOff(item, await CurrentPermissionSet.Load(context, currentUser.UserId), await MyDepartment()))
             return Error.Forbidden("Leaver.OtherDepartment", "Another department signs this off.");
+        if (NotApplicable(leaver, item)) return Error.Validation("Leaver.NotApplicable", "This checklist item does not require sign-off.");
         item.ClearedAt = request.Cleared ? DateTime.UtcNow : null;
         item.ClearedById = request.Cleared ? currentUser.UserId : null;
         item.Note = Clean(request.Note);
@@ -140,7 +146,7 @@ public class LeaverRepository(ApplicationDbContext context, IBackgroundWorkerSer
         if (leaver is null) return NotFound;
         if (leaver.Status != LeaverStatus.Open) return Over;
         if (Own(leaver.Employee) is { } own) return own;
-        if (leaver.Items.FirstOrDefault(item => item.ClearedAt is null) is { } waiting)
+        if (leaver.Items.FirstOrDefault(item => item.ClearedAt is null && !NotApplicable(leaver, item)) is { } waiting)
             return Error.Validation("Leaver.Waiting", $"{waiting.Name} is not signed off yet.");
         if (leaver.LeaveDaysToPay is null) return Error.Validation("Leaver.LeaveDays", "Enter how many unused leave days are paid, or 0.");
 
