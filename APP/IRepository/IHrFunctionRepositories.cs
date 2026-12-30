@@ -10,7 +10,7 @@ namespace APP.IRepository;
 
 public interface IEmploymentContractRepository
 {
-    Task<Result<Paginateable<IEnumerable<EmploymentContractListDto>>>> GetContracts(int page, int pageSize, string searchQuery, Guid? departmentId, bool attentionOnly);
+    Task<Result<Paginateable<IEnumerable<EmploymentContractListDto>>>> GetContracts(int page, int pageSize, string searchQuery, Guid? departmentId, bool attentionOnly, bool? hasContract = null);
     Task<Result<EmploymentFileDto>> GetFile(Guid employeeId);
     Task<Result<Guid>> Create(SaveEmploymentContractRequest request);
     Task<Result> Update(Guid id, SaveEmploymentContractRequest request);

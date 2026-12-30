@@ -8,6 +8,19 @@ namespace API.Controllers;
 
 public partial class PayrollController
 {
+    [HttpGet("designation-pay")]
+    [Authorize(PermissionKeys.CanViewDesignationPay)]
+    public async Task<IResult> DesignationDefaults() => TypedResults.Ok(await repository.DesignationDefaults());
+
+    [HttpPut("designation-pay/{id:guid}")]
+    [Authorize(PermissionKeys.CanSetDesignationPay)]
+    public async Task<IResult> SetDesignationPay(Guid id, [FromBody] PayDefaults request)
+    {
+        if (!TryGetUserId(out var actor)) return TypedResults.Unauthorized();
+        var result = await repository.SetDesignationPay(id, request, actor);
+        return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
+    }
+
     /// <summary>
     /// Creates a new effective-dated compensation record for an employee, superseding the current one.
     /// </summary>

@@ -26,7 +26,7 @@ public partial class LeaveTypeRepository(ApplicationDbContext context, IMapper m
 
         if (designationId.HasValue)
         {
-            query = query.Where(l => l.Designations.Any(d => d.Id == designationId.Value));
+            query = query.Where(l => l.IsActive && (!l.Designations.Any() || l.Designations.Any(d => d.Id == designationId.Value)));
         }
 
         return await PaginationHelper.GetPaginatedResultAsync(

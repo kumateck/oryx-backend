@@ -18,7 +18,7 @@ public class EmploymentContractRepository(ApplicationDbContext context, ICurrent
     private static readonly Error Changed = Error.Conflict("EmploymentContract.Changed", "This person's contract was changed a moment ago. Reload and try again.");
 
     public async Task<Result<Paginateable<IEnumerable<EmploymentContractListDto>>>> GetContracts(int page, int pageSize, string searchQuery,
-        Guid? departmentId, bool attentionOnly)
+        Guid? departmentId, bool attentionOnly, bool? hasContract = null)
     {
         var query = context.Employees.AsNoTracking().IgnoreAutoIncludes().Include(person => person.Department).Include(person => person.Designation)
             .Where(person => person.Status == EmployeeStatus.Active);
@@ -28,6 +28,8 @@ public class EmploymentContractRepository(ApplicationDbContext context, ICurrent
             var text = searchQuery.Trim().ToLower();
             query = query.Where(person => (person.FirstName + " " + person.LastName).ToLower().Contains(text) || person.StaffNumber.ToLower().Contains(text));
         }
+        if (hasContract is { } recorded)
+            query = query.Where(person => context.EmploymentContracts.Any(item => item.EmployeeId == person.Id && item.ClosedOn == null) == recorded);
         query = query.OrderBy(person => person.FirstName).ThenBy(person => person.LastName).ThenBy(person => person.Id);
 
         var rules = await ContractWatch.Rules(context);

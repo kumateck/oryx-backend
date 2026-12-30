@@ -324,7 +324,9 @@ public partial class EmployeeRepository(ApplicationDbContext context,
 
         if (!string.IsNullOrEmpty(department))
         {
-            query = query.WhereSearch(department, q => q.Department.Name);
+            query = Guid.TryParse(department, out var departmentId)
+                ? query.Where(person => person.DepartmentId == departmentId)
+                : query.WhereSearch(department, q => q.Department.Name);
         }
 
         if (employeeType.HasValue) query = query.Where(e => e.Type == employeeType.Value);
@@ -494,6 +496,7 @@ public partial class EmployeeRepository(ApplicationDbContext context,
         EmploymentStatus.Rejoin(employee);
 
         await JobHistory.Record(context, employee, DateTime.UtcNow);
+        await PayrollRepository.InheritPay(context, employee, employeeDto.StartDate);
         context.Employees.Update(employee);
         await context.SaveChangesAsync();
         // Gives a new person their days. Somebody who only moves keeps their balance and gets any days the new post adds.

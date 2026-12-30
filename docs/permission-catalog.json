@@ -9409,6 +9409,20 @@
   },
   {
     "module": "Human Resources",
+    "submodule": "Employee Compensation",
+    "key": "CanViewDesignationPay",
+    "name": "Can View Designation Pay",
+    "description": "Allows the user to  view designation pay."
+  },
+  {
+    "module": "Human Resources",
+    "submodule": "Employee Compensation",
+    "key": "CanSetDesignationPay",
+    "name": "Can Set Designation Pay",
+    "description": "Allows the user to  set designation pay."
+  },
+  {
+    "module": "Human Resources",
     "submodule": "Payroll Configuration",
     "key": "CanViewPayrollConfiguration",
     "name": "Can View Payroll Configuration",
