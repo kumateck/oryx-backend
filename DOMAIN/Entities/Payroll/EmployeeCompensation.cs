@@ -6,6 +6,8 @@ namespace DOMAIN.Entities.Payroll;
 
 public class EmployeeCompensation : BaseEntity
 {
+    // Keep the person who set the amounts responsible for payroll review on later assignments.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped] public Guid? DefaultsSetBy { get; init; }
     public Guid EmployeeId { get; set; }
     public Employee Employee { get; set; }
 

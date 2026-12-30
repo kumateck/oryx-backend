@@ -592,6 +592,7 @@ public partial class ApplicationDbContext(
 
     #region Payroll
 
+    public DbSet<DesignationPay> DesignationPayDefaults { get; set; }
     public DbSet<EmployeeCompensation> EmployeeCompensations { get; set; }
     public DbSet<CompensationAllowance> CompensationAllowances { get; set; }
     public DbSet<PayGrade> PayGrades { get; set; }
@@ -1222,7 +1223,8 @@ public partial class ApplicationDbContext(
             {
                 case EntityState.Added:
                     entity.CreatedAt = DateTime.UtcNow;
-                    entity.CreatedById = currentUserService.UserId;
+                    entity.CreatedById = entity is EmployeeCompensation { DefaultsSetBy: Guid setter }
+                        ? setter : currentUserService.UserId;
                     if (entity is DOMAIN.Entities.Forms.Response correction)
                     {
                         var returned = TestCorrectionReturns.Local.SingleOrDefault(h => h.CorrectionResponseId == correction.Id);

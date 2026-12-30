@@ -8,6 +8,8 @@ namespace APP.IRepository;
 public interface IPayrollRepository
 {
     // Compensation
+    Task<List<DesignationPayRow>> DesignationDefaults();
+    Task<Result<int>> SetDesignationPay(Guid id, PayDefaults request, Guid actor);
     Task<Result<Guid>> CreateOrUpdateCompensation(CreateEmployeeCompensationRequest request, Guid userId);
     Task<Result<EmployeeCompensationDto>> GetCurrentCompensation(Guid employeeId);
     Task<Result<Paginateable<IEnumerable<EmployeeCompensationDto>>>> GetCompensationHistory(Guid employeeId, int page, int pageSize);

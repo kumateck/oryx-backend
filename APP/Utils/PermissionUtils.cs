@@ -2900,6 +2900,10 @@ public static class PermissionKeys
     public const string CanEditOvertimeManagement = "CanEditOvertimeManagement";
     public const string CanDeleteOvertimeManagement = "CanDeleteOvertimeManagement";
     public const string CanViewCompensation = "CanViewCompensation";
+    /// <summary>View salary and allowance defaults for designations.</summary>
+    public const string CanViewDesignationPay = "CanViewDesignationPay";
+    /// <summary>Set designation defaults and apply them to staff without pay records.</summary>
+    public const string CanSetDesignationPay = "CanSetDesignationPay";
     public const string CanManageCompensation = "CanManageCompensation";
     public const string CanViewPayrollConfiguration = "CanViewPayrollConfiguration";
     public const string CanManagePayrollConfiguration = "CanManagePayrollConfiguration";
@@ -6801,6 +6805,8 @@ public static class PermissionUtils
             PermissionSubmodules.EmployeeCompensation,
             PermissionKeys.CanManageCompensation
         );
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeCompensation, PermissionKeys.CanViewDesignationPay);
+        addPermission(PermissionModules.HumanResources, PermissionSubmodules.EmployeeCompensation, PermissionKeys.CanSetDesignationPay);
         addPermission(
             PermissionModules.HumanResources,
             PermissionSubmodules.PayrollConfiguration,

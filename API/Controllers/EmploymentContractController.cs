@@ -16,9 +16,9 @@ public class EmploymentContractController(IEmploymentContractRepository reposito
     [HttpGet]
     [Authorize(PermissionKeys.CanViewEmploymentContracts)]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Paginateable<IEnumerable<EmploymentContractListDto>>))]
-    public async Task<IResult> GetEmploymentContracts([FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string searchQuery = null, [FromQuery] Guid? departmentId = null, [FromQuery] bool attentionOnly = false)
+    public async Task<IResult> GetEmploymentContracts([FromQuery] int page = 1, [FromQuery] int pageSize = 10, [FromQuery] string searchQuery = null, [FromQuery] Guid? departmentId = null, [FromQuery] bool attentionOnly = false, [FromQuery] bool? hasContract = null)
     {
-        var result = await repository.GetContracts(page, pageSize, searchQuery, departmentId, attentionOnly);
+        var result = await repository.GetContracts(page, pageSize, searchQuery, departmentId, attentionOnly, hasContract);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.ToProblemDetails();
     }
 
