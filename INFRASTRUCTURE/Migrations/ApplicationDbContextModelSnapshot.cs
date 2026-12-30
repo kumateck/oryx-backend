@@ -27585,6 +27585,26 @@ namespace INFRASTRUCTURE.Migrations
                     b.ToTable("CompensationAllowances");
                 });
 
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.DesignationPay", b =>
+                {
+                    b.Property<Guid>("DesignationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DefaultsJson")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SetBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("DesignationId");
+
+                    b.ToTable("DesignationPayDefaults");
+                });
+
             modelBuilder.Entity("DOMAIN.Entities.Payroll.EmployeeCompensation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -60361,6 +60381,17 @@ namespace INFRASTRUCTURE.Migrations
                     b.Navigation("LastDeletedBy");
 
                     b.Navigation("LastUpdatedBy");
+                });
+
+            modelBuilder.Entity("DOMAIN.Entities.Payroll.DesignationPay", b =>
+                {
+                    b.HasOne("DOMAIN.Entities.Designations.Designation", "Designation")
+                        .WithMany()
+                        .HasForeignKey("DesignationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Designation");
                 });
 
             modelBuilder.Entity("DOMAIN.Entities.Payroll.EmployeeCompensation", b =>

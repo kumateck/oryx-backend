@@ -14,6 +14,10 @@ public partial class DesignationRepository
             request.DepartmentIds.Distinct().Count() != request.DepartmentIds.Count)
             return Error.Validation("Designation.Invalid", "Provide a name, 1–366 whole leave days, description up to 1,000 characters and distinct existing departments.");
         request.Name = request.Name.Trim();
+        var minimum = (await APP.Services.Leave.LeavePolicy.Rules(context)).MinimumDays;
+        if (request.MaximumLeaveDays < minimum)
+            return Error.Validation("Designation.LeaveMinimum", $"Leave rules require at least {minimum} paid leave days a year.");
+
         var departments = await context.Departments.Where(d => request.DepartmentIds.Contains(d.Id)).ToListAsync();
         if (departments.Count != request.DepartmentIds.Count) return Error.Validation("Designation.InvalidDepartments", "One or more departments no longer exist.");
         var name = request.Name.ToUpper();
